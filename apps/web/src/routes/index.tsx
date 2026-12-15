@@ -1,9 +1,9 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { sholatBerikutnya } from "@workspace/jadwal";
+import { sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BadgeCheck, LocateFixed } from "lucide-react";
+import { BadgeCheck, LocateFixed, Radio } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 
@@ -16,6 +16,7 @@ import {
 import { KepalaBeranda, type SholatTampil } from "@/components/beranda/kepala-beranda";
 import { BannerLokasi, MintaLokasi, PilihanKota } from "@/components/beranda/pilih-lokasi";
 import { Ornamen } from "@/components/ornamen";
+import { filterDariChip, pilihanHari, type Chip } from "@/lib/filter-chip";
 import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
 import { bannerLokasiTampil, namaLokasi, useLokasiAktif } from "@/lib/lokasi-aktif";
 import { orpc } from "@/lib/orpc";
@@ -36,11 +37,26 @@ function Beranda() {
   const [panelLokasi, setPanelLokasi] = useState(false);
 
   const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
+  // Hari yang dipilih; null = hari ini (ikut berganti saat tengah malam).
+  const [tanggal, setTanggal] = useState<string | null>(null);
+  const [chipLain, setChipLain] = useState<ReadonlySet<Chip>>(() => new Set());
+  const chip = new Set(chipLain);
+  if (hanyaTerverifikasi) chip.add("terverifikasi");
+  const { filter } = filterDariChip(chip);
+  const ubahChip = (id: Chip) => {
+    if (id === "terverifikasi") return setHanyaTerverifikasi(!hanyaTerverifikasi);
+    setChipLain((lama) => {
+      const baru = new Set(lama);
+      if (baru.has(id)) baru.delete(id);
+      else baru.add(id);
+      return baru;
+    });
+  };
 
   const { data, isPending, isError, refetch } = useQuery(
     orpc.sesi.sekitar.queryOptions({
       input: lokasi.lokasi
-        ? { dari: lokasi.lokasi, filter: hanyaTerverifikasi ? { hanyaTerverifikasi } : undefined }
+        ? { dari: lokasi.lokasi, tanggal: tanggal ?? undefined, filter }
         : skipToken,
       placeholderData: keepPreviousData,
       refetchInterval: 60_000,
@@ -124,8 +140,11 @@ function Beranda() {
         <IsiBeranda
           data={data}
           sekarang={sekarang}
-          hanyaTerverifikasi={hanyaTerverifikasi}
-          ubahHanyaTerverifikasi={setHanyaTerverifikasi}
+          hariIni={sekarang ? tanggalLokal(new Date(sekarang), data.pusat.zonaWaktu) : data.tanggal}
+          tanggal={tanggal}
+          pilihTanggal={setTanggal}
+          chip={chip}
+          ubahChip={ubahChip}
         />
       )}
     </main>
@@ -136,25 +155,48 @@ function keTampil(s: { sholat: SholatTampil["sholat"]; jam: string; waktu: Date 
   return { sholat: s.sholat, jam: s.jam, waktu: s.waktu.getTime() };
 }
 
+/** Chip Beranda, dalam urutan tampil. */
+const CHIP_BERANDA: { id: Chip; label: string; icon?: React.ReactNode }[] = [
+  { id: "terverifikasi", label: "Terverifikasi", icon: <BadgeCheck /> },
+  { id: "pagi", label: "Pagi" },
+  { id: "siang", label: "Siang" },
+  { id: "malam", label: "Malam" },
+  { id: "muslimah", label: "Khusus muslimah" },
+  { id: "live", label: "Live", icon: <Radio /> },
+];
+
 function IsiBeranda({
   data,
   sekarang,
-  hanyaTerverifikasi,
-  ubahHanyaTerverifikasi,
+  hariIni,
+  tanggal,
+  pilihTanggal,
+  chip,
+  ubahChip,
 }: {
   data: HasilSekitar;
   sekarang: number | null;
-  hanyaTerverifikasi: boolean;
-  ubahHanyaTerverifikasi: (aktif: boolean) => void;
+  /** Tanggal hari ini di titik pusat. */
+  hariIni: string;
+  /** Hari yang dipilih; null = hari ini. */
+  tanggal: string | null;
+  pilihTanggal: (tanggal: string | null) => void;
+  chip: ReadonlySet<Chip>;
+  ubahChip: (id: Chip) => void;
 }) {
   const zonaPengunjung = useZonaPengunjung();
   const [lihatLewat, setLihatLewat] = useState(false);
+  const hari = pilihanHari(hariIni);
+  const dipilih = hari.find((h) => h.tanggal === (tanggal ?? hariIni)) ?? hari[0]!;
+  const lainHari = dipilih.tanggal !== hariIni;
 
   // Sorotan dari server dipakai sampai jam klien jalan; setelah itu dihitung ulang supaya
-  // Sesi yang baru dimulai tidak tetap disorot sampai refetch berikutnya.
-  const sorotan = sekarang
-    ? (data.sesi.find((s) => !s.sesi.libur && mulai(s) > sekarang) ?? null)
-    : data.sorotan;
+  // Sesi yang baru dimulai tidak tetap disorot sampai refetch berikutnya. Hanya hari ini.
+  const sorotan = lainHari
+    ? null
+    : sekarang
+      ? (data.sesi.find((s) => !s.sesi.libur && mulai(s) > sekarang) ?? null)
+      : data.sorotan;
   const lain = data.sesi.filter((s) => !sorotan || kunci(s) !== kunci(sorotan));
   const sudahLewat = sekarang
     ? lain.filter((s) => mulai(s) <= sekarang - MASIH_BERLANGSUNG_MS)
@@ -177,23 +219,30 @@ function IsiBeranda({
           </Link>
         }
       >
-        Hari ini di sekitarmu
+        {lainHari ? `${dipilih.label} di sekitarmu` : "Hari ini di sekitarmu"}
       </JudulBagian>
+      <div className="grid gap-2 pb-2.5">
+        <BarisChip label="Pilih hari">
+          {hari.map((h) => (
+            <TombolChip
+              key={h.tanggal}
+              aktif={h.tanggal === dipilih.tanggal}
+              onClick={() => pilihTanggal(h.tanggal === hariIni ? null : h.tanggal)}
+            >
+              {h.label}
+            </TombolChip>
+          ))}
+        </BarisChip>
+        <BarisChip label="Saring kajian">
+          {CHIP_BERANDA.map((c) => (
+            <TombolChip key={c.id} aktif={chip.has(c.id)} onClick={() => ubahChip(c.id)}>
+              {c.icon}
+              {c.label}
+            </TombolChip>
+          ))}
+        </BarisChip>
+      </div>
       <div className="mx-4 grid gap-2.5 pb-4">
-        <button
-          type="button"
-          aria-pressed={hanyaTerverifikasi}
-          onClick={() => ubahHanyaTerverifikasi(!hanyaTerverifikasi)}
-          className={cn(
-            "inline-flex h-8 items-center gap-1 justify-self-start rounded-full border px-3 text-xs font-semibold [&>svg]:size-3.5",
-            hanyaTerverifikasi
-              ? "bg-primary text-primary-foreground border-transparent"
-              : "bg-card text-foreground border-border",
-          )}
-        >
-          <BadgeCheck />
-          Hanya terverifikasi
-        </button>
         {sudahLewat.length ? (
           <button
             type="button"
@@ -217,7 +266,9 @@ function IsiBeranda({
             }
           />
         ))}
-        {!daftar.length && !sorotan ? <Kosong /> : null}
+        {!daftar.length && !sorotan ? (
+          <Kosong hari={lainHari ? dipilih.label.toLowerCase() : "hari ini"} />
+        ) : null}
         {!daftar.length && sorotan ? (
           <p className="text-muted-foreground text-center text-xs">
             Tidak ada kajian lain hari ini.
@@ -243,11 +294,48 @@ function JudulBagian({
   );
 }
 
-function Kosong() {
+/** Satu baris chip yang bisa digeser ke samping (HP). */
+function BarisChip({ label, children }: { label: string; children: React.ReactNode }) {
+  // min-w-0: lebar minimum bawaan fieldset (min-content) membuat baris tidak bisa digeser.
+  return (
+    <fieldset className="min-w-0">
+      <legend className="sr-only">{label}</legend>
+      <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4">{children}</div>
+    </fieldset>
+  );
+}
+
+function TombolChip({
+  aktif,
+  onClick,
+  children,
+}: {
+  aktif: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={aktif}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors [&>svg]:size-3.5",
+        aktif
+          ? "bg-primary text-primary-foreground border-transparent"
+          : "bg-card text-foreground border-border",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Kosong({ hari }: { hari: string }) {
   return (
     <div className="bg-card relative grid justify-items-center gap-2 overflow-hidden rounded-xl border px-4 py-8 text-center">
       <Ornamen className="text-primary opacity-[0.07]" />
-      <p className="relative text-sm font-bold">Belum ada kajian hari ini di sekitarmu</p>
+      <p className="relative text-sm font-bold">Belum ada kajian {hari} di sekitarmu</p>
       <Link to="/peta" className="text-primary-ink relative text-xs font-bold">
         Cari di peta
       </Link>
