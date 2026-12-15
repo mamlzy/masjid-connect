@@ -7,8 +7,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "start": "srvx --prod -s ../client dist/server/server.js",
-    "generate-routes": "tsr generate",
-    "typecheck": "tsr generate && tsc --noEmit && tsc --noEmit -p src/sw",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/sw",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -35,7 +34,6 @@
   "devDependencies": {
     "@orpc/server": "1.17.3",
     "@tailwindcss/vite": "4.3.5",
-    "@tanstack/router-cli": "1.168.2",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

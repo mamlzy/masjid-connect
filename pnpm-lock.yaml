@@ -139,9 +139,6 @@ importers:
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
-      '@tanstack/router-cli':
-        specifier: 1.168.2
-        version: 1.168.2
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5
@@ -1498,11 +1495,6 @@ packages:
       '@types/react':
         optional: true
 
-  '@tanstack/router-cli@1.168.2':
-    resolution: {integrity: sha512-IvZsRtMKLRYYstj/Ok6qnCSJWl2JQsoHfN69MEKyEflTxcW6hR9PU62Yuz3+YdJRVnI9iPGQKdm3nCyqjsYdLQ==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    hasBin: true
-
   '@tanstack/router-core@1.172.0':
     resolution: {integrity: sha512-FtYbpkQYB3EK2TMe2gu/4vz5FM1YCSWmLj8f41+sx6I3RGk/KelZ2ZfmXrTtqkRvz5GG+/gQerAMe2CdzAD0Cg==}
     engines: {node: '>=20.19'}
@@ -1862,10 +1854,6 @@ packages:
   bundle-name@4.1.1:
     resolution: {integrity: sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA==}
     engines: {node: '>=18'}
-
-  cac@7.1.1:
-    resolution: {integrity: sha512-8zc+h51HxpodKsA7L4PpBNd+9qlrfuUcyUDE5a793BJfN4NZgwk7v9NmrY3ptZ+Sk0+ToigxSzkb47AsEgyizw==}
-    engines: {node: '>=20.19.0'}
 
   camelize@1.0.1:
     resolution: {integrity: sha512-dU+Tx2fsypxTgtLoE36npi3UqcjSSMNYfkqgmoEhtZrraP5VWq0K7FkWVTYa8eMPtnU/G2txVsfdCJTn9uzpuQ==}
@@ -4504,14 +4492,6 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@tanstack/router-cli@1.168.2':
-    dependencies:
-      '@tanstack/router-generator': 1.169.1
-      cac: 7.1.1
-      chokidar: 5.0.0
-    transitivePeerDependencies:
-      - supports-color
-
   '@tanstack/router-core@1.172.0':
     dependencies:
       '@tanstack/history': 1.162.5
@@ -4866,8 +4846,6 @@ snapshots:
   bundle-name@4.1.1:
     dependencies:
       run-applescript: 7.1.0
-
-  cac@7.1.1: {}
 
   camelize@1.0.1: {}
 

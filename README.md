@@ -49,7 +49,7 @@ process runs the notification scheduler itself, every minute.
 | `pnpm dev`                          | `db:setup`, then `turbo run dev` (web + API)                       |
 | `pnpm lint` / `pnpm lint:fix`       | oxlint                                                             |
 | `pnpm format` / `pnpm format:check` | oxfmt                                                              |
-| `pnpm typecheck`                    | `tsc` in every package (web generates its route tree first)        |
+| `pnpm typecheck`                    | `tsc` in every package                                             |
 | `pnpm test`                         | Vitest in every package that has tests (starts Postgres if needed) |
 | `pnpm test:watch`                   | Vitest watch mode over all projects, from the root                 |
 | `pnpm check`                        | lint + format check + typecheck + test                             |
@@ -61,6 +61,10 @@ process runs the notification scheduler itself, every minute.
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
 | `pnpm osm:impor`                    | import masjid & musholla from OpenStreetMap (see below)            |
 | `pnpm foto:arsip`                   | fetch Foto Arsip attribution from Wikimedia Commons (see below)    |
+
+`apps/web/src/routeTree.gen.ts` is committed. Only the TanStack Start Vite plugin writes it,
+during `pnpm dev` or `vite build`. After adding or renaming a route, run one of them and
+commit the file. `pnpm typecheck` reads the file and does not regenerate it.
 
 ## Database and several worktrees
 
