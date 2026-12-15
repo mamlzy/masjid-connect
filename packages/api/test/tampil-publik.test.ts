@@ -2,7 +2,6 @@ import type { RouterClient } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 
 import type { AppRouter } from "../src/router.ts";
-
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
 
@@ -14,21 +13,21 @@ const DEKAT_ISTIQLAL = { jenis: "koordinat", lat: -6.17, lng: 106.83 } as const;
 const BATAS_JAKARTA = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
 
 async function usulkanKajian(
-klien: Klien,
-tempatId: string,
-judul: string,
-pemateri: Parameters<Klien["kajian"]["usulkan"]>[0]["pemateri"] = [],
+  klien: Klien,
+  tempatId: string,
+  judul: string,
+  pemateri: Parameters<Klien["kajian"]["usulkan"]>[0]["pemateri"] = [],
 ) {
-const hasil = await klien.kajian.usulkan({
-  tempatId,
-  judul,
-  pola: { jenis: "mingguan", hari: ["rabu"] },
-  waktu: { jenis: "jam", jam: "19:30" },
-  pemateri,
-  bukanDuplikat: true,
-});
-if (hasil.hasil !== "dibuat") throw new Error("duplikat");
-return hasil.kajian.id;
+  const hasil = await klien.kajian.usulkan({
+    tempatId,
+    judul,
+    pola: { jenis: "mingguan", hari: ["rabu"] },
+    waktu: { jenis: "jam", jam: "19:30" },
+    pemateri,
+    bukanDuplikat: true,
+  });
+  if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+  return hasil.kajian.id;
 }
 
 const judulKajianku = async (klien: Klien) =>
