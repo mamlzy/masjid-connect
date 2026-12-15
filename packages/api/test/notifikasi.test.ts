@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { jalankanPenjadwal } from "../src/notifikasi/penjadwal.ts";
 import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamPemateri, tanamTempat } from "./support/tanam.ts";
+import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
 
 type Klien = RouterClient<AppRouter>;
 
@@ -329,6 +329,151 @@ describe("notifikasi push", () => {
       });
       await putaran();
       expect(terkirim()).toEqual([]);
+    });
+  });
+
+  describe("pengingat 1 jam sebelum Sesi", () => {
+    it("terkirim sekali per Sesi, sekitar 1 jam sebelum mulai, ke yang mengikuti", async () => {
+      const { tempat, kajian } = await kajianRabu();
+      await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
+      await pengikut([], "tidak-ikut");
+
+      t.clock.set(`${RABU}T18:20:00+07:00`);
+      await putaran();
+      expect(terkirim()).toEqual([]);
+
+      t.clock.set(`${RABU}T18:30:00+07:00`);
+      await putaran();
+      t.clock.set(`${RABU}T18:31:00+07:00`);
+      await putaran();
+      t.clock.set(`${RABU}T19:00:00+07:00`);
+      await putaran();
+      expect(terkirim()).toEqual([
+        expect.objectContaining({
+          ke: "https://push.test/jamaah",
+          title: "1 jam lagi: Tafsir Juz 'Amma",
+          body: "19:30 WIB di Masjid Al Ikhlas · Ust. Ahmad Fauzan",
+          url: `/kajian/${kajian.id}`,
+        }),
+      ]);
+    });
+
+    it("tidak terkirim untuk Sesi yang libur", async () => {
+      const { tempat, kajian } = await kajianRabu();
+      await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
+      await tanamPerubahan(t.db, {
+        kajianId: kajian.id,
+        tanggal: RABU,
+        jenis: "libur",
+        status: "terverifikasi",
+      });
+      t.clock.set(`${RABU}T18:30:00+07:00`);
+      await putaran();
+      expect(terkirim()).toEqual([]);
+    });
+
+    it("ikut ganti jam dan Pemateri pengganti yang diikuti", async () => {
+      const { kajian } = await kajianRabu();
+      const pengganti = await tanamPemateri(t.db, { nama: "Budi Santoso", gelar: "Ustadz" });
+      await pengikut([{ jenis: "pemateri", id: pengganti.id }], "ikut-pengganti");
+      await tanamPerubahan(t.db, {
+        kajianId: kajian.id,
+        tanggal: RABU,
+        jenis: "ganti_pemateri",
+        pemateri: [pengganti.id],
+        status: "terverifikasi",
+      });
+      await tanamPerubahan(t.db, {
+        kajianId: kajian.id,
+        tanggal: RABU,
+        jenis: "ganti_jam",
+        jam: "20:15",
+        status: "terverifikasi",
+      });
+
+      t.clock.set(`${RABU}T18:30:00+07:00`);
+      await putaran();
+      expect(terkirim()).toEqual([]);
+      t.clock.set(`${RABU}T19:15:00+07:00`);
+      await putaran();
+      expect(terkirim()).toEqual([
+        expect.objectContaining({
+          ke: "https://push.test/ikut-pengganti",
+          body: "20:15 WIB di Masjid Al Ikhlas · Ust. Budi Santoso",
+        }),
+      ]);
+    });
+
+    it("Pengguna yang mematikan pengingat tidak menerimanya", async () => {
+      const { tempat } = await kajianRabu();
+      const jamaah = await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
+      await jamaah.notifikasi.ubahPreferensi({ jenis: "pengingat", nyala: false });
+      t.clock.set(`${RABU}T18:30:00+07:00`);
+      await putaran();
+      expect(terkirim()).toEqual([]);
+    });
+  });
+
+  /** Pemateri lain mengusulkan Kajian baru bersama `pemateriId`. */
+  async function kajianBaruDari(tempatId: string, pemateriId: string, judul: string) {
+    const hasil = await t.pengguna().kajian.usulkan({
+      tempatId,
+      judul,
+      pola: { jenis: "mingguan", hari: ["sabtu"] },
+      waktu: { jenis: "jam", jam: "08:00" },
+      pemateri: [{ id: pemateriId }],
+      bukanDuplikat: true,
+    });
+    if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+  }
+
+  describe("batas 3 per hari", () => {
+    it("mendahulukan Perubahan > pengingat > Usulan Terverifikasi > Kajian baru", async () => {
+      t.clock.set(`${RABU}T18:30:00+07:00`);
+      const { tempat, ustadz, kajian } = await kajianRabu();
+      const jamaah = await pengikut(
+        [
+          { jenis: "tempat", id: tempat.id },
+          { jenis: "pemateri", id: ustadz.id },
+        ],
+        "jamaah",
+      );
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Satu");
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Dua");
+      const milikku = await usulkanKajian(jamaah, tempat.id, "Usulanku");
+      await t
+        .admin()
+        .admin.antrean.putuskan({ jenis: "kajian", id: milikku, keputusan: "setujui" });
+      const pencatat = await penggunaTepercaya(tempat.id);
+      await pencatat.perubahan.catat({
+        kajianId: kajian.id,
+        tanggal: "2026-12-23",
+        jenis: "libur",
+      });
+
+      // Pengingat Sesi 19:30 ikut masuk antrean di putaran yang sama.
+      await putaran();
+      expect(terkirim().map((p) => p.title)).toEqual([
+        "Libur: Tafsir Juz 'Amma",
+        "1 jam lagi: Tafsir Juz 'Amma",
+        "Usulanmu Terverifikasi",
+      ]);
+
+      // Sisa hari itu tidak ada lagi, termasuk Kajian baru yang dilewati tadi.
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Tiga");
+      t.clock.set(`${RABU}T23:59:00+07:00`);
+      await putaran();
+      expect(terkirim()).toHaveLength(3);
+
+      // Hari berikutnya (WIB) jatahnya kembali.
+      t.clock.set("2026-12-17T00:00:00+07:00");
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Empat");
+      await putaran();
+      expect(
+        terkirim()
+          .slice(3)
+          .map((p) => p.body),
+      ).toEqual(["Kajian Baru Empat · Setiap Sabtu · 08:00 WIB · Masjid Al Ikhlas"]);
     });
   });
 });

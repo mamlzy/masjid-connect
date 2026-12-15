@@ -1,5 +1,4 @@
 import { langgananPush, notifikasi, pengguna } from "@workspace/db";
-import type { JenisNotifikasi } from "@workspace/db/notifikasi";
 import { tanggalLokal, waktuLokalKeInstan } from "@workspace/jadwal";
 import { and, asc, count, eq, gte, inArray } from "drizzle-orm";
 
@@ -11,15 +10,11 @@ export type DepsNotifikasi = Pick<AppContext, "db" | "clock" | "pushSender">;
 export const BATAS_NOTIFIKASI_HARIAN = 3;
 
 /**
- * Jenis yang mendesak boleh memakai slot terakhir hari itu; jenis lain hanya sampai
- * `BATAS - 1`, supaya Perubahan dan pengingat yang datang belakangan tetap terkirim.
- */
-const MENDESAK: ReadonlySet<JenisNotifikasi> = new Set(["perubahan", "pengingat"]);
-
-/**
  * Kirim semua notifikasi yang mengantre. Per Pengguna, urut prioritas (urutan enum
  * `jenis_notifikasi`: Perubahan > pengingat > Usulan Terverifikasi > Kajian baru), lalu
- * waktu masuk antrean. Langganan yang ditolak layanan push dihapus.
+ * waktu masuk antrean. Yang melewati batas harian dilewati, tidak ditunda ke esok hari;
+ * prioritas berlaku di antara notifikasi yang mengantre bersamaan. Langganan yang ditolak
+ * layanan push dihapus.
  */
 export async function kirimAntrean({ db, clock, pushSender }: DepsNotifikasi): Promise<void> {
   const antre = await db
@@ -66,11 +61,10 @@ export async function kirimAntrean({ db, clock, pushSender }: DepsNotifikasi): P
 
   for (const n of antre) {
     const jumlah = sudah.get(n.penggunaId) ?? 0;
-    const batas = MENDESAK.has(n.jenis) ? BATAS_NOTIFIKASI_HARIAN : BATAS_NOTIFIKASI_HARIAN - 1;
     const lewati =
       (n.berlakuSampai !== null && n.berlakuSampai <= sekarang) ||
       mati.get(n.penggunaId)?.has(n.jenis) !== false ||
-      jumlah >= batas;
+      jumlah >= BATAS_NOTIFIKASI_HARIAN;
 
     let status: "terkirim" | "dilewati" | "gagal" = "dilewati";
     if (!lewati) {
