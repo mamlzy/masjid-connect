@@ -53,7 +53,7 @@ export function useServer(
         db,
         clock: { now: () => new Date() },
         photoStorage: new DiskPhotoStorage(fotoDir, `${API_URL}/foto`),
-        pushSender: { send: unused },
+        pushSender: { vapidPublicKey: null, send: unused },
       },
       {
         webOrigin: config.webOrigin,

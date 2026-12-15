@@ -8,6 +8,7 @@ import { LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { AvatarInisial } from "@/components/avatar-inisial";
+import { PengaturanNotifikasi } from "@/components/notifikasi/pengaturan-notifikasi";
 import { RiwayatKehadiran } from "@/components/riwayat-kehadiran";
 import { authClient, masukDenganGoogle } from "@/lib/auth-client";
 import { hapusDataPengguna } from "@/lib/offline-store";
@@ -128,6 +129,8 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
           {ubah.isError ? <p className="text-destructive text-sm">Gagal menyimpan.</p> : null}
         </CardContent>
       </Card>
+
+      <PengaturanNotifikasi />
 
       {saya.peran === "admin" ? (
         <Link to="/admin" className={buttonVariants({ variant: "soft" })}>

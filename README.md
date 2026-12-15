@@ -25,6 +25,11 @@ No `.env` is needed for local dev. Copy `apps/web/.env.example` to `apps/web/.en
 `http://localhost:3001/api/auth/callback/google`). Without them everything else works
 and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admin.
 
+**Notifikasi push** needs a VAPID key pair in `apps/api/.env` (`VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`; see `.env.example` for the command that generates
+them) and the service worker (`VITE_SW_DEV=true` in `apps/web/.env` in dev). The API
+process runs the notification scheduler itself, every minute.
+
 ## Layout
 
 | Path              | Package                 | What                                                  |

@@ -9,7 +9,8 @@
     "./dev": "./src/dev/index.ts",
     "./contoh": "./src/contoh.ts",
     "./kota": "./src/kota.ts",
-    "./gelar": "./src/gelar.ts"
+    "./gelar": "./src/gelar.ts",
+    "./notifikasi": "./src/notifikasi.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

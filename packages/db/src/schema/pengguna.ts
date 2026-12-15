@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { KOTA_IDS, TEMA } from "../kota.ts";
+import type { JenisNotifikasi } from "../notifikasi.ts";
 
 export const kota = pgEnum("kota", KOTA_IDS);
 export const tema = pgEnum("tema", TEMA);
@@ -31,6 +33,12 @@ export const pengguna = pgTable("pengguna", {
   ditolakSaatDipulihkan: integer("ditolak_saat_dipulihkan").notNull().default(0),
   kota: kota("kota"),
   tema: tema("tema").notNull().default("sistem"),
+  /** Jenis notifikasi push yang dimatikan Pengguna; defaultnya semua nyala. */
+  notifikasiMati: text("notifikasi_mati")
+    .$type<JenisNotifikasi>()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   /** Waktu pembuatan akun, untuk batas akun baru (< 24 jam). */
   dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
   diubahPada: waktu("diubah_pada").notNull().defaultNow(),

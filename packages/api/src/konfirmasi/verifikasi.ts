@@ -1,6 +1,7 @@
 import { konfirmasi, pengaturan, pengguna, type Db } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
+import { kabarkanTerverifikasi } from "../notifikasi/terverifikasi.ts";
 import {
   JENIS_TARGET,
   SUMBER_DITOLAK,
@@ -95,8 +96,8 @@ export async function evaluasi(
 
 /**
  * Tetapkan status Usulan beserta efek ikutannya: Pemateri ikut Terverifikasi bersama
- * Kajian-nya, dan pengusul yang Usulannya Ditolak ≥3 kali menjadi Ditahan. Dipakai alur
- * Konfirmasi dan (nanti) persetujuan Admin.
+ * Kajian-nya, pengusul diberi notifikasi "Usulanmu Terverifikasi", dan pengusul yang
+ * Usulannya Ditolak ≥3 kali menjadi Ditahan. Dipakai alur Konfirmasi dan persetujuan Admin.
  */
 export async function ubahStatus(
   tx: Tx,
@@ -108,6 +109,7 @@ export async function ubahStatus(
   await t.simpanStatus(tx, target.id, status);
   if (status === "terverifikasi") {
     await t.setelahTerverifikasi?.(tx, target.id);
+    await kabarkanTerverifikasi(tx, jenis, target);
   }
   if (status === "ditolak" && target.pengusulId) {
     await periksaDitahan(tx, target.pengusulId);

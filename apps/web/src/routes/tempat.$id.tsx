@@ -152,6 +152,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             {keterangan.join(" · ")}
           </p>
         ) : null}
+        {usulan ? <KonfirmasiTempat id={tempat.id} /> : null}
 
         <div className="mt-3.5 grid grid-cols-2 gap-2">
           <TombolIkuti jenis="tempat" id={tempat.id} />
@@ -308,6 +309,13 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
       </div>
     </main>
   );
+}
+
+/** Usulan Tempat: jamaah yang tahu tempatnya bisa membenarkan atau menolaknya. */
+function KonfirmasiTempat({ id }: { id: string }) {
+  const ringkasan = useRingkasanKonfirmasi("tempat", [id]).get(id);
+  if (!ringkasan) return null;
+  return <TombolKonfirmasi jenis="tempat" ringkasan={ringkasan} className="mt-3 border-t-0 pt-0" />;
 }
 
 function JadwalSholat({ tempat }: { tempat: DetailTempat }) {

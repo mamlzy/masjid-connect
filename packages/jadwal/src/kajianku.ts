@@ -97,25 +97,17 @@ export function susunKajianku<
   const hariIni = tanggalLokal(sekarang, "WIB");
   const hariPekan = pekanDari(tanggal ?? hariIni);
   const rentang = { dari: hariPekan[0]!.tanggal, sampai: hariPekan[6]!.tanggal };
-  const idPemateri = new Set(data.pemateriDiikuti);
-  const idTempat = new Set(data.tempatDiikuti);
   const hadir = new Set(data.hadir.map((h) => `${h.kajianId}|${h.tanggal}`));
 
-  const semua = data.kajian.flatMap(({ kajian, tempat, perubahan }) => {
-    const lokasi = { ...tempat.lokasi, zonaWaktu: tempat.zonaWaktu };
-    const ikutSemua = idTempat.has(tempat.id) || kajian.pemateri.some((p) => idPemateri.has(p.id));
-    return hitungSesi({ kajian, perubahan, tempat: lokasi, rentang })
-      .filter((s) => ikutSemua || s.pemateri.some((p) => idPemateri.has(p.id)))
-      .map((s) => ({
-        waktu: kelompokWaktu(lokasi, s.tanggal, s.jamMulai),
-        item: {
-          kajian,
-          tempat,
-          sesi: sesiKeJson(s),
-          hadir: hadir.has(`${kajian.id}|${s.tanggal}`),
-        },
-      }));
-  });
+  const semua = sesiDiikuti(data, rentang).map(({ kajian, tempat, sesi: s }) => ({
+    waktu: kelompokWaktu({ ...tempat.lokasi, zonaWaktu: tempat.zonaWaktu }, s.tanggal, s.jamMulai),
+    item: {
+      kajian,
+      tempat,
+      sesi: sesiKeJson(s),
+      hadir: hadir.has(`${kajian.id}|${s.tanggal}`),
+    },
+  }));
   // Urut waktu mulai; bila sama, menurut id Kajian supaya server dan klien sama.
   const urut = semua.toSorted(
     (a, b) =>
@@ -137,4 +129,28 @@ export function susunKajianku<
       }),
     })),
   };
+}
+
+/**
+ * Sesi dalam `rentang` yang ikut Kajianku: Tempat-nya diikuti, Pemateri tetap Kajian-nya
+ * diikuti, atau Pemateri efektif Sesi itu (ganti Pemateri) diikuti. Termasuk Sesi libur.
+ * Dipakai `susunKajianku` dan pengingat push di server.
+ */
+export function sesiDiikuti<
+  K extends KajianKajianku<P>,
+  T extends TempatKajianku,
+  P extends { id: string },
+>(
+  data: Pick<DataKajianku<K, T, P>, "kajian" | "pemateriDiikuti" | "tempatDiikuti">,
+  rentang: { dari: Tanggal; sampai: Tanggal },
+): { kajian: K; tempat: T; sesi: Sesi<P, PerubahanTercatat<P>> }[] {
+  const idPemateri = new Set(data.pemateriDiikuti);
+  const idTempat = new Set(data.tempatDiikuti);
+  return data.kajian.flatMap(({ kajian, tempat, perubahan }) => {
+    const lokasi = { ...tempat.lokasi, zonaWaktu: tempat.zonaWaktu };
+    const ikutSemua = idTempat.has(tempat.id) || kajian.pemateri.some((p) => idPemateri.has(p.id));
+    return hitungSesi({ kajian, perubahan, tempat: lokasi, rentang })
+      .filter((s) => ikutSemua || s.pemateri.some((p) => idPemateri.has(p.id)))
+      .map((sesi) => ({ kajian, tempat, sesi }));
+  });
 }

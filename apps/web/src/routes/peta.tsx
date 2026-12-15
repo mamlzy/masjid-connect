@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BadgeCheck, ChevronRight, MapPin, Navigation, Radio, X } from "lucide-react";
+import { BadgeCheck, ChevronRight, MapPin, MapPinPlus, Navigation, Radio, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
@@ -53,6 +53,8 @@ const PANDANGAN_KOSONG: Pandangan = {
 function Peta() {
   const tema = useTema();
   const [pandangan, setPandangan] = useState<Pandangan | null>(null);
+  // Titik tengah yang terlihat (di atas sheet), titik awal pin "Usulkan Tempat".
+  const [tengah, setTengah] = useState<{ lng: number; lat: number } | null>(null);
   const [filterLain, setFilter] = useState<Set<IdFilter>>(() => new Set(["hari-ini"]));
   const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
   const filter = new Set(filterLain);
@@ -106,6 +108,7 @@ function Peta() {
         terpilih={terpilih?.id ?? null}
         ruangBawah={tinggiSheet}
         onPandanganBerubah={setPandangan}
+        onTengahBerubah={setTengah}
         onPilih={pilih}
       />
 
@@ -176,10 +179,34 @@ function Peta() {
                 ))}
               </ul>
             ) : null}
+            <UsulkanTempat tengah={tengah} zoom={pandangan?.zoom ?? null} />
           </div>
         )}
       </section>
     </main>
+  );
+}
+
+/** Ajakan mengusulkan Tempat baru, mulai dari tengah peta yang sedang dilihat. */
+function UsulkanTempat({
+  tengah,
+  zoom,
+}: {
+  tengah: { lng: number; lat: number } | null;
+  zoom: number | null;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 px-4 pt-3">
+      <p className="text-muted-foreground text-[13px]">Tempat kajian belum ada di peta?</p>
+      <Link
+        to="/tempat/usulkan"
+        search={tengah && zoom !== null ? { ...tengah, zoom: Math.round(zoom) } : {}}
+        className={buttonVariants({ variant: "soft", size: "sm" })}
+      >
+        <MapPinPlus />
+        Usulkan Tempat
+      </Link>
+    </div>
   );
 }
 

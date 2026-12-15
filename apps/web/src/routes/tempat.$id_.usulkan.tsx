@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { HARI, namaHari, SHOLAT, type Hari, type NamaSholat } from "@workspace/jadwal";
 import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Field,
   FieldDescription,
@@ -20,8 +19,8 @@ import { useState, type ReactNode } from "react";
 
 import { IsiDariPoster, TandaPeriksa } from "@/components/usulan/isi-dari-poster";
 import { KajianMiripPanel, type KajianMirip } from "@/components/usulan/kajian-mirip";
+import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
-import { masukDenganGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
 import { isiDariPoster, KOLOM_POSTER_DARI_ISIAN, type KolomPoster } from "@/lib/poster";
 import { NAMA_SHOLAT } from "@/lib/tempat";
@@ -80,30 +79,12 @@ function HalamanUsulkan() {
       ) : saya ? (
         <FormUsulan tempatId={id} hariIni={tempat.hariIni} />
       ) : (
-        <MasukDulu kembaliKe={`/tempat/${id}/usulkan`} />
+        <MasukDulu
+          pesan="Masuk dulu untuk mengusulkan kajian."
+          kembaliKe={`/tempat/${id}/usulkan`}
+        />
       )}
     </main>
-  );
-}
-
-function MasukDulu({ kembaliKe }: { kembaliKe: string }) {
-  const [sedang, setSedang] = useState(false);
-  return (
-    <Card>
-      <CardContent className="grid gap-3">
-        <p className="font-bold">Masuk dulu untuk mengusulkan kajian.</p>
-        <Button
-          size="lg"
-          disabled={sedang}
-          onClick={() => {
-            setSedang(true);
-            void masukDenganGoogle(kembaliKe).finally(() => setSedang(false));
-          }}
-        >
-          Masuk dengan Google
-        </Button>
-      </CardContent>
-    </Card>
   );
 }
 
