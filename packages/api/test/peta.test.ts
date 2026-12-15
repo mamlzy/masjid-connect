@@ -2,6 +2,7 @@ import { tempat } from "@workspace/db";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
+import { tanamKajian } from "./support/tanam.ts";
 
 type TempatBaru = typeof tempat.$inferInsert;
 
@@ -21,6 +22,8 @@ function tanamTempat(t: ReturnType<typeof useSeam1>, ...daftar: Partial<TempatBa
     )
     .returning({ id: tempat.id, nama: tempat.nama });
 }
+
+const sekali = (tanggal: string) => ({ jenis: "sekali", tanggal }) as const;
 
 // Sekitar Jakarta Pusat.
 const JAKARTA_PUSAT = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
@@ -46,6 +49,7 @@ describe("peta.tempat", () => {
         alamat: "Jakarta Pusat",
         lokasi: { lng: 106.8313, lat: -6.1702 },
         status: "terverifikasi",
+        adaKajian: false,
       },
     ]);
   });
@@ -67,6 +71,65 @@ describe("peta.tempat", () => {
       ]),
     );
     expect(hasil.tempat).toHaveLength(2);
+  });
+
+  it("menandai Tempat yang punya Kajian aktif agar pinnya lebih menonjol", async () => {
+    const [rutin, sekaliNanti, sekaliLewat, ditolak, berhenti, kosong] = await tanamTempat(
+      t,
+      { nama: "Rutin", lokasi: { x: 106.81, y: -6.16 } },
+      { nama: "Sekali nanti", lokasi: { x: 106.82, y: -6.16 } },
+      { nama: "Sekali lewat", lokasi: { x: 106.83, y: -6.16 } },
+      { nama: "Hanya Ditolak", lokasi: { x: 106.84, y: -6.16 } },
+      { nama: "Hanya Berhenti", lokasi: { x: 106.81, y: -6.17 } },
+      { nama: "Tanpa Kajian", lokasi: { x: 106.82, y: -6.17 } },
+    );
+    await tanamKajian(t.db, { tempatId: rutin!.id, status: "usulan" });
+    await tanamKajian(t.db, { tempatId: sekaliNanti!.id, pola: sekali("2026-12-15") });
+    await tanamKajian(t.db, { tempatId: sekaliLewat!.id, pola: sekali("2026-12-14") });
+    await tanamKajian(t.db, { tempatId: ditolak!.id, status: "ditolak" });
+    await tanamKajian(t.db, { tempatId: berhenti!.id, status: "berhenti" });
+    void kosong;
+
+    const hasil = await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15 });
+
+    const adaKajian = Object.fromEntries(hasil.tempat.map((p) => [p.nama, p.adaKajian]));
+    expect(adaKajian).toEqual({
+      Rutin: true,
+      "Sekali nanti": true,
+      "Sekali lewat": false,
+      "Hanya Ditolak": false,
+      "Hanya Berhenti": false,
+      "Tanpa Kajian": false,
+    });
+  });
+
+  it("filter hanya terverifikasi menyembunyikan Tempat dan Kajian yang masih Usulan", async () => {
+    const [verif, usulanSaja, tempatUsulan] = await tanamTempat(
+      t,
+      { nama: "Kajian Terverifikasi", lokasi: { x: 106.81, y: -6.16 } },
+      { nama: "Kajian Usulan saja", lokasi: { x: 106.82, y: -6.16 } },
+      { nama: "Tempat Usulan", lokasi: { x: 106.83, y: -6.16 }, status: "usulan" },
+    );
+    await tanamKajian(t.db, { tempatId: verif!.id });
+    await tanamKajian(t.db, { tempatId: usulanSaja!.id, status: "usulan" });
+    await tanamKajian(t.db, { tempatId: tempatUsulan!.id });
+
+    const hasil = await t.anonim().peta.tempat({
+      batas: JAKARTA_PUSAT,
+      zoom: 15,
+      filter: { hanyaTerverifikasi: true },
+    });
+
+    expect(Object.fromEntries(hasil.tempat.map((p) => [p.nama, p.adaKajian]))).toEqual({
+      "Kajian Terverifikasi": true,
+      "Kajian Usulan saja": false,
+    });
+    const cluster = await t.anonim().peta.tempat({
+      batas: JAKARTA_PUSAT,
+      zoom: 5,
+      filter: { hanyaTerverifikasi: true },
+    });
+    expect(cluster.cluster.map((c) => c.jumlah)).toEqual([2]);
   });
 
   it("menolak batas peta yang terbalik dengan BAD_REQUEST", async () => {

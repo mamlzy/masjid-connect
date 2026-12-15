@@ -19,6 +19,8 @@ export interface PinPeta {
   id: string;
   nama: string;
   status: "usulan" | "terverifikasi";
+  /** Punya Kajian aktif: pin lebih besar dan pekat. */
+  adaKajian: boolean;
   lokasi: { lng: number; lat: number };
 }
 
@@ -177,7 +179,7 @@ function keGeoJson(tempat: PinPeta[], cluster: ClusterPeta[]): DataGeoJson {
       ...tempat.map((t) => ({
         type: "Feature" as const,
         geometry: { type: "Point" as const, coordinates: [t.lokasi.lng, t.lokasi.lat] },
-        properties: { id: t.id, nama: t.nama, status: t.status },
+        properties: { id: t.id, nama: t.nama, status: t.status, adaKajian: t.adaKajian },
       })),
     ],
   };
@@ -187,6 +189,7 @@ function keGeoJson(tempat: PinPeta[], cluster: ClusterPeta[]): DataGeoJson {
 function tambahLayerTempat(style: Style, p: Props): Style {
   const w = WARNA_PETA[p.tema];
   const usulan = ["==", ["get", "status"], "usulan"];
+  const adaKajian = ["==", ["get", "adaKajian"], true];
   const layers: Layer[] = [
     {
       id: "tempat-cluster",
@@ -225,13 +228,24 @@ function tambahLayerTempat(style: Style, p: Props): Style {
       type: "circle",
       source: SUMBER,
       filter: ["!", ["has", "jumlah"]],
+      // Pin ber-Kajian digambar di atas pin lain.
+      layout: { "circle-sort-key": ["case", adaKajian, 1, 0] },
       paint: {
         // Usulan: isi permukaan dan garis tipis, lebih redup dari Terverifikasi.
+        // Tempat dengan Kajian aktif lebih besar; tanpa Kajian lebih kecil dan pudar.
         "circle-color": ["case", usulan, w.permukaan, w.primer],
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 7, 16, 10],
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          10,
+          ["case", adaKajian, 8, 5],
+          16,
+          ["case", adaKajian, 12, 7.5],
+        ],
         "circle-stroke-color": ["case", usulan, w.primer, w.permukaan],
-        "circle-stroke-width": ["case", usulan, 2, 3],
-        "circle-opacity": ["case", usulan, 0.85, 1],
+        "circle-stroke-width": ["case", usulan, 2, adaKajian, 3, 2],
+        "circle-opacity": ["case", usulan, 0.85, adaKajian, 1, 0.7],
         "circle-stroke-opacity": ["case", usulan, 0.55, 1],
       },
     },

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { jadwalSholat, type NamaSholat, type TempatJadwal } from "../src/index.ts";
+import {
+  jadwalSholat,
+  sholatBerikutnya,
+  type NamaSholat,
+  type TempatJadwal,
+} from "../src/index.ts";
 
 const KOTA = {
   Jakarta: { lat: -6.1754, lng: 106.8272, zonaWaktu: "WIB" },
@@ -85,5 +90,26 @@ describe("jadwalSholat", () => {
     const lokal = new Date(maghrib.waktu.getTime() + 8 * 3_600_000).toISOString().slice(11, 16);
     expect(lokal).toBe(maghrib.jam);
     expect(maghrib.waktu.toISOString().slice(0, 10)).toBe("2026-12-15");
+  });
+});
+
+describe("sholatBerikutnya", () => {
+  // Acuan Kemenag Jakarta 2026-12-15: Isya 19:21, Subuh 16 Des sekitar 04:10.
+  it.each([
+    { sekarang: "2026-12-15T03:00:00+07:00", sholat: "subuh", tanggal: "2026-12-15" },
+    { sekarang: "2026-12-15T12:30:00+07:00", sholat: "ashar", tanggal: "2026-12-15" },
+    { sekarang: "2026-12-15T19:00:00+07:00", sholat: "isya", tanggal: "2026-12-15" },
+    { sekarang: "2026-12-15T20:00:00+07:00", sholat: "subuh", tanggal: "2026-12-16" },
+  ] as const)("Jakarta pukul $sekarang: $sholat $tanggal", ({ sekarang, sholat, tanggal }) => {
+    const hasil = sholatBerikutnya(KOTA.Jakarta, new Date(sekarang));
+    expect(hasil.sholat).toBe(sholat);
+    expect(hasil.tanggal).toBe(tanggal);
+    expect(hasil.waktu.getTime()).toBeGreaterThan(new Date(sekarang).getTime());
+  });
+
+  it("memakai tanggal lokal Tempat, bukan tanggal runtime", () => {
+    // 23:30 WIB 15 Des = 00:30 WITA 16 Des: Subuh berikutnya di Makassar jatuh pada 16 Des.
+    const hasil = sholatBerikutnya(KOTA.Makassar, new Date("2026-12-15T23:30:00+07:00"));
+    expect(hasil).toMatchObject({ sholat: "subuh", tanggal: "2026-12-16" });
   });
 });

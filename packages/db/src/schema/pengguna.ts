@@ -1,4 +1,4 @@
-import { boolean, index, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 import { KOTA_IDS, TEMA } from "../kota.ts";
 
@@ -22,6 +22,13 @@ export const pengguna = pgTable("pengguna", {
   fotoGoogle: text("foto_google"),
   namaTampilan: text("nama_tampilan").notNull(),
   ditahan: boolean("ditahan").notNull().default(false),
+  /** Admin sudah meninjau akun Ditahan ini dan mempertahankan statusnya. */
+  ditahanDipertahankan: boolean("ditahan_dipertahankan").notNull().default(false),
+  /**
+   * Jumlah Usulan Ditolak saat Admin terakhir memulihkan akun ini. Ditolak sebelum
+   * dipulihkan tidak dihitung lagi untuk aturan Ditahan.
+   */
+  ditolakSaatDipulihkan: integer("ditolak_saat_dipulihkan").notNull().default(0),
   kota: kota("kota"),
   tema: tema("tema").notNull().default("sistem"),
   /** Waktu pembuatan akun, untuk batas akun baru (< 24 jam). */

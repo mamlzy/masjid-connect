@@ -34,6 +34,7 @@ and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admi
 | `packages/api`    | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests     |
 | `packages/db`     | `@workspace/db`         | Drizzle schema + migrations, local DB tooling         |
 | `packages/jadwal` | `@workspace/jadwal`     | Pure schedule module: Sesi, prayer times, time format |
+| `packages/poster` | `@workspace/poster`     | Pure poster-text reader (seam 3) for the Usulan form  |
 | `packages/ui`     | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens  |
 
 ## Commands

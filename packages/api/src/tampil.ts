@@ -1,0 +1,44 @@
+import { kajian, pemateri, pengguna, tempat } from "@workspace/db";
+import { and, eq, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
+
+/**
+ * Filter tampilan publik. Setiap jalur baca publik (peta, detail, daftar, cari, Kajianku)
+ * memakai konstanta di file ini, supaya data Ditolak dan Usulan akun Ditahan hilang di
+ * semua tempat sekaligus.
+ *
+ * `bukanUsulanDitahan`: buang Usulan yang pengusulnya Ditahan. Data yang sudah Terverifikasi
+ * tetap tampil, karena sudah dibenarkan akun lain atau Admin. Pakai untuk tabel apa pun yang punya kolom `status` dan `pengusulId`.
+ */
+export function bukanUsulanDitahan(kolom: { status: AnyColumn; pengusulId: AnyColumn }): SQL {
+  return sql`NOT (${kolom.status} = 'usulan' AND EXISTS (
+    SELECT 1 FROM ${pengguna} WHERE ${pengguna.id} = ${kolom.pengusulId} AND ${pengguna.ditahan}
+  ))`;
+}
+
+/**
+ * Tempat yang boleh tampil ke publik: bukan Ditolak, bukan Usulan akun Ditahan, dan tidak
+ * disembunyikan (misal hilang dari OSM saat impor dan tidak punya Kajian).
+ */
+export const TEMPAT_TAMPIL = and(
+  ne(tempat.status, "ditolak"),
+  bukanUsulanDitahan(tempat),
+  eq(tempat.tersembunyi, false),
+)!;
+
+/**
+ * Kajian yang boleh tampil ke publik: Usulan atau Terverifikasi (bukan Ditolak/Berhenti),
+ * dan bukan Usulan akun Ditahan. Tidak memeriksa Tempat-nya; lihat KAJIAN_DAN_TEMPAT_TAMPIL.
+ */
+export const KAJIAN_TAMPIL = and(
+  inArray(kajian.status, ["usulan", "terverifikasi"]),
+  bukanUsulanDitahan(kajian),
+)!;
+
+/** Kajian yang boleh tampil ke publik, di Tempat yang juga tampil (query harus join `tempat`). */
+export const KAJIAN_DAN_TEMPAT_TAMPIL = and(KAJIAN_TAMPIL, TEMPAT_TAMPIL)!;
+
+/**
+ * Pemateri yang boleh tampil ke publik: bukan Ditolak (oleh Admin) dan bukan Usulan akun
+ * Ditahan. Berlaku juga untuk daftar Pemateri sebuah Kajian milik orang lain.
+ */
+export const PEMATERI_TAMPIL = and(ne(pemateri.status, "ditolak"), bukanUsulanDitahan(pemateri))!;

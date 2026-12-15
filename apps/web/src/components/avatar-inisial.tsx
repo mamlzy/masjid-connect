@@ -1,3 +1,5 @@
+import { cn } from "@workspace/ui/lib/utils";
+
 /** Up to two initials from a nama tampilan ("Abu Hasan" → "AH"). */
 function inisial(nama: string): string {
   const kata = nama.trim().split(/\s+/).filter(Boolean);
@@ -8,12 +10,18 @@ function inisial(nama: string): string {
     .toUpperCase();
 }
 
-/** Pengguna avatar. The Google photo is never shown; only initials. */
+/**
+ * Initials avatar: for Pengguna (the Google photo is never shown), and for Pemateri
+ * where space is tight.
+ */
 export function AvatarInisial({ nama, className }: { nama: string; className?: string }) {
   return (
     <span
       aria-hidden
-      className={`bg-primary-soft text-primary-ink grid size-10 shrink-0 place-items-center rounded-full font-extrabold ${className ?? ""}`}
+      className={cn(
+        "bg-primary-soft text-primary-ink grid size-10 shrink-0 place-items-center rounded-full font-extrabold",
+        className,
+      )}
     >
       {inisial(nama)}
     </span>

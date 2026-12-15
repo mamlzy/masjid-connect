@@ -7,6 +7,7 @@ allowBuilds:
   lightningcss: true
   unrs-resolver: true
   msw: false
+  tesseract.js: false
 
 minimumReleaseAgeExclude:
   - "@hono/node-server@2.1.12"

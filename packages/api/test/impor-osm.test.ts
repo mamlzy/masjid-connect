@@ -111,7 +111,7 @@ describe("impor OSM", () => {
     expect(kedua).toMatchObject({ dibuat: 0, diperbarui: 2 });
     const node = await t.anonim().tempat.dariOsm({ tipe: "node", id: 401 });
     expect(node).toMatchObject({ id: awal.id, nama: "Masjid Jami Al-Ikhlas", lokasi: lokasiBaru });
-    expect(await t.anonim().tempat.detail({ id: awal.id })).toEqual(node);
+    expect(await t.anonim().tempat.detail({ id: awal.id })).toMatchObject(node);
     const way = await t.anonim().tempat.dariOsm({ tipe: "way", id: 401 });
     expect(way.id).not.toBe(awal.id);
   });

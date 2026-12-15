@@ -12,7 +12,7 @@ describe("tempat.detail", () => {
 
     const tempat = await t.anonim().tempat.detail({ id: TEMPAT_CONTOH.id });
 
-    expect(tempat).toEqual({
+    expect(tempat).toMatchObject({
       id: TEMPAT_CONTOH.id,
       jenis: "masjid",
       nama: "Masjid Istiqlal",

@@ -1,7 +1,7 @@
 import { CalculationParameters, Coordinates, Madhab, PrayerTimes, Rounding } from "adhan";
 
-import type { Tanggal } from "./tanggal.ts";
-import { instanKeJamLokal, type Jam, type ZonaWaktu } from "./zona.ts";
+import { tambahHari, type Tanggal } from "./tanggal.ts";
+import { instanKeJamLokal, tanggalLokal, type Jam, type ZonaWaktu } from "./zona.ts";
 
 export type NamaSholat = "subuh" | "dzuhur" | "ashar" | "maghrib" | "isya";
 
@@ -49,4 +49,20 @@ export function jadwalSholat(lokasi: LokasiSholat, tanggal: Tanggal): JadwalShol
     maghrib: waktu(pt.maghrib),
     isya: waktu(pt.isha),
   };
+}
+
+export type SholatBerikutnya = WaktuSholat & { sholat: NamaSholat; tanggal: Tanggal };
+
+/**
+ * Sholat wajib pertama yang waktunya setelah `sekarang` di lokasi itu. Selepas Isya,
+ * hasilnya Subuh esok hari (tanggal lokal Tempat).
+ */
+export function sholatBerikutnya(lokasi: LokasiSholat, sekarang: Date): SholatBerikutnya {
+  const hariIni = tanggalLokal(sekarang, lokasi.zonaWaktu);
+  for (const tanggal of [hariIni, tambahHari(hariIni, 1)]) {
+    const jadwal = jadwalSholat(lokasi, tanggal);
+    const sholat = SHOLAT.find((s) => jadwal[s].waktu > sekarang);
+    if (sholat) return { sholat, tanggal, ...jadwal[sholat] };
+  }
+  throw new Error("Tidak ada sholat dalam dua hari ke depan");
 }

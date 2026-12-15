@@ -12,6 +12,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { pengguna } from "./pengguna.ts";
+
 export const jenisTempat = pgEnum("jenis_tempat", [
   "masjid",
   "musholla",
@@ -28,6 +30,13 @@ export const tipeOsm = pgEnum("tipe_osm", ["node", "way", "relation"]);
  */
 export const KOLOM_DIKOREKSI = ["nama", "jenis", "lokasi", "alamat", "referensiCommons"] as const;
 export type KolomDikoreksi = (typeof KOLOM_DIKOREKSI)[number];
+export const fasilitasTempat = pgEnum("fasilitas_tempat", [
+  "parkir_motor",
+  "parkir_mobil",
+  "area_akhwat",
+  "ac",
+  "tempat_wudhu",
+]);
 
 /** Tempat: satu titik konkret tempat Kajian diadakan (lihat GLOSSARY.md). */
 export const tempat = pgTable(
@@ -41,6 +50,13 @@ export const tempat = pgTable(
     lokasi: geometry("lokasi", { type: "point", mode: "xy", srid: 4326 }).notNull(),
     zonaWaktu: zonaWaktu("zona_waktu").notNull(),
     status: statusTempat("status").notNull().default("usulan"),
+    /** Fasilitas yang sudah diisi; kosong berarti belum ada info. */
+    fasilitas: fasilitasTempat("fasilitas")
+      .array()
+      .notNull()
+      .default(sql`'{}'::fasilitas_tempat[]`),
+    /** Pengguna pengusul (null untuk hasil impor OSM dan data contoh). */
+    pengusulId: text("pengusul_id").references(() => pengguna.id),
     /** Asal OSM (tipe + id) untuk Tempat hasil impor; null untuk Tempat usulan jamaah. */
     osmTipe: tipeOsm("osm_tipe"),
     osmId: bigint("osm_id", { mode: "number" }),

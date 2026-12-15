@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { KOTA } from "@workspace/db/kota";
 import { Badge } from "@workspace/ui/components/badge";
-import { Button } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
-import { LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { AvatarInisial } from "@/components/avatar-inisial";
+import { RiwayatKehadiran } from "@/components/riwayat-kehadiran";
 import { authClient, masukDenganGoogle } from "@/lib/auth-client";
+import { hapusDataPengguna } from "@/lib/offline-store";
 import { orpc } from "@/lib/orpc";
 import type { ProfilSaya, Tema } from "@/lib/tema";
 
@@ -77,6 +79,8 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
   const keluar = useMutation({
     mutationFn: () => authClient.signOut(),
     onSuccess: async () => {
+      // Offline Kajianku data belongs to this Pengguna only.
+      await hapusDataPengguna(null);
       queryClient.setQueryData(sesiSaya.queryKey, null);
       await queryClient.invalidateQueries();
     },
@@ -124,6 +128,15 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
           {ubah.isError ? <p className="text-destructive text-sm">Gagal menyimpan.</p> : null}
         </CardContent>
       </Card>
+
+      {saya.peran === "admin" ? (
+        <Link to="/admin" className={buttonVariants({ variant: "soft" })}>
+          <ShieldCheck />
+          Buka Panel Admin
+        </Link>
+      ) : null}
+
+      <RiwayatKehadiran />
 
       <Button variant="destructive" disabled={keluar.isPending} onClick={() => keluar.mutate()}>
         <LogOut />
