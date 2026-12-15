@@ -17,6 +17,14 @@ describe("cari.gabungan: Pemateri", () => {
     expect(hasil.pemateri.map((p) => p.id)).toEqual([uah.id]);
   });
 
+  it("menerima kueri dua huruf, seperti yang dikirim tab Cari dan admin", async () => {
+    const aa = await tanamPemateri(t.db, { nama: "Abdullah Gymnastiar", alias: ["AA"] });
+
+    const hasil = await t.anonim().cari.gabungan({ q: "aa" });
+
+    expect(hasil.pemateri.map((p) => p.id)).toEqual([aa.id]);
+  });
+
   it.each(["UAH", "uah", "adi hidayat", "ustadz adi hidayat"])(
     "menemukan Pemateri lewat alias atau nama lengkap: %s",
     async (q) => {

@@ -200,7 +200,7 @@ function denganAmbang<T>(db: Db, cari: (tx: Kueri) => Promise<T>): Promise<T> {
 const gabungan = publik
   .input(
     z.object({
-      q: z.string().trim().min(3).max(100),
+      q: z.string().trim().min(1).max(100),
       /** Lokasi pencari (GPS atau pusat kota pilihan); hasil di dekatnya didahulukan. */
       lokasi: LokasiSchema.optional(),
     }),
