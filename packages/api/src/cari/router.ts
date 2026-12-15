@@ -2,10 +2,16 @@ import { kajian, kajianPemateri, pemateri, tempat, type Db } from "@workspace/db
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { PemateriRingkasSchema } from "../kajian/schema.ts";
+import { PemateriRingkasSchema, StatusTampilSchema } from "../kajian/schema.ts";
 import { ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import {
+  KAJIAN_DAN_TEMPAT_TAMPIL,
+  PEMATERI_TAMPIL,
+  TEMPAT_TAMPIL,
+  statusTampil,
+  latLng,
+} from "../tampil.ts";
 
 const LokasiSchema = z.object({
   lng: z.number().min(-180).max(180),
@@ -24,7 +30,7 @@ const HasilTempatSchema = z.object({
   nama: z.string(),
   alamat: z.string().nullable(),
   lokasi: LokasiSchema,
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   /** Jarak dari lokasi pencari, null bila lokasinya tidak dikirim. */
   jarakMeter: z.number().nullable(),
 });
@@ -33,7 +39,7 @@ const HasilKajianSchema = z.object({
   id: z.uuid(),
   judul: z.string(),
   tema: z.string().nullable(),
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   tempat: z.object({ id: z.uuid(), nama: z.string() }),
   pemateri: z.array(PemateriRingkasSchema),
   jarakMeter: z.number().nullable(),
@@ -134,8 +140,8 @@ async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined) {
     jenis: t.jenis,
     nama: t.nama,
     alamat: t.alamat,
-    lokasi: { lng: t.lokasi.x, lat: t.lokasi.y },
-    status: t.status === "terverifikasi" ? ("terverifikasi" as const) : ("usulan" as const),
+    lokasi: latLng(t.lokasi),
+    status: statusTampil(t.status),
     jarakMeter: angkaAtauNull(j),
   }));
 }
@@ -171,7 +177,7 @@ async function cariKajian(db: Kueri, q: string, lokasi: Lokasi | undefined) {
     id: k.id,
     judul: k.judul,
     tema: k.tema,
-    status: k.status === "terverifikasi" ? ("terverifikasi" as const) : ("usulan" as const),
+    status: statusTampil(k.status),
     tempat: t,
     pemateri: relasi.filter((r) => r.kajianId === k.id).map((r) => ringkasPemateri(r.pemateri)),
     jarakMeter: angkaAtauNull(j),

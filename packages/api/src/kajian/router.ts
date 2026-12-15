@@ -6,7 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { butuhLogin } from "../procedures.ts";
-import { TEMPAT_TAMPIL, PEMATERI_TAMPIL_ATAU_DIGABUNG } from "../tampil.ts";
+import { TEMPAT_TAMPIL, PEMATERI_TAMPIL_ATAU_DIGABUNG, latLng } from "../tampil.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
 import { cariKajianMirip, KajianMiripSchema } from "./duplikat.ts";
 import { HariSchema, NamaSholatSchema } from "./schema.ts";
@@ -158,7 +158,7 @@ async function muatTempat(db: Db | Tx, id: string): Promise<TempatJadwal> {
     .from(tempat)
     .where(and(eq(tempat.id, id), TEMPAT_TAMPIL));
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
-  return { lng: row.lokasi.x, lat: row.lokasi.y, zonaWaktu: row.zonaWaktu };
+  return { ...latLng(row.lokasi), zonaWaktu: row.zonaWaktu };
 }
 
 /** Id Pemateri sesuai urutan: yang ada dicek (hasil gabungan diikuti), yang baru dibuat sebagai Usulan. */

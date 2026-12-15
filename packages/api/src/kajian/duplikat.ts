@@ -12,8 +12,13 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { KAJIAN_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
-import { PemateriRingkasSchema, PolaSchema, WaktuKajianSchema } from "./schema.ts";
+import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, statusTampil } from "../tampil.ts";
+import {
+  PemateriRingkasSchema,
+  PolaSchema,
+  WaktuKajianSchema,
+  StatusTampilSchema,
+} from "./schema.ts";
 import { ringkasPemateri } from "./sesi.ts";
 
 /** Selisih jam terbesar agar dua Kajian dianggap sama. */
@@ -24,7 +29,7 @@ export const KajianMiripSchema = z.object({
   id: z.uuid(),
   jenis: z.enum(["rutin", "sekali"]),
   judul: z.string(),
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   pola: PolaSchema,
   waktu: WaktuKajianSchema,
   pemateri: z.array(PemateriRingkasSchema),
@@ -77,7 +82,7 @@ export async function cariKajianMirip(
     id: k.id,
     jenis: k.jenis,
     judul: k.judul,
-    status: k.status === "terverifikasi" ? "terverifikasi" : "usulan",
+    status: statusTampil(k.status),
     pola: k.pola,
     waktu: k.waktu,
     pemateri: relasi.filter((r) => r.kajianId === k.id).map((r) => ringkasPemateri(r.pemateri)),

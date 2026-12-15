@@ -12,10 +12,12 @@ import {
   NamaSholatSchema,
   PemateriRingkasSchema,
   TanggalSchema,
+  ZonaWaktuSchema,
+  StatusTampilSchema,
 } from "../kajian/schema.ts";
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
 import { usulanTempatRouter } from "./usulan.ts";
 
 export const TipeOsmSchema = z.enum(["node", "way", "relation"]);
@@ -26,7 +28,7 @@ export const TempatSchema = z.object({
   nama: z.string(),
   alamat: z.string().nullable(),
   lokasi: z.object({ lng: z.number(), lat: z.number() }),
-  zonaWaktu: z.enum(["WIB", "WITA", "WIT"]),
+  zonaWaktu: ZonaWaktuSchema,
   status: z.enum(["usulan", "terverifikasi", "ditolak"]),
   /** Asal OpenStreetMap, untuk Tempat hasil impor. */
   osm: z.object({ tipe: TipeOsmSchema, id: z.number().int() }).nullable(),
@@ -45,7 +47,7 @@ export const FasilitasSchema = z.enum([
 ]);
 
 export const DetailTempatSchema = TempatSchema.extend({
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   /** Kosong berarti belum ada info fasilitas. */
   fasilitas: z.array(FasilitasSchema),
   /** Jumlah Pengguna yang mengikuti Tempat ini. */
@@ -83,7 +85,7 @@ const detail = publik
       .where(and(eq(tempat.id, input.id), TEMPAT_TAMPIL));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
-    const lokasi = { lng: row.lokasi.x, lat: row.lokasi.y };
+    const lokasi = latLng(row.lokasi);
     const jadwalTempat = { ...lokasi, zonaWaktu: row.zonaWaktu };
     const hariIni = tanggalLokal(context.clock.now(), row.zonaWaktu);
     const pekan = pekanDari(input.tanggal ?? hariIni);
@@ -111,7 +113,7 @@ const detail = publik
       alamat: row.alamat,
       lokasi,
       zonaWaktu: row.zonaWaktu,
-      status: row.status === "terverifikasi" ? "terverifikasi" : "usulan",
+      status: statusTampil(row.status),
       osm: asalOsm(row),
       referensiCommons: row.referensiCommons,
       fasilitas: row.fasilitas,
@@ -150,7 +152,7 @@ const dariOsm = publik
       jenis: row.jenis,
       nama: row.nama,
       alamat: row.alamat,
-      lokasi: { lng: row.lokasi.x, lat: row.lokasi.y },
+      lokasi: latLng(row.lokasi),
       zonaWaktu: row.zonaWaktu,
       status: row.status,
       osm: asalOsm(row),

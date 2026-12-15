@@ -13,6 +13,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "../bagikan/teks.ts";
+import { latLng } from "../tampil.ts";
 
 export const NAMA_FASILITAS = {
   parkir_motor: "Parkir motor",
@@ -179,7 +180,7 @@ export async function ringkasUsulanEdit(
       });
     }
     if (nilai.lokasi) {
-      const lama = { lng: t.lokasi.x, lat: t.lokasi.y };
+      const lama = latLng(t.lokasi);
       rincian.push({
         label: "Posisi",
         lama: koordinat(lama),

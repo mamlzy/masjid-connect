@@ -4,7 +4,7 @@ import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import { formatTanggalPanjang, namaPemateri, teksJadwal } from "../bagikan/teks.ts";
 import { hitungKonfirmasi, ubahStatus } from "../konfirmasi/verifikasi.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
 import { kunciUsulan, muatPengusul, type JenisAntrean } from "./item.ts";
 
 const NAMA_JENIS = { libur: "Libur", ganti_pemateri: "Ganti Pemateri", ganti_jam: "Ganti jam" };
@@ -59,7 +59,7 @@ export const antreanPerubahan: JenisAntrean = {
     return rows.map(({ perubahan: p, kajian: k, tempat: t }) => {
       const [sesi] = hitungSesi({
         kajian: { pola: k.pola, waktu: k.waktu, pemateri: [] },
-        tempat: { lng: t.lokasi.x, lat: t.lokasi.y, zonaWaktu: t.zona },
+        tempat: { ...latLng(t.lokasi), zonaWaktu: t.zona },
         rentang: { dari: p.tanggal, sampai: p.tanggal },
       });
       const jamSemula = sesi ? `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${t.zona}` : null;

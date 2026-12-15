@@ -5,7 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { formatTanggalPanjang, namaPemateri } from "../bagikan/teks.ts";
 import { antrekan } from "../notifikasi/antrean.ts";
 import { pengikutDari } from "../notifikasi/pengikut.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
 
 /**
  * Peristiwa Perubahan yang perlu dikabarkan ke pengikut Kajian/Pemateri/Tempat-nya.
@@ -40,7 +40,7 @@ export async function kabarkanPerubahan(tx: Tx, peristiwa: PeristiwaPerubahan): 
 
   const [sesi] = hitungSesi({
     kajian: { pola: k.pola, waktu: k.waktu, pemateri: [] },
-    tempat: { lng: t.lokasi.x, lat: t.lokasi.y, zonaWaktu: t.zona },
+    tempat: { ...latLng(t.lokasi), zonaWaktu: t.zona },
     rentang: { dari: p.tanggal, sampai: p.tanggal },
   });
   if (!sesi) return;

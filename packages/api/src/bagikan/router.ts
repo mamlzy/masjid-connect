@@ -6,10 +6,16 @@ import { tambahHari, tanggalLokal } from "@workspace/jadwal";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { KajianDenganSesiSchema, TanggalSchema } from "../kajian/schema.ts";
+import { KajianDenganSesiSchema, TanggalSchema, StatusTampilSchema } from "../kajian/schema.ts";
 import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import {
+  KAJIAN_DAN_TEMPAT_TAMPIL,
+  KAJIAN_TAMPIL,
+  TEMPAT_TAMPIL,
+  statusTampil,
+  latLng,
+} from "../tampil.ts";
 import { TempatSchema } from "../tempat/router.ts";
 import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "./teks.ts";
 
@@ -54,7 +60,7 @@ const kajianProcedure = publik
     z.object({
       kajian: KajianDenganSesiSchema,
       tempat: TempatSchema.omit({ osm: true, referensiCommons: true }).extend({
-        status: z.enum(["usulan", "terverifikasi"]),
+        status: StatusTampilSchema,
       }),
       /** Tanggal hari ini di Tempat (menurut jam konteks). */
       hariIni: TanggalSchema,
@@ -70,7 +76,7 @@ const kajianProcedure = publik
     if (!baris) throw kajianTidakAda();
     const { kajian: k, tempat: t } = baris;
 
-    const lokasi = { lng: t.lokasi.x, lat: t.lokasi.y };
+    const lokasi = latLng(t.lokasi);
     const hariIni = tanggalLokal(context.clock.now(), t.zonaWaktu);
     const muat = (dari: string, sampai: string) =>
       kajianDenganSesi(context.db, [{ kajian: k, tempat: { ...lokasi, zonaWaktu: t.zonaWaktu } }], {
@@ -110,7 +116,7 @@ const kajianProcedure = publik
         alamat: t.alamat,
         lokasi,
         zonaWaktu: t.zonaWaktu,
-        status: t.status === "terverifikasi" ? "terverifikasi" : "usulan",
+        status: statusTampil(t.status),
       },
       hariIni,
       og: og(

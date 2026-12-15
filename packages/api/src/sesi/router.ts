@@ -10,10 +10,12 @@ import {
   NamaSholatSchema,
   SesiSchema,
   TanggalSchema,
+  ZonaWaktuSchema,
+  StatusTampilSchema,
 } from "../kajian/schema.ts";
 import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
 import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 import { cocokFilterSesi, FilterSesiSchema, syaratFilter } from "./filter.ts";
 
@@ -42,8 +44,8 @@ export const SesiSekitarSchema = z.object({
     nama: z.string(),
     alamat: z.string().nullable(),
     lokasi: LokasiSchema,
-    zonaWaktu: z.enum(["WIB", "WITA", "WIT"]),
-    status: z.enum(["usulan", "terverifikasi"]),
+    zonaWaktu: ZonaWaktuSchema,
+    status: StatusTampilSchema,
   }),
   /** Jarak garis lurus dari titik pusat. */
   jarakMeter: z.number(),
@@ -63,7 +65,7 @@ const sekitar = publik
   .output(
     z.object({
       /** Titik pusat yang dipakai, dengan zona waktunya. */
-      pusat: LokasiSchema.extend({ zonaWaktu: z.enum(["WIB", "WITA", "WIT"]) }),
+      pusat: LokasiSchema.extend({ zonaWaktu: ZonaWaktuSchema }),
       tanggal: TanggalSchema,
       /** Sholat pertama setelah jam konteks di titik pusat; `waktu` ISO untuk hitung mundur. */
       sholatBerikutnya: z.object({
@@ -105,7 +107,7 @@ const sekitar = publik
       context.db,
       baris.map((b) => ({
         kajian: b.kajian,
-        tempat: { lat: b.tempat.lokasi.y, lng: b.tempat.lokasi.x, zonaWaktu: b.tempat.zonaWaktu },
+        tempat: { ...latLng(b.tempat.lokasi), zonaWaktu: b.tempat.zonaWaktu },
       })),
       { dari: tanggal, sampai: tanggal },
     );
@@ -122,12 +124,9 @@ const sekitar = publik
             jenis: b.tempat.jenis,
             nama: b.tempat.nama,
             alamat: b.tempat.alamat,
-            lokasi: { lat: b.tempat.lokasi.y, lng: b.tempat.lokasi.x },
+            lokasi: latLng(b.tempat.lokasi),
             zonaWaktu: b.tempat.zonaWaktu,
-            status:
-              b.tempat.status === "terverifikasi"
-                ? ("terverifikasi" as const)
-                : ("usulan" as const),
+            status: statusTampil(b.tempat.status),
           },
           jarakMeter: Number(b.jarak),
         }));
@@ -155,7 +154,7 @@ const sekitar = publik
 function titikPusat(dari: z.infer<typeof DariSchema>) {
   if (dari.jenis === "koordinat") return { lat: dari.lat, lng: dari.lng };
   const { pusat } = KOTA.find((k) => k.id === dari.kota)!;
-  return { lat: pusat.y, lng: pusat.x };
+  return latLng(pusat);
 }
 
 export const sesiRouter = { sekitar };

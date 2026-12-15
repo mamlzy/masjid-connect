@@ -3,11 +3,11 @@ import { ikutiPemateri, ikutiTempat, pemateri, tempat, type Db } from "@workspac
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { PemateriRingkasSchema } from "../kajian/schema.ts";
+import { PemateriRingkasSchema, ZonaWaktuSchema, StatusTampilSchema } from "../kajian/schema.ts";
 import { ringkasPemateri } from "../kajian/sesi.ts";
 import { tujuanPemateri } from "../pemateri/tujuan.ts";
 import { butuhLogin } from "../procedures.ts";
-import { PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { PEMATERI_TAMPIL, TEMPAT_TAMPIL, statusTampil } from "../tampil.ts";
 
 const TargetSchema = z.object({ jenis: z.enum(["pemateri", "tempat"]), id: z.uuid() });
 type Target = z.infer<typeof TargetSchema>;
@@ -19,8 +19,8 @@ export const TempatRingkasSchema = z.object({
   jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
   nama: z.string(),
   alamat: z.string().nullable(),
-  zonaWaktu: z.enum(["WIB", "WITA", "WIT"]),
-  status: z.enum(["usulan", "terverifikasi"]),
+  zonaWaktu: ZonaWaktuSchema,
+  status: StatusTampilSchema,
 });
 
 /** Jumlah Pengguna yang mengikuti satu Tempat (dipakai juga oleh `tempat.detail`). */
@@ -132,7 +132,7 @@ const daftar = butuhLogin
         nama: x.nama,
         alamat: x.alamat,
         zonaWaktu: x.zonaWaktu,
-        status: x.status === "terverifikasi" ? ("terverifikasi" as const) : ("usulan" as const),
+        status: statusTampil(x.status),
       })),
     };
   });

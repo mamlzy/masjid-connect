@@ -8,7 +8,7 @@ import {
 } from "@workspace/jadwal";
 import { and, asc, between, eq, inArray, sql, type SQL } from "drizzle-orm";
 
-import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL, statusTampil } from "../tampil.ts";
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
 /**
@@ -138,7 +138,7 @@ export async function muatKajian<T>(
 
 export function ringkasPemateri(p: typeof pemateri.$inferSelect): PemateriRingkas {
   // Pemateri Ditolak tidak pernah dimuat untuk publik (PEMATERI_TAMPIL).
-  const status = p.status === "terverifikasi" ? "terverifikasi" : "usulan";
+  const status = statusTampil(p.status);
   return { id: p.id, nama: p.nama, gelar: p.gelar, gender: p.gender, status };
 }
 
@@ -151,7 +151,7 @@ function kePerubahanSesi(
   const info = {
     id: p.id,
     tanggal: p.tanggal,
-    status: p.status === "terverifikasi" ? "terverifikasi" : "usulan",
+    status: statusTampil(p.status),
   } as const;
   switch (p.jenis) {
     case "libur":

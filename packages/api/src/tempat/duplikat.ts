@@ -2,7 +2,8 @@ import { tempat, type Db } from "@workspace/db";
 import { and, asc, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { TEMPAT_TAMPIL } from "../tampil.ts";
+import { StatusTampilSchema } from "../kajian/schema.ts";
+import { TEMPAT_TAMPIL, statusTampil } from "../tampil.ts";
 
 /** Tempat dalam radius ini dari pin dicek kemiripan namanya. */
 export const RADIUS_DUPLIKAT_METER = 50;
@@ -15,7 +16,7 @@ export const TempatMiripSchema = z.object({
   jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
   nama: z.string(),
   alamat: z.string().nullable(),
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   jarakMeter: z.number(),
 });
 export type TempatMirip = z.infer<typeof TempatMiripSchema>;
@@ -67,7 +68,7 @@ export async function cariTempatMirip(
 
   return rows.map((r) => ({
     ...r,
-    status: r.status === "terverifikasi" ? "terverifikasi" : "usulan",
+    status: statusTampil(r.status),
     jarakMeter: Math.round(r.jarakMeter),
   }));
 }

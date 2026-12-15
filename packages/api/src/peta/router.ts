@@ -2,10 +2,11 @@ import { tempat, type Db } from "@workspace/db";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
+import { StatusTampilSchema } from "../kajian/schema.ts";
 import { adaKajianAktif } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { FilterSesiSchema } from "../sesi/filter.ts";
-import { TEMPAT_TAMPIL } from "../tampil.ts";
+import { TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
 
 const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
 
@@ -16,7 +17,7 @@ export const PinTempatSchema = z.object({
   nama: z.string(),
   alamat: z.string().nullable(),
   lokasi: LokasiSchema,
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   /** Punya Kajian aktif (Rutin, atau Sekali yang belum lewat): pin tampil lebih menonjol. */
   adaKajian: z.boolean(),
 });
@@ -106,8 +107,8 @@ async function ambilPin(
     jenis: row.jenis,
     nama: row.nama,
     alamat: row.alamat,
-    lokasi: { lng: row.lokasi.x, lat: row.lokasi.y },
-    status: row.status === "terverifikasi" ? "terverifikasi" : "usulan",
+    lokasi: latLng(row.lokasi),
+    status: statusTampil(row.status),
     adaKajian: row.adaKajian,
   }));
 }

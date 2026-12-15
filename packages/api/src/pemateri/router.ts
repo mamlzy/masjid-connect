@@ -11,10 +11,11 @@ import {
   KajianDenganSesiSchema,
   PemateriRingkasSchema,
   TanggalSchema,
+  ZonaWaktuSchema,
 } from "../kajian/schema.ts";
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
 import { tujuanPemateri } from "./tujuan.ts";
 
 export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
@@ -34,7 +35,7 @@ export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
         id: z.uuid(),
         nama: z.string(),
         jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
-        zonaWaktu: z.enum(["WIB", "WITA", "WIT"]),
+        zonaWaktu: ZonaWaktuSchema,
         lokasi: z.object({ lng: z.number(), lat: z.number() }),
       }),
     }),
@@ -94,7 +95,7 @@ const profil = publik
         context.db,
         [...baris.values()].map((b) => ({
           kajian: b.kajian,
-          tempat: { lng: b.tempat.lokasi.x, lat: b.tempat.lokasi.y, zonaWaktu: b.tempat.zonaWaktu },
+          tempat: { ...latLng(b.tempat.lokasi), zonaWaktu: b.tempat.zonaWaktu },
         })),
         rentang,
       )
@@ -127,7 +128,7 @@ const profil = publik
             nama: t.nama,
             jenis: t.jenis,
             zonaWaktu: t.zonaWaktu,
-            lokasi: { lng: t.lokasi.x, lat: t.lokasi.y },
+            lokasi: latLng(t.lokasi),
           },
         };
       }),

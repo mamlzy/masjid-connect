@@ -2,6 +2,9 @@ import type { Hari, NamaSholat } from "@workspace/jadwal";
 import { z } from "zod";
 
 export const TanggalSchema = z.iso.date();
+export const ZonaWaktuSchema = z.enum(["WIB", "WITA", "WIT"]);
+/** Status data yang tampil ke publik (Ditolak dan Berhenti tidak pernah tampil). */
+export const StatusTampilSchema = z.enum(["usulan", "terverifikasi"]);
 export const JamSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const HariSchema = z.enum([
   "senin",
@@ -39,7 +42,7 @@ export const PemateriRingkasSchema = z.object({
   nama: z.string(),
   gelar: z.string().nullable(),
   gender: z.enum(["pria", "wanita"]),
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
 });
 export type PemateriRingkas = z.infer<typeof PemateriRingkasSchema>;
 
@@ -63,7 +66,7 @@ export const SesiSchema = z.object({
     z.object({
       id: z.uuid(),
       jenis: z.enum(["libur", "ganti_pemateri", "ganti_jam"]),
-      status: z.enum(["usulan", "terverifikasi"]),
+      status: StatusTampilSchema,
     }),
   ),
 });
@@ -77,7 +80,7 @@ export const KajianDenganSesiSchema = z.object({
   audiens: z.enum(["umum", "muslimah", "ikhwan"]),
   linkLive: z.string().nullable(),
   catatan: z.string().nullable(),
-  status: z.enum(["usulan", "terverifikasi"]),
+  status: StatusTampilSchema,
   pola: PolaSchema,
   waktu: WaktuKajianSchema,
   /** Pemateri tetap menurut pola. */

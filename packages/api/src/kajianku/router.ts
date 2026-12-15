@@ -26,10 +26,12 @@ import {
   PemateriRingkasSchema,
   SesiSchema,
   TanggalSchema,
+  ZonaWaktuSchema,
+  StatusTampilSchema,
 } from "../kajian/schema.ts";
 import { muatKajian } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
 
 export const KelompokWaktuSchema = z.enum([
   "subuh",
@@ -46,7 +48,7 @@ export const SesiKajiankuSchema = z.object({
     nama: z.string(),
     jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
     lokasi: z.object({ lng: z.number(), lat: z.number() }),
-    zonaWaktu: z.enum(["WIB", "WITA", "WIT"]),
+    zonaWaktu: ZonaWaktuSchema,
   }),
   sesi: SesiSchema,
   /** Pengguna sudah mencatat Kehadiran untuk Sesi ini. */
@@ -76,9 +78,7 @@ const PerubahanKajiankuSchema = z
     z.object({ jenis: z.literal("ganti_pemateri"), pemateri: z.array(PemateriRingkasSchema) }),
     z.object({ jenis: z.literal("ganti_jam"), jam: JamSchema }),
   ])
-  .and(
-    z.object({ id: z.uuid(), tanggal: TanggalSchema, status: z.enum(["usulan", "terverifikasi"]) }),
-  );
+  .and(z.object({ id: z.uuid(), tanggal: TanggalSchema, status: StatusTampilSchema }));
 
 /** Bahan untuk menyusun Kajianku di klien (`susunKajianku`) saat offline. */
 export const KajiankuOfflineSchema = z.object({
@@ -206,7 +206,7 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
           id: b.tempat.id,
           nama: b.tempat.nama,
           jenis: b.tempat.jenis,
-          lokasi: { lng: b.tempat.lokasi.x, lat: b.tempat.lokasi.y },
+          lokasi: latLng(b.tempat.lokasi),
           zonaWaktu: b.tempat.zonaWaktu,
         },
       })),

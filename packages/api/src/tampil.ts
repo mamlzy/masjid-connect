@@ -77,3 +77,13 @@ export const FOTO_JAMAAH_TAMPIL = and(
     SELECT 1 FROM ${pengguna} WHERE ${pengguna.id} = ${fotoJamaah.pengunggahId} AND ${pengguna.ditahan}
   )`,
 )!;
+
+/** Status untuk keluaran publik: semua yang belum Terverifikasi tampil sebagai Usulan. */
+export function statusTampil(status: string): "usulan" | "terverifikasi" {
+  return status === "terverifikasi" ? "terverifikasi" : "usulan";
+}
+
+/** Kolom geometri PostGIS (`x` = bujur, `y` = lintang) sebagai `{ lat, lng }`. */
+export function latLng(lokasi: { x: number; y: number }): { lat: number; lng: number } {
+  return { lat: lokasi.y, lng: lokasi.x };
+}

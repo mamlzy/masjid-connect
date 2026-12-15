@@ -8,7 +8,7 @@ import { z } from "zod";
 import { PemateriBaruSchema, siapkanPemateri } from "../kajian/router.ts";
 import { SUMBER_DITOLAK } from "../konfirmasi/target.ts";
 import { butuhLogin } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
 import { kabarkanPerubahan } from "./kabar.ts";
 
@@ -85,7 +85,7 @@ const catat = butuhLogin
 
       const cek = sesiBisaDiubah({
         kajian: { pola: row.kajian.pola, waktu: row.kajian.waktu, pemateri: [] },
-        tempat: { lng: row.lokasi.x, lat: row.lokasi.y, zonaWaktu: row.zonaWaktu },
+        tempat: { ...latLng(row.lokasi), zonaWaktu: row.zonaWaktu },
         tanggal: input.tanggal,
         sekarang,
       });
