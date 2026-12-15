@@ -16,6 +16,7 @@ import { z } from "zod";
 import type { PhotoStorage } from "../context.ts";
 import { butuhLogin, publik } from "../procedures.ts";
 import { FOTO_JAMAAH_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { FotoArsipSchema, muatFotoArsip } from "./arsip.ts";
 import { hitungJatahFoto, pakaiJatahFoto } from "./batas.ts";
 import { bersihkanWebp } from "./webp.ts";
 
@@ -154,7 +155,7 @@ const unggah = butuhLogin
 /** Foto sebuah Tempat untuk tab Foto Jamaah dan Foto Arsip. */
 const tempatFoto = publik
   .input(z.object({ tempatId: z.uuid() }))
-  .output(z.object({ jamaah: z.array(FotoJamaahSchema), arsip: z.array(z.never()) }))
+  .output(z.object({ jamaah: z.array(FotoJamaahSchema), arsip: z.array(FotoArsipSchema) }))
   .handler(async ({ input, context }) => {
     await pastikanTempatTampil(context.db, input.tempatId);
     return {
@@ -164,7 +165,7 @@ const tempatFoto = publik
         and(eq(fotoJamaah.tempatId, input.tempatId), FOTO_JAMAAH_TAMPIL)!,
         context.pengguna?.id ?? null,
       ),
-      arsip: [],
+      arsip: await muatFotoArsip(context.db, input.tempatId),
     };
   });
 

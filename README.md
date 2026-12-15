@@ -54,6 +54,7 @@ and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admi
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
 | `pnpm osm:impor`                    | import masjid & musholla from OpenStreetMap (see below)            |
+| `pnpm foto:arsip`                   | fetch Foto Arsip attribution from Wikimedia Commons (see below)    |
 
 ## Database and several worktrees
 
@@ -103,3 +104,13 @@ Tempat that disappeared from OSM are hidden unless they have a Kajian.
 - Run `pnpm db:setup` first. `pnpm osm:impor --bantuan` lists every option.
 
 The data is ODbL: `osm.atribusi` returns the attribution the map must show.
+
+## Photos
+
+Foto Jamaah are stored through `PhotoStorage`. The API writes them to `PHOTO_DIR`
+(default `apps/api/data/foto`) and serves them at `/foto/*`; `PHOTO_BASE_URL` is the
+public URL of that path. Keep `PHOTO_DIR` on a persistent volume in production.
+
+Foto Arsip are never downloaded. After the OSM import, `pnpm osm:impor` looks up each
+Tempat's `wikimedia_commons` tag on the Commons API and stores only the title, author and
+licence. `pnpm foto:arsip` runs that step on its own (only new or changed references).

@@ -14,6 +14,8 @@ import { createDb, type Db } from "@workspace/db";
 import { devDatabaseUrl, repoRoot } from "@workspace/db/dev";
 import { sql } from "drizzle-orm";
 
+import { sinkronkanFotoArsip } from "../foto/arsip.ts";
+import { commonsHttp } from "../foto/commons.ts";
 import { fiturDariBarisGeojson } from "./geojson.ts";
 import { imporTempatOsm, type FiturOsm } from "./impor.ts";
 
@@ -103,6 +105,11 @@ try {
   const detik = ((performance.now() - mulai) / 1000).toFixed(1);
   console.log(`[osm] impor selesai dalam ${detik} dtk:`, hasil);
   await laporkanAreaCek(db);
+  console.log("[osm] menelusuri Foto Arsip di Wikimedia Commons");
+  console.log(
+    "[osm] Foto Arsip:",
+    await sinkronkanFotoArsip(db, commonsHttp(), { waktu: new Date() }),
+  );
 } finally {
   await db.$client.end();
 }
