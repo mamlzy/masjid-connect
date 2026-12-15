@@ -213,12 +213,15 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             <h2 className="mb-2.5 text-[15px] font-extrabold tracking-tight">Pemateri di sini</h2>
             <ul className="-mx-4 flex [scrollbar-width:none] gap-3.5 overflow-x-auto px-4">
               {tempat.pemateri.map((p) => (
-                <li
-                  key={p.id}
-                  className="grid w-[72px] shrink-0 justify-items-center gap-1.5 text-center text-[11px] leading-tight font-semibold"
-                >
-                  <AvatarPemateri gender={p.gender} className="size-14" />
-                  {namaPemateri(p)}
+                <li key={p.id} className="w-[72px] shrink-0">
+                  <Link
+                    to="/pemateri/$id"
+                    params={{ id: p.id }}
+                    className="grid justify-items-center gap-1.5 text-center text-[11px] leading-tight font-semibold"
+                  >
+                    <AvatarPemateri gender={p.gender} className="size-14" />
+                    {namaPemateri(p)}
+                  </Link>
                 </li>
               ))}
             </ul>
