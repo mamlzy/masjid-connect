@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { formatJam, type ZonaWaktu } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -23,11 +24,14 @@ export function KartuSesi({
   sesi,
   zonaTempat,
   zonaPengunjung,
+  aksi,
 }: {
   kajian: KajianTempat;
   sesi: SesiTempat;
   zonaTempat: ZonaWaktu;
   zonaPengunjung: ZonaWaktu | null;
+  /** Tombol di bawah kartu, misal `<AksiSesi>` (Bagikan, Kalender). */
+  aksi?: React.ReactNode;
 }) {
   const usulan = kajian.status === "usulan";
   const gantiJam = sesi.perubahan.find((p) => p.jenis === "ganti_jam");
@@ -71,7 +75,9 @@ export function KartuSesi({
           sesi.libur && "line-through opacity-55",
         )}
       >
-        {kajian.judul}
+        <Link to="/kajian/$id" params={{ id: kajian.id }} className="hover:underline">
+          {kajian.judul}
+        </Link>
       </h4>
       {kajian.tema ? <p className="text-muted-foreground -mt-1 text-xs">{kajian.tema}</p> : null}
 
@@ -119,6 +125,7 @@ export function KartuSesi({
       ) : null}
 
       {kajian.catatan ? <p className="text-muted-foreground text-xs">{kajian.catatan}</p> : null}
+      {aksi ? <div className="mt-1">{aksi}</div> : null}
     </article>
   );
 }
