@@ -20,7 +20,8 @@
     "better-auth": "1.7.30",
     "hono": "5.0.3",
     "satori": "0.64.3",
-    "tsx": "4.23.16"
+    "tsx": "4.23.16",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@orpc/client": "1.17.3",
