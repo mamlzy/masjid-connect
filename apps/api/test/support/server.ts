@@ -51,7 +51,7 @@ export function useServer(
         db,
         clock: { now: () => new Date() },
         photoStorage: { put: unused, delete: unused, publicUrl: unused },
-        pushSender: { send: unused },
+        pushSender: { vapidPublicKey: null, send: unused },
       },
       { webOrigin: config.webOrigin, auth, adminEmails, og: new GambarOg(ogDir, gambarKartu) },
     );

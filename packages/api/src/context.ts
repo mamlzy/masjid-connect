@@ -54,5 +54,7 @@ export interface PushMessage {
 export type PushResult = { ok: true } | { ok: false; expired: boolean };
 
 export interface PushSender {
+  /** VAPID public key the browser subscribes with; null when push is not configured. */
+  readonly vapidPublicKey: string | null;
   send(target: PushTarget, message: PushMessage): Promise<PushResult>;
 }
