@@ -1,13 +1,40 @@
+import type { RouterClient } from "@orpc/server";
 import { describe, expect, it } from "vitest";
+
+import type { AppRouter } from "../src/router.ts";
 
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
+
+type Klien = RouterClient<AppRouter>;
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB. Kajian contoh di sini setiap Rabu 19:30.
 const RABU = "2026-12-16";
 const DEKAT_ISTIQLAL = { jenis: "koordinat", lat: -6.17, lng: 106.83 } as const;
 const BATAS_JAKARTA = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
 
+async function usulkanKajian(
+klien: Klien,
+tempatId: string,
+judul: string,
+pemateri: Parameters<Klien["kajian"]["usulkan"]>[0]["pemateri"] = [],
+) {
+const hasil = await klien.kajian.usulkan({
+  tempatId,
+  judul,
+  pola: { jenis: "mingguan", hari: ["rabu"] },
+  waktu: { jenis: "jam", jam: "19:30" },
+  pemateri,
+  bukanDuplikat: true,
+});
+if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+return hasil.kajian.id;
+}
+
+const judulKajianku = async (klien: Klien) =>
+  (await klien.kajianku.pekan({})).hari.flatMap((h) =>
+    h.kelompok.flatMap((k) => k.sesi.map((s) => s.kajian.judul)),
+  );
 /**
  * Semua jalur baca publik harus menyembunyikan data Ditolak dan Usulan akun Ditahan
  * dengan cara yang sama (lihat src/tampil.ts).
@@ -28,31 +55,9 @@ describe("tampilan publik", () => {
     return { klien, id };
   }
 
-  async function usulkanKajian(
-    klien: ReturnType<typeof t.pengguna>,
-    tempatId: string,
-    judul: string,
-    pemateri: Parameters<typeof klien.kajian.usulkan>[0]["pemateri"] = [],
-  ) {
-    const hasil = await klien.kajian.usulkan({
-      tempatId,
-      judul,
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "jam", jam: "19:30" },
-      pemateri,
-      bukanDuplikat: true,
-    });
-    if (hasil.hasil !== "dibuat") throw new Error("duplikat");
-    return hasil.kajian.id;
-  }
-
   const judulSekitar = async () =>
     (await t.anonim().sesi.sekitar({ dari: DEKAT_ISTIQLAL, tanggal: RABU })).sesi.map(
       (s) => s.kajian.judul,
-    );
-  const judulKajianku = async (klien: ReturnType<typeof t.pengguna>) =>
-    (await klien.kajianku.pekan({})).hari.flatMap((h) =>
-      h.kelompok.flatMap((k) => k.sesi.map((s) => s.kajian.judul)),
     );
   const pinPeta = async () =>
     (await t.anonim().peta.tempat({ batas: BATAS_JAKARTA, zoom: 15 })).tempat.map((p) => [
@@ -63,7 +68,8 @@ describe("tampilan publik", () => {
   it("Kajian Ditolak hilang dari semua hasil publik", async () => {
     const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
     const ustadz = await tanamPemateri(t.db, { nama: "Abdullah Hakim", status: "terverifikasi" });
-    const kajianId = await usulkanKajian(t.pengguna(), tempat.id, "Kajian Riyadhus Shalihin", [
+    const pengusul = t.pengguna();
+    const kajianId = await usulkanKajian(pengusul, tempat.id, "Kajian Riyadhus Shalihin", [
       { id: ustadz.id },
     ]);
     const pengikut = t.pengguna();
