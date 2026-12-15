@@ -1,0 +1,300 @@
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { namaHari, type Hari } from "@workspace/jadwal";
+import { Badge } from "@workspace/ui/components/badge";
+import { buttonVariants } from "@workspace/ui/components/button";
+import { cn } from "@workspace/ui/lib/utils";
+import {
+  BadgeCheck,
+  Bike,
+  Car,
+  ChevronLeft,
+  Droplets,
+  MapPin,
+  Navigation,
+  Snowflake,
+  UsersRound,
+} from "lucide-react";
+import { useState } from "react";
+
+import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
+import { KartuSesi } from "@/components/tempat/kartu-sesi";
+import { orpc } from "@/lib/orpc";
+import {
+  formatJarak,
+  jarakMeter,
+  linkRute,
+  NAMA_FASILITAS,
+  NAMA_JENIS_TEMPAT,
+  NAMA_SHOLAT,
+  namaPemateri,
+  type DetailTempat,
+} from "@/lib/tempat";
+import { useLokasiPengunjung, useZonaPengunjung } from "@/lib/use-lokasi";
+
+const detailTempat = (id: string) => orpc.tempat.detail.queryOptions({ input: { id } });
+
+export const Route = createFileRoute("/tempat/$id")({
+  loader: async ({ context, params }) => {
+    try {
+      return await context.queryClient.ensureQueryData(detailTempat(params.id));
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
+      throw e;
+    }
+  },
+  head: ({ loaderData }) => ({
+    meta: [{ title: loaderData ? `${loaderData.nama} · Masjid Connect` : "Masjid Connect" }],
+  }),
+  component: HalamanTempat,
+  notFoundComponent: () => (
+    <main className="mx-auto max-w-lg px-4 pt-16">
+      <TombolKembali className="mb-4" />
+      <h1 className="text-2xl font-extrabold">Tempat tidak ditemukan</h1>
+    </main>
+  ),
+});
+
+const IKON_FASILITAS = {
+  parkir_motor: Bike,
+  parkir_mobil: Car,
+  area_akhwat: UsersRound,
+  ac: Snowflake,
+  tempat_wudhu: Droplets,
+} as const;
+
+function HalamanTempat() {
+  const { id } = Route.useParams();
+  const { data: tempat } = useQuery(detailTempat(id));
+  if (!tempat) return null;
+  return <IsiTempat tempat={tempat} />;
+}
+
+function IsiTempat({ tempat }: { tempat: DetailTempat }) {
+  const zonaPengunjung = useZonaPengunjung();
+  const lokasiPengunjung = useLokasiPengunjung();
+  const usulan = tempat.status !== "terverifikasi";
+  const rute = linkRute(tempat.lokasi);
+
+  const hariIniDiPekan = tempat.pekan.find((p) => p.tanggal === tempat.hariIni);
+  const [hari, setHari] = useState<Hari>(hariIniDiPekan?.hari ?? "senin");
+  const tanggalTerpilih = tempat.pekan.find((p) => p.hari === hari)!.tanggal;
+
+  const sesiHari = tempat.kajian
+    .flatMap((kajian) =>
+      kajian.sesi.filter((s) => s.tanggal === tanggalTerpilih).map((sesi) => ({ kajian, sesi })),
+    )
+    .toSorted((a, b) => a.sesi.mulai.localeCompare(b.sesi.mulai));
+  const adaSesi = new Set(tempat.kajian.flatMap((k) => k.sesi.map((s) => s.tanggal)));
+
+  const keterangan = [
+    tempat.alamat,
+    lokasiPengunjung ? formatJarak(jarakMeter(lokasiPengunjung, tempat.lokasi)) : null,
+  ].filter(Boolean);
+
+  return (
+    <main className="mx-auto max-w-lg">
+      <div className="relative h-52 overflow-hidden">
+        <FotoHeroPlaceholder jenis={tempat.jenis} />
+        <TombolKembali className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3.5" />
+      </div>
+
+      <div className="bg-background relative -mt-4 rounded-t-3xl px-4 pt-4 pb-6">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <Badge>{NAMA_JENIS_TEMPAT[tempat.jenis]}</Badge>
+          {usulan ? (
+            <Badge variant="usulan">Belum terverifikasi</Badge>
+          ) : (
+            <Badge variant="terverifikasi">
+              <BadgeCheck />
+              Terverifikasi
+            </Badge>
+          )}
+        </div>
+        <h1
+          className={cn(
+            "text-[22px] leading-tight font-extrabold tracking-tight",
+            usulan && "text-muted-foreground",
+          )}
+        >
+          {tempat.nama}
+        </h1>
+        {keterangan.length ? (
+          <p className="text-muted-foreground mt-1 flex gap-1 text-[13px]">
+            <MapPin className="mt-0.5 size-3.5 shrink-0" />
+            {keterangan.join(" · ")}
+          </p>
+        ) : null}
+
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <a
+            href={rute.googleMaps}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "default" })}
+          >
+            <Navigation />
+            Rute
+          </a>
+          <a
+            href={rute.waze}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "soft" })}
+          >
+            <Navigation />
+            Waze
+          </a>
+        </div>
+
+        <JadwalSholat tempat={tempat} />
+
+        <div className="mt-5 flex items-baseline justify-between">
+          <h2 className="text-[15px] font-extrabold tracking-tight">Jadwal kajian</h2>
+          <span className="text-muted-foreground text-xs font-semibold">
+            Jam {tempat.zonaWaktu}
+          </span>
+        </div>
+        <div
+          role="tablist"
+          aria-label="Hari"
+          className="-mx-4 my-2.5 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4"
+        >
+          {tempat.pekan.map((p) => {
+            const aktif = p.hari === hari;
+            return (
+              <button
+                key={p.hari}
+                type="button"
+                role="tab"
+                aria-selected={aktif}
+                onClick={() => setHari(p.hari)}
+                className={cn(
+                  "relative shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap",
+                  aktif
+                    ? "bg-foreground text-background border-transparent"
+                    : "bg-card border-border",
+                )}
+              >
+                {namaHari(p.hari)}
+                {p.tanggal === tempat.hariIni ? <span className="sr-only"> (hari ini)</span> : null}
+                {adaSesi.has(p.tanggal) && !aktif ? (
+                  <span
+                    aria-hidden
+                    className="bg-primary absolute top-1 right-1.5 size-1.5 rounded-full"
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <div role="tabpanel" className="grid gap-2">
+          {sesiHari.length ? (
+            sesiHari.map(({ kajian, sesi }) => (
+              <KartuSesi
+                key={`${kajian.id}-${sesi.tanggal}`}
+                kajian={kajian}
+                sesi={sesi}
+                zonaTempat={tempat.zonaWaktu}
+                zonaPengunjung={zonaPengunjung}
+              />
+            ))
+          ) : (
+            <p className="text-muted-foreground bg-card rounded-xl border px-3 py-4 text-center text-sm">
+              Belum ada kajian di hari {namaHari(hari)}.
+            </p>
+          )}
+        </div>
+
+        {tempat.pemateri.length ? (
+          <section className="mt-5">
+            <h2 className="mb-2.5 text-[15px] font-extrabold tracking-tight">Pemateri di sini</h2>
+            <ul className="-mx-4 flex [scrollbar-width:none] gap-3.5 overflow-x-auto px-4">
+              {tempat.pemateri.map((p) => (
+                <li
+                  key={p.id}
+                  className="grid w-[72px] shrink-0 justify-items-center gap-1.5 text-center text-[11px] leading-tight font-semibold"
+                >
+                  <AvatarPemateri gender={p.gender} className="size-14" />
+                  {namaPemateri(p)}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {tempat.fasilitas.length ? (
+          <section className="mt-5">
+            <h2 className="mb-2.5 text-[15px] font-extrabold tracking-tight">Fasilitas</h2>
+            <ul className="flex flex-wrap gap-1.5">
+              {tempat.fasilitas.map((f) => {
+                const Ikon = IKON_FASILITAS[f];
+                return (
+                  <li key={f}>
+                    <Badge variant="outline" className="py-1">
+                      <Ikon />
+                      {NAMA_FASILITAS[f]}
+                    </Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
+function JadwalSholat({ tempat }: { tempat: DetailTempat }) {
+  const { hariIni, berikutnya } = tempat.sholat;
+  return (
+    <section aria-label={`Jadwal sholat hari ini (${tempat.zonaWaktu})`} className="mt-3.5">
+      <ol className="bg-card shadow-soft grid grid-cols-5 gap-1 rounded-xl border p-1.5">
+        {hariIni.map((s) => {
+          const lanjut = s.sholat === berikutnya.sholat;
+          return (
+            <li
+              key={s.sholat}
+              aria-current={lanjut ? "time" : undefined}
+              className={cn(
+                "text-muted-foreground grid rounded-xl py-1.5 text-center text-[11px] font-semibold",
+                lanjut && "bg-primary text-primary-foreground",
+              )}
+            >
+              {NAMA_SHOLAT[s.sholat]}
+              <b className={cn("text-foreground text-[13px]", lanjut && "text-primary-foreground")}>
+                {s.jam}
+              </b>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function TombolKembali({ className }: { className?: string }) {
+  const router = useRouter();
+  const bisaKembali = useCanGoBack();
+  const kelas = cn(
+    "bg-card text-foreground shadow-soft grid size-9 place-items-center rounded-full",
+    className,
+  );
+  return bisaKembali ? (
+    <button
+      type="button"
+      aria-label="Kembali"
+      className={kelas}
+      onClick={() => router.history.back()}
+    >
+      <ChevronLeft className="size-5" />
+    </button>
+  ) : (
+    <Link to="/peta" aria-label="Kembali ke Peta" className={kelas}>
+      <ChevronLeft className="size-5" />
+    </Link>
+  );
+}

@@ -1,15 +1,16 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BadgeCheck, MapPin, Navigation, Radio, X } from "lucide-react";
+import { BadgeCheck, ChevronRight, MapPin, Navigation, Radio, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
 import { useTema } from "@/lib/peta/use-tema";
+import { linkRute } from "@/lib/tempat";
 
 import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 
@@ -184,7 +185,7 @@ function StatusBadge({ status }: { status: "usulan" | "terverifikasi" }) {
 }
 
 function RingkasanTempat({ tempat, onTutup }: { tempat: PinTempat; onTutup: () => void }) {
-  const rute = `https://www.google.com/maps/dir/?api=1&destination=${tempat.lokasi.lat},${tempat.lokasi.lng}`;
+  const rute = linkRute(tempat.lokasi).googleMaps;
   return (
     <div className="px-4 pt-1.5">
       <div className="flex items-start justify-between gap-2">
@@ -204,6 +205,14 @@ function RingkasanTempat({ tempat, onTutup }: { tempat: PinTempat; onTutup: () =
         </p>
       ) : null}
       <div className="mt-3 flex gap-2">
+        <Link
+          to="/tempat/$id"
+          params={{ id: tempat.id }}
+          className={buttonVariants({ variant: "default", size: "sm" })}
+        >
+          Lihat jadwal
+          <ChevronRight />
+        </Link>
         <a
           href={rute}
           target="_blank"

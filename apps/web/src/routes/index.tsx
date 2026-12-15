@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { TEMPAT_CONTOH } from "@workspace/db/contoh";
 import { Badge } from "@workspace/ui/components/badge";
 import {
@@ -62,7 +62,11 @@ function Beranda() {
                   <Badge variant="usulan">Belum terverifikasi</Badge>
                 )}
               </div>
-              <CardTitle className="mt-1 text-lg">{tempat.nama}</CardTitle>
+              <CardTitle className="mt-1 text-lg">
+                <Link to="/tempat/$id" params={{ id: tempat.id }} className="hover:underline">
+                  {tempat.nama}
+                </Link>
+              </CardTitle>
               {tempat.alamat ? (
                 <CardDescription className="flex gap-1">
                   <MapPin className="mt-0.5 size-4 shrink-0" />

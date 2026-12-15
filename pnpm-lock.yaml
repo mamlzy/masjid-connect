@@ -75,6 +75,9 @@ importers:
       '@workspace/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@workspace/jadwal':
+        specifier: workspace:*
+        version: link:../../packages/jadwal
       '@workspace/ui':
         specifier: workspace:*
         version: link:../../packages/ui
