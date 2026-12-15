@@ -14,7 +14,25 @@ export const TEMPAT_CONTOH = {
   status: "terverifikasi",
   osmTipe: "relation",
   osmId: 9_627_236,
+  referensiCommons: "Category:Istiqlal Mosque",
 } as const;
+
+/**
+ * Foto Arsip contoh untuk Masjid Istiqlal (berkas Commons sungguhan), agar tab Foto Arsip
+ * terisi tanpa menjalankan `pnpm foto:arsip`.
+ */
+export const FOTO_ARSIP_CONTOH = [
+  {
+    berkas: "Ablution fountain Istiqlal Mosque Jakarta.jpg",
+    halaman:
+      "https://commons.wikimedia.org/wiki/File:Ablution_fountain_Istiqlal_Mosque_Jakarta.jpg",
+    pembuat: "Aisha Tanduk",
+    lisensi: "CC BY-SA 4.0",
+    lisensiUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+    lebar: 3072,
+    tinggi: 4080,
+  },
+] as const;
 
 /** Tempat contoh tambahan agar Peta punya pin, cluster, dan Usulan saat pengembangan. */
 export const TEMPAT_CONTOH_PETA = [

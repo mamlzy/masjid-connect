@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
   return {
     resolve: { tsconfigPaths: true },
     server: { port: Number(env.WEB_PORT ?? 3000), strictPort: true },
+    // Encoder WebP WASM (cadangan Safari) mencari berkas .wasm relatif terhadap modulnya.
+    optimizeDeps: { exclude: ["@jsquash/webp"] },
     plugins: [tailwindcss(), tanstackStart(), viteReact(), serviceWorker()],
   };
 });

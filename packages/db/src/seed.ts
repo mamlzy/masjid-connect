@@ -1,18 +1,39 @@
 import type { Db } from "./client.ts";
 import {
   FASILITAS_CONTOH,
+  FOTO_ARSIP_CONTOH,
   KAJIAN_CONTOH,
   PEMATERI_CONTOH,
   TEMPAT_CONTOH,
   TEMPAT_CONTOH_PETA,
 } from "./contoh.ts";
-import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "./schema/index.ts";
+import {
+  fotoArsip,
+  kajian,
+  kajianPemateri,
+  pemateri,
+  perubahan,
+  sinkronFotoArsip,
+  tempat,
+} from "./schema/index.ts";
 
 /** Idempotent: menanam data contoh untuk pengembangan lokal. */
 export async function seedContoh(db: Db, sekarang = new Date()) {
   await db
     .insert(tempat)
     .values([{ ...TEMPAT_CONTOH, fasilitas: [...FASILITAS_CONTOH] }, ...TEMPAT_CONTOH_PETA])
+    .onConflictDoNothing();
+  await db
+    .insert(fotoArsip)
+    .values(FOTO_ARSIP_CONTOH.map((f, urutan) => ({ ...f, tempatId: TEMPAT_CONTOH.id, urutan })))
+    .onConflictDoNothing();
+  await db
+    .insert(sinkronFotoArsip)
+    .values({
+      tempatId: TEMPAT_CONTOH.id,
+      referensi: TEMPAT_CONTOH.referensiCommons,
+      disinkronPada: sekarang,
+    })
     .onConflictDoNothing();
   await db
     .insert(pemateri)

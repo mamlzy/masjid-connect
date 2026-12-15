@@ -26,7 +26,7 @@ import {
   useRingkasanKonfirmasi,
 } from "@/components/konfirmasi/tombol-konfirmasi";
 import { PerubahanSesi } from "@/components/perubahan/perubahan-sesi";
-import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
+import { BagianFoto, galeriTempat, HeroTempat } from "@/components/tempat/foto-tempat";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { TombolIkuti } from "@/components/tombol-ikuti";
 import { metaOg, urlHalaman } from "@/lib/bagikan";
@@ -53,6 +53,8 @@ export const Route = createFileRoute("/tempat/$id")({
         context.queryClient.ensureQueryData(detailTempat(params.id)),
         // Tanpa meta Open Graph halaman tetap jalan.
         context.queryClient.ensureQueryData(ogTempat(params.id)).catch(() => null),
+        // Hero memakai foto pertama; tanpa foto, ilustrasi yang tampil.
+        context.queryClient.ensureQueryData(galeriTempat(params.id)).catch(() => null),
       ]);
       return { nama: tempat.nama, og: bagikan?.og ?? null };
     } catch (e) {
@@ -120,7 +122,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
   return (
     <main className="mx-auto max-w-lg">
       <div className="relative h-52 overflow-hidden">
-        <FotoHeroPlaceholder jenis={tempat.jenis} />
+        <HeroTempat tempat={tempat} />
         <TombolKembali className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3.5" />
       </div>
 
@@ -282,6 +284,8 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             </ul>
           </section>
         ) : null}
+
+        <BagianFoto tempat={tempat} />
 
         {tempat.fasilitas.length ? (
           <section className="mt-5">
