@@ -1,4 +1,5 @@
 import { tempat } from "@workspace/db";
+import type { Pola } from "@workspace/jadwal";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
@@ -130,6 +131,63 @@ describe("peta.tempat", () => {
       filter: { hanyaTerverifikasi: true },
     });
     expect(cluster.cluster.map((c) => c.jumlah)).toEqual([2]);
+  });
+
+  it("chip Hari ini, Khusus muslimah, Malam, Live menentukan pin mana yang menonjol", async () => {
+    // Jam test default: Selasa 2026-12-15 19:00 WIB.
+    const [selasaMalam, rabuPagi, muslimah, live, kosong] = await tanamTempat(
+      t,
+      { nama: "Selasa malam", lokasi: { x: 106.81, y: -6.16 } },
+      { nama: "Rabu pagi", lokasi: { x: 106.82, y: -6.16 } },
+      { nama: "Muslimah", lokasi: { x: 106.83, y: -6.16 } },
+      { nama: "Live", lokasi: { x: 106.84, y: -6.16 } },
+      { nama: "Tanpa Kajian", lokasi: { x: 106.81, y: -6.17 } },
+    );
+    const selasa: Pola = { jenis: "mingguan", hari: ["selasa"] };
+    await tanamKajian(t.db, {
+      tempatId: selasaMalam!.id,
+      pola: selasa,
+      waktu: { jenis: "jam", jam: "19:30" },
+    });
+    await tanamKajian(t.db, {
+      tempatId: rabuPagi!.id,
+      pola: { jenis: "mingguan", hari: ["rabu"] },
+      waktu: { jenis: "jam", jam: "08:00" },
+    });
+    await tanamKajian(t.db, {
+      tempatId: muslimah!.id,
+      pola: { jenis: "mingguan", hari: ["kamis"] },
+      waktu: { jenis: "jam", jam: "09:00" },
+      audiens: "muslimah",
+    });
+    await tanamKajian(t.db, {
+      tempatId: live!.id,
+      pola: { jenis: "mingguan", hari: ["jumat"] },
+      waktu: { jenis: "jam", jam: "20:00" },
+      linkLive: "https://youtu.be/x",
+    });
+    void kosong;
+
+    const menonjol = async (filter: object) =>
+      (await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15, filter })).tempat
+        .filter((p) => p.adaKajian)
+        .map((p) => p.nama)
+        .toSorted();
+
+    // Tanpa chip: semua Tempat dengan Kajian aktif.
+    expect(await menonjol({})).toEqual(["Live", "Muslimah", "Rabu pagi", "Selasa malam"]);
+    expect(await menonjol({ hariIni: true })).toEqual(["Selasa malam"]);
+    // Tanpa "Hari ini", chip lain berlaku untuk tujuh hari ke depan.
+    expect(await menonjol({ waktu: ["malam"] })).toEqual(["Live", "Selasa malam"]);
+    expect(await menonjol({ waktu: ["pagi"] })).toEqual(["Muslimah", "Rabu pagi"]);
+    expect(await menonjol({ khususMuslimah: true })).toEqual(["Muslimah"]);
+    expect(await menonjol({ adaLive: true })).toEqual(["Live"]);
+    expect(await menonjol({ hariIni: true, adaLive: true })).toEqual([]);
+    // Tempat tanpa Kajian yang cocok tetap tampil, hanya tidak menonjol.
+    expect(
+      (await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15, filter: { hariIni: true } }))
+        .tempat,
+    ).toHaveLength(5);
   });
 
   it("menolak batas peta yang terbalik dengan BAD_REQUEST", async () => {

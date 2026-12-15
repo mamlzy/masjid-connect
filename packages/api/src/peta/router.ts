@@ -6,6 +6,7 @@ import { z } from "zod";
 import { StatusTampilSchema } from "../kajian/schema.ts";
 import { adaKajianAktif } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { cariSesi } from "../sesi/cari.ts";
 import { FilterSesiSchema } from "../sesi/filter.ts";
 import { TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
 import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
@@ -62,6 +63,23 @@ export function rentangPeta(batas: BatasPeta, hariIni: boolean, sekarang: Date) 
   return { dari, sampai: hariIni ? dari : tambahHari(dari, 6) };
 }
 
+/**
+ * Chip Peta. `hanyaTerverifikasi` menyembunyikan Tempat Usulan. Chip lain (Hari ini,
+ * Khusus muslimah, Malam/rentang waktu, Live) menyaring Kajian: pin menonjol (`adaKajian`)
+ * hanya bila Tempat punya Sesi yang cocok, hari ini atau tujuh hari ke depan tanpa
+ * "Hari ini". Tempat lain tetap tampil sebagai pin redup.
+ */
+export const FilterPetaSchema = FilterSesiSchema.extend({
+  /** Hanya Sesi hari ini (chip "Hari ini"). */
+  hariIni: z.boolean().optional(),
+});
+
+export type FilterPeta = z.infer<typeof FilterPetaSchema>;
+
+/** Ada chip yang menyaring Kajian (selain hanya terverifikasi). */
+const adaChipKajian = (f: FilterPeta = {}) =>
+  Boolean(f.hariIni || f.khususMuslimah || f.adaLive || f.waktu?.length);
+
 /** Mulai zoom ini, peta menampilkan setiap Tempat sebagai pin tanpa clustering. */
 export const ZOOM_TANPA_CLUSTER = 14;
 
@@ -76,8 +94,7 @@ const tempatPeta = publik
     z.object({
       batas: BatasPetaValidSchema,
       zoom: z.number().min(0).max(24),
-      /** `hanyaTerverifikasi`: hanya Tempat Terverifikasi; `adaKajian` hanya dari Kajian Terverifikasi. */
-      filter: FilterSesiSchema.pick({ hanyaTerverifikasi: true }).optional(),
+      filter: FilterPetaSchema.optional(),
     }),
   )
   .output(z.object({ tempat: z.array(PinTempatSchema), cluster: z.array(ClusterTempatSchema) }))
@@ -88,7 +105,7 @@ const tempatPeta = publik
       TEMPAT_TAMPIL,
       input.filter?.hanyaTerverifikasi ? eq(tempat.status, "terverifikasi") : undefined,
     )!;
-    const opsi = { hanyaTerverifikasi: input.filter?.hanyaTerverifikasi };
+    const opsi = { filter: input.filter, batas: input.batas };
 
     if (input.zoom >= ZOOM_TANPA_CLUSTER) {
       return { tempat: await ambilPin(context.db, tampil, sekarang, opsi), cluster: [] };
@@ -110,7 +127,7 @@ async function ambilPin(
   db: Db,
   where: SQL,
   sekarang: Date,
-  opsi: { hanyaTerverifikasi?: boolean },
+  { filter, batas }: { filter?: FilterPeta; batas: BatasPeta },
 ): Promise<PinTempat[]> {
   const rows = await db
     .select({
@@ -120,11 +137,23 @@ async function ambilPin(
       alamat: tempat.alamat,
       lokasi: tempat.lokasi,
       status: tempat.status,
-      adaKajian: adaKajianAktif(sekarang, opsi),
+      adaKajian: adaKajianAktif(sekarang, { hanyaTerverifikasi: filter?.hanyaTerverifikasi }),
     })
     .from(tempat)
     .where(where)
     .limit(MAKS_PIN);
+  if (adaChipKajian(filter) && rows.length) {
+    const cocok = await cariSesi(db, {
+      diTempat: inArray(
+        tempat.id,
+        rows.map((r) => r.id),
+      ),
+      rentang: rentangPeta(batas, Boolean(filter?.hariIni), sekarang),
+      filter,
+    });
+    const ids = new Set(cocok.map((s) => s.tempat.id));
+    for (const row of rows) row.adaKajian = ids.has(row.id);
+  }
   return rows.map((row) => ({
     id: row.id,
     jenis: row.jenis,
