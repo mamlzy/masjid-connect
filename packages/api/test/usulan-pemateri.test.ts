@@ -1,0 +1,144 @@
+import type { Pola, WaktuKajian } from "@workspace/jadwal";
+import { describe, expect, it } from "vitest";
+
+import { useSeam1 } from "./support/seam1.ts";
+import { tanamPemateri, tanamTempat } from "./support/tanam.ts";
+
+const kajianDasar: { judul: string; pola: Pola; waktu: WaktuKajian } = {
+  judul: "Kajian Pekanan",
+  pola: { jenis: "mingguan", hari: ["rabu"] },
+  waktu: { jenis: "jam", jam: "19:30" },
+};
+
+describe("kajian.usulkan: Pemateri", () => {
+  const t = useSeam1();
+
+  it("memakai Pemateri yang sudah ada dan mengusulkan Pemateri baru, sesuai urutan", async () => {
+    const tempat = await tanamTempat(t.db);
+    const ada = await tanamPemateri(t.db, { nama: "Adi Hidayat", gelar: "Ustadz", alias: ["UAH"] });
+
+    await t.pengguna().kajian.usulkan({
+      ...kajianDasar,
+      tempatId: tempat.id,
+      pemateri: [
+        { baru: { nama: "Halimah Alaydrus", gelar: "Syaikhah", alias: ["Syaikhah Halimah"] } },
+        { id: ada.id },
+      ],
+    });
+
+    const detail = await t.anonim().tempat.detail({ id: tempat.id });
+    expect(detail.kajian[0]!.pemateri).toEqual([
+      {
+        id: expect.any(String),
+        nama: "Halimah Alaydrus",
+        gelar: "Syaikhah",
+        gender: "wanita",
+        status: "usulan",
+      },
+      { id: ada.id, nama: "Adi Hidayat", gelar: "Ustadz", gender: "pria", status: "usulan" },
+    ]);
+  });
+
+  it.each([
+    ["Ustadz", "pria"],
+    ["Syaikh", "pria"],
+    ["Kyai", "pria"],
+    ["Habib", "pria"],
+    ["KH.", "pria"],
+    ["Ustadzah", "wanita"],
+    ["Syaikhah", "wanita"],
+    ["Nyai", "wanita"],
+    ["Ustadzah Dr.", "wanita"],
+  ] as const)("gelar %s menurunkan gender %s, isian gender diabaikan", async (gelar, gender) => {
+    const tempat = await tanamTempat(t.db);
+    const lawan = gender === "pria" ? "wanita" : "pria";
+
+    await t.pengguna().kajian.usulkan({
+      ...kajianDasar,
+      tempatId: tempat.id,
+      pemateri: [{ baru: { nama: "Fulan", gelar, gender: lawan } }],
+    });
+
+    const detail = await t.anonim().tempat.detail({ id: tempat.id });
+    expect(detail.pemateri.map((p) => [p.gelar, p.gender, p.status])).toEqual([
+      [gelar, gender, "usulan"],
+    ]);
+  });
+
+  it.each([["Dr."], [undefined], ["Prof. Dr."]])(
+    "gelar netral (%s) wajib disertai gender",
+    async (gelar) => {
+      const tempat = await tanamTempat(t.db);
+      const pengguna = t.pengguna();
+
+      await expect(
+        pengguna.kajian.usulkan({
+          ...kajianDasar,
+          tempatId: tempat.id,
+          pemateri: [{ baru: { nama: "Fulan", gelar } }],
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Pilih gender untuk Fulan" });
+
+      await pengguna.kajian.usulkan({
+        ...kajianDasar,
+        tempatId: tempat.id,
+        pemateri: [{ baru: { nama: "Fulan", gelar, gender: "wanita" } }],
+      });
+      const detail = await t.anonim().tempat.detail({ id: tempat.id });
+      expect(detail.pemateri.map((p) => p.gender)).toEqual(["wanita"]);
+    },
+  );
+
+  it("menolak Pemateri yang tidak dikenal", async () => {
+    const tempat = await tanamTempat(t.db);
+    await expect(
+      t.pengguna().kajian.usulkan({
+        ...kajianDasar,
+        tempatId: tempat.id,
+        pemateri: [{ id: "00000000-0000-4000-8000-000000000000" }],
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Pemateri tidak ditemukan" });
+  });
+});
+
+describe("pemateri.cari", () => {
+  const t = useSeam1();
+
+  it("menemukan Pemateri lewat nama atau alias, tanpa yang sudah digabung", async () => {
+    const uah = await tanamPemateri(t.db, {
+      nama: "Adi Hidayat",
+      gelar: "Ustadz",
+      alias: ["UAH", "Ustadz Adi"],
+    });
+    await tanamPemateri(t.db, { nama: "Abdul Somad", gelar: "Ustadz", alias: ["UAS"] });
+    await tanamPemateri(t.db, { nama: "Adi Hidayat Lc", digabungKe: uah.id });
+
+    const ringkasUah = {
+      id: uah.id,
+      nama: "Adi Hidayat",
+      gelar: "Ustadz",
+      gender: "pria",
+      status: "usulan",
+      alias: ["UAH", "Ustadz Adi"],
+    };
+    expect(await t.anonim().pemateri.cari({ q: "uah" })).toEqual([ringkasUah]);
+    expect(await t.anonim().pemateri.cari({ q: "hidayat" })).toEqual([ringkasUah]);
+    expect((await t.anonim().pemateri.cari({ q: "somad" })).map((p) => p.nama)).toEqual([
+      "Abdul Somad",
+    ]);
+    expect(await t.anonim().pemateri.cari({ q: "zzz" })).toEqual([]);
+  });
+
+  it("Pemateri baru dari Usulan Kajian langsung bisa dicari lewat aliasnya", async () => {
+    const tempat = await tanamTempat(t.db);
+    await t.pengguna().kajian.usulkan({
+      ...kajianDasar,
+      tempatId: tempat.id,
+      pemateri: [{ baru: { nama: "Khalid Basalamah", gelar: "Ustadz", alias: ["UKB"] } }],
+    });
+
+    expect(await t.anonim().pemateri.cari({ q: "ukb" })).toMatchObject([
+      { nama: "Khalid Basalamah", gender: "pria", status: "usulan" },
+    ]);
+  });
+});
