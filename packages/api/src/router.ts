@@ -8,6 +8,7 @@ import { kehadiranRouter } from "./kehadiran/router.ts";
 import { konfirmasiRouter } from "./konfirmasi/router.ts";
 import { pemateriRouter } from "./pemateri/router.ts";
 import { pengaturanRouter } from "./pengaturan/router.ts";
+import { perubahanRouter } from "./perubahan/router.ts";
 import { petaRouter } from "./peta/router.ts";
 import { profilRouter } from "./profil/router.ts";
 import { sesiRouter } from "./sesi/router.ts";
@@ -30,6 +31,7 @@ export const router = {
   konfirmasi: konfirmasiRouter,
   pengaturan: pengaturanRouter,
   admin: adminRouter,
+  perubahan: perubahanRouter,
 };
 
 export type AppRouter = typeof router;

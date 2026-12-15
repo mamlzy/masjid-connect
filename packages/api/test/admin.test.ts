@@ -119,6 +119,7 @@ describe("panel Admin", () => {
         { jenis: "kajian", label: "Kajian", jumlah: 2 },
         { jenis: "tempat", label: "Tempat", jumlah: 0 },
         { jenis: "pemateri", label: "Pemateri", jumlah: 1 },
+        { jenis: "perubahan", label: "Perubahan", jumlah: 0 },
       ]);
     });
   });
@@ -143,6 +144,7 @@ describe("panel Admin", () => {
         { jenis: "kajian", label: "Kajian", jumlah: 0 },
         { jenis: "tempat", label: "Tempat", jumlah: 0 },
         { jenis: "pemateri", label: "Pemateri", jumlah: 0 },
+        { jenis: "perubahan", label: "Perubahan", jumlah: 0 },
       ]);
       // Sudah diputuskan: tidak bisa diputuskan lagi.
       await expect(
