@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { imporTempatOsm, type FiturOsm } from "../src/osm/impor.ts";
 import { useSeam1 } from "./support/seam1.ts";
+import { tanamKajian } from "./support/tanam.ts";
 
 function masjid(
   id: number,
@@ -298,6 +299,21 @@ describe("impor OSM", () => {
     });
   });
 
-  // Pengecualian "punya Kajian" menunggu tabel Kajian (tiket #8); lihat `punyaKajian` di
-  // src/osm/impor.ts. Tiket itu menambah test-nya di sini.
+  it("tidak menyembunyikan Tempat yang hilang dari OSM bila punya Kajian", async () => {
+    const berKajian = masjid(1301, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ada Kajian" });
+    const kajianDitolak = masjid(1302, { lng: 106.81, lat: -6.21 }, { name: "Masjid Ditolak" });
+    const lainnya = masjid(1303, { lng: 106.82, lat: -6.22 }, { name: "Masjid Lain" });
+    await impor([berKajian, kajianDitolak, lainnya]);
+    const { id } = await nodeOsm(1301);
+    await tanamKajian(t.db, { tempatId: id, status: "usulan" });
+    await tanamKajian(t.db, { tempatId: (await nodeOsm(1302)).id, status: "ditolak" });
+
+    t.clock.advance(30 * 24 * 60 * 60_000);
+    const hasil = await impor([lainnya]);
+
+    expect(hasil.disembunyikan).toBe(1);
+    expect(await t.anonim().tempat.detail({ id })).toMatchObject({ nama: "Masjid Ada Kajian" });
+    // Kajian Ditolak bukan alasan untuk tetap menampilkan Tempat.
+    await expect(nodeOsm(1302)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
 });

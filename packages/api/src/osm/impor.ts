@@ -1,4 +1,4 @@
-import { type Db, imporOsm, type KolomDikoreksi, tempat } from "@workspace/db";
+import { type Db, imporOsm, kajian, type KolomDikoreksi, tempat } from "@workspace/db";
 import { and, eq, isNotNull, lt, not, sql } from "drizzle-orm";
 
 import { zonaWaktuDariKoordinat } from "./zona-waktu.ts";
@@ -34,12 +34,12 @@ export interface HasilImpor {
 const UKURAN_BATCH = 1000;
 
 /**
- * Kondisi SQL "Tempat ini punya Kajian", yang mencegah Tempat disembunyikan saat hilang
- * dari OSM. Tabel Kajian belum ada; tiket Usulkan Kajian (#8) menggantinya dengan
- * `exists (select 1 from kajian where kajian.tempat_id = tempat.id)` dan menambah
- * test-nya di test/impor-osm.test.ts.
+ * Tempat yang punya Kajian (selain yang Ditolak) tidak disembunyikan saat hilang dari OSM,
+ * supaya kontribusi jamaah tetap bisa ditemukan. Kajian Berhenti tetap dihitung.
  */
-const punyaKajian = sql<boolean>`false`;
+const punyaKajian = sql<boolean>`exists (
+  select 1 from ${kajian} where ${kajian.tempatId} = ${tempat.id} and ${kajian.status} <> 'ditolak'
+)`;
 
 /** Mushola/Musholla/Musala (dan variasi ejaannya), Surau, Langgar → Musholla. */
 const POLA_MUSHOLLA = /\b(mush?[ao]ll?ah?|surau|langgar)\b/i;
