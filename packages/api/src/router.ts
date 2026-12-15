@@ -1,3 +1,4 @@
+import { adminRouter } from "./admin/router.ts";
 import { bagikanRouter } from "./bagikan/router.ts";
 import { cariRouter } from "./cari/router.ts";
 import { ikutiRouter } from "./ikuti/router.ts";
@@ -28,6 +29,7 @@ export const router = {
   usulan: usulanRouter,
   konfirmasi: konfirmasiRouter,
   pengaturan: pengaturanRouter,
+  admin: adminRouter,
 };
 
 export type AppRouter = typeof router;

@@ -109,5 +109,11 @@ export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
   },
 };
 
-/** Tabel Usulan yang bisa Ditolak, untuk aturan Ditahan (≥3 Usulan Ditolak). */
-export const SUMBER_DITOLAK = [kajian, tempat, perubahan];
+/** Tabel berisi Usulan (punya `status` dan `pengusulId`). */
+export type SumberUsulan = typeof kajian | typeof tempat | typeof perubahan | typeof pemateri;
+
+/**
+ * Tabel Usulan yang bisa Ditolak, untuk aturan Ditahan (≥3 Usulan Ditolak) dan riwayat
+ * pengusul di antrean Admin. #13 menambah tabel Usulan Edit.
+ */
+export const SUMBER_DITOLAK: SumberUsulan[] = [kajian, tempat, perubahan, pemateri];

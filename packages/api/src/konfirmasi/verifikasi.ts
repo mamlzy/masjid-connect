@@ -115,7 +115,7 @@ export async function ubahStatus(
 }
 
 /** Jadikan Ditahan bila Usulan Ditolak milik Pengguna ini sudah mencapai batas. */
-async function periksaDitahan(tx: Tx, penggunaId: string): Promise<void> {
+export async function periksaDitahan(tx: Tx, penggunaId: string): Promise<void> {
   let jumlah = 0;
   for (const t of SUMBER_DITOLAK) {
     const [r] = await tx
