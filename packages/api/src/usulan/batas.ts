@@ -36,16 +36,15 @@ export async function hitungJatahUsulan(
   sekarang: Date,
 ): Promise<JatahUsulan> {
   const sejak = new Date(sekarang.getTime() - SEHARI);
-  const jumlah = await Promise.all(
-    SUMBER_USULAN.map(async (t) => {
-      const [r] = await db
-        .select({ n: count() })
-        .from(t)
-        .where(and(eq(t.pengusulId, pengguna.id), gt(t.dibuatPada, sejak)));
-      return r?.n ?? 0;
-    }),
-  );
-  const terpakai = jumlah.reduce((a, b) => a + b, 0);
+  // Berurutan: `db` bisa berupa transaksi, yang hanya punya satu koneksi.
+  let terpakai = 0;
+  for (const t of SUMBER_USULAN) {
+    const [r] = await db
+      .select({ n: count() })
+      .from(t)
+      .where(and(eq(t.pengusulId, pengguna.id), gt(t.dibuatPada, sejak)));
+    terpakai += r?.n ?? 0;
+  }
   const akunBaru = sekarang.getTime() - pengguna.dibuatPada.getTime() < SEHARI;
   const batas = akunBaru ? BATAS_USULAN_AKUN_BARU : BATAS_USULAN_HARIAN;
   return { batas, terpakai, sisa: Math.max(0, batas - terpakai), akunBaru };

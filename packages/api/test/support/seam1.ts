@@ -1,7 +1,7 @@
 import { createRouterClient, type AnyRouter, type RouterClient } from "@orpc/server";
 import type { Db } from "@workspace/db";
 import { createTestDatabase, truncateAll, type TestDatabase } from "@workspace/db/dev";
-import { afterAll, beforeAll, beforeEach, inject } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, inject } from "vitest";
 
 import type { AppContext, Pengguna } from "../../src/context.ts";
 import { router as appRouter, type AppRouter } from "../../src/router.ts";
@@ -77,11 +77,27 @@ export function useSeam1(options: Seam1Options = {}) {
     },
   };
 
+  // pg warns once per process when a query is sent on a client that is still busy
+  // (e.g. Promise.all on one transaction). Fail the test that caused it.
+  const peringatanQueryBertumpuk: Error[] = [];
+  const catatPeringatan = (w: Error) => {
+    if (w.message.includes("already executing a query")) peringatanQueryBertumpuk.push(w);
+  };
+
   beforeAll(async () => {
+    process.on("warning", catatPeringatan);
     database = await createTestDatabase(inject("templateDb"));
   });
 
+  afterEach(() => {
+    const w = peringatanQueryBertumpuk.splice(0);
+    if (w.length > 0) {
+      throw new Error("pg: query sent on a busy client (run queries on one tx sequentially)");
+    }
+  });
+
   afterAll(async () => {
+    process.off("warning", catatPeringatan);
     await database?.dispose();
   });
 
