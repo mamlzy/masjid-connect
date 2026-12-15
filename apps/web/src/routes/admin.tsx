@@ -119,8 +119,12 @@ function Panel() {
 function useLencanaBagian(): Partial<Record<IdBagianAdmin, number>> {
   const antrean = useQuery(orpc.admin.antrean.ringkasan.queryOptions());
   const ditahan = useQuery(orpc.admin.ditahan.daftar.queryOptions());
+  const laporan = useQuery(orpc.admin.laporan.daftar.queryOptions());
+  const fotoPemateri = useQuery(orpc.admin.fotoPemateri.daftar.queryOptions());
   return {
     antrean: antrean.data?.reduce((n, r) => n + r.jumlah, 0),
+    laporan: laporan.data?.length,
+    "foto-pemateri": fotoPemateri.data?.length,
     ditahan: ditahan.data?.filter((a) => !a.dipertahankan).length,
   };
 }

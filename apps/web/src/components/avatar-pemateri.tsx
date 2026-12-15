@@ -12,12 +12,24 @@ export function AvatarPemateri({
   gender,
   className,
   label,
+  foto,
 }: {
   gender: Gender;
   className?: string;
   /** Teks alternatif; kosongkan bila nama sudah tertulis di sebelahnya. */
   label?: string;
+  /** Foto yang disetujui Admin; tanpa foto, tampil siluet. */
+  foto?: string | null;
 }) {
+  if (foto) {
+    return (
+      <img
+        src={foto}
+        alt={label ?? ""}
+        className={cn("block size-7 shrink-0 rounded-full object-cover", className)}
+      />
+    );
+  }
   return (
     <span
       className={cn("block size-7 shrink-0 overflow-hidden rounded-full", className)}
