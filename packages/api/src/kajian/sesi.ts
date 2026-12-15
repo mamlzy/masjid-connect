@@ -11,9 +11,6 @@ import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { bukanUsulanDitahan, KAJIAN_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
-// Dipindah ke tampil.ts; diekspor ulang untuk kode yang sudah mengimpornya dari sini.
-export { KAJIAN_TAMPIL };
-
 /**
  * Untuk query atas tabel `tempat`: Tempat itu punya Kajian aktif, yaitu Kajian tampil
  * yang Rutin, atau Sekali yang tanggalnya belum lewat (hari ini lokal Tempat).

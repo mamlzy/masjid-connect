@@ -12,9 +12,9 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { bukanUsulanDitahan, PEMATERI_TAMPIL } from "../tampil.ts";
+import { KAJIAN_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
 import { PemateriRingkasSchema, PolaSchema, WaktuKajianSchema } from "./schema.ts";
-import { KAJIAN_TAMPIL, ringkasPemateri } from "./sesi.ts";
+import { ringkasPemateri } from "./sesi.ts";
 
 /** Selisih jam terbesar agar dua Kajian dianggap sama. */
 export const MENIT_DUPLIKAT = 30;
@@ -45,7 +45,7 @@ export async function cariKajianMirip(
   const calon = await db
     .select()
     .from(kajian)
-    .where(and(eq(kajian.tempatId, isian.tempatId), KAJIAN_TAMPIL, bukanUsulanDitahan(kajian)))
+    .where(and(eq(kajian.tempatId, isian.tempatId), KAJIAN_TAMPIL))
     .orderBy(asc(kajian.dibuatPada), asc(kajian.id));
 
   const hariIni = tanggalLokal(sekarang, tempat.zonaWaktu);
