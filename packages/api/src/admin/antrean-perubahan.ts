@@ -34,7 +34,7 @@ export const antreanPerubahan: JenisAntrean = {
       .select({
         perubahan,
         kajian: { judul: kajian.judul, pola: kajian.pola, waktu: kajian.waktu },
-        tempat: { id: tempat.id, nama: tempat.nama, lokasi: tempat.lokasi, zona: tempat.zonaWaktu },
+        tempat: { nama: tempat.nama, lokasi: tempat.lokasi, zona: tempat.zonaWaktu },
       })
       .from(perubahan)
       .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
@@ -85,7 +85,7 @@ export const antreanPerubahan: JenisAntrean = {
           },
           { label: "Jadwal biasa", nilai: teksJadwal(k.pola, k.waktu, t.zona) },
         ],
-        tautan: { label: "Lihat Sesi", href: `/tempat/${t.id}?tanggal=${p.tanggal}` },
+        tautan: { label: "Lihat Kajian", href: `/kajian/${p.kajianId}` },
         pengusul: (p.pengusulId && pengusul.get(p.pengusulId)) || null,
         konfirmasi: konfirmasi.get(p.id)!,
         dibuatPada: p.dibuatPada.toISOString(),

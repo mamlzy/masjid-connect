@@ -293,7 +293,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
   });
 
   it("muncul di antrean Admin dengan konteks Sesi, lalu bisa disetujui", async () => {
-    const { tempat, perubahan } = await siapkanLibur();
+    const { tempat, kajian, perubahan } = await siapkanLibur();
     const admin = t.admin();
     expect(await admin.admin.antrean.ringkasan()).toContainEqual({
       jenis: "perubahan",
@@ -310,7 +310,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
           { label: "Sesi", nilai: "Rabu, 16 Desember 2026 · 19:30 WIB" },
           { label: "Jadwal biasa", nilai: "Setiap Rabu · 19:30 WIB" },
         ],
-        tautan: { label: "Lihat Sesi", href: `/tempat/${tempat.id}?tanggal=${RABU}` },
+        tautan: { label: "Lihat Kajian", href: `/kajian/${kajian.id}` },
         pengusul: expect.objectContaining({ namaTampilan: "Abu Hasan", terverifikasi: 1 }),
         konfirmasi: { benar: 0, tidakSesuai: 0 },
         dibuatPada: expect.any(String),
