@@ -1,4 +1,5 @@
 import { tempat, type Db } from "@workspace/db";
+import { tambahHari, tanggalLokal } from "@workspace/jadwal";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -7,6 +8,7 @@ import { adaKajianAktif } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { FilterSesiSchema } from "../sesi/filter.ts";
 import { TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
+import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 
 const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
 
@@ -36,6 +38,30 @@ export const BatasPetaSchema = z.object({
   utara: z.number().min(-90).max(90),
 });
 
+export const BatasPetaValidSchema = BatasPetaSchema.refine(
+  (b) => b.barat < b.timur && b.selatan < b.utara,
+  { message: "Batas peta tidak valid" },
+);
+
+export type BatasPeta = z.infer<typeof BatasPetaSchema>;
+
+/** Syarat SQL: Tempat di dalam bounding box. */
+export function dalamBatas({ barat, selatan, timur, utara }: BatasPeta): SQL {
+  return sql`${tempat.lokasi} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`;
+}
+
+/**
+ * Rentang tanggal chip Peta: hari ini, atau tujuh hari ke depan tanpa chip "Hari ini".
+ * "Hari ini" menurut zona waktu titik tengah area (WIB di luar Indonesia).
+ */
+export function rentangPeta(batas: BatasPeta, hariIni: boolean, sekarang: Date) {
+  const zona =
+    zonaWaktuDariKoordinat((batas.selatan + batas.utara) / 2, (batas.barat + batas.timur) / 2) ??
+    "WIB";
+  const dari = tanggalLokal(sekarang, zona);
+  return { dari, sampai: hariIni ? dari : tambahHari(dari, 6) };
+}
+
 /** Mulai zoom ini, peta menampilkan setiap Tempat sebagai pin tanpa clustering. */
 export const ZOOM_TANPA_CLUSTER = 14;
 
@@ -48,9 +74,7 @@ const MAKS_PIN = 1000;
 const tempatPeta = publik
   .input(
     z.object({
-      batas: BatasPetaSchema.refine((b) => b.barat < b.timur && b.selatan < b.utara, {
-        message: "Batas peta tidak valid",
-      }),
+      batas: BatasPetaValidSchema,
       zoom: z.number().min(0).max(24),
       /** `hanyaTerverifikasi`: hanya Tempat Terverifikasi; `adaKajian` hanya dari Kajian Terverifikasi. */
       filter: FilterSesiSchema.pick({ hanyaTerverifikasi: true }).optional(),
@@ -58,10 +82,9 @@ const tempatPeta = publik
   )
   .output(z.object({ tempat: z.array(PinTempatSchema), cluster: z.array(ClusterTempatSchema) }))
   .handler(async ({ input, context }) => {
-    const { barat, selatan, timur, utara } = input.batas;
     const sekarang = context.clock.now();
     const tampil = and(
-      sql`${tempat.lokasi} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`,
+      dalamBatas(input.batas),
       TEMPAT_TAMPIL,
       input.filter?.hanyaTerverifikasi ? eq(tempat.status, "terverifikasi") : undefined,
     )!;
