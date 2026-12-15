@@ -1,0 +1,19 @@
+# Build context for apps/api/Dockerfile and apps/web/Dockerfile (both from the repo root).
+**/node_modules
+**/dist
+**/.turbo
+**/.tanstack
+**/.output
+**/.vinxi
+**/.nitro
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.cache
+.claude
+apps/api/data
+prototypes
+coverage
+*.log
