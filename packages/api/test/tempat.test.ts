@@ -20,7 +20,7 @@ describe("tempat.detail", () => {
       lokasi: { lng: 106.8313, lat: -6.1702 },
       zonaWaktu: "WIB",
       status: "terverifikasi",
-      osm: { tipe: "way", id: 25_434_484 },
+      osm: { tipe: "relation", id: 9_627_236 },
       referensiCommons: null,
     });
   });
