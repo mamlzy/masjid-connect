@@ -1,8 +1,10 @@
 import type { Pola, WaktuKajian } from "@workspace/jadwal";
 import { describe, expect, it } from "vitest";
 
+import { fakePengguna } from "./support/fakes.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamPemateri, tanamTempat } from "./support/tanam.ts";
+import { createTestUser } from "./support/test-user.ts";
 
 const kajianDasar: { judul: string; pola: Pola; waktu: WaktuKajian } = {
   judul: "Kajian Pekanan",
@@ -127,6 +129,20 @@ describe("pemateri.cari", () => {
       "Abdul Somad",
     ]);
     expect(await t.anonim().pemateri.cari({ q: "zzz" })).toEqual([]);
+  });
+
+  it("toleran salah ketik dan tidak menampilkan Usulan akun Ditahan", async () => {
+    await tanamPemateri(t.db, { nama: "Khalid Basalamah", gelar: "Ustadz" });
+    const ditahan = fakePengguna({ ditahan: true });
+    await createTestUser(t.db, ditahan);
+    await tanamPemateri(t.db, { nama: "Khalid Palsu", pengusulId: ditahan.id });
+
+    expect((await t.anonim().pemateri.cari({ q: "basalamh" })).map((p) => p.nama)).toEqual([
+      "Khalid Basalamah",
+    ]);
+    expect((await t.anonim().pemateri.cari({ q: "khalid" })).map((p) => p.nama)).toEqual([
+      "Khalid Basalamah",
+    ]);
   });
 
   it("Pemateri baru dari Usulan Kajian langsung bisa dicari lewat aliasnya", async () => {

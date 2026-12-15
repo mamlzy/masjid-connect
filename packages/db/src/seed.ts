@@ -16,7 +16,13 @@ export async function seedContoh(db: Db, sekarang = new Date()) {
     .onConflictDoNothing();
   await db
     .insert(pemateri)
-    .values([...PEMATERI_CONTOH])
+    .values(
+      PEMATERI_CONTOH.map((p) => ({
+        ...p,
+        alias: "alias" in p ? [...p.alias] : [],
+        link: "link" in p ? [...p.link] : [],
+      })),
+    )
     .onConflictDoNothing();
   await db
     .insert(kajian)

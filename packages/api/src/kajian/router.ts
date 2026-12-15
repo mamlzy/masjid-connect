@@ -2,10 +2,11 @@ import { ORPCError } from "@orpc/server";
 import { kajian, kajianPemateri, pemateri, tempat, type Db } from "@workspace/db";
 import { genderDariGelar } from "@workspace/db/gelar";
 import { tanggalLokal, type TempatJadwal } from "@workspace/jadwal";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { butuhLogin } from "../procedures.ts";
+import { TEMPAT_TAMPIL } from "../tampil.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
 import { cariKajianMirip, KajianMiripSchema } from "./duplikat.ts";
 import { HariSchema, NamaSholatSchema } from "./schema.ts";
@@ -153,12 +154,12 @@ const usulkan = butuhLogin
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-/** Lokasi Tempat tujuan Usulan; Tempat Ditolak dianggap tidak ada. */
+/** Lokasi Tempat tujuan Usulan; Tempat yang tidak tampil ke publik dianggap tidak ada. */
 async function muatTempat(db: Db | Tx, id: string): Promise<TempatJadwal> {
   const [row] = await db
     .select({ lokasi: tempat.lokasi, zonaWaktu: tempat.zonaWaktu })
     .from(tempat)
-    .where(and(eq(tempat.id, id), ne(tempat.status, "ditolak")));
+    .where(and(eq(tempat.id, id), TEMPAT_TAMPIL));
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
   return { lng: row.lokasi.x, lat: row.lokasi.y, zonaWaktu: row.zonaWaktu };
 }

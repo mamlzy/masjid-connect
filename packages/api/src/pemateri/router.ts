@@ -1,35 +1,159 @@
-import { pemateri } from "@workspace/db";
-import { and, asc, desc, isNull, sql } from "drizzle-orm";
+import { ORPCError } from "@orpc/server";
+import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "@workspace/db";
+import { pekanDari, tanggalLokal } from "@workspace/jadwal";
+import { and, arrayContains, asc, between, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { PemateriRingkasSchema } from "../kajian/schema.ts";
-import { ringkasPemateri } from "../kajian/sesi.ts";
+import { AMBANG, skorPemateri, tanpaGelar } from "../cari/router.ts";
+import {
+  HariSchema,
+  KajianDenganSesiSchema,
+  PemateriRingkasSchema,
+  TanggalSchema,
+} from "../kajian/schema.ts";
+import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+
+export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
+  alias: z.array(z.string()),
+  /** Link resmi (YouTube, Instagram, ...). */
+  link: z.array(z.string()),
+  /** Tanggal hari ini (WIB, menurut jam konteks). */
+  hariIni: TanggalSchema,
+  /** Senin sampai Ahad pekan yang diminta. */
+  pekan: z.array(z.object({ tanggal: TanggalSchema, hari: HariSchema })),
+  /** Kajian yang ia isi dengan Sesi di pekan itu (Perubahan sudah diterapkan), urut Sesi pertama. */
+  kajian: z.array(
+    KajianDenganSesiSchema.extend({
+      tempat: z.object({
+        id: z.uuid(),
+        nama: z.string(),
+        jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+        zonaWaktu: z.enum(["WIB", "WITA", "WIT"]),
+        lokasi: z.object({ lng: z.number(), lat: z.number() }),
+      }),
+    }),
+  ),
+});
+
+const profil = publik
+  .input(
+    z.object({
+      id: z.uuid(),
+      /** Tanggal mana pun dalam pekan yang diminta; default hari ini (WIB). */
+      tanggal: TanggalSchema.optional(),
+    }),
+  )
+  .output(ProfilPemateriSchema)
+  .handler(async ({ input, context }) => {
+    const [row] = await context.db
+      .select()
+      .from(pemateri)
+      .where(
+        and(eq(pemateri.id, input.id), isNull(pemateri.digabungKe), bukanUsulanDitahan(pemateri)),
+      );
+    if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
+
+    const hariIni = tanggalLokal(context.clock.now(), "WIB");
+    const pekan = pekanDari(input.tanggal ?? hariIni);
+    const rentang = { dari: pekan[0]!.tanggal, sampai: pekan[6]!.tanggal };
+
+    // Kajian yang ia isi menurut pola, ditambah Kajian lain yang pekan ini ia isi
+    // sebagai Pemateri pengganti.
+    const milikSendiri = await context.db
+      .select({ kajian, tempat })
+      .from(kajianPemateri)
+      .innerJoin(kajian, eq(kajianPemateri.kajianId, kajian.id))
+      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+      .where(and(eq(kajianPemateri.pemateriId, row.id), KAJIAN_DAN_TEMPAT_TAMPIL));
+    const menggantikan = await context.db
+      .selectDistinct({ kajian, tempat })
+      .from(perubahan)
+      .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
+      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+      .where(
+        and(
+          arrayContains(perubahan.pemateri, [row.id]),
+          between(perubahan.tanggal, rentang.dari, rentang.sampai),
+          ne(perubahan.status, "ditolak"),
+          bukanUsulanDitahan(perubahan),
+          KAJIAN_DAN_TEMPAT_TAMPIL,
+        ),
+      );
+    const baris = new Map([...milikSendiri, ...menggantikan].map((b) => [b.kajian.id, b]));
+
+    const diaMengisi = (daftar: { id: string }[] | null) => !!daftar?.some((p) => p.id === row.id);
+    const dihitung = (
+      await kajianDenganSesi(
+        context.db,
+        [...baris.values()].map((b) => ({
+          kajian: b.kajian,
+          tempat: { lng: b.tempat.lokasi.x, lat: b.tempat.lokasi.y, zonaWaktu: b.tempat.zonaWaktu },
+        })),
+        rentang,
+      )
+    )
+      // Sesi yang ia isi, atau yang semestinya ia isi tapi digantikan (tampil dicoret).
+      .map((k) => ({
+        ...k,
+        sesi: k.sesi.filter((s) => diaMengisi(s.pemateri) || diaMengisi(s.pemateriSemula)),
+      }))
+      .filter((k) => k.sesi.length > 0)
+      .toSorted((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
+
+    return {
+      id: row.id,
+      nama: row.nama,
+      gelar: row.gelar,
+      gender: row.gender,
+      status: row.status,
+      alias: row.alias,
+      link: row.link,
+      hariIni,
+      pekan,
+      kajian: dihitung.map((k) => {
+        const t = baris.get(k.id)!.tempat;
+        return {
+          ...k,
+          tempat: {
+            id: t.id,
+            nama: t.nama,
+            jenis: t.jenis,
+            zonaWaktu: t.zonaWaktu,
+            lokasi: { lng: t.lokasi.x, lat: t.lokasi.y },
+          },
+        };
+      }),
+    };
+  });
 
 /**
  * Pencarian ringan untuk memilih Pemateri di form Usulan: potongan nama atau alias
- * (tanpa beda huruf besar/kecil), ditambah kemiripan trigram atas nama untuk salah ketik.
- * Pemateri yang sudah digabung Admin tidak ikut.
+ * (tanpa beda huruf besar/kecil), atau skor trigram `cari.gabungan` untuk salah ketik.
+ * Pemateri yang sudah digabung dan Usulan akun Ditahan tidak ikut.
  */
 const cari = publik
   .input(z.object({ q: z.string().trim().min(1).max(80) }))
   .output(z.array(PemateriRingkasSchema.extend({ alias: z.array(z.string()) })))
   .handler(async ({ input, context }) => {
     const pola = `%${input.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const cocokAlias = sql`EXISTS (SELECT 1 FROM unnest(${pemateri.alias}) a WHERE a ILIKE ${pola})`;
-    const mirip = sql<number>`word_similarity(${input.q}, ${pemateri.nama})`;
+    const cocok = sql<boolean>`(${pemateri.nama} ILIKE ${pola}
+      OR EXISTS (SELECT 1 FROM unnest(${pemateri.alias}) a WHERE a ILIKE ${pola}))`;
+    const skor = skorPemateri(tanpaGelar(input.q));
     const rows = await context.db
       .select()
       .from(pemateri)
       .where(
         and(
           isNull(pemateri.digabungKe),
-          sql`(${pemateri.nama} ILIKE ${pola} OR ${cocokAlias} OR ${mirip} > 0.5)`,
+          bukanUsulanDitahan(pemateri),
+          sql`(${cocok} OR ${skor} >= ${AMBANG})`,
         ),
       )
-      .orderBy(desc(cocokAlias), desc(mirip), asc(pemateri.nama))
+      .orderBy(desc(cocok), desc(skor), asc(pemateri.nama))
       .limit(10);
     return rows.map((p) => ({ ...ringkasPemateri(p), alias: p.alias }));
   });
 
-export const pemateriRouter = { cari };
+export const pemateriRouter = { profil, cari };

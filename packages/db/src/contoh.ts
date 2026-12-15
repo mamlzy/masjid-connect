@@ -90,6 +90,8 @@ export const PEMATERI_CONTOH = [
     gelar: "Ustadz",
     gender: "pria",
     status: "terverifikasi",
+    alias: ["UAF", "Ustadz Fauzan"],
+    link: ["https://www.youtube.com/@contoh-ahmad-fauzan"],
   },
   {
     id: "5a0e2b7c-1d3f-4a6b-9c8d-000000000002",

@@ -1,8 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { formatJam, type ZonaWaktu } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BadgeCheck, CalendarOff, Clock, Radio, Repeat2 } from "lucide-react";
+import { BadgeCheck, CalendarOff, Clock, MapPin, Radio, Repeat2 } from "lucide-react";
 
 import { AvatarInisial } from "@/components/avatar-inisial";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
@@ -17,17 +18,26 @@ import {
 
 const AUDIENS = { muslimah: "Khusus muslimah", ikhwan: "Khusus ikhwan" } as const;
 
-/** Satu Sesi sebuah Kajian di Detail Tempat, termasuk libur dan ganti Pemateri. */
+/**
+ * Satu Sesi sebuah Kajian, termasuk libur dan ganti Pemateri. Di luar Detail Tempat
+ * (misal Kajianku), isi `tempat` agar nama Tempat tampil; `children` untuk tombol aksi.
+ */
 export function KartuSesi({
   kajian,
   sesi,
   zonaTempat,
   zonaPengunjung,
+  tempat,
+  className,
+  children,
 }: {
-  kajian: KajianTempat;
+  kajian: Omit<KajianTempat, "sesi">;
   sesi: SesiTempat;
   zonaTempat: ZonaWaktu;
   zonaPengunjung: ZonaWaktu | null;
+  tempat?: { id: string; nama: string };
+  className?: string;
+  children?: React.ReactNode;
 }) {
   const usulan = kajian.status === "usulan";
   const gantiJam = sesi.perubahan.find((p) => p.jenis === "ganti_jam");
@@ -42,6 +52,7 @@ export function KartuSesi({
       className={cn(
         "bg-card grid gap-1.5 rounded-xl border p-3",
         usulan ? "border-dashed bg-transparent" : "shadow-soft",
+        className,
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -76,6 +87,16 @@ export function KartuSesi({
       {kajian.tema ? <p className="text-muted-foreground -mt-1 text-xs">{kajian.tema}</p> : null}
 
       <BarisPemateri pemateri={sesi.pemateri} semula={sesi.pemateriSemula} redup={sesi.libur} />
+      {tempat ? (
+        <Link
+          to="/tempat/$id"
+          params={{ id: tempat.id }}
+          className="text-muted-foreground flex items-center gap-1 text-xs font-semibold hover:underline"
+        >
+          <MapPin className="size-3.5 shrink-0" />
+          {tempat.nama}
+        </Link>
+      ) : null}
 
       {kajian.audiens !== "umum" || kajian.linkLive ? (
         <div className="flex flex-wrap gap-1.5">
@@ -119,6 +140,7 @@ export function KartuSesi({
       ) : null}
 
       {kajian.catatan ? <p className="text-muted-foreground text-xs">{kajian.catatan}</p> : null}
+      {children}
     </article>
   );
 }
@@ -154,7 +176,8 @@ function Pemberitahuan({
 
 const daftarNama = (daftar: PemateriRingkas[]) => daftar.map(namaPemateri).join(", ");
 
-function BarisPemateri({
+/** Avatar dan nama Pemateri efektif; Pemateri semula dicoret bila Sesi ganti Pemateri. */
+export function BarisPemateri({
   pemateri,
   semula,
   redup,

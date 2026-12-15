@@ -10,6 +10,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { pengguna } from "./pengguna.ts";
+
 export const jenisTempat = pgEnum("jenis_tempat", [
   "masjid",
   "musholla",
@@ -43,6 +45,8 @@ export const tempat = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::fasilitas_tempat[]`),
+    /** Pengguna pengusul (null untuk hasil impor OSM dan data contoh). */
+    pengusulId: text("pengusul_id").references(() => pengguna.id),
     osmId: bigint("osm_id", { mode: "number" }).unique(),
     dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -1,8 +1,10 @@
 import type { Pola, WaktuKajian } from "@workspace/jadwal";
 import { describe, expect, it } from "vitest";
 
+import { fakePengguna } from "./support/fakes.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamKajian, tanamPemateri, tanamTempat } from "./support/tanam.ts";
+import { createTestUser } from "./support/test-user.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB. Isya Jakarta hari itu ~19:05, jadi
 // "ba'da Isya" diperkirakan ~19:20.
@@ -139,6 +141,22 @@ describe("kajian.cekDuplikat", () => {
     await tanamKajian(t.db, { tempatId: lain.id, ...selasa1930 });
     await tanamKajian(t.db, { tempatId: tempat.id, status: "ditolak", ...selasa1930 });
     await tanamKajian(t.db, { tempatId: tempat.id, status: "berhenti", ...selasa1930 });
+
+    expect(await t.pengguna().kajian.cekDuplikat({ tempatId: tempat.id, ...selasa1930 })).toEqual(
+      [],
+    );
+  });
+
+  it("Usulan dari akun Ditahan tidak dianggap duplikat", async () => {
+    const tempat = await tanamTempat(t.db);
+    const ditahan = fakePengguna({ ditahan: true });
+    await createTestUser(t.db, ditahan);
+    await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      status: "usulan",
+      pengusulId: ditahan.id,
+      ...selasa1930,
+    });
 
     expect(await t.pengguna().kajian.cekDuplikat({ tempatId: tempat.id, ...selasa1930 })).toEqual(
       [],

@@ -14,6 +14,7 @@ import { Route as CariRouteImport } from './routes/cari'
 import { Route as KajiankuRouteImport } from './routes/kajianku'
 import { Route as PetaRouteImport } from './routes/peta'
 import { Route as ProfilRouteImport } from './routes/profil'
+import { Route as PemateriIdRouteImport } from './routes/pemateri.$id'
 import { Route as TempatIdRouteImport } from './routes/tempat.$id'
 import { Route as TempatIdUsulkanRouteImport } from './routes/tempat.$id_.usulkan'
 
@@ -42,6 +43,11 @@ const ProfilRoute = ProfilRouteImport.update({
   path: '/profil',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PemateriIdRoute = PemateriIdRouteImport.update({
+  id: '/pemateri/$id',
+  path: '/pemateri/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TempatIdRoute = TempatIdRouteImport.update({
   id: '/tempat/$id',
   path: '/tempat/$id',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/kajianku': typeof KajiankuRoute
   '/peta': typeof PetaRoute
   '/profil': typeof ProfilRoute
+  '/pemateri/$id': typeof PemateriIdRoute
   '/tempat/$id': typeof TempatIdRoute
   '/tempat/$id/usulkan': typeof TempatIdUsulkanRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/kajianku': typeof KajiankuRoute
   '/peta': typeof PetaRoute
   '/profil': typeof ProfilRoute
+  '/pemateri/$id': typeof PemateriIdRoute
   '/tempat/$id': typeof TempatIdRoute
   '/tempat/$id/usulkan': typeof TempatIdUsulkanRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/kajianku': typeof KajiankuRoute
   '/peta': typeof PetaRoute
   '/profil': typeof ProfilRoute
+  '/pemateri/$id': typeof PemateriIdRoute
   '/tempat/$id': typeof TempatIdRoute
   '/tempat/$id_/usulkan': typeof TempatIdUsulkanRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/kajianku'
     | '/peta'
     | '/profil'
+    | '/pemateri/$id'
     | '/tempat/$id'
     | '/tempat/$id/usulkan'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/kajianku'
     | '/peta'
     | '/profil'
+    | '/pemateri/$id'
     | '/tempat/$id'
     | '/tempat/$id/usulkan'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/kajianku'
     | '/peta'
     | '/profil'
+    | '/pemateri/$id'
     | '/tempat/$id'
     | '/tempat/$id_/usulkan'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   KajiankuRoute: typeof KajiankuRoute
   PetaRoute: typeof PetaRoute
   ProfilRoute: typeof ProfilRoute
+  PemateriIdRoute: typeof PemateriIdRoute
   TempatIdRoute: typeof TempatIdRoute
   TempatIdUsulkanRoute: typeof TempatIdUsulkanRoute
 }
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfilRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pemateri/$id': {
+      id: '/pemateri/$id'
+      path: '/pemateri/$id'
+      fullPath: '/pemateri/$id'
+      preLoaderRoute: typeof PemateriIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tempat/$id': {
       id: '/tempat/$id'
       path: '/tempat/$id'
@@ -181,18 +201,10 @@ const rootRouteChildren: RootRouteChildren = {
   KajiankuRoute: KajiankuRoute,
   PetaRoute: PetaRoute,
   ProfilRoute: ProfilRoute,
+  PemateriIdRoute: PemateriIdRoute,
   TempatIdRoute: TempatIdRoute,
   TempatIdUsulkanRoute: TempatIdUsulkanRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

@@ -1,0 +1,644 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2d6ee12e-85af-4b8b-9c18-ce8df3e85371",
+  "prevIds": [
+    "8df53935-9fe2-4b42-9cf4-be07f9e9d948"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ikuti_pemateri"
+      ],
+      "writes": [
+        "s|tbl|public.ikuti_pemateri",
+        "n|tbl|public.ikuti_pemateri",
+        "e|tbl|public.ikuti_pemateri",
+        "n|rel|public.ikuti_pemateri",
+        "n|type|public.ikuti_pemateri",
+        "n|rel|public.ikuti_pemateri_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ikuti_tempat"
+      ],
+      "writes": [
+        "s|tbl|public.ikuti_tempat",
+        "n|tbl|public.ikuti_tempat",
+        "e|tbl|public.ikuti_tempat",
+        "n|rel|public.ikuti_tempat",
+        "n|type|public.ikuti_tempat",
+        "n|rel|public.ikuti_tempat_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "kehadiran"
+      ],
+      "writes": [
+        "s|tbl|public.kehadiran",
+        "n|tbl|public.kehadiran",
+        "e|tbl|public.kehadiran",
+        "n|rel|public.kehadiran",
+        "n|type|public.kehadiran",
+        "n|rel|public.kehadiran_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ikuti_pemateri",
+        "ikuti_pemateri_pemateri_idx"
+      ],
+      "writes": [
+        "s|idx|public.ikuti_pemateri_pemateri_idx",
+        "n|idx|public.ikuti_pemateri_pemateri_idx",
+        "e|idx|public.ikuti_pemateri_pemateri_idx",
+        "n|rel|public.ikuti_pemateri_pemateri_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ikuti_pemateri",
+        "n|sch|public",
+        "n|col|public.ikuti_pemateri.pemateri_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ikuti_tempat",
+        "ikuti_tempat_tempat_idx"
+      ],
+      "writes": [
+        "s|idx|public.ikuti_tempat_tempat_idx",
+        "n|idx|public.ikuti_tempat_tempat_idx",
+        "e|idx|public.ikuti_tempat_tempat_idx",
+        "n|rel|public.ikuti_tempat_tempat_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ikuti_tempat",
+        "n|sch|public",
+        "n|col|public.ikuti_tempat.tempat_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ikuti_pemateri"
+      ],
+      "writes": [
+        "s|fk|public.ikuti_pemateri.ikuti_pemateri_pengguna_id_pengguna_id_fkey",
+        "n|fk|public.ikuti_pemateri.ikuti_pemateri_pengguna_id_pengguna_id_fkey",
+        "e|fk|public.ikuti_pemateri.ikuti_pemateri_pengguna_id_pengguna_id_fkey",
+        "n|con|public.ikuti_pemateri.ikuti_pemateri_pengguna_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ikuti_pemateri",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.ikuti_pemateri.pengguna_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ikuti_pemateri"
+      ],
+      "writes": [
+        "s|fk|public.ikuti_pemateri.ikuti_pemateri_pemateri_id_pemateri_id_fkey",
+        "n|fk|public.ikuti_pemateri.ikuti_pemateri_pemateri_id_pemateri_id_fkey",
+        "e|fk|public.ikuti_pemateri.ikuti_pemateri_pemateri_id_pemateri_id_fkey",
+        "n|con|public.ikuti_pemateri.ikuti_pemateri_pemateri_id_pemateri_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ikuti_pemateri",
+        "n|sch|public",
+        "n|tbl|public.pemateri",
+        "n|sch|public",
+        "n|col|public.ikuti_pemateri.pemateri_id",
+        "n|col|public.pemateri.id",
+        "e|uniqueness|public.pemateri.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ikuti_tempat"
+      ],
+      "writes": [
+        "s|fk|public.ikuti_tempat.ikuti_tempat_pengguna_id_pengguna_id_fkey",
+        "n|fk|public.ikuti_tempat.ikuti_tempat_pengguna_id_pengguna_id_fkey",
+        "e|fk|public.ikuti_tempat.ikuti_tempat_pengguna_id_pengguna_id_fkey",
+        "n|con|public.ikuti_tempat.ikuti_tempat_pengguna_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ikuti_tempat",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.ikuti_tempat.pengguna_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ikuti_tempat"
+      ],
+      "writes": [
+        "s|fk|public.ikuti_tempat.ikuti_tempat_tempat_id_tempat_id_fkey",
+        "n|fk|public.ikuti_tempat.ikuti_tempat_tempat_id_tempat_id_fkey",
+        "e|fk|public.ikuti_tempat.ikuti_tempat_tempat_id_tempat_id_fkey",
+        "n|con|public.ikuti_tempat.ikuti_tempat_tempat_id_tempat_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ikuti_tempat",
+        "n|sch|public",
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "n|col|public.ikuti_tempat.tempat_id",
+        "n|col|public.tempat.id",
+        "e|uniqueness|public.tempat.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "kehadiran"
+      ],
+      "writes": [
+        "s|fk|public.kehadiran.kehadiran_pengguna_id_pengguna_id_fkey",
+        "n|fk|public.kehadiran.kehadiran_pengguna_id_pengguna_id_fkey",
+        "e|fk|public.kehadiran.kehadiran_pengguna_id_pengguna_id_fkey",
+        "n|con|public.kehadiran.kehadiran_pengguna_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.kehadiran",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.kehadiran.pengguna_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "kehadiran"
+      ],
+      "writes": [
+        "s|fk|public.kehadiran.kehadiran_kajian_id_kajian_id_fkey",
+        "n|fk|public.kehadiran.kehadiran_kajian_id_kajian_id_fkey",
+        "e|fk|public.kehadiran.kehadiran_kajian_id_kajian_id_fkey",
+        "n|con|public.kehadiran.kehadiran_kajian_id_kajian_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.kehadiran",
+        "n|sch|public",
+        "n|tbl|public.kajian",
+        "n|sch|public",
+        "n|col|public.kehadiran.kajian_id",
+        "n|col|public.kajian.id",
+        "e|uniqueness|public.kajian.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ikuti_pemateri",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ikuti_tempat",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "kehadiran",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "pengguna_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "pemateri_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "dibuat_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "pengguna_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "tempat_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "dibuat_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "pengguna_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "kajian_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "tanggal",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "dibuat_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "ikuti_pemateri_pemateri_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "pemateri_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "ikuti_tempat_tempat_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "tempat_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "ikuti_pemateri_pengguna_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengguna_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "ikuti_pemateri_pemateri_id_pemateri_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pemateri_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pemateri",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "ikuti_tempat_pengguna_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengguna_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "ikuti_tempat_tempat_id_tempat_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tempat_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tempat",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "kehadiran_pengguna_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengguna_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "kehadiran_kajian_id_kajian_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "kajian_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "kajian",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_pemateri",
+        "name": "ikuti_pemateri_pkey",
+        "columns": [
+          "pengguna_id",
+          "pemateri_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ikuti_tempat",
+        "name": "ikuti_tempat_pkey",
+        "columns": [
+          "pengguna_id",
+          "tempat_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "kehadiran",
+        "name": "kehadiran_pkey",
+        "columns": [
+          "pengguna_id",
+          "kajian_id",
+          "tanggal"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

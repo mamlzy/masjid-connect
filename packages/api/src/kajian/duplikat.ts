@@ -12,6 +12,7 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
+import { bukanUsulanDitahan } from "../tampil.ts";
 import { PemateriRingkasSchema, PolaSchema, WaktuKajianSchema } from "./schema.ts";
 import { KAJIAN_TAMPIL, ringkasPemateri } from "./sesi.ts";
 
@@ -31,7 +32,7 @@ export const KajianMiripSchema = z.object({
 export type KajianMirip = z.infer<typeof KajianMiripSchema>;
 
 /**
- * Kajian tampil di Tempat yang sama yang hari polanya beririsan dan waktunya berdekatan
+ * Kajian tampil (bukan Usulan akun Ditahan) di Tempat yang sama yang hari polanya beririsan dan waktunya berdekatan
  * (jam berselisih ≤ 30 menit, atau "ba'da" sholat yang sama). Jam pasti dibandingkan
  * dengan perkiraan "ba'da" di lokasi Tempat.
  */
@@ -44,7 +45,7 @@ export async function cariKajianMirip(
   const calon = await db
     .select()
     .from(kajian)
-    .where(and(eq(kajian.tempatId, isian.tempatId), KAJIAN_TAMPIL))
+    .where(and(eq(kajian.tempatId, isian.tempatId), KAJIAN_TAMPIL, bukanUsulanDitahan(kajian)))
     .orderBy(asc(kajian.dibuatPada), asc(kajian.id));
 
   const hariIni = tanggalLokal(sekarang, tempat.zonaWaktu);
