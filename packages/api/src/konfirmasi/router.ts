@@ -3,6 +3,7 @@ import { konfirmasi, type Db } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
+import { periksaLencana } from "../lencana/kontribusi.ts";
 import { butuhLogin, publik } from "../procedures.ts";
 import { JENIS_TARGET, TARGET_KONFIRMASI, type JenisTarget, type Tx } from "./target.ts";
 import { evaluasi, hitungKonfirmasi } from "./verifikasi.ts";
@@ -61,6 +62,8 @@ const beri = butuhLogin
         });
 
       const status = await evaluasi(tx, input.jenis, target);
+      // Konfirmasi atas data yang sudah Terverifikasi/Ditolak juga bisa sejalan (Mata Jamaah).
+      if (status !== "usulan") await periksaLencana(tx, [penggunaId], sekarang);
       const [ringkas] = await ringkasan(tx, input.jenis, [{ ...target, status }], penggunaId);
       return ringkas!;
     });

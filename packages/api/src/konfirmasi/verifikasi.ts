@@ -1,6 +1,7 @@
 import { konfirmasi, pengaturan, pengguna, type Db } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
+import { periksaLencanaTarget } from "../lencana/kontribusi.ts";
 import { kabarkanTerverifikasi } from "../notifikasi/terverifikasi.ts";
 import {
   JENIS_TARGET,
@@ -114,6 +115,7 @@ export async function ubahStatus(
   if (status === "ditolak" && target.pengusulId) {
     await periksaDitahan(tx, target.pengusulId);
   }
+  if (status !== "usulan") await periksaLencanaTarget(tx, jenis, target);
 }
 
 /** Jumlah Usulan Ditolak milik Pengguna ini, semua jenis, sepanjang masa. */

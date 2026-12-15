@@ -117,7 +117,7 @@ describe("profil.publik", () => {
 
     const profil = await t.anonim().profil.publik({ id: "ahmad" });
 
-    expect(profil).toEqual({ id: "ahmad", namaTampilan: "Ahmad" });
+    expect(profil).toEqual({ id: "ahmad", namaTampilan: "Ahmad", lencana: [] });
     expect(JSON.stringify(profil)).not.toContain("googleusercontent");
   });
 
@@ -128,6 +128,7 @@ describe("profil.publik", () => {
     await expect(t.pengguna().profil.publik({ id: "ahmad" })).resolves.toEqual({
       id: "ahmad",
       namaTampilan: "Abu Hasan",
+      lencana: [],
     });
   });
 

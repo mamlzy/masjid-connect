@@ -14,6 +14,7 @@ import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
+import { periksaLencana } from "../lencana/kontribusi.ts";
 import { butuhLogin, publik } from "../procedures.ts";
 import { FOTO_JAMAAH_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { FotoArsipSchema, muatFotoArsip } from "./arsip.ts";
@@ -141,6 +142,7 @@ const unggah = butuhLogin
         ukuran: info.isi.length,
         dibuatPada: sekarang,
       });
+      await periksaLencana(tx, [context.pengguna.id], sekarang);
       await photoStorage.put(kunci, info.isi, "image/webp");
     });
     const [foto] = await muatFotoJamaah(
