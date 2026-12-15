@@ -28,6 +28,9 @@ const sekitar = (titik: { lat: number; lng: number }) => ({
 describe("tempat.usulkan", () => {
   const t = useSeam1();
 
+  const tanamDiAula = (nama: string) =>
+    tanamTempat(t.db, { nama, lokasi: { x: AULA.lng, y: AULA.lat } });
+
   it("Usulan Tempat tersimpan dengan koordinat, jenis, patokan, dan zona waktu, lalu tampil sebagai Usulan di peta", async () => {
     const hasil = await t.pengguna().tempat.usulkan({
       jenis: "gedung",
@@ -89,9 +92,6 @@ describe("tempat.usulkan", () => {
   });
 
   describe("cek duplikat (radius 50 m, nama mirip)", () => {
-    const tanamDiAula = (nama: string) =>
-      tanamTempat(t.db, { nama, lokasi: { x: AULA.lng, y: AULA.lat } });
-
     it("Tempat bernama mirip dalam 50 m ditawarkan, dan tidak ada yang disimpan", async () => {
       const ada = await tanamDiAula("Masjid Al-Ikhlas");
 
