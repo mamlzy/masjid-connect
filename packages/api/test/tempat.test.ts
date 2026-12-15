@@ -21,7 +21,7 @@ describe("tempat.detail", () => {
       zonaWaktu: "WIB",
       status: "terverifikasi",
       osm: { tipe: "relation", id: 9_627_236 },
-      referensiCommons: null,
+      referensiCommons: "Category:Istiqlal Mosque",
     });
   });
 
