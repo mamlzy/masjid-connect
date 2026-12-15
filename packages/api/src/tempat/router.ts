@@ -1,11 +1,18 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, tempat } from "@workspace/db";
-import { pekanDari, tanggalLokal } from "@workspace/jadwal";
-import { and, eq } from "drizzle-orm";
+import { kajian, kajianPemateri, pemateri, tempat } from "@workspace/db";
+import { jadwalSholat, pekanDari, SHOLAT, sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { HariSchema, KajianDenganSesiSchema, TanggalSchema } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, kajianDenganSesi } from "../kajian/sesi.ts";
+import {
+  HariSchema,
+  JamSchema,
+  KajianDenganSesiSchema,
+  NamaSholatSchema,
+  PemateriRingkasSchema,
+  TanggalSchema,
+} from "../kajian/schema.ts";
+import { KAJIAN_TAMPIL, kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 
 export const TempatSchema = z.object({
@@ -20,13 +27,31 @@ export const TempatSchema = z.object({
 
 export type Tempat = z.infer<typeof TempatSchema>;
 
+export const FasilitasSchema = z.enum([
+  "parkir_motor",
+  "parkir_mobil",
+  "area_akhwat",
+  "ac",
+  "tempat_wudhu",
+]);
+
 export const DetailTempatSchema = TempatSchema.extend({
+  /** Kosong berarti belum ada info fasilitas. */
+  fasilitas: z.array(FasilitasSchema),
   /** Tanggal hari ini di Tempat (menurut jam konteks). */
   hariIni: TanggalSchema,
   /** Senin sampai Ahad pekan yang diminta. */
   pekan: z.array(z.object({ tanggal: TanggalSchema, hari: HariSchema })),
   /** Kajian yang punya Sesi di pekan itu, beserta Sesi-nya (Perubahan sudah diterapkan). */
   kajian: z.array(KajianDenganSesiSchema),
+  /** Pemateri semua Kajian yang tampil di Tempat ini (bukan hanya pekan ini), urut nama. */
+  pemateri: z.array(PemateriRingkasSchema),
+  sholat: z.object({
+    /** Jadwal sholat hari ini di lokasi Tempat, Subuh sampai Isya. */
+    hariIni: z.array(z.object({ sholat: NamaSholatSchema, jam: JamSchema })),
+    /** Sholat pertama setelah jam konteks (selepas Isya: Subuh esok). */
+    berikutnya: z.object({ sholat: NamaSholatSchema, tanggal: TanggalSchema, jam: JamSchema }),
+  }),
 });
 
 const detail = publik
@@ -52,6 +77,17 @@ const detail = publik
       .from(kajian)
       .where(and(eq(kajian.tempatId, row.id), KAJIAN_TAMPIL));
 
+    const pemateriDiSini = await context.db
+      .selectDistinct({ pemateri })
+      .from(kajianPemateri)
+      .innerJoin(kajian, eq(kajianPemateri.kajianId, kajian.id))
+      .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
+      .where(and(eq(kajian.tempatId, row.id), KAJIAN_TAMPIL))
+      .orderBy(asc(pemateri.nama), asc(pemateri.id));
+
+    const sholatHariIni = jadwalSholat(jadwalTempat, hariIni);
+    const berikutnya = sholatBerikutnya(jadwalTempat, context.clock.now());
+
     return {
       id: row.id,
       jenis: row.jenis,
@@ -60,6 +96,7 @@ const detail = publik
       lokasi,
       zonaWaktu: row.zonaWaktu,
       status: row.status,
+      fasilitas: row.fasilitas,
       hariIni,
       pekan,
       kajian: await kajianDenganSesi(
@@ -67,6 +104,11 @@ const detail = publik
         barisKajian.map((k) => ({ kajian: k, tempat: jadwalTempat })),
         { dari: pekan[0]!.tanggal, sampai: pekan[6]!.tanggal },
       ),
+      pemateri: pemateriDiSini.map((r) => ringkasPemateri(r.pemateri)),
+      sholat: {
+        hariIni: SHOLAT.map((s) => ({ sholat: s, jam: sholatHariIni[s].jam })),
+        berikutnya: { sholat: berikutnya.sholat, tanggal: berikutnya.tanggal, jam: berikutnya.jam },
+      },
     };
   });
 
