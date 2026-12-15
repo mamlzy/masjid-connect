@@ -1,40 +1,36 @@
-import { find } from "geo-tz";
+import { find } from "geo-tz/all";
 
 export type ZonaWaktu = "WIB" | "WITA" | "WIT";
 
-const ZONA_PER_OFFSET: Record<string, ZonaWaktu> = {
-  "GMT+07:00": "WIB",
-  "GMT+08:00": "WITA",
-  "GMT+09:00": "WIT",
+/** Zona IANA di daratan dan perairan Indonesia. */
+const ZONA_INDONESIA: Record<string, ZonaWaktu> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Pontianak": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
+
+/** Titik di laut lepas keluar sebagai zona Etc (tanda Etc terbalik: GMT-7 = UTC+7). */
+const ZONA_LAUT: Record<string, ZonaWaktu> = {
+  "Etc/GMT-7": "WIB",
+  "Etc/GMT-8": "WITA",
+  "Etc/GMT-9": "WIT",
 };
 
 /**
- * WIB/WITA/WIT untuk sebuah koordinat, atau null bila titiknya tidak di salah satu
- * zona itu. Batas zona mengikuti provinsi, bukan garis bujur, jadi pakai geo-tz
- * (data batas zona IANA) lalu petakan menurut offset UTC-nya. geo-tz menggabungkan
- * zona yang aturannya sama sejak 1970 (Jayapura keluar sebagai Asia/Tokyo), dan titik
- * di laut keluar sebagai Etc/GMT-7 dan sejenisnya, jadi offset lebih andal daripada nama.
+ * WIB/WITA/WIT untuk sebuah koordinat, atau null bila titiknya di luar Indonesia.
+ * Batas zona mengikuti provinsi, bukan garis bujur, jadi pakai geo-tz (data batas zona
+ * IANA). Pakai `geo-tz/all`, bukan default-nya: default menggabungkan zona yang aturannya
+ * sama sejak 1970 (Jayapura jadi Asia/Tokyo, Kuching jadi Asia/Makassar), sehingga
+ * Malaysia dan Timor Leste yang ikut terbawa ekstrak Geofabrik tidak bisa dibedakan.
  */
 export function zonaWaktuDariKoordinat(lat: number, lng: number): ZonaWaktu | null {
-  for (const iana of find(lat, lng)) {
-    const zona = ZONA_PER_OFFSET[offsetUtc(iana)];
-    if (zona) return zona;
+  const zona = find(lat, lng);
+  for (const iana of zona) {
+    if (ZONA_INDONESIA[iana]) return ZONA_INDONESIA[iana];
+  }
+  for (const iana of zona) {
+    if (ZONA_LAUT[iana]) return ZONA_LAUT[iana];
   }
   return null;
-}
-
-const offsetCache = new Map<string, string>();
-
-function offsetUtc(iana: string): string {
-  let offset = offsetCache.get(iana);
-  if (offset === undefined) {
-    // Indonesia tidak memakai DST, jadi satu tanggal acuan cukup.
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: iana,
-      timeZoneName: "longOffset",
-    }).formatToParts(new Date("2026-01-01T00:00:00Z"));
-    offset = parts.find((p) => p.type === "timeZoneName")?.value ?? "";
-    offsetCache.set(iana, offset);
-  }
-  return offset;
 }

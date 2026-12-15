@@ -79,6 +79,19 @@ describe("impor OSM", () => {
     expect((await nodeOsm(304)).zonaWaktu).toBe("WIB");
   });
 
+  it("melewati fitur di luar Indonesia yang ikut terbawa ekstrak Geofabrik", async () => {
+    const hasil = await impor([
+      masjid(351, { lng: 125.5602, lat: -8.5498 }, { name: "Mesquita An-Nur" }), // Dili
+      masjid(352, { lng: 116.0724, lat: 5.9804 }, { name: "Masjid Bandaraya" }), // Kota Kinabalu
+      masjid(353, { lng: 103.8591, lat: 1.3023 }, { name: "Masjid Sultan" }), // Singapura
+      masjid(354, { lng: 104.0305, lat: 1.1301 }, { name: "Masjid Raya Batam" }),
+    ]);
+
+    expect(hasil).toMatchObject({ dibuat: 1, dilewati: 3 });
+    expect((await nodeOsm(354)).zonaWaktu).toBe("WIB");
+    await expect(nodeOsm(351)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   it("impor ulang memperbarui Tempat yang sama berdasarkan id OSM, tanpa duplikat", async () => {
     const lokasiLama = { lng: 106.8, lat: -6.2 };
     const lokasiBaru = { lng: 106.8005, lat: -6.2003 };
