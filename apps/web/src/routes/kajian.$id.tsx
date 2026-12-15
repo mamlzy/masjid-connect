@@ -3,7 +3,14 @@ import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-ro
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BadgeCheck, CalendarClock, ChevronLeft, MapPin, Navigation } from "lucide-react";
+import {
+  BadgeCheck,
+  CalendarClock,
+  ChevronLeft,
+  MapPin,
+  Navigation,
+  PencilLine,
+} from "lucide-react";
 
 import { TombolBerhenti } from "@/components/admin/tombol-berhenti";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
@@ -11,6 +18,7 @@ import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
 import { PerubahanSesi } from "@/components/perubahan/perubahan-sesi";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
+import { CatatanUsulanEdit, useUsulanEdit } from "@/components/usulan-edit/catatan-usulan-edit";
 import { metaOg, tanggalSesi, urlHalaman } from "@/lib/bagikan";
 import { bisaBerulang, unduhIcsBerulang } from "@/lib/kalender";
 import { orpc, type Outputs } from "@/lib/orpc";
@@ -25,7 +33,12 @@ const kajianQuery = (id: string) => orpc.bagikan.kajian.queryOptions({ input: { 
 export const Route = createFileRoute("/kajian/$id")({
   loader: async ({ context, params }) => {
     try {
-      const data = await context.queryClient.ensureQueryData(kajianQuery(params.id));
+      const [data] = await Promise.all([
+        context.queryClient.ensureQueryData(kajianQuery(params.id)),
+        context.queryClient.prefetchQuery(
+          orpc.usulanEdit.daftar.queryOptions({ input: { kajianId: params.id } }),
+        ),
+      ]);
       return { og: data.og };
     } catch (e) {
       const code = (e as { code?: string }).code;
@@ -57,6 +70,7 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
   const usulan = kajian.status === "usulan";
   const rute = linkRute(tempat.lokasi);
   const mendatang = kajian.sesi.find((s) => s.tanggal >= hariIni);
+  const usulanEdit = useUsulanEdit({ kajianId: kajian.id });
 
   return (
     <main className="mx-auto max-w-lg">
@@ -91,6 +105,8 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
             </Badge>
           )}
         </div>
+
+        <CatatanUsulanEdit daftar={usulanEdit} className="mb-3" />
 
         {kajian.pemateri.length ? (
           <ul className="mb-3 grid gap-2">
@@ -146,6 +162,16 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
               Tambah ke kalender (berulang)
             </button>
           ) : null}
+          {usulan ? null : (
+            <Link
+              to="/kajian/$id/edit"
+              params={{ id: kajian.id }}
+              className={cn(buttonVariants({ variant: "ghost" }), "col-span-2")}
+            >
+              <PencilLine />
+              Usulkan perubahan jadwal
+            </Link>
+          )}
         </div>
 
         <AksiAdmin kajianId={kajian.id} tempatId={tempat.id} />

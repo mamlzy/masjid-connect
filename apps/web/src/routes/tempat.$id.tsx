@@ -12,6 +12,7 @@ import {
   Droplets,
   MapPin,
   Navigation,
+  PencilLine,
   Plus,
   Snowflake,
   UsersRound,
@@ -29,6 +30,7 @@ import { PerubahanSesi } from "@/components/perubahan/perubahan-sesi";
 import { BagianFoto, galeriTempat, HeroTempat } from "@/components/tempat/foto-tempat";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { TombolIkuti } from "@/components/tombol-ikuti";
+import { CatatanUsulanEdit, useUsulanEdit } from "@/components/usulan-edit/catatan-usulan-edit";
 import { metaOg, urlHalaman } from "@/lib/bagikan";
 import { orpc } from "@/lib/orpc";
 import {
@@ -53,6 +55,9 @@ export const Route = createFileRoute("/tempat/$id")({
         context.queryClient.ensureQueryData(detailTempat(params.id)),
         // Tanpa meta Open Graph halaman tetap jalan.
         context.queryClient.ensureQueryData(ogTempat(params.id)).catch(() => null),
+        context.queryClient.prefetchQuery(
+          orpc.usulanEdit.daftar.queryOptions({ input: { tempatId: params.id } }),
+        ),
         // Hero memakai foto pertama; tanpa foto, ilustrasi yang tampil.
         context.queryClient.ensureQueryData(galeriTempat(params.id)).catch(() => null),
       ]);
@@ -111,6 +116,9 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
     "kajian",
     tempat.kajian.filter((k) => k.status === "usulan").map((k) => k.id),
   );
+  const usulanEdit = useUsulanEdit({ tempatId: tempat.id });
+  const usulanEditKajian = (id: string) =>
+    usulanEdit.filter((u) => u.target.jenis === "kajian" && u.target.id === id);
   const adaSesi = new Set(tempat.kajian.flatMap((k) => k.sesi.map((s) => s.tanggal)));
 
   const keterangan = [
@@ -153,6 +161,10 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
           </p>
         ) : null}
         {usulan ? <KonfirmasiTempat id={tempat.id} /> : null}
+        <CatatanUsulanEdit
+          daftar={usulanEdit.filter((u) => u.target.jenis === "tempat")}
+          className="mt-3"
+        />
 
         <div className="mt-3.5 grid grid-cols-2 gap-2">
           <TombolIkuti jenis="tempat" id={tempat.id} />
@@ -244,6 +256,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                     <TombolKonfirmasi jenis="kajian" ringkasan={ringkasan} className="mt-1" />
                   ) : null}
                   <PerubahanSesi kajianId={kajian.id} sesi={sesi} hariIni={tempat.hariIni} />
+                  <CatatanUsulanEdit daftar={usulanEditKajian(kajian.id)} className="mt-1" />
                 </KartuSesi>
               );
             })
@@ -306,6 +319,17 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             </ul>
           </section>
         ) : null}
+
+        {usulan ? null : (
+          <Link
+            to="/tempat/$id/edit"
+            params={{ id: tempat.id }}
+            className={buttonVariants({ variant: "ghost", className: "mt-4 w-full" })}
+          >
+            <PencilLine />
+            {tempat.fasilitas.length ? "Koreksi data Tempat" : "Koreksi data atau isi fasilitas"}
+          </Link>
+        )}
       </div>
     </main>
   );
