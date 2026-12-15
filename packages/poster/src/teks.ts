@@ -1,12 +1,12 @@
 /**
- * Merapikan teks hasil OCR: huruf kecil, tanda kutip/apostrof seragam ('), spasi rapat.
+ * Merapikan teks hasil OCR: tanda kutip/apostrof seragam ('), spasi rapat. Huruf besar tetap,
+ * karena nama Pemateri dikenali dari huruf kapitalnya.
  * Baris tetap dipisah `\n` supaya kolom berlabel ("Tema: …") masih bisa dibaca per baris.
  */
 export function rapikan(teks: string): string {
   return teks
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
     .replace(/[’‘`´ʼʻ′]/g, "'")
     .replace(/[“”″]/g, '"')
     .replace(/[–—]/g, "-")
