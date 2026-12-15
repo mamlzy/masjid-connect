@@ -1,8 +1,10 @@
 /**
  * Satu-satunya tempat URL style peta (ADR 0001). Cadangan bila OpenFreeMap tidak
- * tersedia: Protomaps self-host, cukup ganti URL ini dan sesuaikan `warnai-style.ts`.
+ * tersedia: Protomaps self-host, cukup set `VITE_MAP_STYLE_URL` saat build (atau ganti
+ * default ini) dan sesuaikan `warnai-style.ts`.
  */
-export const STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+export const STYLE_URL =
+  import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
 
 /** Font yang tersedia di glyph OpenFreeMap. */
 export const FONT_TEBAL = ["Noto Sans Bold"];

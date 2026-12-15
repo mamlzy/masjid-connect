@@ -16,6 +16,7 @@ import { sql } from "drizzle-orm";
 
 import { sinkronkanFotoArsip } from "../foto/arsip.ts";
 import { commonsHttp } from "../foto/commons.ts";
+import { SUMBER_EKSTRAK_INDONESIA } from "./bulanan.ts";
 import { fiturDariBarisGeojson } from "./geojson.ts";
 import { imporTempatOsm, type FiturOsm } from "./impor.ts";
 
@@ -115,9 +116,7 @@ try {
 }
 
 function urlEkstrak(wilayah: string | undefined): string {
-  return wilayah
-    ? `${GEOFABRIK}/${wilayah}/${wilayah}-latest.osm.pbf`
-    : `${GEOFABRIK}/indonesia-latest.osm.pbf`;
+  return wilayah ? `${GEOFABRIK}/${wilayah}/${wilayah}-latest.osm.pbf` : SUMBER_EKSTRAK_INDONESIA;
 }
 
 async function unduhEkstrak(wilayah: string | undefined): Promise<string> {

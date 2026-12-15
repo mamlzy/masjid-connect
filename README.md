@@ -56,6 +56,7 @@ process runs the notification scheduler itself, every minute.
 | `pnpm db:up`                        | start the shared Postgres and print this worktree's database URL   |
 | `pnpm db:setup`                     | create this worktree's database if missing, migrate, seed          |
 | `pnpm db:reset`                     | drop this worktree's database and set it up again                  |
+| `pnpm db:migrate`                   | apply migrations only (no seed) to `DATABASE_URL` or the dev DB    |
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
 | `pnpm osm:impor`                    | import masjid & musholla from OpenStreetMap (see below)            |
@@ -119,3 +120,11 @@ public URL of that path. Keep `PHOTO_DIR` on a persistent volume in production.
 Foto Arsip are never downloaded. After the OSM import, `pnpm osm:impor` looks up each
 Tempat's `wikimedia_commons` tag on the Commons API and stores only the title, author and
 licence. `pnpm foto:arsip` runs that step on its own (only new or changed references).
+
+## Deploy
+
+Production runs on one VPS with Coolify (ADR 0001): Docker images `apps/api/Dockerfile`
+and `apps/web/Dockerfile`, Postgres with PostGIS, and the API on the `api.` subdomain.
+Step-by-step guide, including the Google OAuth client and VAPID keys:
+[docs/deploy.md](docs/deploy.md). Every variable is explained in `apps/api/.env.example`
+and `apps/web/.env.example`.
