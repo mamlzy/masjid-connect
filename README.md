@@ -46,6 +46,7 @@ No `.env` is needed for local dev. Copy `apps/web/.env.example` to `apps/web/.en
 | `pnpm db:reset`                     | drop this worktree's database and set it up again                  |
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
+| `pnpm osm:impor`                    | import masjid & musholla from OpenStreetMap (see below)            |
 
 ## Database and several worktrees
 
@@ -73,3 +74,20 @@ To run several worktrees' dev servers at once, give each its own ports: `WEB_POR
 Test strategy is in spec #1 ("Testing Decisions"). Router tests (seam 1) live in
 `packages/api/test/` and call procedures in-process against a real database through
 `useSeam1()` from `packages/api/test/support/seam1.ts`.
+
+## OpenStreetMap import
+
+`pnpm osm:impor` downloads the Geofabrik Indonesia extract (~1.7 GB, cached in
+`.cache/osm/`), filters `amenity=place_of_worship` + `religion=muslim` with osmium, and
+upserts the result as Terverifikasi Tempat into this worktree's database (or
+`DATABASE_URL`). Afterwards it prints counts and samples for Jabodetabek and Bandung Raya.
+Tempat that disappeared from OSM are hidden unless they have a Kajian.
+
+- osmium-tool is used from `PATH` if installed, otherwise through Docker (the image
+  `masjid-connect-osmium` is built on first use).
+- `--wilayah java` imports one island's extract only and hides nothing.
+- `--berkas <file.osm.pbf>` uses an extract you already have. Add `--sebagian` if it does
+  not cover all of Indonesia.
+- Run `pnpm db:setup` first. `pnpm osm:impor --bantuan` lists every option.
+
+The data is ODbL: `osm.atribusi` returns the attribution the map must show.

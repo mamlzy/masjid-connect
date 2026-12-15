@@ -258,6 +258,18 @@ describe("impor OSM", () => {
     });
   });
 
+  it("fitur yang sama dua kali dalam satu impor menjadi satu Tempat", async () => {
+    const hasil = await impor([
+      masjid(1201, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ganda" }, "way"),
+      masjid(1201, { lng: 106.8001, lat: -6.2001 }, { name: "Masjid Ganda" }, "way"),
+    ]);
+
+    expect(hasil).toMatchObject({ dibuat: 1, diperbarui: 0 });
+    expect(await t.anonim().tempat.dariOsm({ tipe: "way", id: 1201 })).toMatchObject({
+      lokasi: { lng: 106.8, lat: -6.2 },
+    });
+  });
+
   // Pengecualian "punya Kajian" menunggu tabel Kajian (tiket #8); lihat `punyaKajian` di
   // src/osm/impor.ts. Tiket itu menambah test-nya di sini.
 });

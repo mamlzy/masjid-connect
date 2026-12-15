@@ -85,7 +85,12 @@ export async function imporTempatOsm(
 ): Promise<HasilImpor> {
   const hasil: HasilImpor = { dibuat: 0, diperbarui: 0, disembunyikan: 0, dilewati: 0 };
   const baris: (typeof tempat.$inferInsert)[] = [];
+  const terlihat = new Set<string>();
   for (const f of fitur) {
+    // osmium bisa mengekspor satu way tertutup dua kali (garis dan area); ambil yang pertama.
+    const kunci = `${f.tipe}/${f.id}`;
+    if (terlihat.has(kunci)) continue;
+    terlihat.add(kunci);
     const zonaWaktu = zonaWaktuDariKoordinat(f.lokasi.lat, f.lokasi.lng);
     if (!zonaWaktu || !tempatIbadahMuslim(f.tags)) {
       hasil.dilewati++;

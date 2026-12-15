@@ -38,3 +38,6 @@ Thumbs.db
 
 # Local Foto Jamaah storage (apps/api)
 apps/api/data/
+
+# OSM extracts downloaded by `pnpm osm:impor`
+.cache/
