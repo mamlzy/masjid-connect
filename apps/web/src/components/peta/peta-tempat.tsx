@@ -38,6 +38,12 @@ interface Props {
   onPilih: (id: string | null) => void;
   /** Tinggi bottom sheet: kamera dan atribusi digeser agar tidak tertutup. */
   ruangBawah: number;
+  /** Pandangan awal; default Jakarta Pusat (`PANDANGAN_AWAL`). */
+  awal?: { lng: number; lat: number; zoom: number };
+  /** Setiap kali berubah, kamera terbang ke titik ini (misal "Lokasi saya"). */
+  fokus?: { lng: number; lat: number; zoom: number } | null;
+  /** Titik tengah peta setelah digeser, untuk memilih titik dengan pin di tengah. */
+  onTengahBerubah?: (lokasi: { lng: number; lat: number }) => void;
 }
 
 const SUMBER = "tempat";
@@ -70,7 +76,12 @@ export function PetaTempat(props: Props) {
         container: wadah.current,
         style: STYLE_URL,
         transformStyle: (_lama, baru) => tambahLayerTempat(baru, terkini.current),
-        ...PANDANGAN_AWAL,
+        ...(terkini.current.awal
+          ? {
+              center: [terkini.current.awal.lng, terkini.current.awal.lat] as [number, number],
+              zoom: terkini.current.awal.zoom,
+            }
+          : PANDANGAN_AWAL),
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
@@ -90,6 +101,8 @@ export function PetaTempat(props: Props) {
           },
           zoom: map.getZoom(),
         });
+        const tengah = map.getCenter();
+        terkini.current.onTengahBerubah?.({ lng: tengah.lng, lat: tengah.lat });
       };
       map.on("load", laporPandangan);
       map.on("moveend", laporPandangan);
@@ -147,6 +160,12 @@ export function PetaTempat(props: Props) {
       transformStyle: (_lama, baru) => tambahLayerTempat(baru, terkini.current),
     });
   }, [props.tema]);
+
+  useEffect(() => {
+    if (props.fokus) {
+      peta.current?.flyTo({ center: [props.fokus.lng, props.fokus.lat], zoom: props.fokus.zoom });
+    }
+  }, [props.fokus]);
 
   useEffect(() => {
     peta.current?.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: props.ruangBawah } });

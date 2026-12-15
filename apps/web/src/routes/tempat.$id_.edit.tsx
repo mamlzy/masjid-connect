@@ -16,7 +16,7 @@ import { ChevronLeft, LocateFixed } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Pilihan, PilihanBanyak } from "@/components/usulan/isian-jadwal";
-import { masukDenganGoogle } from "@/lib/auth-client";
+import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { orpc } from "@/lib/orpc";
 import {
   formatJarak,
@@ -54,7 +54,13 @@ function HalamanEdit() {
 
   let isi: ReactNode;
   if (isPending) isi = <p className="text-muted-foreground">Memuat…</p>;
-  else if (!saya) isi = <MasukDulu kembaliKe={`/tempat/${id}/edit`} />;
+  else if (!saya)
+    isi = (
+      <MasukDulu
+        pesan="Masuk dulu untuk mengoreksi data Tempat."
+        kembaliKe={`/tempat/${id}/edit`}
+      />
+    );
   else if (tempat.status !== "terverifikasi") {
     isi = (
       <Card>
@@ -83,27 +89,6 @@ function HalamanEdit() {
       </header>
       {isi}
     </main>
-  );
-}
-
-function MasukDulu({ kembaliKe }: { kembaliKe: string }) {
-  const [sedang, setSedang] = useState(false);
-  return (
-    <Card>
-      <CardContent className="grid gap-3">
-        <p className="font-bold">Masuk dulu untuk mengoreksi data Tempat.</p>
-        <Button
-          size="lg"
-          disabled={sedang}
-          onClick={() => {
-            setSedang(true);
-            void masukDenganGoogle(kembaliKe).finally(() => setSedang(false));
-          }}
-        >
-          Masuk dengan Google
-        </Button>
-      </CardContent>
-    </Card>
   );
 }
 

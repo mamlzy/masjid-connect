@@ -15,8 +15,8 @@ import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { IsianJadwal, Pilihan } from "@/components/usulan/isian-jadwal";
+import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
-import { masukDenganGoogle } from "@/lib/auth-client";
 import { orpc, type Outputs } from "@/lib/orpc";
 import { isianDariKajian, keInputEdit } from "@/lib/usulan-edit";
 import {
@@ -54,7 +54,10 @@ function HalamanEdit() {
 
   let isi: ReactNode;
   if (isPending) isi = <p className="text-muted-foreground">Memuat…</p>;
-  else if (!saya) isi = <MasukDulu kembaliKe={`/kajian/${id}/edit`} />;
+  else if (!saya)
+    isi = (
+      <MasukDulu pesan="Masuk dulu untuk mengusulkan perubahan." kembaliKe={`/kajian/${id}/edit`} />
+    );
   else if (data.kajian.status !== "terverifikasi") {
     isi = (
       <Card>
@@ -86,27 +89,6 @@ function HalamanEdit() {
       </header>
       {isi}
     </main>
-  );
-}
-
-function MasukDulu({ kembaliKe }: { kembaliKe: string }) {
-  const [sedang, setSedang] = useState(false);
-  return (
-    <Card>
-      <CardContent className="grid gap-3">
-        <p className="font-bold">Masuk dulu untuk mengusulkan perubahan.</p>
-        <Button
-          size="lg"
-          disabled={sedang}
-          onClick={() => {
-            setSedang(true);
-            void masukDenganGoogle(kembaliKe).finally(() => setSedang(false));
-          }}
-        >
-          Masuk dengan Google
-        </Button>
-      </CardContent>
-    </Card>
   );
 }
 
