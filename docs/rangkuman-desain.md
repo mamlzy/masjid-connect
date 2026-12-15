@@ -75,6 +75,7 @@ Navigasi bawah: **Beranda · Peta · Cari · Kajianku · Profil**.
 - **Peta** (varian B):
   - MapLibre + OpenFreeMap (style Liberty, diwarnai ulang ke palet hijau)
   - Tempat digambar sebagai layer sendiri dengan pin dan cluster; POI lain diredupkan
+  - kotak pencarian Tempat dan alamat (Photon) di atas chip filter; memilih hasil menerbangkan peta ke sana
   - chip filter dan bottom sheet berisi daftar kajian
 - **Cari**: satu kotak pencarian yang toleran typo. Hasil dikelompokkan jadi Pemateri, Tempat, dan Kajian (judul/tema/kitab), dengan yang terdekat diurutkan duluan.
 - **Kajianku** (varian C): timeline per hari dan per waktu sholat, berisi Sesi dari Pemateri dan Tempat yang di-**Ikuti**, dengan tombol "Saya hadir".
@@ -129,6 +130,7 @@ Navigasi bawah: **Beranda · Peta · Cari · Kajianku · Profil**.
   - Postgres berjalan di VPS yang sama.
   - Foto disimpan di disk VPS, di balik interface `PhotoStorage` supaya bisa dipindah ke R2 nanti.
   - Tile peta dari OpenFreeMap. URL style-nya ada di satu config; Protomaps self-host jadi cadangan.
+  - Pencarian alamat dari Photon publik, dipanggil langsung dari browser. URL-nya ada di satu config; Photon self-host jadi cadangan.
 - **Nama**: Masjid Connect. Domain `.com` atau `.id` belum dibeli.
 
 ## Desain visual
