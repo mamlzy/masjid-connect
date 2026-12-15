@@ -137,7 +137,12 @@ function DaftarHasil({ hasil, kueri, redup }: { hasil: HasilCari; kueri: string;
     );
   }
   return (
-    <div className={cn("grid gap-5 transition-opacity", redup && "opacity-60")}>
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)] gap-5 transition-opacity",
+        redup && "opacity-60",
+      )}
+    >
       {hasil.pemateri.length ? (
         <Kelompok judul="Pemateri">
           {hasil.pemateri.map((p) => (
