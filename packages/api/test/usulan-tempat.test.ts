@@ -265,4 +265,82 @@ describe("tempat.usulkan", () => {
     const detail = await t.anonim().tempat.detail({ id: tempatId });
     expect(detail.kajian.map((k) => [k.judul, k.status])).toEqual([["Kajian Remaja", "usulan"]]);
   });
+
+  describe("antrean Admin", () => {
+    it("Usulan Tempat muncul di antrean dengan patokan, koordinat, skor Konfirmasi dan pengusul", async () => {
+      const pengusul = t.pengguna({ namaTampilan: "Fulan" });
+      const hasil = await pengusul.tempat.usulkan({
+        jenis: "gedung",
+        nama: "Aula Serbaguna RW 05",
+        patokan: "Belakang pos ronda",
+        lokasi: AULA,
+      });
+      const id = hasil.hasil === "dibuat" ? hasil.tempat.id : "";
+      await t.pengguna().konfirmasi.beri({ jenis: "tempat", id, nilai: "benar" });
+      const saya = (await pengusul.profil.saya())!;
+      const admin = t.admin();
+
+      expect(await admin.admin.antrean.daftar({ jenis: "tempat" })).toEqual([
+        {
+          id,
+          judul: "Aula Serbaguna RW 05",
+          subjudul: "Gedung",
+          rincian: [
+            { label: "Patokan", nilai: "Belakang pos ronda" },
+            { label: "Koordinat", nilai: "-6.170200, 106.831300" },
+            { label: "Zona waktu", nilai: "WIB" },
+          ],
+          tautan: { label: "Lihat Tempat", href: `/tempat/${id}` },
+          pengusul: { id: saya.id, namaTampilan: "Fulan", terverifikasi: 0, ditolak: 0 },
+          konfirmasi: { benar: 1, tidakSesuai: 0 },
+          dibuatPada: "2026-12-15T12:00:00.000Z",
+        },
+      ]);
+      expect(await admin.admin.antrean.ringkasan()).toContainEqual({
+        jenis: "tempat",
+        label: "Tempat",
+        jumlah: 1,
+      });
+    });
+
+    it("Tempat Terverifikasi (misal hasil impor OSM) tidak masuk antrean", async () => {
+      await tanamDiAula("Masjid Al-Ikhlas");
+
+      expect(await t.admin().admin.antrean.daftar({ jenis: "tempat" })).toEqual([]);
+    });
+
+    it("Admin menyetujui Usulan Tempat: Terverifikasi dan keluar dari antrean", async () => {
+      const id = await usulanTempat();
+      const admin = t.admin();
+
+      expect(
+        await admin.admin.antrean.putuskan({ jenis: "tempat", id, keputusan: "setujui" }),
+      ).toEqual({ status: "terverifikasi" });
+
+      expect((await t.anonim().tempat.detail({ id })).status).toBe("terverifikasi");
+      expect(await admin.admin.antrean.daftar({ jenis: "tempat" })).toEqual([]);
+      await expect(
+        admin.admin.antrean.putuskan({ jenis: "tempat", id, keputusan: "tolak" }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+
+    it("Admin menolak Usulan Tempat: hilang dari publik dan dihitung untuk Ditahan", async () => {
+      const pengusul = t.pengguna();
+      const sisa = await usulanTempat(pengusul, utara(AULA, 1000), "Aula Sisa");
+      const admin = t.admin();
+      for (let i = 0; i < 3; i++) {
+        const id = await usulanTempat(pengusul, utara(AULA, i * 200), `Aula ${i}`);
+        await admin.admin.antrean.putuskan({ jenis: "tempat", id, keputusan: "tolak" });
+        await expect(t.anonim().tempat.detail({ id })).rejects.toMatchObject({
+          code: "NOT_FOUND",
+        });
+      }
+
+      // Tiga Ditolak: akun Ditahan, Usulan Tempat sisanya ikut tersembunyi.
+      await expect(t.anonim().tempat.detail({ id: sisa })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+      expect(await admin.admin.antrean.daftar({ jenis: "tempat" })).toEqual([]);
+    });
+  });
 });

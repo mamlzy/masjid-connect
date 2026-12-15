@@ -117,6 +117,7 @@ describe("panel Admin", () => {
 
       expect(await t.admin().admin.antrean.ringkasan()).toEqual([
         { jenis: "kajian", label: "Kajian", jumlah: 2 },
+        { jenis: "tempat", label: "Tempat", jumlah: 0 },
         { jenis: "pemateri", label: "Pemateri", jumlah: 1 },
       ]);
     });
@@ -140,6 +141,7 @@ describe("panel Admin", () => {
       expect(detail.pemateri.map((p) => p.status)).toEqual(["terverifikasi"]);
       expect(await admin.admin.antrean.ringkasan()).toEqual([
         { jenis: "kajian", label: "Kajian", jumlah: 0 },
+        { jenis: "tempat", label: "Tempat", jumlah: 0 },
         { jenis: "pemateri", label: "Pemateri", jumlah: 0 },
       ]);
       // Sudah diputuskan: tidak bisa diputuskan lagi.
