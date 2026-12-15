@@ -9,6 +9,11 @@ import {
   hapusFotoDilaporkan,
   LaporanFotoSchema,
 } from "../foto/laporan.ts";
+import {
+  daftarFotoPemateri,
+  FotoPemateriMenungguSchema,
+  putuskanFotoPemateri,
+} from "../foto/pemateri.ts";
 import { khususAdmin } from "../procedures.ts";
 import { ANTREAN, JENIS_ANTREAN } from "./antrean.ts";
 import { AkunDitahanSchema, daftarAkunDitahan, pertahankanAkun, pulihkanAkun } from "./ditahan.ts";
@@ -121,9 +126,27 @@ const abaikanFoto = khususAdmin
     return { status: "tampil" as const };
   });
 
+/** Foto Pemateri usulan Pengguna yang menunggu persetujuan, terlama dulu. */
+const daftarFotoPemateriMenunggu = khususAdmin
+  .output(z.array(FotoPemateriMenungguSchema))
+  .handler(({ context }) => daftarFotoPemateri(context.db, context.photoStorage, BATAS_DAFTAR));
+
+/** Setujui (langsung tampil di profil Pemateri) atau tolak foto Pemateri. */
+const putuskanFoto = khususAdmin
+  .input(z.object({ id: z.uuid(), keputusan: z.enum(["setujui", "tolak"]) }))
+  .output(z.object({ status: z.enum(["disetujui", "ditolak"]) }))
+  .handler(async ({ input, context }) => {
+    const { buang } = await context.db.transaction((tx) =>
+      putuskanFotoPemateri(tx, input.id, input.keputusan, context.clock.now()),
+    );
+    if (buang) await context.photoStorage.delete(buang);
+    return { status: input.keputusan === "setujui" ? "disetujui" : "ditolak" };
+  });
+
 export const adminRouter = {
   antrean: { ringkasan, daftar, putuskan },
   kajian: { berhenti },
   ditahan: { daftar: daftarDitahan, pulihkan, pertahankan },
   laporan: { daftar: daftarLaporan, hapus: hapusFoto, abaikan: abaikanFoto },
+  fotoPemateri: { daftar: daftarFotoPemateriMenunggu, putuskan: putuskanFoto },
 };

@@ -5,6 +5,7 @@ import { and, arrayContains, asc, between, desc, eq, isNull, ne, sql } from "dri
 import { z } from "zod";
 
 import { AMBANG, skorPemateri, tanpaGelar } from "../cari/router.ts";
+import { fotoTampil } from "../foto/pemateri.ts";
 import {
   HariSchema,
   KajianDenganSesiSchema,
@@ -19,6 +20,8 @@ export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
   alias: z.array(z.string()),
   /** Link resmi (YouTube, Instagram, ...). */
   link: z.array(z.string()),
+  /** Foto yang disetujui Admin; null = tampilkan placeholder sesuai gender. */
+  foto: z.string().nullable(),
   /** Tanggal hari ini (WIB, menurut jam konteks). */
   hariIni: TanggalSchema,
   /** Senin sampai Ahad pekan yang diminta. */
@@ -108,6 +111,7 @@ const profil = publik
       status: ringkasPemateri(row).status,
       alias: row.alias,
       link: row.link,
+      foto: (await fotoTampil(context.db, context.photoStorage, [row.id])).get(row.id) ?? null,
       hariIni,
       pekan,
       kajian: dihitung.map((k) => {

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   index,
   integer,
@@ -7,10 +8,11 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { kajian } from "./kajian.ts";
+import { kajian, pemateri } from "./kajian.ts";
 import { pengguna } from "./pengguna.ts";
 import { tempat } from "./tempat.ts";
 
@@ -111,3 +113,43 @@ export const sinkronFotoArsip = pgTable("sinkron_foto_arsip", {
   referensi: text("referensi").notNull(),
   disinkronPada: waktu("disinkron_pada").notNull(),
 });
+
+/** `menunggu` persetujuan Admin; hanya `disetujui` yang tampil. */
+export const statusFotoPemateri = pgEnum("status_foto_pemateri", [
+  "menunggu",
+  "disetujui",
+  "ditolak",
+]);
+
+/**
+ * Foto Pemateri usulan Pengguna. Baru tampil setelah disetujui Admin; yang tampil adalah
+ * yang terakhir disetujui. Berkas yang ditolak dihapus dari PhotoStorage.
+ */
+export const fotoPemateri = pgTable(
+  "foto_pemateri",
+  {
+    id: uuid("id").primaryKey(),
+    pemateriId: uuid("pemateri_id")
+      .notNull()
+      .references(() => pemateri.id, { onDelete: "cascade" }),
+    pengunggahId: text("pengunggah_id")
+      .notNull()
+      .references(() => pengguna.id, { onDelete: "cascade" }),
+    /** Kunci berkas di PhotoStorage. */
+    kunci: text("kunci").notNull().unique(),
+    lebar: integer("lebar").notNull(),
+    tinggi: integer("tinggi").notNull(),
+    ukuran: integer("ukuran").notNull(),
+    status: statusFotoPemateri("status").notNull().default("menunggu"),
+    dibuatPada: waktu("dibuat_pada").notNull(),
+    diputuskanPada: waktu("diputuskan_pada"),
+  },
+  (t) => [
+    index("foto_pemateri_pemateri_idx").on(t.pemateriId, t.status),
+    index("foto_pemateri_status_idx").on(t.status, t.dibuatPada),
+    // Satu foto menunggu per Pengguna per Pemateri.
+    uniqueIndex("foto_pemateri_satu_menunggu")
+      .on(t.pemateriId, t.pengunggahId)
+      .where(sql`${t.status} = 'menunggu'`),
+  ],
+);
