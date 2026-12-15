@@ -1,7 +1,7 @@
 import { type Db, imporOsm, kajian, type KolomDikoreksi, tempat } from "@workspace/db";
 import { and, eq, isNotNull, lt, not, sql } from "drizzle-orm";
 
-import { zonaWaktuDariKoordinat } from "./zona-waktu.ts";
+import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 
 /** Satu fitur OSM yang sudah diurai; area sudah diubah menjadi titik tengahnya. */
 export interface FiturOsm {

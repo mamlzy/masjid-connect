@@ -19,8 +19,8 @@ import { PemateriBaruSchema, siapkanPemateri, UsulanKajianSchema } from "../kaji
 import { butuhLogin, publik } from "../procedures.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { FasilitasSchema } from "../tempat/router.ts";
-import { zonaWaktuIndonesia } from "../tempat/zona-waktu.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
+import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 import { RincianUsulanEditSchema, ringkasUsulanEdit } from "./ringkasan.ts";
 import { USULAN_EDIT_TAMPIL } from "./tampil.ts";
 
@@ -180,7 +180,7 @@ const usulkanTempat = butuhLogin
   .handler(async ({ input, context }) => {
     const sekarang = context.clock.now();
     const { tempatId, ...kolom } = input;
-    if (kolom.lokasi && !zonaWaktuIndonesia(kolom.lokasi.lat, kolom.lokasi.lng)) {
+    if (kolom.lokasi && !zonaWaktuDariKoordinat(kolom.lokasi.lat, kolom.lokasi.lng)) {
       throw new ORPCError("BAD_REQUEST", { message: "Titik ini di luar wilayah Indonesia" });
     }
 

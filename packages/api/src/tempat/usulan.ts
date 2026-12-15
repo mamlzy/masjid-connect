@@ -4,8 +4,8 @@ import { z } from "zod";
 
 import { butuhLogin } from "../procedures.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
+import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 import { cariTempatMirip, TempatMiripSchema } from "./duplikat.ts";
-import { zonaWaktuIndonesia } from "./zona-waktu.ts";
 
 const LokasiSchema = z.object({
   lat: z.number().min(-90, "Lokasi tidak valid").max(90, "Lokasi tidak valid"),
@@ -39,7 +39,7 @@ const usulkan = butuhLogin
   )
   .handler(async ({ input, context }) => {
     const sekarang = context.clock.now();
-    const zonaWaktu = zonaWaktuIndonesia(input.lokasi.lat, input.lokasi.lng);
+    const zonaWaktu = zonaWaktuDariKoordinat(input.lokasi.lat, input.lokasi.lng);
     if (!zonaWaktu) {
       throw new ORPCError("BAD_REQUEST", { message: "Titik ini di luar wilayah Indonesia" });
     }

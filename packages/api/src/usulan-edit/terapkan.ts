@@ -12,7 +12,7 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { zonaWaktuIndonesia } from "../tempat/zona-waktu.ts";
+import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 
 /**
  * Terapkan Usulan Edit yang baru Terverifikasi (lewat Konfirmasi atau Admin) ke Kajian
@@ -82,7 +82,7 @@ async function terapkanKeTempat(tx: Tx, tempatId: string, nilai: NilaiBaruTempat
   const set: Partial<typeof tempat.$inferInsert> = { ...kolom };
   if (lokasi) {
     set.lokasi = { x: lokasi.lng, y: lokasi.lat };
-    const zona = zonaWaktuIndonesia(lokasi.lat, lokasi.lng);
+    const zona = zonaWaktuDariKoordinat(lokasi.lat, lokasi.lng);
     if (zona) set.zonaWaktu = zona;
   }
   // Kolom yang dikoreksi Pengguna tidak ditimpa impor OSM berikutnya.

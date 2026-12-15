@@ -35,7 +35,10 @@ const ZONA_IANA: Record<string, ZonaWaktu> = {
   "Asia/Jayapura": "WIT",
 };
 
-/** Zona Indonesia dari nama zona IANA (misal zona perangkat pengunjung), atau null. */
+/**
+ * Zona Indonesia dari nama zona IANA (misal zona perangkat pengunjung), atau null.
+ * Satu-satunya peta IANA ke WIB/WITA/WIT; zona dari koordinat ada di `@workspace/api`.
+ */
 export function zonaDariIana(iana: string): ZonaWaktu | null {
   return ZONA_IANA[iana] ?? null;
 }
