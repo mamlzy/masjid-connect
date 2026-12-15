@@ -1,0 +1,162 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 9627236,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Masjid Istiqlal",
+        "street": "Jalan Kyai Haji Hasyim Asyari",
+        "locality": "RW 08",
+        "district": "Sawah Besar",
+        "city": "DKI Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "10110",
+        "countrycode": "ID",
+        "extent": [106.8302594, -6.169029, 106.8321378, -6.1715003]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8310056, -6.1702395] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 8997463481,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Masjid Istiqlal",
+        "street": "Jalan Raya Sido Mulyo",
+        "city": "Pujorahayu",
+        "county": "Ogan Komering Ulu Timur",
+        "state": "Sumatera Selatan",
+        "country": "Indonesia",
+        "postcode": "32382",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [104.6457036, -4.147261] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 9793878296,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Masjid Istiqlal",
+        "street": "Jalan Japunan Sraten",
+        "city": "Donorojo",
+        "county": "Magelang",
+        "state": "Jawa Tengah",
+        "country": "Indonesia",
+        "postcode": "56172",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [110.2132665, -7.5359053] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 583062998,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Masjid Istiqlal",
+        "street": "Jalan Lintas Timur Palembang-Prabumulih",
+        "city": "Pemulutan",
+        "county": "Ogan Ilir",
+        "state": "Sumatera Selatan",
+        "country": "Indonesia",
+        "postcode": "30132",
+        "countrycode": "ID",
+        "extent": [104.7432735, -3.0494729, 104.7433978, -3.0496047]
+      },
+      "geometry": { "type": "Point", "coordinates": [104.7433357, -3.0495388] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 221444659,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "name": "MASJID ISTIQLAL",
+        "street": "Jalan Perpotongan Lapangan",
+        "city": "Kadungrembug",
+        "county": "Lamongan",
+        "state": "Jawa Timur",
+        "country": "Indonesia",
+        "postcode": "62257",
+        "countrycode": "ID",
+        "extent": [112.3168351, -7.1121462, 112.3170808, -7.1123595]
+      },
+      "geometry": { "type": "Point", "coordinates": [112.3169586, -7.1122719] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 9788271160,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Masjid Istiqlal",
+        "street": "Jalan Raya Wonosegoro",
+        "city": "Banyusri",
+        "county": "Boyolali",
+        "state": "Jawa Tengah",
+        "country": "Indonesia",
+        "postcode": "57382",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [110.6497735, -7.316141] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1280108510,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Masjid Istiqlal",
+        "street": "Jalan Raya Air Haji - Painan",
+        "city": "Koto VIII Pelangai",
+        "county": "Pesisir Selatan",
+        "state": "Sumatera Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [100.8273076, -1.7868551, 100.8275079, -1.7870613]
+      },
+      "geometry": { "type": "Point", "coordinates": [100.8274077, -1.7869582] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 10276996221,
+        "osm_key": "amenity",
+        "osm_value": "library",
+        "type": "house",
+        "name": "Perpustakaan Masjid Istiqlal",
+        "street": "Jalan Kyai Haji Hasyim Asyari",
+        "locality": "RW 08",
+        "district": "Sawah Besar",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "10110",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8309111, -6.1702407] }
+    }
+  ]
+}

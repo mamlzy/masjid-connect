@@ -1,12 +1,16 @@
 import type { Inputs, Outputs } from "@/lib/orpc";
 
+import { ZOOM_MAKS_BATAS, type FokusPeta } from "./peta/fokus";
+import type { HasilAlamat } from "./photon";
 import { formatJarak, NAMA_JENIS_TEMPAT } from "./tempat";
 
 /** Satu hasil `cari.tempat`: Tempat yang sudah ada di Masjid Connect. */
 export type HasilTempatCari = Outputs["cari"]["tempat"][number];
 
-/** Hasil yang bisa dipilih di kotak pencarian. #27 menambah varian alamat (Photon). */
-export type HasilCariLokasi = { jenis: "tempat"; tempat: HasilTempatCari };
+/** Hasil yang bisa dipilih di kotak pencarian: Tempat sendiri, atau alamat dari Photon. */
+export type HasilCariLokasi =
+  | { jenis: "tempat"; tempat: HasilTempatCari }
+  | { jenis: "alamat"; alamat: HasilAlamat };
 
 type Titik = { lat: number; lng: number };
 
@@ -39,4 +43,48 @@ export function barisKeduaTempat(
   const alamat = tempat.alamat?.trim();
   if (alamat) return alamat;
   return `${NAMA_JENIS_TEMPAT[tempat.jenis]} · ${formatJarak(jarakMeter)}`;
+}
+
+/** Hasil Tempat yang tampil (sama dengan batas `cari.tempat`). */
+const BATAS_TEMPAT = 3;
+/** Hasil alamat yang tampil, setelah duplikat Tempat dibuang. */
+const BATAS_ALAMAT = 5;
+/** Zoom saat terbang ke satu titik (Tempat, atau alamat tanpa batas area). */
+export const ZOOM_TITIK = 18;
+
+const kunciOsm = (osm: { tipe: string; id: number }) => `${osm.tipe}/${osm.id}`;
+
+/**
+ * Satu daftar untuk kotak pencarian: Tempat dulu, lalu alamat. Alamat yang objek OSM-nya
+ * sudah menjadi salah satu Tempat di daftar (impor OSM) dibuang, supaya tidak muncul dua kali.
+ */
+export function gabungHasil(tempat: HasilTempatCari[], alamat: HasilAlamat[]): HasilCariLokasi[] {
+  const daftarTempat = tempat.slice(0, BATAS_TEMPAT);
+  const sudahAda = new Set(daftarTempat.flatMap((t) => (t.osm ? [kunciOsm(t.osm)] : [])));
+  const daftarAlamat = alamat
+    .filter((a) => !a.osm || !sudahAda.has(kunciOsm(a.osm)))
+    .slice(0, BATAS_ALAMAT);
+  return [
+    ...daftarTempat.map((t) => ({ jenis: "tempat" as const, tempat: t })),
+    ...daftarAlamat.map((a) => ({ jenis: "alamat" as const, alamat: a })),
+  ];
+}
+
+/** Yang dilakukan halaman saat hasil dipilih: ke mana peta bergerak, dan Tempat yang dipilih. */
+export interface AksiPilih {
+  fokus: FokusPeta;
+  tempat: { id: string; nama: string } | null;
+}
+
+/** Tempat: terbang ke sana dan pilih. Alamat: sesuaikan ke batas areanya, atau terbang ke titiknya. */
+export function aksiPilih(hasil: HasilCariLokasi): AksiPilih {
+  if (hasil.jenis === "tempat") {
+    const { id, nama, lokasi } = hasil.tempat;
+    return { fokus: { ...lokasi, zoom: ZOOM_TITIK }, tempat: { id, nama } };
+  }
+  const { batas, titik } = hasil.alamat;
+  return {
+    fokus: batas ? { batas, zoomMaks: ZOOM_MAKS_BATAS } : { ...titik, zoom: ZOOM_TITIK },
+    tempat: null,
+  };
 }

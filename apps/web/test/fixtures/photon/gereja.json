@@ -1,0 +1,169 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 97196698,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Katedral Jakarta",
+        "street": "Jalan Lapangan Banteng Utara",
+        "locality": "RW 08",
+        "district": "Sawah Besar",
+        "city": "DKI Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "10120",
+        "countrycode": "ID",
+        "extent": [106.8329439, -6.1689635, 106.8335584, -6.1694243]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8332373, -6.1692046] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 421614232,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Gereja Katedral Santo Petrus Bandung",
+        "street": "Jalan Merdeka",
+        "district": "Babakan Ciamis",
+        "city": "Bandung",
+        "county": "Lengkong",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "40111",
+        "countrycode": "ID",
+        "extent": [107.6104335, -6.9147047, 107.610926, -6.9149438]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.6106794, -6.9148386] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1061292780,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Gereja Katedral Kristus Raja Kupang",
+        "street": "Jalan Oerip Sumoharjo",
+        "district": "Kec. Kota Lama",
+        "city": "Kupang",
+        "state": "Nusa Tenggara Timur",
+        "country": "Indonesia",
+        "postcode": "85221",
+        "countrycode": "ID",
+        "extent": [123.5817449, -10.1624089, 123.5822539, -10.1627804]
+      },
+      "geometry": { "type": "Point", "coordinates": [123.5819984, -10.1625847] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 356953351,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Gereja Katedral Roh Kudus, Labuan Bajo",
+        "street": "Jalan Mgr Van Beckum",
+        "district": "Wae Kelambu",
+        "city": "Labuan Bajo",
+        "county": "Manggarai Barat",
+        "state": "Nusa Tenggara Timur",
+        "country": "Indonesia",
+        "postcode": "86763",
+        "countrycode": "ID",
+        "extent": [119.8876411, -8.4973127, 119.8880276, -8.4979049]
+      },
+      "geometry": { "type": "Point", "coordinates": [119.8878343, -8.4976087] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 585369891,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Gereja Katedral",
+        "street": "Jalan Dokter Sutomo",
+        "locality": "RW 09 Kel. Talang Semut Kec. Bukit Kecil",
+        "district": "Bukit Kecil",
+        "city": "Palembang",
+        "state": "Sumatera Selatan",
+        "country": "Indonesia",
+        "postcode": "30135",
+        "countrycode": "ID",
+        "extent": [104.7469878, -2.9882208, 104.7472311, -2.9885173]
+      },
+      "geometry": { "type": "Point", "coordinates": [104.7471094, -2.9883682] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 540684772,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Gereja Katedral Atambua",
+        "street": "Jalan Dokter Soetomo",
+        "city": "Atambua",
+        "county": "Belu",
+        "state": "Nusa Tenggara Timur",
+        "country": "Indonesia",
+        "postcode": "85711",
+        "countrycode": "ID",
+        "extent": [124.8963201, -9.099385, 124.8967185, -9.0998482]
+      },
+      "geometry": { "type": "Point", "coordinates": [124.8965193, -9.0995696] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1361614543,
+        "osm_key": "landuse",
+        "osm_value": "religious",
+        "type": "other",
+        "name": "Gereja Katedral Santa Perawan Maria Gunung Karmel",
+        "district": "Oro-Oro Dowo",
+        "city": "Malang",
+        "county": "Klojen",
+        "state": "Jawa Timur",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [112.6239981, -7.9684903, 112.6246742, -7.969195]
+      },
+      "geometry": { "type": "Point", "coordinates": [112.6242988, -7.9687462] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 173742393,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Gereja Katedral Santo Yosef dan Santa Maria Diangkat ke Surga Ruteng",
+        "street": "Jalan Mgr. Van Bekum",
+        "locality": "Rangkat",
+        "city": "Ruteng",
+        "county": "Manggarai",
+        "state": "Nusa Tenggara Timur",
+        "country": "Indonesia",
+        "postcode": "86511",
+        "countrycode": "ID",
+        "extent": [120.4617834, -8.6183283, 120.4622258, -8.6189084]
+      },
+      "geometry": { "type": "Point", "coordinates": [120.4620369, -8.618551] }
+    }
+  ]
+}

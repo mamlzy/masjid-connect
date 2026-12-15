@@ -1,0 +1,158 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1214989025,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid",
+        "city": "Ciririp",
+        "county": "Purwakarta",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [107.2804794, -6.5975333, 107.2806573, -6.5976769]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.2805684, -6.5976051] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1211777087,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid",
+        "street": "Gang Kobong",
+        "city": "Kertamanah",
+        "county": "Purwakarta",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [107.291226, -6.5778667, 107.2914585, -6.5780336]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.2913423, -6.5779501] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1214989164,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid",
+        "street": "Gang Kobong",
+        "city": "Kertamanah",
+        "county": "Purwakarta",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [107.2855367, -6.5677944, 107.2856752, -6.5679279]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.2856059, -6.5678612] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 920890809,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid",
+        "street": "Gang Kobong",
+        "city": "Kertamanah",
+        "county": "Purwakarta",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [107.313053, -6.5637483, 107.3132454, -6.5639156]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.3131492, -6.5638319] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 594825068,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid",
+        "street": "Jalur Hiking Bongkok via Cisarua",
+        "city": "Cisarua",
+        "county": "Purwakarta",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [107.2901667, -6.5993952, 107.290348, -6.5995934]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.2902573, -6.5994943] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 594913270,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid",
+        "street": "Jalur Hiking Bongkok via Cisarua",
+        "city": "Cisarua",
+        "county": "Purwakarta",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [107.3058211, -6.5980674, 107.3059782, -6.5982071]
+      },
+      "geometry": { "type": "Point", "coordinates": [107.3058997, -6.5981372] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1087146534,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid Baiturrahim",
+        "street": "Jalan Garuda",
+        "district": "Beji Timur",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16421",
+        "countrycode": "ID",
+        "extent": [106.8211694, -6.3744231, 106.82158, -6.3748144]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8213782, -6.3746221] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 309630438,
+        "osm_key": "building",
+        "osm_value": "mosque",
+        "type": "house",
+        "name": "Masjid Jami' al-ikhlas RW10",
+        "street": "Jalan Pakarena 3",
+        "district": "Mekar Jaya",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16411",
+        "countrycode": "ID",
+        "extent": [106.8359908, -6.3925885, 106.8361878, -6.3927624]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8360893, -6.3926755] }
+    }
+  ]
+}

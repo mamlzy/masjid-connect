@@ -1,0 +1,173 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 292267711,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan H",
+        "locality": "RW 09",
+        "district": "Tebet",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "13330",
+        "countrycode": "ID",
+        "extent": [106.8628101, -6.2348798, 106.8628654, -6.2349338]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8628377, -6.2349068] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 292260595,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Gang E Barat",
+        "locality": "RW 06",
+        "district": "Tebet",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "12830",
+        "countrycode": "ID",
+        "extent": [106.8590335, -6.2334306, 106.8591167, -6.2335199]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8590752, -6.2334754] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 155954209,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan Amal III",
+        "locality": "RW 01",
+        "district": "Duren Sawit",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "13470",
+        "countrycode": "ID",
+        "extent": [106.9017415, -6.2281113, 106.9018795, -6.228239]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.9018105, -6.2281752] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 121919512,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan Gading Kusuma 5",
+        "locality": "RW 21",
+        "district": "Kelapa Gading",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "14240",
+        "countrycode": "ID",
+        "extent": [106.9058963, -6.1744928, 106.9060701, -6.1746587]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.9059832, -6.1745757] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 162933508,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan Dasa Raya",
+        "locality": "RW 01",
+        "district": "Kebayoran Baru",
+        "city": "DKI Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "12140",
+        "countrycode": "ID",
+        "extent": [106.7866612, -6.2584015, 106.7868045, -6.2585369]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.7867328, -6.2584692] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 229409106,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan Rengas Elok 3",
+        "locality": "RW 09",
+        "district": "Cakung",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "13940",
+        "countrycode": "ID",
+        "extent": [106.9402095, -6.1950947, 106.9403297, -6.1952015]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.9402696, -6.1951481] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 314221513,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan Kesemek",
+        "locality": "RW 13",
+        "district": "Cilincing",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "14130",
+        "countrycode": "ID",
+        "extent": [106.917412, -6.1130653, 106.9174817, -6.1131189]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.9174465, -6.1130932] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 314523083,
+        "osm_key": "amenity",
+        "osm_value": "place_of_worship",
+        "type": "house",
+        "name": "Mushola",
+        "street": "Jalan Pluit Samudra Raya",
+        "locality": "RW 05",
+        "district": "Penjaringan",
+        "city": "Jakarta",
+        "state": "Jawa",
+        "country": "Indonesia",
+        "postcode": "14440",
+        "countrycode": "ID",
+        "extent": [106.789093, -6.1092753, 106.7895004, -6.1095036]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.7892973, -6.1093889] }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 4399084448,
+        "osm_key": "shop",
+        "osm_value": "convenience",
+        "type": "house",
+        "name": "Indomaret",
+        "street": "Jalan Raya Margonda",
+        "district": "Pondok Cina",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16424",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8327845, -6.3580859] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1840967975,
+        "osm_key": "shop",
+        "osm_value": "convenience",
+        "type": "house",
+        "name": "Indomaret",
+        "street": "Jalan Margonda Raya",
+        "district": "Pondok Cina",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16424",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8336688, -6.3608311] }
+    }
+  ]
+}

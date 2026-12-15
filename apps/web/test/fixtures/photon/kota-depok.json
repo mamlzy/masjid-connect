@@ -1,0 +1,154 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 14525364,
+        "osm_key": "place",
+        "osm_value": "city",
+        "type": "city",
+        "name": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extra": { "admin_level": "5" },
+        "extent": [106.7169657, -6.3146235, 106.9186138, -6.4618672]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8158371, -6.40719] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1642327224,
+        "osm_key": "railway",
+        "osm_value": "station",
+        "type": "house",
+        "name": "Depok",
+        "street": "Jalan Stasiun Depok Lama",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16436",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8170842, -6.4048263] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 14737189,
+        "osm_key": "place",
+        "osm_value": "village",
+        "type": "district",
+        "name": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extra": { "admin_level": "7" },
+        "extent": [106.8144196, -6.3878068, 106.8349171, -6.4133209]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8197388, -6.4036768] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1642327163,
+        "osm_key": "railway",
+        "osm_value": "stop",
+        "type": "house",
+        "name": "Depok",
+        "street": "Jalan Stasiun Depok Lama",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16436",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8170209, -6.4050523] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1642327827,
+        "osm_key": "railway",
+        "osm_value": "stop",
+        "type": "house",
+        "name": "Depok",
+        "street": "Jalan Kamboja",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16436",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8176172, -6.4028409] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 6216122893,
+        "osm_key": "amenity",
+        "osm_value": "pharmacy",
+        "type": "house",
+        "name": "Depok",
+        "street": "Jalan Raya Kartini",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16432",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8188556, -6.4031859] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 11611942181,
+        "osm_key": "railway",
+        "osm_value": "stop",
+        "type": "house",
+        "name": "Depok",
+        "street": "Jalan Kamboja",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16436",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8175264, -6.4028253] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 1642327182,
+        "osm_key": "railway",
+        "osm_value": "stop",
+        "type": "house",
+        "name": "Depok",
+        "street": "Jalan Stasiun Depok Lama",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16436",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8169425, -6.4050226] }
+    }
+  ]
+}

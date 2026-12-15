@@ -1,0 +1,157 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1088071228,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Pondok Cina",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16235",
+        "countrycode": "ID",
+        "extent": [106.8327086, -6.3678, 106.8342009, -6.3734454]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8335303, -6.3706363] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 866877962,
+        "osm_key": "highway",
+        "osm_value": "trunk",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Kemirimuka",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16423",
+        "countrycode": "ID",
+        "extent": [106.8309969, -6.3773845, 106.8317101, -6.3792818]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8313546, -6.3783289] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 151301150,
+        "osm_key": "highway",
+        "osm_value": "living_street",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Kemirimuka",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16235",
+        "countrycode": "ID",
+        "extent": [106.8349129, -6.3792494, 106.8353563, -6.3797228]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8352472, -6.3795961] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 151301133,
+        "osm_key": "highway",
+        "osm_value": "living_street",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Kemirimuka",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16423",
+        "countrycode": "ID",
+        "extent": [106.8337683, -6.3811069, 106.8350619, -6.3811815]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8344175, -6.3811113] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 782294603,
+        "osm_key": "highway",
+        "osm_value": "living_street",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Pondok Cina",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16424",
+        "countrycode": "ID",
+        "extent": [106.8326466, -6.3574682, 106.8328781, -6.3579437]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8327892, -6.3577265] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 151285982,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Pondok Cina",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16424",
+        "countrycode": "ID",
+        "extent": [106.8326451, -6.3569001, 106.8330181, -6.3579437]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8327579, -6.3574006] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 1005780610,
+        "osm_key": "highway",
+        "osm_value": "trunk",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16422",
+        "countrycode": "ID",
+        "extent": [106.8256633, -6.3895584, 106.8259446, -6.3901515]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8258039, -6.3898549] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 749343015,
+        "osm_key": "highway",
+        "osm_value": "primary",
+        "type": "street",
+        "name": "Jalan Raya Margonda",
+        "district": "Depok",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16432",
+        "countrycode": "ID",
+        "extent": [106.8197735, -6.3990444, 106.8198217, -6.3991045]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8197976, -6.3990745] }
+    }
+  ]
+}

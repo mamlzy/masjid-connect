@@ -1,0 +1,160 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 19957936,
+        "osm_key": "place",
+        "osm_value": "village",
+        "type": "district",
+        "name": "Cimanggis",
+        "city": "Bojong Gede",
+        "county": "Kab Bogor",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16924",
+        "countrycode": "ID",
+        "extra": { "admin_level": "7" },
+        "extent": [106.7609399, -6.4917115, 106.7870285, -6.5154366]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.7749737, -6.5043492] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 3257423613,
+        "osm_key": "highway",
+        "osm_value": "motorway_junction",
+        "type": "house",
+        "name": "Cimanggis",
+        "street": "Jalan Tol Jakarta–Bogor–Ciawi",
+        "district": "Leuwinanggung",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16457",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8977431, -6.4163314] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 9694962,
+        "osm_key": "landuse",
+        "osm_value": "residential",
+        "type": "locality",
+        "name": "Cimanggis Green Residence 1",
+        "district": "Kelurahan Sukatani",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [106.8750489, -6.3854914, 106.8764095, -6.3864853]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8757076, -6.3860375] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "R",
+        "osm_id": 9694940,
+        "osm_key": "landuse",
+        "osm_value": "residential",
+        "type": "locality",
+        "name": "Cimanggis Green Residence 2",
+        "district": "Kelurahan Sukatani",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "countrycode": "ID",
+        "extent": [106.8823305, -6.4002868, 106.8836977, -6.4024098]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8830043, -6.4013356] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 4357212209,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "housenumber": "29",
+        "name": "Cimanggis Square Lobby Hypermart",
+        "street": "Jalan Bogor Raya",
+        "district": "Mekarsari",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16951",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8602885, -6.3575003] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 4357216745,
+        "osm_key": "building",
+        "osm_value": "yes",
+        "type": "house",
+        "housenumber": "29",
+        "name": "Cimanggis Square Lobby Bike Area (P5)",
+        "street": "Jalan Bogor Raya",
+        "district": "Mekarsari",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16951",
+        "countrycode": "ID"
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8603824, -6.3572897] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 310337758,
+        "osm_key": "amenity",
+        "osm_value": "townhall",
+        "type": "house",
+        "name": "Cimanggis District Office",
+        "street": "Jalan Radar Auri",
+        "locality": "RT 03",
+        "district": "Cisalak Pasar",
+        "city": "Depok",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "16452",
+        "countrycode": "ID",
+        "extent": [106.8725357, -6.3727452, 106.8728468, -6.3729964]
+      },
+      "geometry": { "type": "Point", "coordinates": [106.8726883, -6.3728849] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 547875211,
+        "osm_key": "waterway",
+        "osm_value": "stream",
+        "type": "other",
+        "name": "Ci Manggis",
+        "city": "Cimanggu",
+        "county": "Pangandaran",
+        "state": "Jawa Barat",
+        "country": "Indonesia",
+        "postcode": "46591",
+        "countrycode": "ID",
+        "extent": [108.4229407, -7.5228901, 108.43193, -7.5257023]
+      },
+      "geometry": { "type": "Point", "coordinates": [108.4274206, -7.5250856] }
+    }
+  ]
+}
