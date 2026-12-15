@@ -8,6 +8,7 @@ import { unconfiguredPushSender } from "./adapters/unconfigured-push-sender.ts";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { loadConfig } from "./config.ts";
+import { GambarOg } from "./og/gambar-og.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
@@ -24,6 +25,7 @@ const app = createApp(
     webOrigin: config.webOrigin,
     auth: createAuth(db, config.auth),
     adminEmails: config.adminEmails,
+    og: new GambarOg(config.ogDir),
   },
 );
 

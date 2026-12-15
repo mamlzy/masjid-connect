@@ -1,5 +1,11 @@
 import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Db } from "@workspace/db";
-import { hitungSesi, type Perubahan, type Tanggal, type TempatJadwal } from "@workspace/jadwal";
+import {
+  hitungSesi,
+  sesiKeJson,
+  type PerubahanTercatat,
+  type Tanggal,
+  type TempatJadwal,
+} from "@workspace/jadwal";
 import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 
 import { bukanUsulanDitahan } from "../tampil.ts";
@@ -33,6 +39,26 @@ export async function kajianDenganSesi(
   semua: { kajian: typeof kajian.$inferSelect; tempat: TempatJadwal }[],
   rentang: { dari: Tanggal; sampai: Tanggal },
 ): Promise<KajianDenganSesi[]> {
+  return (await muatKajian(db, semua, rentang))
+    .map(({ kajian: k, tempat: lokasi, perubahan: p }) => ({
+      ...k,
+      sesi: hitungSesi({ kajian: k, perubahan: p, tempat: lokasi, rentang }).map(sesiKeJson),
+    }))
+    .filter((k) => k.sesi.length > 0)
+    .toSorted((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
+}
+
+export type KajianTanpaSesi = Omit<KajianDenganSesi, "sesi">;
+
+/**
+ * Kajian yang tampil (urutan masukan) dengan Pemateri tetapnya dan Perubahan non-Ditolak
+ * di `rentang` (urut waktu dibuat), tanpa menghitung Sesi. `tempat` dikembalikan apa adanya.
+ */
+export async function muatKajian<T>(
+  db: Db,
+  semua: { kajian: typeof kajian.$inferSelect; tempat: T }[],
+  rentang: { dari: Tanggal; sampai: Tanggal },
+): Promise<{ kajian: KajianTanpaSesi; tempat: T; perubahan: PerubahanSesi[] }[]> {
   const daftar = semua.flatMap(({ kajian: k, tempat: lokasi }) =>
     k.status === "usulan" || k.status === "terverifikasi"
       ? [{ kajian: { ...k, status: k.status }, lokasi }]
@@ -87,51 +113,30 @@ export async function kajianDenganSesi(
     perubahanKajian.set(p.kajianId, list);
   }
 
-  return daftar
-    .map(({ kajian: k, lokasi }) => {
-      const pem = pemateriKajian.get(k.id) ?? [];
-      const sesi = hitungSesi({
-        kajian: { pola: k.pola, waktu: k.waktu, pemateri: pem },
-        perubahan: perubahanKajian.get(k.id) ?? [],
-        tempat: lokasi,
-        rentang,
-      });
-      return {
-        id: k.id,
-        jenis: k.jenis,
-        judul: k.judul,
-        tema: k.tema,
-        audiens: k.audiens,
-        linkLive: k.linkLive,
-        catatan: k.catatan,
-        status: k.status,
-        pola: k.pola,
-        waktu: k.waktu,
-        pemateri: pem,
-        sesi: sesi.map((s) => ({
-          tanggal: s.tanggal,
-          hari: s.hari,
-          jamMulai: s.jamMulai,
-          mulai: s.mulai.toISOString(),
-          perkiraan: s.perkiraan,
-          libur: s.libur,
-          berubah: s.berubah,
-          pemateri: s.pemateri,
-          pemateriSemula: s.pemateriSemula ?? null,
-          perubahan: s.perubahan.map(({ id, jenis, status }) => ({ id, jenis, status })),
-        })),
-      };
-    })
-    .filter((k) => k.sesi.length > 0)
-    .toSorted((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
+  return daftar.map(({ kajian: k, lokasi }) => ({
+    kajian: {
+      id: k.id,
+      jenis: k.jenis,
+      judul: k.judul,
+      tema: k.tema,
+      audiens: k.audiens,
+      linkLive: k.linkLive,
+      catatan: k.catatan,
+      status: k.status,
+      pola: k.pola,
+      waktu: k.waktu,
+      pemateri: pemateriKajian.get(k.id) ?? [],
+    },
+    tempat: lokasi,
+    perubahan: perubahanKajian.get(k.id) ?? [],
+  }));
 }
 
 export function ringkasPemateri(p: typeof pemateri.$inferSelect): PemateriRingkas {
   return { id: p.id, nama: p.nama, gelar: p.gelar, gender: p.gender, status: p.status };
 }
 
-type InfoPerubahan = { id: string; status: "usulan" | "terverifikasi" };
-type PerubahanSesi = Perubahan<PemateriRingkas> & InfoPerubahan;
+export type PerubahanSesi = PerubahanTercatat<PemateriRingkas>;
 
 function kePerubahanSesi(
   p: typeof perubahan.$inferSelect,

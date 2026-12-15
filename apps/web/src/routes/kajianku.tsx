@@ -3,9 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   formatJam,
   jadwalSholat,
+  instanKeJamLokal,
   namaHari,
   namaKelompokWaktu,
+  susunKajianku,
   tambahHari,
+  tanggalLokal,
   type Hari,
   type KelompokWaktu,
   type NamaSholat,
@@ -14,16 +17,19 @@ import {
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { Check, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, CloudOff, MapPin } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { Ornamen } from "@/components/ornamen";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { TombolIkuti } from "@/components/tombol-ikuti";
 import { masukDenganGoogle } from "@/lib/auth-client";
+import { pekanTersimpan } from "@/lib/offline";
+import { simpanKajianku, type DataOfflineKajianku } from "@/lib/offline-store";
 import { orpc, type Outputs } from "@/lib/orpc";
 import { formatTanggalPendek, namaPemateri } from "@/lib/tempat";
+import { useKajiankuOffline } from "@/lib/use-kajianku-offline";
 import { useZonaPengunjung } from "@/lib/use-lokasi";
 
 type Kajianku = Outputs["kajianku"]["pekan"];
@@ -50,9 +56,17 @@ export const Route = createFileRoute("/kajianku")({
 });
 
 function HalamanKajianku() {
-  const { data: saya, isPending } = useQuery(orpc.profil.saya.queryOptions());
-  if (isPending) return null;
-  return saya ? <Timeline /> : <BelumMasuk />;
+  const { view, stored, setStored } = useKajiankuOffline();
+  switch (view) {
+    case "loading":
+      return null;
+    case "signedOut":
+      return <BelumMasuk />;
+    case "online":
+      return <Timeline stored={stored} onSimpan={setStored} />;
+    case "offline":
+      return <Timeline offline stored={stored} />;
+  }
 }
 
 const HARI_SINGKAT: Record<Hari, string> = {
@@ -65,14 +79,53 @@ const HARI_SINGKAT: Record<Hari, string> = {
   ahad: "Ahd",
 };
 
-function Timeline() {
+/**
+ * Online: live `kajianku.pekan`, and the four-pekan `kajianku.offline` data is stored for
+ * later. Offline (or when the live request keeps failing): the pekan is rebuilt from the
+ * stored data with the same `susunKajianku` the server uses, and marked as offline.
+ */
+function Timeline({
+  offline = false,
+  stored,
+  onSimpan,
+}: {
+  offline?: boolean;
+  stored: DataOfflineKajianku | null;
+  onSimpan?: (data: DataOfflineKajianku) => void;
+}) {
   const [tanggal, setTanggal] = useState<string>();
-  const { data } = useQuery({ ...kajiankuPekan(tanggal), placeholderData: keepPreviousData });
-  const { data: diikuti } = useQuery(orpc.ikuti.daftar.queryOptions());
+  const pekan = useQuery({
+    ...kajiankuPekan(tanggal),
+    placeholderData: keepPreviousData,
+    enabled: !offline,
+  });
+  const { data: diikutiOnline } = useQuery({
+    ...orpc.ikuti.daftar.queryOptions(),
+    enabled: !offline,
+  });
+  useSimpanOffline(!offline, onSimpan);
   const [pilihan, setPilihan] = useState<string>();
-  const sekarang = useSekarang(data?.sekarang);
+  const menit = Math.floor(useSekarang(undefined) / 60_000);
 
+  const gagal = pekan.failureCount > 0 || pekan.fetchStatus === "paused";
+  const dariSimpanan = stored && (offline || gagal) ? stored : null;
+  const tersusun = useMemo(() => {
+    // Device clock (ticks each minute); 0 only before the first tick after mount.
+    if (!dariSimpanan || !menit) return null;
+    const sekarang = new Date(menit * 60_000);
+    const pilih = tanggal ?? tanggalLokal(sekarang, "WIB");
+    return {
+      ada: pekanTersimpan(dariSimpanan.rentang, pilih),
+      data: susunKajianku(dariSimpanan, { sekarang, tanggal }),
+    };
+  }, [dariSimpanan, tanggal, menit]);
+
+  const data = tersusun?.data ?? pekan.data;
+  const sekarang = useSekarang(data?.sekarang);
   if (!data) return null;
+  const diikuti = dariSimpanan
+    ? { pemateri: dariSimpanan.pemateriDiikuti, tempat: dariSimpanan.tempatDiikuti }
+    : diikutiOnline;
   const pekanIni = !tanggal;
   const hari =
     data.hari.find((h) => h.tanggal === pilihan) ??
@@ -118,6 +171,7 @@ function Timeline() {
             </Button>
           </div>
         </div>
+        {dariSimpanan ? <PenandaOffline dibuatPada={dariSimpanan.dibuatPada} /> : null}
         <div role="tablist" aria-label="Hari" className="relative mt-3 grid grid-cols-7 gap-1">
           {data.hari.map((h) => {
             const aktif = h.tanggal === hari.tanggal;
@@ -152,10 +206,19 @@ function Timeline() {
       </header>
 
       <div role="tabpanel" className="pt-1.5">
-        {kosong ? (
+        {tersusun && !tersusun.ada ? (
+          <p className="text-muted-foreground bg-card mx-4 rounded-xl border px-3 py-4 text-center text-sm">
+            Pekan ini belum tersimpan untuk dibuka offline.
+          </p>
+        ) : kosong ? (
           <BelumMengikuti />
         ) : hari.kelompok.length ? (
-          <HariTimeline hari={hari} hariIni={data.hariIni} sekarang={sekarang} />
+          <HariTimeline
+            hari={hari}
+            hariIni={data.hariIni}
+            sekarang={sekarang}
+            offline={!!dariSimpanan}
+          />
         ) : (
           <p className="text-muted-foreground bg-card mx-4 rounded-xl border px-3 py-4 text-center text-sm">
             Tidak ada kajian yang kamu ikuti di hari {namaHari(hari.hari)}.
@@ -163,7 +226,7 @@ function Timeline() {
         )}
       </div>
 
-      {diikuti && !kosong ? <DaftarDiikuti diikuti={diikuti} /> : null}
+      {diikutiOnline && !dariSimpanan && !kosong ? <DaftarDiikuti diikuti={diikutiOnline} /> : null}
     </main>
   );
 }
@@ -182,10 +245,12 @@ function HariTimeline({
   hari,
   hariIni,
   sekarang,
+  offline,
 }: {
   hari: HariKajianku;
   hariIni: string;
   sekarang: number;
+  offline: boolean;
 }) {
   const zonaPengunjung = useZonaPengunjung();
   // Kelompok berikutnya: yang pertama punya Sesi belum dimulai, hanya untuk hari ini.
@@ -232,7 +297,15 @@ function HariTimeline({
                   tempat={s.tempat}
                   className={cn(lewat && "opacity-75")}
                 >
-                  {mulai(s) <= sekarang && !s.sesi.libur ? <TombolHadir sesi={s} /> : null}
+                  {offline ? (
+                    s.hadir ? (
+                      <Badge variant="outline" className="mt-1">
+                        <Check /> Hadir
+                      </Badge>
+                    ) : null
+                  ) : mulai(s) <= sekarang && !s.sesi.libur ? (
+                    <TombolHadir sesi={s} />
+                  ) : null}
                 </KartuSesi>
               ))}
             </div>
@@ -262,6 +335,35 @@ function JamSholat({
       {formatJam(jam, tempat.zonaWaktu, zonaPengunjung)}
     </span>
   );
+}
+
+/** Penanda halus: yang tampil berasal dari data offline yang tersimpan. */
+function PenandaOffline({ dibuatPada }: { dibuatPada: string }) {
+  const zona = useZonaPengunjung() ?? "WIB";
+  const waktu = new Date(dibuatPada);
+  return (
+    <p className="text-muted-foreground relative mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold">
+      <CloudOff aria-hidden className="size-3.5" />
+      Offline · data {formatTanggalPendek(tanggalLokal(waktu, zona))},{" "}
+      {instanKeJamLokal(waktu, zona)}
+    </p>
+  );
+}
+
+/** Online: fetch the four-pekan offline data and store it for this Pengguna. */
+function useSimpanOffline(aktif: boolean, onSimpan?: (data: DataOfflineKajianku) => void) {
+  const { data } = useQuery({
+    ...orpc.kajianku.offline.queryOptions(),
+    enabled: aktif,
+    staleTime: 5 * 60_000,
+  });
+  useEffect(() => {
+    if (!data) return;
+    simpanKajianku(data).then(
+      () => onSimpan?.(data),
+      (error: unknown) => console.warn("Data offline Kajianku gagal disimpan", error),
+    );
+  }, [data, onSimpan]);
 }
 
 function TombolHadir({ sesi }: { sesi: SesiKajianku }) {

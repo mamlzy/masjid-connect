@@ -3,9 +3,10 @@ import { formatJam, type ZonaWaktu } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { BadgeCheck, CalendarPlus, Navigation, Radio, Share2 } from "lucide-react";
+import { BadgeCheck, Navigation, Radio } from "lucide-react";
 
 import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { BarisPemateri } from "@/components/tempat/kartu-sesi";
 import type { Outputs } from "@/lib/orpc";
 import { formatJarak, linkRute, NAMA_SHOLAT, namaPemateri } from "@/lib/tempat";
@@ -112,38 +113,25 @@ export function SorotanSesi({
         ) : null}
         <Badge variant="outline">{AUDIENS[kajian.audiens]}</Badge>
       </div>
-      <div className="mt-3.5 grid grid-cols-[1.3fr_1fr_1fr] gap-2">
-        <a
-          href={linkRute(tempat.lokasi).googleMaps}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ className: "h-9 px-3 text-[12.5px]" })}
-        >
-          <Navigation />
-          Rute
-        </a>
-        {/* Bagikan dan Kalender diaktifkan oleh tiket share/kalender (#17). */}
-        <button
-          type="button"
-          disabled
-          title="Segera hadir"
-          className={buttonVariants({ variant: "soft", className: "h-9 px-3 text-[12.5px]" })}
-        >
-          <Share2 />
-          Bagikan
-        </button>
-        <button
-          type="button"
-          disabled
-          title="Segera hadir"
-          className={buttonVariants({
-            variant: "secondary",
-            className: "h-9 px-3 text-[12.5px]",
-          })}
-        >
-          <CalendarPlus />
-          Kalender
-        </button>
+      <div className="mt-3.5">
+        <AksiSesi
+          kajian={kajian}
+          sesi={sesi}
+          tempat={tempat}
+          kelasBaris="grid grid-cols-[1.3fr_1fr_1fr] gap-2"
+          kelasTombol="h-9 px-3 text-[12.5px]"
+          sebelum={
+            <a
+              href={linkRute(tempat.lokasi).googleMaps}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonVariants({ className: "h-9 px-3 text-[12.5px]" })}
+            >
+              <Navigation />
+              Rute
+            </a>
+          }
+        />
       </div>
     </article>
   );

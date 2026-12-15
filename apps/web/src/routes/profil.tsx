@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { AvatarInisial } from "@/components/avatar-inisial";
 import { RiwayatKehadiran } from "@/components/riwayat-kehadiran";
 import { authClient, masukDenganGoogle } from "@/lib/auth-client";
+import { hapusDataPengguna } from "@/lib/offline-store";
 import { orpc } from "@/lib/orpc";
 import type { ProfilSaya, Tema } from "@/lib/tema";
 
@@ -78,6 +79,8 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
   const keluar = useMutation({
     mutationFn: () => authClient.signOut(),
     onSuccess: async () => {
+      // Offline Kajianku data belongs to this Pengguna only.
+      await hapusDataPengguna(null);
       queryClient.setQueryData(sesiSaya.queryKey, null);
       await queryClient.invalidateQueries();
     },
