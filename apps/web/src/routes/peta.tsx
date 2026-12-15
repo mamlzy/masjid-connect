@@ -4,9 +4,12 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, ChevronRight, MapPin, MapPinPlus, Navigation, Radio, X } from "lucide-react";
+import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { KartuSesiArea } from "@/components/peta/kartu-sesi-area";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
+import { filterDariChip, type Chip } from "@/lib/filter-chip";
 import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
@@ -30,16 +33,15 @@ const JENIS = {
   ruang_terbuka: "Ruang Terbuka",
 } as const;
 
-// "Terverifikasi" sudah tersambung ke API; chip lain baru tampilan.
-const FILTER = [
+// Chip menyaring Kajian (pin menonjol dan daftar di sheet); "Terverifikasi" juga
+// menyembunyikan Tempat Usulan.
+const FILTER: { id: Chip; label: string; icon?: React.ReactNode }[] = [
   { id: "terverifikasi", label: "Terverifikasi", icon: <BadgeCheck /> },
   { id: "hari-ini", label: "Hari ini" },
   { id: "muslimah", label: "Khusus muslimah" },
   { id: "malam", label: "Malam" },
   { id: "live", label: "Live", icon: <Radio /> },
-] as const;
-
-type IdFilter = (typeof FILTER)[number]["id"];
+];
 
 type PinTempat = Outputs["peta"]["tempat"]["tempat"][number];
 const TANPA_TEMPAT: PinTempat[] = [];
@@ -55,11 +57,12 @@ function Peta() {
   const [pandangan, setPandangan] = useState<Pandangan | null>(null);
   // Titik tengah yang terlihat (di atas sheet), titik awal pin "Usulkan Tempat".
   const [tengah, setTengah] = useState<{ lng: number; lat: number } | null>(null);
-  const [filterLain, setFilter] = useState<Set<IdFilter>>(() => new Set(["hari-ini"]));
+  const [filterLain, setFilter] = useState<Set<Chip>>(() => new Set(["hari-ini"]));
   const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
   const filter = new Set(filterLain);
   if (hanyaTerverifikasi) filter.add("terverifikasi");
-  const ubahFilter = (id: IdFilter, aktif: boolean) => {
+  const chip = filterDariChip(filter);
+  const ubahFilter = (id: Chip, aktif: boolean) => {
     if (id === "terverifikasi") return setHanyaTerverifikasi(aktif);
     setFilter((lama) => {
       const baru = new Set(lama);
@@ -69,11 +72,25 @@ function Peta() {
     });
   };
 
-  const { data, isError, isFetching } = useQuery(
+  const { data, isError } = useQuery(
     orpc.peta.tempat.queryOptions({
       input: {
         ...(pandangan ?? PANDANGAN_KOSONG),
-        filter: hanyaTerverifikasi ? { hanyaTerverifikasi } : undefined,
+        filter:
+          chip.filter || chip.hariIni
+            ? { ...chip.filter, ...(chip.hariIni ? { hariIni: true } : {}) }
+            : undefined,
+      },
+      enabled: pandangan !== null,
+      placeholderData: keepPreviousData,
+    }),
+  );
+  const area = useQuery(
+    orpc.sesi.diArea.queryOptions({
+      input: {
+        batas: (pandangan ?? PANDANGAN_KOSONG).batas,
+        hariIni: chip.hariIni,
+        filter: chip.filter,
       },
       enabled: pandangan !== null,
       placeholderData: keepPreviousData,
@@ -96,8 +113,6 @@ function Peta() {
     pengamat.observe(el);
     return () => pengamat.disconnect();
   }, []);
-
-  const jumlahDiArea = tempat.length + cluster.reduce((n, c) => n + c.jumlah, 0);
 
   return (
     <main className="bg-background fixed inset-0 overflow-hidden">
@@ -153,28 +168,29 @@ function Peta() {
         ) : (
           <div className="pt-1.5">
             <div className="flex items-baseline justify-between px-4">
-              <h2 className="text-[15px] font-extrabold tracking-tight">Kajian hari ini</h2>
+              <h2 className="text-[15px] font-extrabold tracking-tight">
+                {area.data
+                  ? `${area.data.jumlah} kajian ${chip.hariIni ? "hari ini" : "7 hari ke depan"}`
+                  : chip.hariIni
+                    ? "Kajian hari ini"
+                    : "Kajian 7 hari ke depan"}
+              </h2>
               <span className="text-muted-foreground text-xs font-semibold">
-                {isFetching && !data ? "Memuat…" : `${jumlahDiArea} Tempat di area ini`}
+                {area.isPending ? "Memuat…" : "di area ini"}
               </span>
             </div>
-            <p className="text-muted-foreground px-4 pt-1 text-sm">Jadwal kajian segera hadir.</p>
-            {tempat.length ? (
+            {area.isError ? (
+              <p className="text-destructive px-4 pt-1 text-sm">Gagal memuat kajian di area ini.</p>
+            ) : area.data && !area.data.sesi.length ? (
+              <p className="text-muted-foreground px-4 pt-1 text-sm">
+                Belum ada kajian yang cocok di area ini. Geser atau perkecil peta.
+              </p>
+            ) : null}
+            {area.data?.sesi.length ? (
               <ul className="flex [scrollbar-width:none] gap-2.5 overflow-x-auto px-4 pt-3 pb-1">
-                {tempat.slice(0, 12).map((t) => (
-                  <li key={t.id} className="shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setTerpilih(t)}
-                      className={cn(
-                        "bg-card shadow-soft grid w-52 gap-1 rounded-xl border p-3 text-left",
-                        t.status === "usulan" && "border-dashed bg-transparent shadow-none",
-                      )}
-                    >
-                      <span className="text-primary-ink text-xs font-bold">{JENIS[t.jenis]}</span>
-                      <span className="truncate text-sm font-extrabold">{t.nama}</span>
-                      <StatusBadge status={t.status} />
-                    </button>
+                {area.data.sesi.map((s) => (
+                  <li key={`${s.kajian.id}:${s.sesi.tanggal}`} className="flex shrink-0">
+                    <KartuSesiArea item={s} tampilkanTanggal={!chip.hariIni} />
                   </li>
                 ))}
               </ul>
