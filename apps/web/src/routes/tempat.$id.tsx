@@ -22,6 +22,7 @@ import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
 import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
+import { TombolIkuti } from "@/components/tombol-ikuti";
 import { metaOg, urlHalaman } from "@/lib/bagikan";
 import { orpc } from "@/lib/orpc";
 import {
@@ -103,6 +104,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
   const keterangan = [
     tempat.alamat,
     lokasiPengunjung ? formatJarak(jarakMeter(lokasiPengunjung, tempat.lokasi)) : null,
+    `${tempat.jumlahPengikut.toLocaleString("id-ID")} mengikuti`,
   ].filter(Boolean);
 
   return (
@@ -139,25 +141,8 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
           </p>
         ) : null}
 
-        <div className="mt-3.5 grid grid-cols-3 gap-2">
-          <a
-            href={rute.googleMaps}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "default" })}
-          >
-            <Navigation />
-            Rute
-          </a>
-          <a
-            href={rute.waze}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "soft" })}
-          >
-            <Navigation />
-            Waze
-          </a>
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <TombolIkuti jenis="tempat" id={tempat.id} />
           <TombolBagikan
             variant="soft"
             isi={() => ({
@@ -168,6 +153,24 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
               url: urlHalaman(`/tempat/${tempat.id}`),
             })}
           />
+          <a
+            href={rute.googleMaps}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "soft" })}
+          >
+            <Navigation />
+            Rute
+          </a>
+          <a
+            href={rute.waze}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "secondary" })}
+          >
+            <Navigation />
+            Waze
+          </a>
         </div>
 
         <JadwalSholat tempat={tempat} />
@@ -220,10 +223,9 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                 sesi={sesi}
                 zonaTempat={tempat.zonaWaktu}
                 zonaPengunjung={zonaPengunjung}
-                aksi={
-                  <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={tempat.hariIni} />
-                }
-              />
+              >
+                <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={tempat.hariIni} />
+              </KartuSesi>
             ))
           ) : (
             <p className="text-muted-foreground bg-card rounded-xl border px-3 py-4 text-center text-sm">
@@ -243,6 +245,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                 >
                   <AvatarPemateri gender={p.gender} className="size-14" />
                   {namaPemateri(p)}
+                  <TombolIkuti jenis="pemateri" id={p.id} size="sm" />
                 </li>
               ))}
             </ul>

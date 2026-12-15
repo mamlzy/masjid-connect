@@ -1,4 +1,4 @@
-import { formatJam } from "@workspace/jadwal";
+import { formatJam, tanggalLokal } from "@workspace/jadwal";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { CalendarPlus, Download, Repeat } from "lucide-react";
@@ -15,9 +15,11 @@ import {
 } from "@/lib/kalender";
 import { namaPemateri, type KajianTempat, type SesiTempat } from "@/lib/tempat";
 
+type KajianDasar = Omit<KajianTempat, "sesi">;
+
 /**
- * Tombol Bagikan dan Kalender untuk satu Sesi. Taruh di `aksi` KartuSesi (detail Tempat,
- * halaman Kajian, Beranda). Kalender: Google Calendar dan .ics untuk Sesi ini, plus .ics
+ * Tombol Bagikan dan Kalender untuk satu Sesi. Taruh sebagai `children` KartuSesi (detail
+ * Tempat, halaman Kajian) atau di kartu Beranda. Kalender: Google Calendar dan .ics untuk Sesi ini, plus .ics
  * berulang untuk Kajian Rutin berjam pasti. Kajian "ba'da" hanya per Sesi.
  */
 export function AksiSesi({
@@ -25,12 +27,19 @@ export function AksiSesi({
   sesi,
   tempat,
   hariIni,
+  sebelum,
+  kelasBaris = "flex gap-1.5 [&>*]:flex-1",
+  kelasTombol,
 }: {
-  kajian: KajianTempat;
+  kajian: KajianDasar;
   sesi: SesiTempat;
   tempat: TempatKalender;
-  /** Tanggal hari ini di Tempat: awal acara berulang. */
-  hariIni: string;
+  /** Tanggal hari ini di Tempat: awal acara berulang. Default: menurut jam perangkat. */
+  hariIni?: string;
+  /** Tombol lain di depan baris yang sama, misal Rute. */
+  sebelum?: React.ReactNode;
+  kelasBaris?: string;
+  kelasTombol?: string;
 }) {
   const [buka, setBuka] = useState(false);
   const idPanel = useId();
@@ -49,14 +58,15 @@ export function AksiSesi({
 
   return (
     <div className="grid gap-1.5">
-      <div className="flex gap-1.5">
-        <TombolBagikan isi={isi} variant="soft" size="sm" className="flex-1" />
+      <div className={kelasBaris}>
+        {sebelum}
+        <TombolBagikan isi={isi} variant="soft" size="sm" className={kelasTombol} />
         {sesi.libur ? null : (
           <Button
             type="button"
             variant={buka ? "secondary" : "outline"}
             size="sm"
-            className="flex-1"
+            className={kelasTombol}
             aria-expanded={buka}
             aria-controls={idPanel}
             onClick={() => setBuka((b) => !b)}
@@ -89,7 +99,13 @@ export function AksiSesi({
             <button
               type="button"
               className={pilihan}
-              onClick={() => unduhIcsBerulang(kajian, tempat, hariIni)}
+              onClick={() =>
+                unduhIcsBerulang(
+                  kajian,
+                  tempat,
+                  hariIni ?? tanggalLokal(new Date(), tempat.zonaWaktu),
+                )
+              }
             >
               <Repeat />
               Unduh .ics berulang (semua Sesi)

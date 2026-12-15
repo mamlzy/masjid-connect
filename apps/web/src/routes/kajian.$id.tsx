@@ -166,12 +166,11 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
                 sesi={sesi}
                 zonaTempat={tempat.zonaWaktu}
                 zonaPengunjung={zonaPengunjung}
-                aksi={
-                  sesi.tanggal >= hariIni ? (
-                    <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={hariIni} />
-                  ) : null
-                }
-              />
+              >
+                {sesi.tanggal >= hariIni ? (
+                  <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={hariIni} />
+                ) : null}
+              </KartuSesi>
             </section>
           ))}
         </div>

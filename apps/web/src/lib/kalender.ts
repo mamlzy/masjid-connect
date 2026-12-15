@@ -10,6 +10,9 @@ import {
 import { urlHalaman } from "@/lib/bagikan";
 import { NAMA_SHOLAT, namaPemateri, type KajianTempat, type SesiTempat } from "@/lib/tempat";
 
+/** Kajian tanpa daftar Sesi (bentuk yang diterima KartuSesi). */
+type KajianDasar = Omit<KajianTempat, "sesi">;
+
 /** Tempat secukupnya untuk acara kalender. */
 export type TempatKalender = { nama: string; alamat: string | null; zonaWaktu: ZonaWaktu };
 
@@ -17,7 +20,7 @@ const lokasi = (tempat: TempatKalender) => [tempat.nama, tempat.alamat].filter(B
 
 /** Acara kalender untuk satu Sesi (Pemateri efektif, jam setelah Perubahan). */
 export function acaraSesi(
-  kajian: KajianTempat,
+  kajian: KajianDasar,
   sesi: SesiTempat,
   tempat: TempatKalender,
 ): AcaraSesi {
@@ -43,15 +46,15 @@ export function acaraSesi(
 }
 
 /** Kajian ini bisa ditambahkan sebagai acara berulang (Rutin berjam pasti). */
-export function bisaBerulang(kajian: KajianTempat): boolean {
+export function bisaBerulang(kajian: KajianDasar): boolean {
   return aturanBerulang(kajian.pola, kajian.waktu) !== null;
 }
 
-export function linkGoogleSesi(kajian: KajianTempat, sesi: SesiTempat, tempat: TempatKalender) {
+export function linkGoogleSesi(kajian: KajianDasar, sesi: SesiTempat, tempat: TempatKalender) {
   return linkGoogleCalendar(acaraSesi(kajian, sesi, tempat));
 }
 
-export function unduhIcsSesi(kajian: KajianTempat, sesi: SesiTempat, tempat: TempatKalender) {
+export function unduhIcsSesi(kajian: KajianDasar, sesi: SesiTempat, tempat: TempatKalender) {
   unduh(
     `${slug(kajian.judul)}-${sesi.tanggal}`,
     icsSesi(acaraSesi(kajian, sesi, tempat), new Date()),
@@ -59,7 +62,7 @@ export function unduhIcsSesi(kajian: KajianTempat, sesi: SesiTempat, tempat: Tem
 }
 
 /** .ics berulang mulai `mulaiDari` (hari ini di Tempat). Pemateri tetap menurut pola. */
-export function unduhIcsBerulang(kajian: KajianTempat, tempat: TempatKalender, mulaiDari: string) {
+export function unduhIcsBerulang(kajian: KajianDasar, tempat: TempatKalender, mulaiDari: string) {
   const url = urlHalaman(`/kajian/${kajian.id}`);
   const pemateri = kajian.pemateri.map(namaPemateri).join(", ");
   const ics = icsBerulang(
