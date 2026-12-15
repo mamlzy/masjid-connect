@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { KOTA } from "@workspace/db/kota";
 import { Badge } from "@workspace/ui/components/badge";
-import { Button } from "@workspace/ui/components/button";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
-import { LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { AvatarInisial } from "@/components/avatar-inisial";
@@ -128,6 +128,13 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
           {ubah.isError ? <p className="text-destructive text-sm">Gagal menyimpan.</p> : null}
         </CardContent>
       </Card>
+
+      {saya.peran === "admin" ? (
+        <Link to="/admin" className={buttonVariants({ variant: "soft" })}>
+          <ShieldCheck />
+          Buka Panel Admin
+        </Link>
+      ) : null}
 
       <RiwayatKehadiran />
 

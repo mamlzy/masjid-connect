@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, CalendarClock, ChevronLeft, MapPin, Navigation } from "lucide-react";
 
+import { TombolBerhenti } from "@/components/admin/tombol-berhenti";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
@@ -146,6 +147,8 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
           ) : null}
         </div>
 
+        <AksiAdmin kajianId={kajian.id} tempatId={tempat.id} />
+
         <h2 className="mt-5 mb-2.5 text-[15px] font-extrabold tracking-tight">
           {kajian.jenis === "sekali" ? "Sesi" : "Sesi mendatang"}
         </h2>
@@ -176,5 +179,23 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Hanya untuk Admin: tetapkan Kajian ini Berhenti langsung dari halamannya. */
+function AksiAdmin({ kajianId, tempatId }: { kajianId: string; tempatId: string }) {
+  const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
+  const navigate = useNavigate();
+  if (saya?.peran !== "admin") return null;
+  return (
+    <div className="border-border mt-3 grid gap-2 rounded-xl border border-dashed p-3">
+      <p className="text-muted-foreground text-xs font-bold tracking-wide uppercase">Admin</p>
+      <TombolBerhenti
+        kajianId={kajianId}
+        className="justify-self-start"
+        // Kajian Berhenti tidak punya halaman lagi.
+        setelahBerhenti={() => void navigate({ to: "/tempat/$id", params: { id: tempatId } })}
+      />
+    </div>
   );
 }
