@@ -12,15 +12,19 @@ import {
   Droplets,
   MapPin,
   Navigation,
+  Plus,
   Snowflake,
   UsersRound,
 } from "lucide-react";
 import { useState } from "react";
 
 import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { AksiSesi } from "@/components/bagikan/aksi-sesi";
+import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
 import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { TombolIkuti } from "@/components/tombol-ikuti";
+import { metaOg, urlHalaman } from "@/lib/bagikan";
 import { orpc } from "@/lib/orpc";
 import {
   formatJarak,
@@ -35,19 +39,27 @@ import {
 import { useLokasiPengunjung, useZonaPengunjung } from "@/lib/use-lokasi";
 
 const detailTempat = (id: string) => orpc.tempat.detail.queryOptions({ input: { id } });
+const ogTempat = (id: string) => orpc.bagikan.tempat.queryOptions({ input: { id } });
 
 export const Route = createFileRoute("/tempat/$id")({
   loader: async ({ context, params }) => {
     try {
-      return await context.queryClient.ensureQueryData(detailTempat(params.id));
+      const [tempat, bagikan] = await Promise.all([
+        context.queryClient.ensureQueryData(detailTempat(params.id)),
+        // Tanpa meta Open Graph halaman tetap jalan.
+        context.queryClient.ensureQueryData(ogTempat(params.id)).catch(() => null),
+      ]);
+      return { nama: tempat.nama, og: bagikan?.og ?? null };
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
       throw e;
     }
   },
-  head: ({ loaderData }) => ({
-    meta: [{ title: loaderData ? `${loaderData.nama} · Masjid Connect` : "Masjid Connect" }],
+  head: ({ loaderData, params }) => ({
+    meta: loaderData?.og
+      ? metaOg("tempat", params.id, loaderData.og)
+      : [{ title: loaderData ? `${loaderData.nama} · Masjid Connect` : "Masjid Connect" }],
   }),
   component: HalamanTempat,
   notFoundComponent: () => (
@@ -130,8 +142,18 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
           </p>
         ) : null}
 
-        <div className="mt-3.5 grid grid-cols-3 gap-2">
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
           <TombolIkuti jenis="tempat" id={tempat.id} />
+          <TombolBagikan
+            variant="soft"
+            isi={() => ({
+              judul: tempat.nama,
+              teks: [`*${tempat.nama}*`, tempat.alamat, "Jadwal kajian dan sholat:"]
+                .filter(Boolean)
+                .join("\n"),
+              url: urlHalaman(`/tempat/${tempat.id}`),
+            })}
+          />
           <a
             href={rute.googleMaps}
             target="_blank"
@@ -202,7 +224,9 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                 sesi={sesi}
                 zonaTempat={tempat.zonaWaktu}
                 zonaPengunjung={zonaPengunjung}
-              />
+              >
+                <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={tempat.hariIni} />
+              </KartuSesi>
             ))
           ) : (
             <p className="text-muted-foreground bg-card rounded-xl border px-3 py-4 text-center text-sm">
@@ -210,6 +234,14 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             </p>
           )}
         </div>
+        <Link
+          to="/tempat/$id/usulkan"
+          params={{ id: tempat.id }}
+          className={buttonVariants({ variant: "soft", className: "mt-2.5 w-full" })}
+        >
+          <Plus />
+          Usulkan kajian
+        </Link>
 
         {tempat.pemateri.length ? (
           <section className="mt-5">
@@ -220,8 +252,14 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                   key={p.id}
                   className="grid w-[72px] shrink-0 justify-items-center gap-1.5 text-center text-[11px] leading-tight font-semibold"
                 >
-                  <AvatarPemateri gender={p.gender} className="size-14" />
-                  {namaPemateri(p)}
+                  <Link
+                    to="/pemateri/$id"
+                    params={{ id: p.id }}
+                    className="grid justify-items-center gap-1.5"
+                  >
+                    <AvatarPemateri gender={p.gender} className="size-14" />
+                    {namaPemateri(p)}
+                  </Link>
                   <TombolIkuti jenis="pemateri" id={p.id} size="sm" />
                 </li>
               ))}

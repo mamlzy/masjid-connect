@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { RouterClient } from "@orpc/server";
@@ -9,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, inject } from "vitest";
 
 import { createApp } from "../../src/app.ts";
 import { authOptions, type AuthConfig } from "../../src/auth.ts";
+import { GambarOg, type GambarKartu } from "../../src/og/gambar-og.ts";
 
 export const WEB_ORIGIN = "http://web.test";
 export const API_URL = "http://api.test";
@@ -24,8 +29,11 @@ const unused = () => {
 export function useServer(
   overrides: Partial<AuthConfig> = {},
   adminEmails: string[] = ["admin@contoh.test"],
+  /** Renderer gambar preview share; default renderer sungguhan. */
+  gambarKartu?: GambarKartu,
 ) {
   let database: TestDatabase | undefined;
+  const ogDir = mkdtempSync(join(tmpdir(), "mc-og-"));
   const config: AuthConfig = {
     baseUrl: API_URL,
     secret: "rahasia-test-yang-cukup-panjang-untuk-better-auth",
@@ -45,7 +53,7 @@ export function useServer(
         photoStorage: { put: unused, delete: unused, publicUrl: unused },
         pushSender: { send: unused },
       },
-      { webOrigin: config.webOrigin, auth, adminEmails },
+      { webOrigin: config.webOrigin, auth, adminEmails, og: new GambarOg(ogDir, gambarKartu) },
     );
     return { auth, app };
   };
@@ -59,6 +67,15 @@ export function useServer(
     get app() {
       return ready().app;
     },
+
+    /** The test database, for arranging data. */
+    get db() {
+      if (!database) throw new Error("useServer: only ready inside tests/hooks");
+      return database.db;
+    },
+
+    /** Disk cache folder of the share preview images. */
+    ogDir,
 
     /** Save a user through better-auth (runs its hooks) and return a logged-in cookie. */
     async masuk(user: { email: string; name: string }) {
@@ -85,6 +102,7 @@ export function useServer(
   });
   afterAll(async () => {
     await database?.dispose();
+    rmSync(ogDir, { recursive: true, force: true });
   });
   beforeEach(async () => {
     if (database) await truncateAll(database.db);

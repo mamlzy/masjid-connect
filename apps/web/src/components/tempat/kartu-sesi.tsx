@@ -82,7 +82,9 @@ export function KartuSesi({
           sesi.libur && "line-through opacity-55",
         )}
       >
-        {kajian.judul}
+        <Link to="/kajian/$id" params={{ id: kajian.id }} className="hover:underline">
+          {kajian.judul}
+        </Link>
       </h4>
       {kajian.tema ? <p className="text-muted-foreground -mt-1 text-xs">{kajian.tema}</p> : null}
 
@@ -176,7 +178,8 @@ function Pemberitahuan({
 
 const daftarNama = (daftar: PemateriRingkas[]) => daftar.map(namaPemateri).join(", ");
 
-function BarisPemateri({
+/** Avatar dan nama Pemateri efektif; Pemateri semula dicoret bila Sesi ganti Pemateri. */
+export function BarisPemateri({
   pemateri,
   semula,
   redup,

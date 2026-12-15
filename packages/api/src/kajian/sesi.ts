@@ -8,6 +8,7 @@ import {
 } from "@workspace/jadwal";
 import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 
+import { bukanUsulanDitahan } from "../tampil.ts";
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
 /** Kajian yang tampil ke publik: Ditolak dan Berhenti disembunyikan. */
@@ -80,7 +81,7 @@ export async function muatKajian<T>(
     pemateriKajian.set(r.kajianId, list);
   }
 
-  // Perubahan Ditolak tidak berlaku. Urut waktu dibuat: yang terakhir menang (lihat hitungSesi).
+  // Perubahan Ditolak (atau Usulan akun Ditahan) tidak berlaku. Urut waktu dibuat: yang terakhir menang (lihat hitungSesi).
   const barisPerubahan = await db
     .select()
     .from(perubahan)
@@ -89,6 +90,7 @@ export async function muatKajian<T>(
         inArray(perubahan.kajianId, ids),
         between(perubahan.tanggal, rentang.dari, rentang.sampai),
         ne(perubahan.status, "ditolak"),
+        bukanUsulanDitahan(perubahan),
       ),
     )
     .orderBy(asc(perubahan.dibuatPada), asc(perubahan.id));
