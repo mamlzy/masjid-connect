@@ -11,7 +11,8 @@
     "./kota": "./src/kota.ts",
     "./gelar": "./src/gelar.ts",
     "./notifikasi": "./src/notifikasi.ts",
-    "./lencana": "./src/lencana.ts"
+    "./lencana": "./src/lencana.ts",
+    "./osm": "./src/osm.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

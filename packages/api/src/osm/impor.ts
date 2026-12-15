@@ -1,4 +1,5 @@
 import { type Db, imporOsm, kajian, type KolomDikoreksi, tempat } from "@workspace/db";
+import { tebakJenisOsm } from "@workspace/db/osm";
 import { and, eq, isNotNull, lt, not, sql } from "drizzle-orm";
 
 import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
@@ -40,13 +41,6 @@ const UKURAN_BATCH = 1000;
 const punyaKajian = sql<boolean>`exists (
   select 1 from ${kajian} where ${kajian.tempatId} = ${tempat.id} and ${kajian.status} <> 'ditolak'
 )`;
-
-/** Mushola/Musholla/Musala (dan variasi ejaannya), Surau, Langgar → Musholla. */
-const POLA_MUSHOLLA = /\b(mush?[ao]ll?ah?|surau|langgar)\b/i;
-
-function tebakJenis(nama: string): "masjid" | "musholla" {
-  return POLA_MUSHOLLA.test(nama) ? "musholla" : "masjid";
-}
 
 /** Saringan ADR 0002. Ekstrak sudah disaring osmium; ini menjaga inti tetap benar sendiri. */
 function tempatIbadahMuslim(tags: FiturOsm["tags"]): boolean {
@@ -102,7 +96,7 @@ export async function imporTempatOsm(
       osmTipe: f.tipe,
       osmId: f.id,
       nama,
-      jenis: tebakJenis(nama),
+      jenis: tebakJenisOsm(nama),
       lokasi: { x: f.lokasi.lng, y: f.lokasi.lat },
       zonaWaktu,
       alamat: alamatDariTag(f.tags),
