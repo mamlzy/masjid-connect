@@ -91,8 +91,9 @@ export async function imporTempatOsm(
     const kunci = `${f.tipe}/${f.id}`;
     if (terlihat.has(kunci)) continue;
     terlihat.add(kunci);
-    const zonaWaktu = zonaWaktuDariKoordinat(f.lokasi.lat, f.lokasi.lng);
-    if (!zonaWaktu || !tempatIbadahMuslim(f.tags)) {
+    const zonaWaktu =
+      tempatIbadahMuslim(f.tags) && zonaWaktuDariKoordinat(f.lokasi.lat, f.lokasi.lng);
+    if (!zonaWaktu) {
       hasil.dilewati++;
       continue;
     }
