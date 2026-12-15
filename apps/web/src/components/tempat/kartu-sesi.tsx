@@ -154,7 +154,8 @@ function Pemberitahuan({
 
 const daftarNama = (daftar: PemateriRingkas[]) => daftar.map(namaPemateri).join(", ");
 
-function BarisPemateri({
+/** Avatar dan nama Pemateri efektif; Pemateri semula dicoret bila Sesi ganti Pemateri. */
+export function BarisPemateri({
   pemateri,
   semula,
   redup,
