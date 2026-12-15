@@ -3,12 +3,13 @@ import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { kajian, tempat } from "@workspace/db";
 import { tambahHari, tanggalLokal } from "@workspace/jadwal";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { KajianDenganSesiSchema, TanggalSchema } from "../kajian/schema.ts";
 import { KAJIAN_TAMPIL, kajianDenganSesi } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { TempatSchema } from "../tempat/router.ts";
 import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "./teks.ts";
 
@@ -63,7 +64,7 @@ const kajianProcedure = publik
       .select({ kajian, tempat })
       .from(kajian)
       .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-      .where(and(eq(kajian.id, input.id), KAJIAN_TAMPIL, ne(tempat.status, "ditolak")));
+      .where(and(eq(kajian.id, input.id), KAJIAN_DAN_TEMPAT_TAMPIL));
     if (!baris) throw kajianTidakAda();
     const { kajian: k, tempat: t } = baris;
 
@@ -128,7 +129,7 @@ const tempatProcedure = publik
     const [t] = await context.db
       .select()
       .from(tempat)
-      .where(and(eq(tempat.id, input.id), ne(tempat.status, "ditolak")));
+      .where(and(eq(tempat.id, input.id), TEMPAT_TAMPIL));
     if (!t) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
     const hariIni = tanggalLokal(context.clock.now(), t.zonaWaktu);
@@ -136,7 +137,7 @@ const tempatProcedure = publik
       await context.db
         .select()
         .from(kajian)
-        .where(and(eq(kajian.tempatId, t.id), KAJIAN_TAMPIL))
+        .where(and(eq(kajian.tempatId, t.id), KAJIAN_TAMPIL, bukanUsulanDitahan(kajian)))
         .orderBy(asc(kajian.judul), asc(kajian.id))
     )
       // Kajian Sekali yang sudah lewat tidak ikut.

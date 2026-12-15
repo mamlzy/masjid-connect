@@ -3,8 +3,10 @@ import type { Pola, WaktuKajian } from "@workspace/jadwal";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
+import { fakePengguna } from "./support/fakes.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
+import { createTestUser } from "./support/test-user.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB.
 
@@ -244,5 +246,34 @@ describe("bagikan.tempat", () => {
     await expect(t.anonim().bagikan.tempat({ id: tempat.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
+  });
+});
+
+describe("bagikan: Usulan akun Ditahan", () => {
+  const t = useSeam1();
+
+  it("Usulan Kajian atau Tempat milik akun Ditahan tidak bisa dibagikan dan tidak ada di kartu Tempat", async () => {
+    const ditahan = fakePengguna({ ditahan: true });
+    await createTestUser(t.db, ditahan);
+    const usulanDitahan = { status: "usulan", pengusulId: ditahan.id } as const;
+
+    const tempatDitahan = await tanamTempat(t.db, usulanDitahan);
+    const tempatBiasa = await tanamTempat(t.db);
+    const kajianDiTempatDitahan = await tanamKajian(t.db, { tempatId: tempatDitahan.id });
+    const kajianDitahan = await tanamKajian(t.db, {
+      tempatId: tempatBiasa.id,
+      judul: "Kajian Ditahan",
+      ...usulanDitahan,
+    });
+    await tanamKajian(t.db, { tempatId: tempatBiasa.id, judul: "Kajian Biasa" });
+
+    for (const id of [kajianDiTempatDitahan.id, kajianDitahan.id]) {
+      await expect(t.anonim().bagikan.kajian({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    }
+    await expect(t.anonim().bagikan.tempat({ id: tempatDitahan.id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    const { og } = await t.anonim().bagikan.tempat({ id: tempatBiasa.id });
+    expect(og.kartu.baris).toEqual(["Kajian Biasa · Setiap Selasa · 19:30 WIB"]);
   });
 });
