@@ -30,6 +30,27 @@ async function usulkanKajian(
 describe("panel Admin", () => {
   const t = useSeam1();
 
+  /** Pengusul dengan tiga Usulan Kajian yang ditolak Admin (jadi Ditahan) dan satu sisa. */
+  async function akunDitahan(namaTampilan = "Spammer") {
+    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const klien = t.pengguna({ namaTampilan });
+    const sisa = await usulkanKajian(klien, tempat.id, "Kajian Sisa");
+    const admin = t.admin();
+    for (const judul of ["Spam 1", "Spam 2", "Spam 3"]) {
+      t.clock.advance(60_000);
+      const id = await usulkanKajian(klien, tempat.id, judul);
+      await admin.admin.antrean.putuskan({ jenis: "kajian", id, keputusan: "tolak" });
+    }
+    const { id } = (await klien.profil.saya())!;
+    return { id, klien, tempat, sisa, admin };
+  }
+
+  const judulDi = async (tempatId: string) =>
+    (await t.anonim().tempat.detail({ id: tempatId })).kajian.map((k) => k.judul);
+
+  const judulDetail = async (tempatId: string) =>
+    (await t.anonim().tempat.detail({ id: tempatId })).kajian;
+
   describe("akses", () => {
     it("hanya Admin yang bisa memanggil prosedur Admin", async () => {
       const id = "00000000-0000-4000-8000-000000000000";
@@ -262,6 +283,102 @@ describe("panel Admin", () => {
       const admin = t.admin();
       for (const id of [ditolak.id, berhenti.id, "00000000-0000-4000-8000-000000000000"]) {
         await expect(admin.admin.kajian.berhenti({ id })).rejects.toMatchObject({
+          code: "NOT_FOUND",
+        });
+      }
+    });
+  });
+
+  describe("akun Ditahan", () => {
+    it("daftar akun Ditahan memuat riwayat Usulannya", async () => {
+      const { id, admin } = await akunDitahan();
+
+      expect(await admin.admin.ditahan.daftar()).toEqual([
+        {
+          id,
+          namaTampilan: "Spammer",
+          dipertahankan: false,
+          usulan: { menunggu: 1, terverifikasi: 0, ditolak: 3 },
+          usulanTerbaru: [
+            { jenis: "kajian", judul: "Spam 3", status: "ditolak" },
+            { jenis: "kajian", judul: "Spam 2", status: "ditolak" },
+            { jenis: "kajian", judul: "Spam 1", status: "ditolak" },
+            { jenis: "kajian", judul: "Kajian Sisa", status: "usulan" },
+          ],
+        },
+      ]);
+    });
+
+    it("memulihkan akun membuat isiannya tampil kembali", async () => {
+      const { id, tempat, admin } = await akunDitahan();
+      expect(await judulDi(tempat.id)).toEqual([]);
+
+      await admin.admin.ditahan.pulihkan({ penggunaId: id });
+
+      expect(await judulDi(tempat.id)).toEqual(["Kajian Sisa"]);
+      expect(await admin.admin.ditahan.daftar()).toEqual([]);
+      const [item] = await admin.admin.antrean.daftar({ jenis: "kajian" });
+      expect(item).toMatchObject({ judul: "Kajian Sisa", pengusul: { ditolak: 3 } });
+    });
+
+    it("Ditolak dari sebelum dipulihkan tidak dihitung lagi untuk Ditahan", async () => {
+      const { id, klien, tempat, sisa, admin } = await akunDitahan();
+      await admin.admin.ditahan.pulihkan({ penggunaId: id });
+
+      await admin.admin.antrean.putuskan({ jenis: "kajian", id: sisa, keputusan: "tolak" });
+      await usulkanKajian(klien, tempat.id, "Kajian Baru");
+      expect(await judulDi(tempat.id)).toEqual(["Kajian Baru"]);
+
+      // Dua Ditolak lagi setelah dipulihkan: genap tiga, Ditahan lagi.
+      const lagi = await usulkanKajian(klien, tempat.id, "Spam 4");
+      await admin.admin.antrean.putuskan({ jenis: "kajian", id: lagi, keputusan: "tolak" });
+      expect(await judulDi(tempat.id)).toEqual(["Kajian Baru"]);
+      const terakhir = await usulkanKajian(klien, tempat.id, "Spam 5");
+      await admin.admin.antrean.putuskan({ jenis: "kajian", id: terakhir, keputusan: "tolak" });
+      expect(await judulDi(tempat.id)).toEqual([]);
+      expect((await admin.admin.ditahan.daftar()).map((a) => a.id)).toEqual([id]);
+    });
+
+    it("Konfirmasi akun yang dipulihkan dihitung lagi", async () => {
+      const tempat = await tanamTempat(t.db);
+      const pengusul = t.pengguna();
+      const kajianId = await usulkanKajian(pengusul, tempat.id);
+      const penilai = t.pengguna({ ditahan: true });
+      await penilai.konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      expect((await judulDetail(tempat.id))[0]).toMatchObject({ status: "usulan" });
+
+      const { id } = (await penilai.profil.saya())!;
+      await t.admin().admin.ditahan.pulihkan({ penggunaId: id });
+
+      expect((await judulDetail(tempat.id))[0]).toMatchObject({ status: "terverifikasi" });
+    });
+
+    it("mempertahankan status Ditahan menandai akun sudah ditinjau", async () => {
+      const { id, tempat, admin } = await akunDitahan();
+      await akunDitahan("Spammer Kedua");
+
+      await admin.admin.ditahan.pertahankan({ penggunaId: id });
+
+      expect(await judulDi(tempat.id)).toEqual([]);
+      expect(
+        (await admin.admin.ditahan.daftar()).map((a) => [a.namaTampilan, a.dipertahankan]),
+      ).toEqual([
+        ["Spammer Kedua", false],
+        ["Spammer", true],
+      ]);
+    });
+
+    it("akun yang tidak Ditahan atau tidak ada: NOT_FOUND", async () => {
+      const biasa = t.pengguna();
+      const { id } = (await biasa.profil.saya())!;
+      const admin = t.admin();
+      for (const penggunaId of [id, "tidak-ada"]) {
+        await expect(admin.admin.ditahan.pulihkan({ penggunaId })).rejects.toMatchObject({
+          code: "NOT_FOUND",
+        });
+        await expect(admin.admin.ditahan.pertahankan({ penggunaId })).rejects.toMatchObject({
           code: "NOT_FOUND",
         });
       }

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { khususAdmin } from "../procedures.ts";
 import { ANTREAN, JENIS_ANTREAN } from "./antrean.ts";
+import { AkunDitahanSchema, daftarAkunDitahan, pertahankanAkun, pulihkanAkun } from "./ditahan.ts";
 import { ItemAntreanSchema } from "./item.ts";
 
 /** Batas item per jenis dalam satu daftar antrean. */
@@ -61,16 +62,33 @@ const berhenti = khususAdmin
     return { status: "berhenti" as const };
   });
 
-const belum = () => {
-  throw new ORPCError("NOT_IMPLEMENTED");
-};
+/** Akun Ditahan untuk ditinjau: yang belum ditinjau dulu. */
+const daftarDitahan = khususAdmin
+  .output(z.array(AkunDitahanSchema))
+  .handler(({ context }) => daftarAkunDitahan(context.db));
+
+const AkunInput = z.object({ penggunaId: z.string().min(1) });
+
+/** Pulihkan akun Ditahan: Usulan dan Konfirmasinya tampil dan dihitung lagi. */
+const pulihkan = khususAdmin
+  .input(AkunInput)
+  .output(z.object({ ditahan: z.literal(false) }))
+  .handler(async ({ input, context }) => {
+    await context.db.transaction((tx) => pulihkanAkun(tx, input.penggunaId));
+    return { ditahan: false as const };
+  });
+
+/** Pertahankan status Ditahan setelah ditinjau. */
+const pertahankan = khususAdmin
+  .input(AkunInput)
+  .output(z.object({ ditahan: z.literal(true) }))
+  .handler(async ({ input, context }) => {
+    await context.db.transaction((tx) => pertahankanAkun(tx, input.penggunaId));
+    return { ditahan: true as const };
+  });
 
 export const adminRouter = {
   antrean: { ringkasan, daftar, putuskan },
   kajian: { berhenti },
-  ditahan: {
-    daftar: khususAdmin.handler(belum),
-    pulihkan: khususAdmin.input(z.object({ penggunaId: z.string() })).handler(belum),
-    pertahankan: khususAdmin.input(z.object({ penggunaId: z.string() })).handler(belum),
-  },
+  ditahan: { daftar: daftarDitahan, pulihkan, pertahankan },
 };

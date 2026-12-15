@@ -114,18 +114,34 @@ export async function ubahStatus(
   }
 }
 
-/** Jadikan Ditahan bila Usulan Ditolak milik Pengguna ini sudah mencapai batas. */
-export async function periksaDitahan(tx: Tx, penggunaId: string): Promise<void> {
+/** Jumlah Usulan Ditolak milik Pengguna ini, semua jenis, sepanjang masa. */
+export async function jumlahDitolak(db: Db | Tx, penggunaId: string): Promise<number> {
   let jumlah = 0;
   for (const t of SUMBER_DITOLAK) {
-    const [r] = await tx
+    const [r] = await db
       .select({ n: count() })
       .from(t)
       .where(and(eq(t.pengusulId, penggunaId), eq(t.status, "ditolak")));
     jumlah += r?.n ?? 0;
   }
-  if (jumlah < BATAS_DITOLAK_DITAHAN) return;
-  await tx.update(pengguna).set({ ditahan: true }).where(eq(pengguna.id, penggunaId));
+  return jumlah;
+}
+
+/**
+ * Jadikan Ditahan bila Usulan Ditolak milik Pengguna ini sudah mencapai batas. Ditolak
+ * dari sebelum Admin terakhir memulihkan akunnya tidak dihitung.
+ */
+export async function periksaDitahan(tx: Tx, penggunaId: string): Promise<void> {
+  const [akun] = await tx
+    .select({ ditahan: pengguna.ditahan, dasar: pengguna.ditolakSaatDipulihkan })
+    .from(pengguna)
+    .where(eq(pengguna.id, penggunaId));
+  if (!akun || akun.ditahan) return;
+  if ((await jumlahDitolak(tx, penggunaId)) - akun.dasar < BATAS_DITOLAK_DITAHAN) return;
+  await tx
+    .update(pengguna)
+    .set({ ditahan: true, ditahanDipertahankan: false })
+    .where(eq(pengguna.id, penggunaId));
 }
 
 /**
