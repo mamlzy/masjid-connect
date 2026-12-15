@@ -4,3 +4,4 @@ export * from "./kajian.ts";
 export * from "./ikuti.ts";
 export * from "./konfirmasi.ts";
 export * from "./impor-osm.ts";
+export * from "./foto.ts";
