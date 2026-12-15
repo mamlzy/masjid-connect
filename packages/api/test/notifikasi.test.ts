@@ -285,4 +285,50 @@ describe("notifikasi push", () => {
       ]);
     });
   });
+
+  describe("Kajian baru", () => {
+    it("dikabarkan ke pengikut Pemateri-nya saja, tidak ke pengusulnya", async () => {
+      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+      const ustadz = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
+      await pengikut([{ jenis: "pemateri", id: ustadz.id }], "ikut-ustadz");
+      await pengikut([{ jenis: "tempat", id: tempat.id }], "ikut-tempat");
+      const pengusul = await pengikut([{ jenis: "pemateri", id: ustadz.id }], "pengusul");
+
+      const hasil = await pengusul.kajian.usulkan({
+        tempatId: tempat.id,
+        judul: "Fiqih Muamalah",
+        pola: { jenis: "mingguan", hari: ["sabtu"] },
+        waktu: { jenis: "jam", jam: "08:00" },
+        pemateri: [{ id: ustadz.id }],
+        bukanDuplikat: true,
+      });
+      if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+      await putaran();
+
+      expect(terkirim()).toEqual([
+        expect.objectContaining({
+          ke: "https://push.test/ikut-ustadz",
+          title: "Kajian baru: Ust. Ahmad Fauzan",
+          body: "Fiqih Muamalah · Setiap Sabtu · 08:00 WIB · Masjid Al Ikhlas",
+          url: `/kajian/${hasil.kajian.id}`,
+        }),
+      ]);
+    });
+
+    it("Usulan dari akun Ditahan tidak dikabarkan", async () => {
+      const tempat = await tanamTempat(t.db);
+      const ustadz = await tanamPemateri(t.db);
+      await pengikut([{ jenis: "pemateri", id: ustadz.id }], "ikut-ustadz");
+      await t.pengguna({ ditahan: true }).kajian.usulkan({
+        tempatId: tempat.id,
+        judul: "Fiqih Muamalah",
+        pola: { jenis: "mingguan", hari: ["sabtu"] },
+        waktu: { jenis: "jam", jam: "08:00" },
+        pemateri: [{ id: ustadz.id }],
+        bukanDuplikat: true,
+      });
+      await putaran();
+      expect(terkirim()).toEqual([]);
+    });
+  });
 });
