@@ -1,11 +1,26 @@
-import { kajian, kajianPemateri, pemateri, perubahan, type Db } from "@workspace/db";
+import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Db } from "@workspace/db";
 import { hitungSesi, type Perubahan, type Tanggal, type TempatJadwal } from "@workspace/jadwal";
-import { and, asc, between, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
 /** Kajian yang tampil ke publik: Ditolak dan Berhenti disembunyikan. */
 export const KAJIAN_TAMPIL = inArray(kajian.status, ["usulan", "terverifikasi"]);
+
+/**
+ * Untuk query atas tabel `tempat`: Tempat itu punya Kajian aktif, yaitu Kajian tampil
+ * yang Rutin, atau Sekali yang tanggalnya belum lewat (hari ini lokal Tempat).
+ */
+export function adaKajianAktif(sekarang: Date): SQL<boolean> {
+  const hariIniTempat = sql`(${sekarang.toISOString()}::timestamptz AT TIME ZONE CASE ${tempat.zonaWaktu}
+    WHEN 'WIB' THEN 'Asia/Jakarta' WHEN 'WITA' THEN 'Asia/Makassar' ELSE 'Asia/Jayapura' END)::date`;
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM ${kajian}
+    WHERE ${kajian.tempatId} = ${tempat.id}
+      AND ${KAJIAN_TAMPIL}
+      AND (${kajian.jenis} = 'rutin' OR (${kajian.pola}->>'tanggal')::date >= ${hariIniTempat})
+  )`;
+}
 
 /**
  * Melengkapi baris Kajian dengan Pemateri dan Sesi dalam `rentang` (tanggal lokal

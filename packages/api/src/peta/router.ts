@@ -2,6 +2,7 @@ import { tempat, type Db } from "@workspace/db";
 import { and, inArray, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
+import { adaKajianAktif } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 
 const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
@@ -14,6 +15,8 @@ export const PinTempatSchema = z.object({
   alamat: z.string().nullable(),
   lokasi: LokasiSchema,
   status: z.enum(["usulan", "terverifikasi"]),
+  /** Punya Kajian aktif (Rutin, atau Sekali yang belum lewat): pin tampil lebih menonjol. */
+  adaKajian: z.boolean(),
 });
 
 export type PinTempat = z.infer<typeof PinTempatSchema>;
@@ -51,27 +54,42 @@ const tempatPeta = publik
   .output(z.object({ tempat: z.array(PinTempatSchema), cluster: z.array(ClusterTempatSchema) }))
   .handler(async ({ input, context }) => {
     const { barat, selatan, timur, utara } = input.batas;
+    const sekarang = context.clock.now();
     const tampil = and(
       sql`${tempat.lokasi} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`,
       ne(tempat.status, "ditolak"),
     )!;
 
     if (input.zoom >= ZOOM_TANPA_CLUSTER) {
-      return { tempat: await ambilPin(context.db, tampil), cluster: [] };
+      return { tempat: await ambilPin(context.db, tampil, sekarang), cluster: [] };
     }
 
     const kelompok = await kelompokkan(context.db, tampil, input.zoom);
     const sendiri = kelompok.filter((k) => k.jumlah === 1).map((k) => k.id);
     return {
-      tempat: sendiri.length ? await ambilPin(context.db, inArray(tempat.id, sendiri)) : [],
+      tempat: sendiri.length
+        ? await ambilPin(context.db, inArray(tempat.id, sendiri), sekarang)
+        : [],
       cluster: kelompok
         .filter((k) => k.jumlah > 1)
         .map((k) => ({ jumlah: k.jumlah, lokasi: { lng: k.lng, lat: k.lat } })),
     };
   });
 
-async function ambilPin(db: Db, where: SQL): Promise<PinTempat[]> {
-  const rows = await db.select().from(tempat).where(where).limit(MAKS_PIN);
+async function ambilPin(db: Db, where: SQL, sekarang: Date): Promise<PinTempat[]> {
+  const rows = await db
+    .select({
+      id: tempat.id,
+      jenis: tempat.jenis,
+      nama: tempat.nama,
+      alamat: tempat.alamat,
+      lokasi: tempat.lokasi,
+      status: tempat.status,
+      adaKajian: adaKajianAktif(sekarang),
+    })
+    .from(tempat)
+    .where(where)
+    .limit(MAKS_PIN);
   return rows.map((row) => ({
     id: row.id,
     jenis: row.jenis,
@@ -79,6 +97,7 @@ async function ambilPin(db: Db, where: SQL): Promise<PinTempat[]> {
     alamat: row.alamat,
     lokasi: { lng: row.lokasi.x, lat: row.lokasi.y },
     status: row.status === "terverifikasi" ? "terverifikasi" : "usulan",
+    adaKajian: row.adaKajian,
   }));
 }
 
