@@ -31,6 +31,8 @@ COPY apps/web apps/web
 ARG VITE_API_URL
 # Optional: map style URL (defaults to OpenFreeMap Liberty, apps/web/src/lib/peta/config.ts).
 ARG VITE_MAP_STYLE_URL
+# Optional: Photon geocoder URL (defaults to public Photon; empty turns address search off).
+ARG VITE_GEOCODER_URL
 RUN test -n "$VITE_API_URL" || { echo "Build arg VITE_API_URL is required" >&2; exit 1; }
 RUN pnpm --filter @workspace/web build
 

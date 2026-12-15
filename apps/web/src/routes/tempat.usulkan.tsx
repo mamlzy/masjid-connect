@@ -21,9 +21,10 @@ import { KotakCariLokasi } from "@/components/peta/kotak-cari-lokasi";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
 import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { TempatMiripPanel } from "@/components/usulan/tempat-mirip";
-import type { HasilCariLokasi } from "@/lib/cari-lokasi";
+import { aksiPilih, type HasilCariLokasi } from "@/lib/cari-lokasi";
 import { orpc, type Outputs } from "@/lib/orpc";
 import { PANDANGAN_AWAL } from "@/lib/peta/config";
+import type { FokusPeta } from "@/lib/peta/fokus";
 import { useTema } from "@/lib/peta/use-tema";
 import { NAMA_JENIS_TEMPAT } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
@@ -41,8 +42,6 @@ import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 
 /** Pin baru dianggap cukup tepat mulai zoom ini (kira-kira satu blok bangunan). */
 const ZOOM_MINIMAL = 16;
-/** Zoom saat terbang ke Tempat hasil pencarian. */
-const ZOOM_HASIL_TEMPAT = 18;
 
 interface CariUsulkan {
   lat?: number;
@@ -118,7 +117,7 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   );
   const [pandangan, setPandangan] = useState<Pandangan | null>(null);
   const [pin, setPin] = useState<Titik | null>(null);
-  const [fokus, setFokus] = useState<(Titik & { zoom: number }) | null>(null);
+  const [fokus, setFokus] = useState<FokusPeta | null>(null);
   const [terpilih, setTerpilih] = useState<TempatTerpilih | null>(null);
   const [lokasiGagal, setLokasiGagal] = useState(false);
 
@@ -190,10 +189,12 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
     });
   };
 
+  // Pin selalu di tengah peta, jadi ikut pindah ke hasil yang dipilih. Hasil area luas
+  // (kota, kelurahan) membuat zoom < ZOOM_MINIMAL, dan chip "Perbesar peta" tetap muncul.
   const pilihHasil = (hasil: HasilCariLokasi) => {
-    const { id, nama, lokasi } = hasil.tempat;
-    setFokus({ ...lokasi, zoom: Math.max(pandangan?.zoom ?? 0, ZOOM_HASIL_TEMPAT) });
-    setTerpilih({ id, nama });
+    const aksi = aksiPilih(hasil);
+    setFokus(aksi.fokus);
+    setTerpilih(aksi.tempat);
   };
 
   const lokasiSaya = () => {

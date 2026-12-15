@@ -6,6 +6,13 @@
 export const STYLE_URL =
   import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
 
+/**
+ * Base URL geocoder Photon untuk hasil alamat di kotak pencarian (ADR 0001). Default Photon
+ * publik; cadangannya Photon self-host, cukup set `VITE_GEOCODER_URL` saat build. Bila
+ * di-set kosong (`VITE_GEOCODER_URL=`), pencarian alamat mati dan hanya Tempat yang dicari.
+ */
+export const GEOCODER_URL: string = import.meta.env.VITE_GEOCODER_URL ?? "https://photon.komoot.io";
+
 /** Font yang tersedia di glyph OpenFreeMap. */
 export const FONT_TEBAL = ["Noto Sans Bold"];
 

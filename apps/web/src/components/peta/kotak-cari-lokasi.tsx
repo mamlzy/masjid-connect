@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@workspace/ui/lib/utils";
 import { LoaderCircle, MapPin, Search, X } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -6,11 +6,14 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "rea
 import {
   barisKeduaTempat,
   DEBOUNCE_MS,
+  gabungHasil,
   kueriCari,
   type HasilCariLokasi,
   type HasilTempatCari,
 } from "@/lib/cari-lokasi";
 import { orpc } from "@/lib/orpc";
+import { GEOCODER_URL } from "@/lib/peta/config";
+import { cariAlamat, type HasilAlamat } from "@/lib/photon";
 import { jarakMeter } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
 
@@ -23,6 +26,21 @@ const SIMPAN_MS = 60 * 60_000;
 const opsiTempat = (kueri: Kueri) =>
   orpc.cari.tempat.queryOptions({ input: kueri, staleTime: SIMPAN_MS, retry: 1 });
 
+/** Pencarian alamat mati bila `VITE_GEOCODER_URL` dikosongkan. */
+const ALAMAT_AKTIF = GEOCODER_URL.trim() !== "";
+
+// Photon dipanggil langsung dari browser (ADR 0001). Tanpa retry: error atau 429 langsung
+// ditampilkan, supaya Photon publik yang sedang membatasi tidak dibanjiri ulangan.
+const opsiAlamat = (kueri: Kueri) =>
+  queryOptions({
+    queryKey: ["photon", GEOCODER_URL, kueri],
+    queryFn: ({ signal }) => cariAlamat(GEOCODER_URL, kueri, signal),
+    staleTime: SIMPAN_MS,
+    retry: false,
+  });
+
+const tanpaHasil = () => [];
+
 const samaKueri = (a: Kueri | null, b: Kueri | null) =>
   a !== null &&
   b !== null &&
@@ -30,8 +48,12 @@ const samaKueri = (a: Kueri | null, b: Kueri | null) =>
   a.tengah.lat === b.tengah.lat &&
   a.tengah.lng === b.tengah.lng;
 
-const namaHasil = (h: HasilCariLokasi) => h.tempat.nama;
-const kunciHasil = (h: HasilCariLokasi) => `tempat-${h.tempat.id}`;
+const namaHasil = (h: HasilCariLokasi) => (h.jenis === "tempat" ? h.tempat.nama : h.alamat.nama);
+const kunciHasil = (h: HasilCariLokasi) => {
+  if (h.jenis === "tempat") return `tempat-${h.tempat.id}`;
+  const { osm, titik } = h.alamat;
+  return osm ? `osm-${osm.tipe}-${osm.id}` : `titik-${titik.lat},${titik.lng}`;
+};
 
 interface Props {
   /** Tengah peta yang sedang dilihat: hasil di dekatnya didahulukan. */
@@ -59,17 +81,22 @@ export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Pro
 
   const tertunda = useDebounce(teks, DEBOUNCE_MS);
   const kueri = kueriCari(tertunda, tengah);
+  // Tempat dan alamat dicari paralel; masing-masing punya cache dan error sendiri.
   const tempat = useQuery({
     ...opsiTempat(kueri ?? { q: "", tengah }),
     enabled: terbuka && kueri !== null,
     placeholderData: keepPreviousData,
   });
+  const alamat = useQuery({
+    ...opsiAlamat(kueri ?? { q: "", tengah }),
+    enabled: ALAMAT_AKTIF && terbuka && kueri !== null,
+    placeholderData: keepPreviousData,
+  });
 
   const siap = kueriCari(teks, tengah) !== null;
-  const daftar: HasilCariLokasi[] =
-    siap && kueri ? (tempat.data ?? []).map((t) => ({ jenis: "tempat", tempat: t })) : [];
+  const daftar = siap && kueri ? gabungHasil(tempat.data ?? [], alamat.data ?? []) : [];
   const indeks = Math.min(sorot, daftar.length - 1);
-  const memuat = terbuka && siap && (tempat.isFetching || tertunda !== teks);
+  const memuat = terbuka && siap && (tempat.isFetching || alamat.isFetching || tertunda !== teks);
   const tampilDaftar = terbuka && siap && (daftar.length > 0 || !memuat);
 
   const ubahTeks = (baru: string) => {
@@ -91,17 +118,26 @@ export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Pro
   const enter = async () => {
     const sekarang = kueriCari(teks, tengah);
     if (!sekarang) return;
-    // Hasil di layar sudah untuk teks ini: pilih yang disorot.
-    if (samaKueri(kueri, sekarang) && tempat.data && !tempat.isPlaceholderData) {
-      const hasil = daftar[Math.max(indeks, 0)];
-      if (hasil) pilih(hasil);
+    // Hasil di layar sudah untuk teks ini (bukan sisa teks sebelumnya): pilih yang disorot.
+    const hasilDiLayar = daftar[Math.max(indeks, 0)];
+    const terkini =
+      samaKueri(kueri, sekarang) &&
+      tempat.isSuccess &&
+      !tempat.isPlaceholderData &&
+      !alamat.isPlaceholderData;
+    if (terkini && hasilDiLayar) {
+      pilih(hasilDiLayar);
       return;
     }
-    // Debounce belum selesai: cari sekarang, lalu pilih yang teratas.
+    // Debounce belum selesai (atau hasil belum lengkap): cari sekarang, lalu pilih yang teratas.
+    // Tempat selalu di atas alamat, jadi Photon hanya ditunggu bila tidak ada Tempat yang cocok.
     const id = ++enterTertunda.current;
-    const hasil = await queryClient.fetchQuery(opsiTempat(sekarang)).catch(() => null);
-    const teratas = hasil?.[0];
-    if (id === enterTertunda.current && teratas) pilih({ jenis: "tempat", tempat: teratas });
+    const janjiAlamat: Promise<HasilAlamat[]> = ALAMAT_AKTIF
+      ? queryClient.fetchQuery(opsiAlamat(sekarang)).catch(tanpaHasil)
+      : Promise.resolve([]);
+    const hasilTempat = await queryClient.fetchQuery(opsiTempat(sekarang)).catch(tanpaHasil);
+    const teratas = gabungHasil(hasilTempat, hasilTempat.length ? [] : await janjiAlamat)[0];
+    if (id === enterTertunda.current && teratas) pilih(teratas);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -192,7 +228,11 @@ export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Pro
       >
         {daftar.length === 0 ? (
           <li role="presentation" className="text-muted-foreground px-4 py-3 text-sm">
-            {tempat.isError ? "Pencarian gagal. Coba lagi." : "Tidak ada Tempat yang cocok."}
+            {tempat.isError
+              ? "Pencarian gagal. Coba lagi."
+              : ALAMAT_AKTIF && !alamat.isError
+                ? "Tidak ada hasil yang cocok."
+                : "Tidak ada Tempat yang cocok."}
           </li>
         ) : (
           daftar.map((hasil, i) => (
@@ -212,14 +252,23 @@ export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Pro
                 i === indeks && "bg-muted",
               )}
             >
-              <BarisTempat
-                tempat={hasil.tempat}
-                jarak={jarakMeter(tengah, hasil.tempat.lokasi)}
-                label={labelTempat ? labelTempat(hasil.tempat) : <LabelSudahAda />}
-              />
+              {hasil.jenis === "tempat" ? (
+                <BarisTempat
+                  tempat={hasil.tempat}
+                  jarak={jarakMeter(tengah, hasil.tempat.lokasi)}
+                  label={labelTempat ? labelTempat(hasil.tempat) : <LabelSudahAda />}
+                />
+              ) : (
+                <BarisAlamat alamat={hasil.alamat} />
+              )}
             </li>
           ))
         )}
+        {ALAMAT_AKTIF && alamat.isError ? (
+          <li role="presentation" className="text-muted-foreground px-4 py-2 text-xs">
+            Pencarian alamat sedang tidak tersedia
+          </li>
+        ) : null}
       </ul>
     </search>
   );
@@ -244,6 +293,20 @@ function BarisTempat({
         </span>
       </span>
       {label}
+    </>
+  );
+}
+
+function BarisAlamat({ alamat }: { alamat: HasilAlamat }) {
+  return (
+    <>
+      <MapPin aria-hidden className="text-muted-foreground size-5 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-bold">{alamat.nama}</span>
+        {alamat.alamat ? (
+          <span className="text-muted-foreground block truncate text-xs">{alamat.alamat}</span>
+        ) : null}
+      </span>
     </>
   );
 }

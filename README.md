@@ -30,6 +30,12 @@ and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admi
 them) and the service worker (`VITE_SW_DEV=true` in `apps/web/.env` in dev). The API
 process runs the notification scheduler itself, every minute.
 
+**Pencarian alamat** in the map search box calls public Photon (`photon.komoot.io`) straight
+from the browser, so dev needs no geocoder of its own. `VITE_GEOCODER_URL` in
+`apps/web/.env` points it at another Photon (self-host, ADR 0001); set it empty to turn
+address search off. Tests never call Photon: they read the fixtures in
+`apps/web/test/fixtures/photon/`.
+
 ## Layout
 
 | Path              | Package                 | What                                                  |

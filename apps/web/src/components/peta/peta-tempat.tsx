@@ -3,6 +3,7 @@ import type * as React from "react";
 import { useEffect, useRef } from "react";
 
 import { FONT_TEBAL, PANDANGAN_AWAL, STYLE_URL, WARNA_PETA, type Tema } from "@/lib/peta/config";
+import type { FokusPeta } from "@/lib/peta/fokus";
 import { warnaiStyle } from "@/lib/peta/warnai-style";
 
 type Style = Parameters<TransformStyleFunction>[1];
@@ -40,14 +41,19 @@ interface Props {
   ruangBawah: number;
   /** Pandangan awal; default Jakarta Pusat (`PANDANGAN_AWAL`). */
   awal?: { lng: number; lat: number; zoom: number };
-  /** Setiap kali berubah, kamera terbang ke titik ini (misal "Lokasi saya"). */
-  fokus?: { lng: number; lat: number; zoom: number } | null;
+  /**
+   * Setiap kali berubah, kamera terbang ke titik ini (misal "Lokasi saya"), atau menyesuaikan
+   * ke batas area (hasil pencarian alamat) dengan zoom paling dekat `zoomMaks`.
+   */
+  fokus?: FokusPeta | null;
   /** Titik tengah peta setelah digeser, untuk memilih titik dengan pin di tengah. */
   onTengahBerubah?: (lokasi: { lng: number; lat: number }) => void;
 }
 
 const SUMBER = "tempat";
 const LAYER_KETUK = ["tempat-cluster", "tempat-pin"];
+/** Jarak tepi saat menyesuaikan ke batas area, supaya tepi area tidak menempel ke tepi peta. */
+const PADDING_BATAS = 32;
 
 /**
  * Peta MapLibre dengan layer Tempat sendiri. Hanya dibuat di browser: maplibre-gl
@@ -162,8 +168,19 @@ export function PetaTempat(props: Props) {
   }, [props.tema]);
 
   useEffect(() => {
-    if (props.fokus) {
-      peta.current?.flyTo({ center: [props.fokus.lng, props.fokus.lat], zoom: props.fokus.zoom });
+    const fokus = props.fokus;
+    if (!fokus) return;
+    if ("batas" in fokus) {
+      const { barat, selatan, timur, utara } = fokus.batas;
+      peta.current?.fitBounds(
+        [
+          [barat, selatan],
+          [timur, utara],
+        ],
+        { maxZoom: fokus.zoomMaks, padding: PADDING_BATAS },
+      );
+    } else {
+      peta.current?.flyTo({ center: [fokus.lng, fokus.lat], zoom: fokus.zoom });
     }
   }, [props.fokus]);
 

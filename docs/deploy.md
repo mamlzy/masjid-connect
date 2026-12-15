@@ -25,8 +25,9 @@ Examples use `masjidconnect.id`. Replace it with your domain everywhere.
   run inside the API process. A Postgres advisory lock keeps each job on one process
   while a deploy briefly overlaps the old and the new container, but do not scale the
   API to several replicas.
-- Map tiles come from OpenFreeMap, poster OCR files (tesseract.js) from the jsDelivr CDN,
-  and Foto Arsip from Wikimedia Commons, all straight to the visitor's browser.
+- Map tiles come from OpenFreeMap, address search in the map search box from public
+  Photon (`photon.komoot.io`), poster OCR files (tesseract.js) from the jsDelivr CDN, and
+  Foto Arsip from Wikimedia Commons, all straight to the visitor's browser.
 
 > **Backup is not active.** ADR 0001 deliberately defers it. If the VPS or its disk is
 > lost, every contribution (Kajian, Usulan, Foto Jamaah, accounts) is lost with it. See
@@ -191,6 +192,7 @@ redirect URI on the same client (or make a separate dev client).
    | -------------------- | ------------------------------ | ----------------- |
    | `VITE_API_URL`       | `https://api.masjidconnect.id` | **yes** (required) |
    | `VITE_MAP_STYLE_URL` | only to replace OpenFreeMap    | yes (optional)    |
+   | `VITE_GEOCODER_URL`  | only to replace public Photon  | yes (optional)    |
    | `API_INTERNAL_URL`   | see below                      | no (optional)     |
 
    `VITE_*` values are compiled into the JavaScript at build time, so tick
