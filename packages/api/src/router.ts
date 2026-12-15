@@ -5,6 +5,7 @@ import { kehadiranRouter } from "./kehadiran/router.ts";
 import { pemateriRouter } from "./pemateri/router.ts";
 import { petaRouter } from "./peta/router.ts";
 import { profilRouter } from "./profil/router.ts";
+import { sesiRouter } from "./sesi/router.ts";
 import { tempatRouter } from "./tempat/router.ts";
 
 export const router = {
@@ -16,6 +17,7 @@ export const router = {
   ikuti: ikutiRouter,
   kajianku: kajiankuRouter,
   kehadiran: kehadiranRouter,
+  sesi: sesiRouter,
 };
 
 export type AppRouter = typeof router;
