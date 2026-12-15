@@ -26,7 +26,7 @@ export function KepalaBeranda({
 }) {
   return (
     <header className="bg-primary text-primary-foreground relative overflow-hidden rounded-b-[28px] px-[18px] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[22px]">
-      <Ornamen className="text-white opacity-[0.09]" />
+      <Ornamen className="text-white" />
       <div className="relative">
         <button
           type="button"

@@ -3,12 +3,15 @@ import { useId } from "react";
 
 /**
  * Ornamen geometri tipis (bintang delapan). Hanya untuk header dan layar kosong.
- * Warna mengikuti `currentColor`; atur kekuatannya lewat `className` (mis. `opacity-10`).
+ * Taruh di dalam elemen `relative`; warnanya mengikuti `currentColor`.
  */
 export function Ornamen({ className }: { className?: string }) {
   const id = useId();
   return (
-    <svg aria-hidden className={cn("pointer-events-none absolute inset-0 size-full", className)}>
+    <svg
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-0 size-full opacity-[0.09]", className)}
+    >
       <defs>
         <pattern id={id} width="44" height="44" patternUnits="userSpaceOnUse">
           <g fill="none" stroke="currentColor" strokeWidth="1.2">
