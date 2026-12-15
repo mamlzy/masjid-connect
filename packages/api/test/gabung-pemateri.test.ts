@@ -40,9 +40,35 @@ describe("admin.pemateri.gabung", () => {
     expect(profil.kajian.map((k) => k.id)).toEqual([kajian.id]);
     expect(profil.alias).toEqual(["Adi Hidayat Lc", "UAH", "Ustadz Adi"]);
     expect(profil.link).toEqual(["https://www.youtube.com/@AdiHidayatOfficial"]);
-    await expect(t.anonim().pemateri.profil({ id: sumber.id })).rejects.toMatchObject({
-      code: "NOT_FOUND",
+  });
+
+  it("profil Pemateri lama memberi profil tujuan, supaya link lama tetap berfungsi", async () => {
+    const { tujuan, sumber, kajian } = await dobel();
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    const profil = await t.anonim().pemateri.profil({ id: sumber.id });
+    expect(profil.id).toBe(tujuan.id);
+    expect(profil.kajian.map((k) => k.id)).toEqual([kajian.id]);
+  });
+
+  it("mengikuti Pemateri lama setelah digabung berarti mengikuti tujuannya", async () => {
+    const { tujuan, sumber } = await dobel();
+    const aisyah = t.pengguna();
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    expect(await aisyah.ikuti.tambah({ jenis: "pemateri", id: sumber.id })).toEqual({
+      diikuti: true,
+      jumlahPengikut: 1,
     });
+    expect((await aisyah.ikuti.daftar()).pemateri.map((p) => p.id)).toEqual([tujuan.id]);
+
+    expect(await aisyah.ikuti.hapus({ jenis: "pemateri", id: sumber.id })).toEqual({
+      diikuti: false,
+      jumlahPengikut: 0,
+    });
+    expect((await aisyah.ikuti.daftar()).pemateri).toEqual([]);
   });
 
   it("Pemateri sumber hilang dari pencarian, dan namanya tetap menemukan tujuan lewat alias", async () => {

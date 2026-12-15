@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useCanGoBack, useRouter } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  redirect,
+  useCanGoBack,
+  useRouter,
+} from "@tanstack/react-router";
 import { namaHari } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -18,13 +25,24 @@ const profilPemateri = (id: string) => orpc.pemateri.profil.queryOptions({ input
 
 export const Route = createFileRoute("/pemateri/$id")({
   loader: async ({ context, params }) => {
+    let profil: ProfilPemateri;
     try {
-      return await context.queryClient.ensureQueryData(profilPemateri(params.id));
+      profil = await context.queryClient.ensureQueryData(profilPemateri(params.id));
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
       throw e;
     }
+    // Pemateri yang sudah digabung Admin: link lama pindah ke profil tujuannya.
+    if (profil.id !== params.id) {
+      throw redirect({
+        to: "/pemateri/$id",
+        params: { id: profil.id },
+        replace: true,
+        statusCode: 301,
+      });
+    }
+    return profil;
   },
   head: ({ loaderData }) => ({
     meta: [

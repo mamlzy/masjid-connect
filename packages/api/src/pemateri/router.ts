@@ -15,6 +15,7 @@ import {
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
+import { tujuanPemateri } from "./tujuan.ts";
 
 export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
   alias: z.array(z.string()),
@@ -50,10 +51,14 @@ const profil = publik
   )
   .output(ProfilPemateriSchema)
   .handler(async ({ input, context }) => {
-    const [row] = await context.db
-      .select()
-      .from(pemateri)
-      .where(and(eq(pemateri.id, input.id), PEMATERI_TAMPIL));
+    // Link lama ke Pemateri yang sudah digabung memberi profil tujuannya (id berbeda).
+    const id = await tujuanPemateri(context.db, input.id);
+    const [row] = id
+      ? await context.db
+          .select()
+          .from(pemateri)
+          .where(and(eq(pemateri.id, id), PEMATERI_TAMPIL))
+      : [];
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
     const hariIni = tanggalLokal(context.clock.now(), "WIB");

@@ -172,8 +172,8 @@ describe("pemateri.profil: data yang disembunyikan", () => {
     return ditahan.id;
   }
 
-  it("NOT_FOUND untuk Pemateri yang tidak ada, sudah digabung, atau Usulan akun Ditahan", async () => {
-    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat" });
+  it("NOT_FOUND untuk Pemateri yang tidak ada, digabung ke Pemateri Ditolak, atau Usulan akun Ditahan", async () => {
+    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat", status: "ditolak" });
     const digabung = await tanamPemateri(t.db, { nama: "UAH", digabungKe: tujuan.id });
     const usulanDitahan = await tanamPemateri(t.db, {
       nama: "Nama Palsu",

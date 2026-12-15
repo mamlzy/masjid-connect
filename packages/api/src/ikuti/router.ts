@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { PemateriRingkasSchema } from "../kajian/schema.ts";
 import { ringkasPemateri } from "../kajian/sesi.ts";
+import { tujuanPemateri } from "../pemateri/tujuan.ts";
 import { butuhLogin } from "../procedures.ts";
 import { PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
@@ -40,30 +41,33 @@ async function jumlahPengikut(db: Db, target: Target): Promise<number> {
   return row?.n ?? 0;
 }
 
-async function pastikanAda(db: Db, target: Target): Promise<void> {
-  const [row] =
-    target.jenis === "tempat"
-      ? await db
-          .select({ id: tempat.id })
-          .from(tempat)
-          .where(and(eq(tempat.id, target.id), TEMPAT_TAMPIL))
-      : await db
-          .select({ id: pemateri.id })
-          .from(pemateri)
-          .where(and(eq(pemateri.id, target.id), PEMATERI_TAMPIL));
-  if (!row) {
-    throw new ORPCError("NOT_FOUND", {
-      message: target.jenis === "tempat" ? "Tempat tidak ditemukan" : "Pemateri tidak ditemukan",
-    });
+/**
+ * Target yang tampil ke publik, atau null. Pemateri yang sudah digabung diganti tujuannya,
+ * jadi Ikuti lewat link lama tetap sampai.
+ */
+async function targetTampil(db: Db, target: Target): Promise<Target | null> {
+  if (target.jenis === "pemateri") {
+    const id = await tujuanPemateri(db, target.id);
+    return id ? { jenis: "pemateri", id } : null;
   }
+  const [row] = await db
+    .select({ id: tempat.id })
+    .from(tempat)
+    .where(and(eq(tempat.id, target.id), TEMPAT_TAMPIL));
+  return row ? target : null;
 }
 
 /** Ikuti Pemateri atau Tempat. Mengikuti dua kali tidak menambah apa-apa. */
 const tambah = butuhLogin
   .input(TargetSchema)
   .output(StatusIkutiSchema)
-  .handler(async ({ input, context }) => {
-    await pastikanAda(context.db, input);
+  .handler(async ({ input: diminta, context }) => {
+    const input = await targetTampil(context.db, diminta);
+    if (!input) {
+      throw new ORPCError("NOT_FOUND", {
+        message: diminta.jenis === "tempat" ? "Tempat tidak ditemukan" : "Pemateri tidak ditemukan",
+      });
+    }
     const penggunaId = context.pengguna.id;
     const dibuatPada = context.clock.now();
     if (input.jenis === "tempat") {
@@ -84,7 +88,8 @@ const tambah = butuhLogin
 const hapus = butuhLogin
   .input(TargetSchema)
   .output(StatusIkutiSchema)
-  .handler(async ({ input, context }) => {
+  .handler(async ({ input: diminta, context }) => {
+    const input = (await targetTampil(context.db, diminta)) ?? diminta;
     const penggunaId = context.pengguna.id;
     if (input.jenis === "tempat") {
       await context.db

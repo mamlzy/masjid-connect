@@ -50,7 +50,7 @@ export const PEMATERI_TAMPIL = and(
 
 /**
  * Seperti PEMATERI_TAMPIL, tetapi Pemateri yang sudah digabung ikut terbaca. Hanya untuk
- * jalur yang mengganti id lama dengan `digabungKe ?? id`.
+ * jalur yang mengganti id lama dengan `digabungKe ?? id` (lihat `tujuanPemateri`).
  */
 export const PEMATERI_TAMPIL_ATAU_DIGABUNG = and(
   ne(pemateri.status, "ditolak"),
