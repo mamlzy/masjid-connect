@@ -6,9 +6,9 @@ import {
   type Tanggal,
   type TempatJadwal,
 } from "@workspace/jadwal";
-import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, inArray, sql, type SQL } from "drizzle-orm";
 
-import { bukanUsulanDitahan, KAJIAN_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
+import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
 /**
@@ -91,8 +91,7 @@ export async function muatKajian<T>(
       and(
         inArray(perubahan.kajianId, ids),
         between(perubahan.tanggal, rentang.dari, rentang.sampai),
-        ne(perubahan.status, "ditolak"),
-        bukanUsulanDitahan(perubahan),
+        PERUBAHAN_TAMPIL,
       ),
     )
     .orderBy(asc(perubahan.dibuatPada), asc(perubahan.id));

@@ -1,11 +1,11 @@
 import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Tx } from "@workspace/db";
 import { hitungSesi, waktuLokalKeInstan } from "@workspace/jadwal";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { formatTanggalPanjang, namaPemateri } from "../bagikan/teks.ts";
 import { antrekan } from "../notifikasi/antrean.ts";
 import { pengikutDari } from "../notifikasi/pengikut.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 
 /**
  * Peristiwa Perubahan yang perlu dikabarkan ke pengikut Kajian/Pemateri/Tempat-nya.
@@ -33,12 +33,7 @@ export async function kabarkanPerubahan(tx: Tx, peristiwa: PeristiwaPerubahan): 
     .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
     .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
     .where(
-      and(
-        eq(perubahan.id, peristiwa.perubahanId),
-        ne(perubahan.status, "ditolak"),
-        bukanUsulanDitahan(perubahan),
-        KAJIAN_DAN_TEMPAT_TAMPIL,
-      ),
+      and(eq(perubahan.id, peristiwa.perubahanId), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL),
     );
   if (!baris) return;
   const { perubahan: p, kajian: k, tempat: t } = baris;

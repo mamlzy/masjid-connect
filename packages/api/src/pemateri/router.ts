@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "@workspace/db";
 import { pekanDari, tanggalLokal } from "@workspace/jadwal";
-import { and, arrayContains, asc, between, desc, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, arrayContains, asc, between, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { AMBANG, skorPemateri, tanpaGelar } from "../cari/router.ts";
@@ -14,7 +14,7 @@ import {
 } from "../kajian/schema.ts";
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 
 export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
   alias: z.array(z.string()),
@@ -77,8 +77,7 @@ const profil = publik
         and(
           arrayContains(perubahan.pemateri, [row.id]),
           between(perubahan.tanggal, rentang.dari, rentang.sampai),
-          ne(perubahan.status, "ditolak"),
-          bukanUsulanDitahan(perubahan),
+          PERUBAHAN_TAMPIL,
           KAJIAN_DAN_TEMPAT_TAMPIL,
         ),
       );

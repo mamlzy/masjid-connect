@@ -16,7 +16,7 @@ import {
   type KelompokWaktu,
   type Tanggal,
 } from "@workspace/jadwal";
-import { and, asc, between, eq, exists, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, between, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -29,7 +29,7 @@ import {
 } from "../kajian/schema.ts";
 import { muatKajian } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 
 export const KelompokWaktuSchema = z.enum([
   "subuh",
@@ -174,8 +174,7 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
               .where(
                 and(
                   eq(perubahan.kajianId, kajian.id),
-                  ne(perubahan.status, "ditolak"),
-                  bukanUsulanDitahan(perubahan),
+                  PERUBAHAN_TAMPIL,
                   between(perubahan.tanggal, rentang.dari, rentang.sampai),
                   sql`${perubahan.pemateri} && ARRAY(${pemateriDiikuti})`,
                 ),

@@ -4,17 +4,13 @@ import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import { formatTanggalPanjang, namaPemateri, teksJadwal } from "../bagikan/teks.ts";
 import { hitungKonfirmasi, ubahStatus } from "../konfirmasi/verifikasi.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 import { kunciUsulan, muatPengusul, type JenisAntrean } from "./item.ts";
 
 const NAMA_JENIS = { libur: "Libur", ganti_pemateri: "Ganti Pemateri", ganti_jam: "Ganti jam" };
 
 /** Usulan Perubahan yang tampil ke publik: bukan milik akun Ditahan, Kajian dan Tempat-nya tampil. */
-const MENUNGGU = and(
-  eq(perubahan.status, "usulan"),
-  bukanUsulanDitahan(perubahan),
-  KAJIAN_DAN_TEMPAT_TAMPIL,
-);
+const MENUNGGU = and(eq(perubahan.status, "usulan"), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL);
 
 export const antreanPerubahan: JenisAntrean = {
   label: "Perubahan",

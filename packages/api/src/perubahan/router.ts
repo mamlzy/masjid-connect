@@ -2,13 +2,13 @@ import { ORPCError } from "@orpc/server";
 import { kajian, perubahan, tempat, type Db, type Tx } from "@workspace/db";
 import { genderDariGelar } from "@workspace/db/gelar";
 import { BATAS_HARI_PERUBAHAN, sesiBisaDiubah } from "@workspace/jadwal";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { PemateriBaruSchema, siapkanPemateri } from "../kajian/router.ts";
 import { SUMBER_DITOLAK } from "../konfirmasi/target.ts";
 import { butuhLogin } from "../procedures.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
 import { kabarkanPerubahan } from "./kabar.ts";
 
@@ -158,8 +158,7 @@ async function cariPerubahanSama(tx: Tx, input: IsianPerubahan): Promise<string 
         eq(perubahan.kajianId, input.kajianId),
         eq(perubahan.tanggal, input.tanggal),
         eq(perubahan.jenis, input.jenis),
-        ne(perubahan.status, "ditolak"),
-        bukanUsulanDitahan(perubahan),
+        PERUBAHAN_TAMPIL,
       ),
     );
   const cocok = ada.find((p) => {

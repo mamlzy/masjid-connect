@@ -8,10 +8,10 @@ import {
   type Db,
   type Tx,
 } from "@workspace/db";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { kabarkanPerubahan } from "../perubahan/kabar.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 import { USULAN_EDIT_TAMPIL } from "../usulan-edit/tampil.ts";
 import { terapkanUsulanEdit } from "../usulan-edit/terapkan.ts";
 
@@ -105,14 +105,7 @@ export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
         .from(perubahan)
         .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
         .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-        .where(
-          and(
-            inArray(perubahan.id, ids),
-            ne(perubahan.status, "ditolak"),
-            bukanUsulanDitahan(perubahan),
-            KAJIAN_DAN_TEMPAT_TAMPIL,
-          ),
-        );
+        .where(and(inArray(perubahan.id, ids), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL));
       return statusUsulan(kunci ? await q.for("update", { of: perubahan }) : await q);
     },
     async simpanStatus(tx, id, status) {
