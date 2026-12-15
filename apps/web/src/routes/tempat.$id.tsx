@@ -25,6 +25,7 @@ import {
   TombolKonfirmasi,
   useRingkasanKonfirmasi,
 } from "@/components/konfirmasi/tombol-konfirmasi";
+import { PerubahanSesi } from "@/components/perubahan/perubahan-sesi";
 import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { TombolIkuti } from "@/components/tombol-ikuti";
@@ -239,6 +240,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                   {ringkasan ? (
                     <TombolKonfirmasi jenis="kajian" ringkasan={ringkasan} className="mt-1" />
                   ) : null}
+                  <PerubahanSesi kajianId={kajian.id} sesi={sesi} hariIni={tempat.hariIni} />
                 </KartuSesi>
               );
             })

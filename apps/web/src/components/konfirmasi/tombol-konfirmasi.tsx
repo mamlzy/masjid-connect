@@ -46,10 +46,13 @@ export function useBeriKonfirmasi() {
 export function TombolKonfirmasi({
   jenis,
   ringkasan,
+  judul = "Info ini benar?",
   className,
 }: {
   jenis: JenisTarget;
   ringkasan: RingkasanKonfirmasi;
+  /** Pertanyaan di atas tombol, misal "Libur: info ini benar?". */
+  judul?: string;
   className?: string;
 }) {
   const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
@@ -74,7 +77,7 @@ export function TombolKonfirmasi({
   return (
     <div className={cn("grid gap-1.5 border-t pt-2", className)}>
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="font-semibold">Info ini benar?</span>
+        <span className="font-semibold">{judul}</span>
         <span className="text-muted-foreground">{hitungan}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
