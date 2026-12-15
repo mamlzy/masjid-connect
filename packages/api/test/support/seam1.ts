@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, inject } from "vitest";
 import type { AppContext, Pengguna } from "../../src/context.ts";
 import { router as appRouter, type AppRouter } from "../../src/router.ts";
 import { FakeClock, FakePhotoStorage, FakePushSender, fakeAdmin, fakePengguna } from "./fakes.ts";
+import { createTestUser } from "./test-user.ts";
 
 export interface Seam1Options {
   /** Empty all tables and reset the fakes before every test (default: true). */
@@ -50,11 +51,14 @@ export function useSeam1(options: Seam1Options = {}) {
       };
     },
 
-    /** Router client acting as `pengguna` (null = anonim). */
+    /** Router client acting as `pengguna` (null = anonim). Its row is inserted on first call. */
     as<R extends AnyRouter = AppRouter>(pengguna: Pengguna | null, router?: R): RouterClient<R> {
       // Any router built from our procedure builders takes AppContext.
       const client = createRouterClient((router ?? appRouter) as AppRouter, {
-        context: () => harness.context(pengguna),
+        context: async () => {
+          if (pengguna) await createTestUser(harness.db, pengguna);
+          return harness.context(pengguna);
+        },
       });
       return client as unknown as RouterClient<R>;
     },
