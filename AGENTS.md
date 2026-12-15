@@ -2,6 +2,10 @@
 
 Peta sukarela jadwal kajian. Desain lengkap: `docs/rangkuman-desain.md`.
 
+## Development
+
+Commands, package layout and the shared local Postgres are in `README.md`. Run `pnpm check` (lint, format, typecheck, test) before committing. New procedures get seam 1 tests through `useSeam1()` in `packages/api/test/support/seam1.ts`.
+
 ## Agent skills
 
 ### Issue tracker

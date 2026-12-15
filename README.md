@@ -1,0 +1,75 @@
+# Masjid Connect
+
+Peta sukarela jadwal kajian. Desain: [docs/rangkuman-desain.md](docs/rangkuman-desain.md), istilah: [GLOSSARY.md](GLOSSARY.md), keputusan: [docs/adr/](docs/adr/).
+
+## Requirements
+
+- Node 22.12+ (24 recommended), pnpm 11 (`corepack enable`)
+- Docker with Compose v2
+
+## Quick start
+
+```bash
+pnpm install
+pnpm dev        # Postgres (Docker) + migrations + seed, then web and API together
+```
+
+- Web: http://localhost:3000 (`apps/web`, TanStack Start)
+- API: http://localhost:3001 (`apps/api`, Hono + oRPC at `/rpc`)
+
+No `.env` is needed for local dev. Copy `apps/web/.env.example` to `apps/web/.env` and
+`apps/api/.env.example` to `apps/api/.env` only to change ports or URLs.
+
+## Layout
+
+| Path           | Package                 | What                                                 |
+| -------------- | ----------------------- | ---------------------------------------------------- |
+| `apps/web`     | `@workspace/web`        | TanStack Start + React, mobile-first UI              |
+| `apps/api`     | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters       |
+| `packages/api` | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests    |
+| `packages/db`  | `@workspace/db`         | Drizzle schema + migrations, local DB tooling        |
+| `packages/ui`  | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens |
+
+## Commands
+
+| Command                             | Does                                                               |
+| ----------------------------------- | ------------------------------------------------------------------ |
+| `pnpm dev`                          | `db:setup`, then `turbo run dev` (web + API)                       |
+| `pnpm lint` / `pnpm lint:fix`       | oxlint                                                             |
+| `pnpm format` / `pnpm format:check` | oxfmt                                                              |
+| `pnpm typecheck`                    | `tsc` in every package (web generates its route tree first)        |
+| `pnpm test`                         | Vitest in every package that has tests (starts Postgres if needed) |
+| `pnpm test:watch`                   | Vitest watch mode over all projects, from the root                 |
+| `pnpm check`                        | lint + format check + typecheck + test                             |
+| `pnpm db:up`                        | start the shared Postgres and print this worktree's database URL   |
+| `pnpm db:setup`                     | create this worktree's database if missing, migrate, seed          |
+| `pnpm db:reset`                     | drop this worktree's database and set it up again                  |
+| `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
+| `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
+
+## Database and several worktrees
+
+One Docker Postgres (PostGIS + `pg_trgm`) serves every checkout and worktree on the
+machine. `docker-compose.yml` pins the Compose project name `masjid-connect`, so
+`docker compose up` from any worktree reuses the same container and volume. There is no
+fixed `container_name`.
+
+- **Port:** `54329` on localhost. Override with `MC_PG_PORT`.
+- **Dev database:** each worktree gets its own, named `mc_dev_<dir>_<hash of path>`.
+  Set `DATABASE_URL` (env or `apps/api/.env`) to use another one.
+- **Test databases:** every `vitest` run migrates its own template database
+  `mc_test_<pid>_<rand>`, and every test file gets a fresh clone of it. They are dropped
+  when the run ends. Databases left behind by a crashed run are dropped by the next run.
+  Runs in different worktrees never share a database.
+- **arm64:** `postgis/postgis` is amd64 only. Set `MC_PG_IMAGE=imresamu/postgis:18-3.6-alpine`.
+- **External Postgres:** set `MC_PG_ADMIN_URL` to a superuser URL on its maintenance
+  database. Docker is then not started.
+
+To run several worktrees' dev servers at once, give each its own ports: `WEB_PORT` and
+`VITE_API_URL` in `apps/web/.env`, `PORT` and `WEB_ORIGIN` in `apps/api/.env`.
+
+## Tests
+
+Test strategy is in spec #1 ("Testing Decisions"). Router tests (seam 1) live in
+`packages/api/test/` and call procedures in-process against a real database through
+`useSeam1()` from `packages/api/test/support/seam1.ts`.
