@@ -10,6 +10,7 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 
+import { kabarkanKajianBaru } from "../notifikasi/kajian-baru.ts";
 import { kabarkanPerubahan } from "../perubahan/kabar.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
 import { USULAN_EDIT_TAMPIL } from "../usulan-edit/tampil.ts";
@@ -67,7 +68,10 @@ export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
     async simpanStatus(tx, id, status) {
       await tx.update(kajian).set({ status }).where(eq(kajian.id, id));
     },
-    /** Pemateri menjadi Terverifikasi begitu salah satu Kajian-nya Terverifikasi. */
+    /**
+     * Pemateri menjadi Terverifikasi begitu salah satu Kajian-nya Terverifikasi, dan
+     * pengikut Pemateri-nya baru diberi kabar "Kajian baru" sekarang (bukan saat Usulan).
+     */
     async setelahTerverifikasi(tx, id) {
       await tx
         .update(pemateri)
@@ -84,6 +88,7 @@ export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
             ),
           ),
         );
+      await kabarkanKajianBaru(tx, id);
     },
   },
   tempat: {

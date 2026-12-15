@@ -7,8 +7,8 @@ import { antrekan } from "./antrean.ts";
 
 /**
  * Antrekan "Kajian baru" untuk pengikut Pemateri tetap Kajian ini (bukan pengikut
- * Tempat), kecuali pengusulnya. Kajian yang tidak tampil (misal Usulan akun Ditahan)
- * tidak dikabarkan. Dipanggil di dalam transaksi yang menyimpan Kajian.
+ * Tempat), kecuali pengusulnya. Dipanggil saat Kajian menjadi Terverifikasi (lewat
+ * Konfirmasi atau Admin), di dalam transaksi `ubahStatus`; Usulan belum dikabarkan.
  */
 export async function kabarkanKajianBaru(tx: Tx, kajianId: string): Promise<void> {
   const [k] = await tx

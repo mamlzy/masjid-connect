@@ -5,7 +5,6 @@ import { tanggalLokal, type TempatJadwal } from "@workspace/jadwal";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { kabarkanKajianBaru } from "../notifikasi/kajian-baru.ts";
 import { butuhLogin } from "../procedures.ts";
 import { TEMPAT_TAMPIL, PEMATERI_TAMPIL_ATAU_DIGABUNG } from "../tampil.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
@@ -148,7 +147,6 @@ const usulkan = butuhLogin
           .insert(kajianPemateri)
           .values(pemateriIds.map((pemateriId, urutan) => ({ kajianId, pemateriId, urutan })));
       }
-      await kabarkanKajianBaru(tx, kajianId);
       return { hasil: "dibuat" as const, kajian: { id: kajianId } };
     });
   });

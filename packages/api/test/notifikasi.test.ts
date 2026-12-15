@@ -334,7 +334,7 @@ describe("notifikasi push", () => {
   });
 
   describe("Kajian baru", () => {
-    it("dikabarkan ke pengikut Pemateri-nya saja, tidak ke pengusulnya", async () => {
+    it("dikabarkan saat Kajian Terverifikasi, ke pengikut Pemateri-nya saja, tidak ke pengusulnya", async () => {
       const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
       const ustadz = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
       await pengikut([{ jenis: "pemateri", id: ustadz.id }], "ikut-ustadz");
@@ -350,9 +350,16 @@ describe("notifikasi push", () => {
         bukanDuplikat: true,
       });
       if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+      // Masih Usulan: belum dikabarkan, supaya Usulan asal-asalan tidak sampai ke pengikut.
+      await putaran();
+      expect(terkirim()).toEqual([]);
+
+      await t
+        .admin()
+        .admin.antrean.putuskan({ jenis: "kajian", id: hasil.kajian.id, keputusan: "setujui" });
       await putaran();
 
-      expect(terkirim()).toEqual([
+      expect(terkirim().filter((p) => p.title.startsWith("Kajian baru"))).toEqual([
         expect.objectContaining({
           ke: "https://push.test/ikut-ustadz",
           title: "Kajian baru: Ust. Ahmad Fauzan",
@@ -360,6 +367,26 @@ describe("notifikasi push", () => {
           url: `/kajian/${hasil.kajian.id}`,
         }),
       ]);
+    });
+
+    it("Kajian yang Ditolak tidak pernah dikabarkan", async () => {
+      const tempat = await tanamTempat(t.db);
+      const ustadz = await tanamPemateri(t.db);
+      await pengikut([{ jenis: "pemateri", id: ustadz.id }], "ikut-ustadz");
+      const hasil = await t.pengguna().kajian.usulkan({
+        tempatId: tempat.id,
+        judul: "Fiqih Muamalah",
+        pola: { jenis: "mingguan", hari: ["sabtu"] },
+        waktu: { jenis: "jam", jam: "08:00" },
+        pemateri: [{ id: ustadz.id }],
+        bukanDuplikat: true,
+      });
+      if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+      await t
+        .admin()
+        .admin.antrean.putuskan({ jenis: "kajian", id: hasil.kajian.id, keputusan: "tolak" });
+      await putaran();
+      expect(terkirim()).toEqual([]);
     });
 
     it("Usulan dari akun Ditahan tidak dikabarkan", async () => {
@@ -461,7 +488,7 @@ describe("notifikasi push", () => {
     });
   });
 
-  /** Pemateri lain mengusulkan Kajian baru bersama `pemateriId`. */
+  /** Pengguna lain mengusulkan Kajian baru bersama `pemateriId`, lalu Admin menyetujuinya. */
   async function kajianBaruDari(tempatId: string, pemateriId: string, judul: string) {
     const hasil = await t.pengguna().kajian.usulkan({
       tempatId,
@@ -472,6 +499,9 @@ describe("notifikasi push", () => {
       bukanDuplikat: true,
     });
     if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+    await t
+      .admin()
+      .admin.antrean.putuskan({ jenis: "kajian", id: hasil.kajian.id, keputusan: "setujui" });
   }
 
   describe("batas 3 per hari", () => {
