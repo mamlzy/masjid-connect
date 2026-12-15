@@ -3,7 +3,12 @@ import { kajian } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { daftarLaporanFoto, LaporanFotoSchema } from "../foto/laporan.ts";
+import {
+  abaikanLaporan,
+  daftarLaporanFoto,
+  hapusFotoDilaporkan,
+  LaporanFotoSchema,
+} from "../foto/laporan.ts";
 import { khususAdmin } from "../procedures.ts";
 import { ANTREAN, JENIS_ANTREAN } from "./antrean.ts";
 import { AkunDitahanSchema, daftarAkunDitahan, pertahankanAkun, pulihkanAkun } from "./ditahan.ts";
@@ -88,14 +93,37 @@ const pertahankan = khususAdmin
     return { ditahan: true as const };
   });
 
-/** Foto Jamaah yang dilaporkan dan belum ditinjau. Tindakannya (hapus, abaikan) di #19. */
+/** Foto Jamaah yang dilaporkan dan belum ditinjau. */
 const daftarLaporan = khususAdmin
   .output(z.array(LaporanFotoSchema))
   .handler(({ context }) => daftarLaporanFoto(context.db, context.photoStorage, BATAS_DAFTAR));
+
+const FotoInput = z.object({ fotoId: z.uuid() });
+
+/** Hapus foto yang dilaporkan. Pengunggah yang fotonya sering dihapus menjadi Ditahan. */
+const hapusFoto = khususAdmin
+  .input(FotoInput)
+  .output(z.object({ status: z.literal("dihapus") }))
+  .handler(async ({ input, context }) => {
+    const { kunci } = await context.db.transaction((tx) =>
+      hapusFotoDilaporkan(tx, input.fotoId, context.clock.now()),
+    );
+    await context.photoStorage.delete(kunci);
+    return { status: "dihapus" as const };
+  });
+
+/** Abaikan Laporan sebuah foto: foto tetap tampil. */
+const abaikanFoto = khususAdmin
+  .input(FotoInput)
+  .output(z.object({ status: z.literal("tampil") }))
+  .handler(async ({ input, context }) => {
+    await context.db.transaction((tx) => abaikanLaporan(tx, input.fotoId, context.clock.now()));
+    return { status: "tampil" as const };
+  });
 
 export const adminRouter = {
   antrean: { ringkasan, daftar, putuskan },
   kajian: { berhenti },
   ditahan: { daftar: daftarDitahan, pulihkan, pertahankan },
-  laporan: { daftar: daftarLaporan },
+  laporan: { daftar: daftarLaporan, hapus: hapusFoto, abaikan: abaikanFoto },
 };

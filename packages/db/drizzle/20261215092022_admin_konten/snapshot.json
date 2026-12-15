@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4105af89-89b2-40c4-abac-0801b377a489",
+  "prevIds": [
+    "f2f70e02-6806-4150-98c3-cb2dd961e97e"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pengguna",
+        "foto_dihapus_saat_dipulihkan"
+      ],
+      "writes": [
+        "s|col|public.pengguna.foto_dihapus_saat_dipulihkan",
+        "n|col|public.pengguna.foto_dihapus_saat_dipulihkan",
+        "e|col|public.pengguna.foto_dihapus_saat_dipulihkan"
+      ],
+      "reads": [
+        "n|tbl|public.pengguna",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pengguna",
+        "name": "foto_dihapus_saat_dipulihkan",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

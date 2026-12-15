@@ -1,8 +1,11 @@
 import { alasanLaporan, fotoJamaah, laporan, pengguna, tempat, type Db } from "@workspace/db";
+import { ORPCError } from "@orpc/server";
 import { aliasedTable, and, asc, eq, inArray, min } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
+import type { Tx } from "../konfirmasi/target.ts";
+import { periksaDitahan } from "../konfirmasi/verifikasi.ts";
 
 const PenggunaRingkasSchema = z.object({ id: z.string(), namaTampilan: z.string() });
 
@@ -105,4 +108,46 @@ export async function daftarLaporanFoto(
         dibuatPada: r.dibuatPada.toISOString(),
       })),
   }));
+}
+
+/** Tandai semua Laporan menunggu untuk foto ini sudah ditinjau. Jumlah yang ditandai. */
+async function tandaiDitinjau(tx: Tx, fotoId: string, sekarang: Date): Promise<number> {
+  const rows = await tx
+    .update(laporan)
+    .set({ status: "ditinjau", ditinjauPada: sekarang })
+    .where(and(eq(laporan.fotoId, fotoId), eq(laporan.status, "menunggu")))
+    .returning({ id: laporan.id });
+  return rows.length;
+}
+
+/**
+ * Hapus Foto Jamaah atas Laporan: foto langsung hilang dari publik, Laporannya selesai, dan
+ * pengunggahnya diperiksa untuk aturan Ditahan. Berkasnya dibuang pemanggil setelah
+ * transaksi berhasil (kuncinya dikembalikan).
+ */
+export async function hapusFotoDilaporkan(
+  tx: Tx,
+  fotoId: string,
+  sekarang: Date,
+): Promise<{ kunci: string }> {
+  const [foto] = await tx
+    .select({ kunci: fotoJamaah.kunci, pengunggahId: fotoJamaah.pengunggahId })
+    .from(fotoJamaah)
+    .where(and(eq(fotoJamaah.id, fotoId), eq(fotoJamaah.status, "tampil")))
+    .for("update");
+  if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
+  await tx
+    .update(fotoJamaah)
+    .set({ status: "dihapus", dihapusPada: sekarang })
+    .where(eq(fotoJamaah.id, fotoId));
+  await tandaiDitinjau(tx, fotoId, sekarang);
+  await periksaDitahan(tx, foto.pengunggahId);
+  return { kunci: foto.kunci };
+}
+
+/** Abaikan Laporan sebuah foto: foto tetap tampil, Laporannya selesai. */
+export async function abaikanLaporan(tx: Tx, fotoId: string, sekarang: Date): Promise<void> {
+  if (!(await tandaiDitinjau(tx, fotoId, sekarang))) {
+    throw new ORPCError("NOT_FOUND", { message: "Laporan tidak ditemukan" });
+  }
 }

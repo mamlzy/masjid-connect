@@ -1,0 +1,1 @@
+ALTER TABLE "pengguna" ADD COLUMN "foto_dihapus_saat_dipulihkan" integer DEFAULT 0 NOT NULL;

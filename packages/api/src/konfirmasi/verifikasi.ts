@@ -1,4 +1,4 @@
-import { konfirmasi, pengaturan, pengguna, type Db } from "@workspace/db";
+import { fotoJamaah, konfirmasi, pengaturan, pengguna, type Db } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
 import { kabarkanTerverifikasi } from "../notifikasi/terverifikasi.ts";
@@ -23,6 +23,8 @@ export const AMBANG_DEFAULT: Ambang = { ambangKonfirmasi: 3, ambangSkor: 3 };
 
 /** Akun dengan Usulan Ditolak sebanyak ini otomatis Ditahan. */
 export const BATAS_DITOLAK_DITAHAN = 3;
+/** Akun dengan Foto Jamaah dihapus Admin sebanyak ini otomatis Ditahan. */
+export const BATAS_FOTO_DIHAPUS_DITAHAN = 2;
 
 export async function bacaAmbang(db: Db | Tx): Promise<Ambang> {
   const [row] = await db
@@ -129,17 +131,34 @@ export async function jumlahDitolak(db: Db | Tx, penggunaId: string): Promise<nu
   return jumlah;
 }
 
+/** Jumlah Foto Jamaah milik Pengguna ini yang dihapus Admin, sepanjang masa. */
+export async function jumlahFotoDihapus(db: Db | Tx, penggunaId: string): Promise<number> {
+  const [r] = await db
+    .select({ n: count() })
+    .from(fotoJamaah)
+    .where(and(eq(fotoJamaah.pengunggahId, penggunaId), eq(fotoJamaah.status, "dihapus")));
+  return r?.n ?? 0;
+}
+
 /**
- * Jadikan Ditahan bila Usulan Ditolak milik Pengguna ini sudah mencapai batas. Ditolak
- * dari sebelum Admin terakhir memulihkan akunnya tidak dihitung.
+ * Jadikan Ditahan bila Usulan Ditolak (≥3) atau Foto Jamaah yang dihapus Admin (≥2) milik
+ * Pengguna ini sudah mencapai batas. Yang terjadi sebelum Admin terakhir memulihkan
+ * akunnya tidak dihitung.
  */
 export async function periksaDitahan(tx: Tx, penggunaId: string): Promise<void> {
   const [akun] = await tx
-    .select({ ditahan: pengguna.ditahan, dasar: pengguna.ditolakSaatDipulihkan })
+    .select({
+      ditahan: pengguna.ditahan,
+      ditolakDasar: pengguna.ditolakSaatDipulihkan,
+      fotoDasar: pengguna.fotoDihapusSaatDipulihkan,
+    })
     .from(pengguna)
     .where(eq(pengguna.id, penggunaId));
   if (!akun || akun.ditahan) return;
-  if ((await jumlahDitolak(tx, penggunaId)) - akun.dasar < BATAS_DITOLAK_DITAHAN) return;
+  const melewatiBatas =
+    (await jumlahDitolak(tx, penggunaId)) - akun.ditolakDasar >= BATAS_DITOLAK_DITAHAN ||
+    (await jumlahFotoDihapus(tx, penggunaId)) - akun.fotoDasar >= BATAS_FOTO_DIHAPUS_DITAHAN;
+  if (!melewatiBatas) return;
   await tx
     .update(pengguna)
     .set({ ditahan: true, ditahanDipertahankan: false })
