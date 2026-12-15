@@ -1,0 +1,147 @@
+@layer ui-sdk;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/plus-jakarta-sans";
+
+@source "../../../apps/**/*.{ts,tsx}";
+@source "../**/*.{ts,tsx}";
+
+/*
+ * Dark mode follows the system. Putting `light` or `dark` on <html> forces one
+ * (for the theme setting in Profil). Tokens use light-dark(), so they switch with
+ * `color-scheme`; the `dark:` variant below mirrors the same rule for utilities.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light) *, :root:not(.light)) {
+      @slot;
+    }
+  }
+}
+
+/* Masjid Connect tokens: palet "Hijau Daun" (prototypes/visual-direction.prototype.html). */
+:root {
+  color-scheme: light dark;
+
+  /* Hijau Daun */
+  --primary: light-dark(#1e9e5a, #3dc27a);
+  --primary-foreground: light-dark(#ffffff, #08130e);
+  --primary-ink: light-dark(#157845, #66d896);
+  --primary-soft: light-dark(#e2f3e8, #173322);
+
+  /* Latar krem dan permukaan */
+  --background: light-dark(#f7f3ea, #0e1512);
+  --foreground: light-dark(#1e2823, #edf2ee);
+  --card: light-dark(#fffdf8, #17201c);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: light-dark(#f1ece0, #1e2924);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: light-dark(#6a746e, #96a39c);
+  --accent: var(--primary-soft);
+  --accent-foreground: var(--primary-ink);
+  --border: light-dark(#e7dfcf, #26322c);
+  --input: var(--border);
+  --ring: var(--primary);
+  --destructive: light-dark(#c2412d, #f0806e);
+
+  /* Emas: HANYA untuk Terverifikasi dan Lencana */
+  --gold: light-dark(#b8901c, #e0bb52);
+  --gold-soft: light-dark(#f5eacb, #3a3220);
+
+  --chart-1: var(--primary);
+  --chart-2: var(--primary-ink);
+  --chart-3: var(--gold);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--border);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* Sudut membulat besar, bayangan lembut, tanpa gradient */
+  --radius: 0.875rem;
+  --shadow-soft: 0 4px 14px rgb(0 0 0 / 0.08);
+}
+
+:root.light {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.43);
+  --radius-2xl: calc(var(--radius) * 1.86);
+  --radius-3xl: calc(var(--radius) * 2.29);
+  --radius-4xl: calc(var(--radius) * 2.86);
+
+  --shadow-soft: var(--shadow-soft);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}
