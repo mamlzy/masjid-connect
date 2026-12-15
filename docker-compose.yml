@@ -1,0 +1,27 @@
+# One Postgres (PostGIS + pg_trgm) shared by every worktree on this machine.
+# The fixed project name makes `docker compose up` from any worktree reuse the
+# same container and volume. Each worktree gets its own database inside it
+# (see packages/db/src/dev), so worktrees never fight over data or ports.
+name: masjid-connect
+
+services:
+  postgres:
+    # amd64 only. On arm64 set MC_PG_IMAGE=imresamu/postgis:18-3.6-alpine
+    image: ${MC_PG_IMAGE:-postgis/postgis:18-3.7-alpine}
+    environment:
+      POSTGRES_USER: mc
+      POSTGRES_PASSWORD: mc
+      POSTGRES_DB: postgres
+    ports:
+      - "${MC_PG_PORT:-54329}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mc -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  pgdata: {}

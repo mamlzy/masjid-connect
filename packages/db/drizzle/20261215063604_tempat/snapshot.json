@@ -1,0 +1,438 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9a8c2b5c-47f5-4a80-abfd-1084b423280f",
+  "prevIds": [
+    "682787e3-78f2-4a6e-9b9c-06aa5db3109c"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "jenis_tempat"
+      ],
+      "writes": [
+        "s|enum|public.jenis_tempat",
+        "n|enum|public.jenis_tempat",
+        "e|enum|public.jenis_tempat",
+        "n|type|public.jenis_tempat"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "status_tempat"
+      ],
+      "writes": [
+        "s|enum|public.status_tempat",
+        "n|enum|public.status_tempat",
+        "e|enum|public.status_tempat",
+        "n|type|public.status_tempat"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "zona_waktu"
+      ],
+      "writes": [
+        "s|enum|public.zona_waktu",
+        "n|enum|public.zona_waktu",
+        "e|enum|public.zona_waktu",
+        "n|type|public.zona_waktu"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tempat"
+      ],
+      "writes": [
+        "s|tbl|public.tempat",
+        "n|tbl|public.tempat",
+        "e|tbl|public.tempat",
+        "n|rel|public.tempat",
+        "n|type|public.tempat",
+        "n|rel|public.tempat_pkey",
+        "n|rel|public.tempat_osm_id_key"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.jenis_tempat",
+        "n|enum|public.zona_waktu",
+        "n|enum|public.status_tempat"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tempat",
+        "tempat_lokasi_gist"
+      ],
+      "writes": [
+        "s|idx|public.tempat_lokasi_gist",
+        "n|idx|public.tempat_lokasi_gist",
+        "e|idx|public.tempat_lokasi_gist",
+        "n|rel|public.tempat_lokasi_gist"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "n|col|public.tempat.lokasi"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tempat",
+        "tempat_lokasi_geog_gist"
+      ],
+      "writes": [
+        "s|idx|public.tempat_lokasi_geog_gist",
+        "n|idx|public.tempat_lokasi_geog_gist",
+        "e|idx|public.tempat_lokasi_geog_gist",
+        "n|rel|public.tempat_lokasi_geog_gist"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tempat",
+        "tempat_nama_trgm"
+      ],
+      "writes": [
+        "s|idx|public.tempat_nama_trgm",
+        "n|idx|public.tempat_nama_trgm",
+        "e|idx|public.tempat_nama_trgm",
+        "n|rel|public.tempat_nama_trgm"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "n|col|public.tempat.nama"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tempat",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "jenis_tempat",
+        "values": [
+          "masjid",
+          "musholla",
+          "gedung",
+          "ruang_terbuka"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_tempat",
+        "values": [
+          "usulan",
+          "terverifikasi",
+          "ditolak"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "zona_waktu",
+        "values": [
+          "WIB",
+          "WITA",
+          "WIT"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "jenis",
+        "type": "jenis_tempat",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "nama",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "alamat",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "lokasi",
+        "type": "geometry(point,4326)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "zona_waktu",
+        "type": "zona_waktu",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "status",
+        "type": "status_tempat",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'usulan'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "osm_id",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "dibuat_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_lokasi_gist",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lokasi",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gist",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_lokasi_geog_gist",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(\"lokasi\"::geography)",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gist",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_nama_trgm",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "nama",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_osm_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "osm_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

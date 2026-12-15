@@ -1,0 +1,30 @@
+{
+  "name": "@workspace/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts",
+    "./dev": "./src/dev/index.ts",
+    "./contoh": "./src/contoh.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "db:up": "tsx src/dev/cli.ts up",
+    "db:setup": "tsx src/dev/cli.ts setup",
+    "db:reset": "tsx src/dev/cli.ts reset",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "1.0.0-rc.6",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "1.0.0-rc.6",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3"
+  }
+}
