@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import { perluImporBulanan } from "@workspace/api";
@@ -70,7 +71,7 @@ export function mulaiImporBulanan(deps: DepsImporBulanan, cekMs = 15 * 60_000): 
 
 // The same CLI as `pnpm osm:impor`, run in a child process so its memory (~400 MB at peak)
 // is returned when it ends. tsx is resolved from this package (apps/api).
-const CLI_IMPOR = fileURLToPath(new URL("../../../packages/api/src/osm/cli.ts", import.meta.url));
+const CLI_IMPOR = createRequire(import.meta.url).resolve("@workspace/api/osm/cli");
 const FOLDER_API = fileURLToPath(new URL("..", import.meta.url));
 
 /** Full Indonesia import with a fresh download (the cached extract would be stale). */
