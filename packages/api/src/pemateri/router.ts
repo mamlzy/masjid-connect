@@ -18,6 +18,8 @@ export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
   alias: z.array(z.string()),
   /** Link resmi (YouTube, Instagram, ...). */
   link: z.array(z.string()),
+  /** Tanggal hari ini (WIB, menurut jam konteks). */
+  hariIni: TanggalSchema,
   /** Senin sampai Ahad pekan yang diminta. */
   pekan: z.array(z.object({ tanggal: TanggalSchema, hari: HariSchema })),
   /** Kajian yang ia isi dengan Sesi di pekan itu (Perubahan sudah diterapkan), urut Sesi pertama. */
@@ -52,7 +54,8 @@ const profil = publik
       );
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
-    const pekan = pekanDari(input.tanggal ?? tanggalLokal(context.clock.now(), "WIB"));
+    const hariIni = tanggalLokal(context.clock.now(), "WIB");
+    const pekan = pekanDari(input.tanggal ?? hariIni);
     const rentang = { dari: pekan[0]!.tanggal, sampai: pekan[6]!.tanggal };
 
     // Kajian yang ia isi menurut pola, ditambah Kajian lain yang pekan ini ia isi
@@ -106,6 +109,7 @@ const profil = publik
       status: row.status,
       alias: row.alias,
       link: row.link,
+      hariIni,
       pekan,
       kajian: dihitung.map((k) => {
         const t = baris.get(k.id)!.tempat;

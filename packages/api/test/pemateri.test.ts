@@ -57,6 +57,7 @@ describe("pemateri.profil", () => {
       status: "terverifikasi",
       alias: ["UAH"],
       link: ["https://www.youtube.com/@AdiHidayatOfficial"],
+      hariIni: "2026-12-15",
       pekan: expect.arrayContaining([{ tanggal: "2026-12-14", hari: "senin" }]),
     });
     expect(
