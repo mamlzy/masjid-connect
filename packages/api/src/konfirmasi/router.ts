@@ -1,0 +1,112 @@
+import { ORPCError } from "@orpc/server";
+import { konfirmasi, type Db } from "@workspace/db";
+import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
+
+import { butuhLogin, publik } from "../procedures.ts";
+import { JENIS_TARGET, TARGET_KONFIRMASI, type JenisTarget, type Tx } from "./target.ts";
+import { evaluasi, hitungKonfirmasi } from "./verifikasi.ts";
+
+export const NilaiKonfirmasiSchema = z.enum(["benar", "tidak_sesuai"]);
+export const JenisTargetSchema = z.enum(JENIS_TARGET);
+
+/** Keadaan Konfirmasi sebuah Usulan, dilihat dari Pengguna yang meminta. */
+export const RingkasanKonfirmasiSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(["usulan", "terverifikasi", "ditolak"]),
+  /** Jumlah Konfirmasi benar dan tidak sesuai (akun Ditahan tidak dihitung). */
+  benar: z.number().int(),
+  tidakSesuai: z.number().int(),
+  /** Konfirmasi milik Pengguna ini; null bila belum memberi atau anonim. */
+  saya: NilaiKonfirmasiSchema.nullable(),
+  /** Pengguna ini pengusulnya, jadi tidak bisa mengonfirmasi. */
+  usulanSaya: z.boolean(),
+});
+
+export type RingkasanKonfirmasi = z.infer<typeof RingkasanKonfirmasiSchema>;
+
+/**
+ * Beri atau ubah Konfirmasi atas data milik orang lain. Satu Konfirmasi per Pengguna
+ * per target; mengirim lagi menggantinya. Bila ambang tercapai, statusnya langsung
+ * berpindah (Terverifikasi atau Ditolak).
+ */
+const beri = butuhLogin
+  .input(z.object({ jenis: JenisTargetSchema, id: z.uuid(), nilai: NilaiKonfirmasiSchema }))
+  .output(RingkasanKonfirmasiSchema)
+  .handler(async ({ input, context }) => {
+    const sekarang = context.clock.now();
+    const penggunaId = context.pengguna.id;
+    return context.db.transaction(async (tx) => {
+      const [target] = await TARGET_KONFIRMASI[input.jenis].muat(tx, [input.id], true);
+      if (!target) throw new ORPCError("NOT_FOUND", { message: "Data tidak ditemukan" });
+      if (target.pengusulId === penggunaId) {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Kamu tidak bisa mengonfirmasi Usulanmu sendiri",
+        });
+      }
+
+      await tx
+        .insert(konfirmasi)
+        .values({
+          jenis: input.jenis,
+          targetId: input.id,
+          penggunaId,
+          nilai: input.nilai,
+          dibuatPada: sekarang,
+          diubahPada: sekarang,
+        })
+        .onConflictDoUpdate({
+          target: [konfirmasi.jenis, konfirmasi.targetId, konfirmasi.penggunaId],
+          set: { nilai: input.nilai, diubahPada: sekarang },
+        });
+
+      const status = await evaluasi(tx, input.jenis, target);
+      const [ringkas] = await ringkasan(tx, input.jenis, [{ ...target, status }], penggunaId);
+      return ringkas!;
+    });
+  });
+
+/** Keadaan Konfirmasi beberapa data sekaligus (misal semua Usulan di detail Tempat). */
+const lihat = publik
+  .input(z.object({ jenis: JenisTargetSchema, ids: z.array(z.uuid()).max(100) }))
+  .output(z.array(RingkasanKonfirmasiSchema))
+  .handler(async ({ input, context }) => {
+    if (!input.ids.length) return [];
+    const target = await TARGET_KONFIRMASI[input.jenis].muat(context.db, input.ids);
+    return ringkasan(context.db, input.jenis, target, context.pengguna?.id ?? null);
+  });
+
+async function ringkasan(
+  db: Db | Tx,
+  jenis: JenisTarget,
+  target: { id: string; status: RingkasanKonfirmasi["status"]; pengusulId: string | null }[],
+  penggunaId: string | null,
+): Promise<RingkasanKonfirmasi[]> {
+  const ids = target.map((t) => t.id);
+  const hitungan = await hitungKonfirmasi(db, jenis, ids);
+  const milikSaya = new Map(
+    penggunaId && ids.length
+      ? (
+          await db
+            .select({ id: konfirmasi.targetId, nilai: konfirmasi.nilai })
+            .from(konfirmasi)
+            .where(
+              and(
+                eq(konfirmasi.jenis, jenis),
+                inArray(konfirmasi.targetId, ids),
+                eq(konfirmasi.penggunaId, penggunaId),
+              ),
+            )
+        ).map((r) => [r.id, r.nilai])
+      : [],
+  );
+  return target.map((t) => ({
+    id: t.id,
+    status: t.status,
+    ...hitungan.get(t.id)!,
+    saya: milikSaya.get(t.id) ?? null,
+    usulanSaya: penggunaId !== null && t.pengusulId === penggunaId,
+  }));
+}
+
+export const konfirmasiRouter = { beri, lihat };
