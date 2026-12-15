@@ -4,6 +4,7 @@ import type * as React from "react";
 
 import { AppBottomNav } from "@/components/app-bottom-nav";
 import { orpc } from "@/lib/orpc";
+import { usePwa } from "@/lib/pwa";
 import { kelasTema } from "@/lib/tema";
 
 import appCss from "@workspace/ui/globals.css?url";
@@ -26,6 +27,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: "/manifest.json" },
+      { rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ],
   }),
   notFoundComponent: () => (
@@ -38,6 +41,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   const { data: saya } = useQuery(sesiSaya);
+  usePwa(saya?.id);
   return (
     <html lang="id" className={kelasTema(saya?.tema)}>
       <head>
