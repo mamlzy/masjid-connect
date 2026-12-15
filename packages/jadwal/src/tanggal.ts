@@ -7,6 +7,21 @@ export type Hari = "senin" | "selasa" | "rabu" | "kamis" | "jumat" | "sabtu" | "
 /** Urutan hari dalam pekan, Senin sampai Ahad. */
 export const HARI: readonly Hari[] = ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "ahad"];
 
+const NAMA_HARI: Record<Hari, string> = {
+  senin: "Senin",
+  selasa: "Selasa",
+  rabu: "Rabu",
+  kamis: "Kamis",
+  jumat: "Jumat",
+  sabtu: "Sabtu",
+  ahad: "Ahad",
+};
+
+/** Nama hari untuk tampilan. Hari ketujuh ditulis "Ahad", bukan "Minggu". */
+export function namaHari(hari: Hari): string {
+  return NAMA_HARI[hari];
+}
+
 const MS_SEHARI = 86_400_000;
 
 // Tanggal dihitung sebagai tengah malam UTC agar aritmetika hari tidak bergantung zona runtime.
@@ -34,4 +49,10 @@ export function tanggalDalam(dari: Tanggal, sampai: Tanggal): Tanggal[] {
   const hasil: Tanggal[] = [];
   for (let t = dari; t <= sampai; t = tambahHari(t, 1)) hasil.push(t);
   return hasil;
+}
+
+/** Tujuh hari pekan (Senin sampai Ahad) yang memuat tanggal itu. */
+export function pekanDari(tanggal: Tanggal): { tanggal: Tanggal; hari: Hari }[] {
+  const senin = tambahHari(tanggal, -HARI.indexOf(hariDari(tanggal)));
+  return HARI.map((hari, i) => ({ tanggal: tambahHari(senin, i), hari }));
 }

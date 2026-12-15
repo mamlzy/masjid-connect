@@ -1,5 +1,9 @@
+import { jadwalSholat, type NamaSholat } from "./sholat.ts";
 import { hariDari, tanggalDalam, type Hari, type Tanggal } from "./tanggal.ts";
-import { waktuLokalKeInstan, type Jam, type ZonaWaktu } from "./zona.ts";
+import { instanKeJamLokal, waktuLokalKeInstan, type Jam, type ZonaWaktu } from "./zona.ts";
+
+/** Selisih "ba'da sholat X" dari waktu sholat X. */
+export const MENIT_BADA = 15;
 
 export type Pola =
   /** Kajian Rutin mingguan: satu atau beberapa hari. */
@@ -9,7 +13,11 @@ export type Pola =
   /** Kajian Sekali. */
   | { jenis: "sekali"; tanggal: Tanggal };
 
-export type WaktuKajian = { jenis: "jam"; jam: Jam };
+export type WaktuKajian =
+  /** Jam pasti dalam waktu lokal Tempat. */
+  | { jenis: "jam"; jam: Jam }
+  /** "Ba'da sholat X": diperkirakan waktu sholat X + 15 menit. */
+  | { jenis: "bada"; sholat: NamaSholat };
 
 /** Bagian Kajian yang dibutuhkan untuk menghitung Sesi. `P` adalah bentuk Pemateri milik pemanggil. */
 export type Kajian<P> = {
@@ -36,6 +44,7 @@ export type Sesi<P, C extends Perubahan<P> = Perubahan<P>> = {
   jamMulai: Jam;
   /** Waktu mulai absolut. */
   mulai: Date;
+  /** Jam mulai diperkirakan dari waktu sholat (tampil dengan "~"). */
   perkiraan: boolean;
   /** Pemateri efektif untuk Sesi ini. */
   pemateri: P[];
@@ -69,9 +78,7 @@ export function hitungSesi<P, C extends Perubahan<P> = Perubahan<P>>({
       const sesi: Sesi<P, C> = {
         tanggal,
         hari: hariDari(tanggal),
-        jamMulai: kajian.waktu.jam,
-        mulai: new Date(0),
-        perkiraan: false,
+        ...mulaiMenurutPola(kajian.waktu, tempat, tanggal),
         pemateri: kajian.pemateri,
         libur: false,
         berubah: berlaku.length > 0,
@@ -88,10 +95,11 @@ export function hitungSesi<P, C extends Perubahan<P> = Perubahan<P>>({
             break;
           case "ganti_jam":
             sesi.jamMulai = p.jam;
+            sesi.mulai = waktuLokalKeInstan(tanggal, p.jam, tempat.zonaWaktu);
+            sesi.perkiraan = false;
             break;
         }
       }
-      sesi.mulai = waktuLokalKeInstan(tanggal, sesi.jamMulai, tempat.zonaWaktu);
       return sesi;
     });
 }
@@ -108,4 +116,21 @@ function cocokPola(pola: Pola, tanggal: Tanggal): boolean {
     case "sekali":
       return tanggal === pola.tanggal;
   }
+}
+
+function mulaiMenurutPola(
+  waktu: WaktuKajian,
+  tempat: TempatJadwal,
+  tanggal: Tanggal,
+): { jamMulai: Jam; mulai: Date; perkiraan: boolean } {
+  if (waktu.jenis === "jam") {
+    return {
+      jamMulai: waktu.jam,
+      mulai: waktuLokalKeInstan(tanggal, waktu.jam, tempat.zonaWaktu),
+      perkiraan: false,
+    };
+  }
+  const sholat = jadwalSholat(tempat, tanggal)[waktu.sholat].waktu;
+  const mulai = new Date(sholat.getTime() + MENIT_BADA * 60_000);
+  return { jamMulai: instanKeJamLokal(mulai, tempat.zonaWaktu), mulai, perkiraan: true };
 }

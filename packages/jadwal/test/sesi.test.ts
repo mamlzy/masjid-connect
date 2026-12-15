@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { hitungSesi, type Kajian, type Perubahan, type TempatJadwal } from "../src/index.ts";
+import {
+  hitungSesi,
+  jadwalSholat,
+  type Kajian,
+  type Perubahan,
+  type TempatJadwal,
+} from "../src/index.ts";
 
 const MASJID_BANDUNG: TempatJadwal = { lat: -6.9218, lng: 107.6071, zonaWaktu: "WIB" };
 
@@ -245,3 +251,64 @@ describe("hitungSesi: Perubahan", () => {
     expect(sesi[2]?.perubahan[0]?.status).toBe("usulan");
   });
 });
+
+describe("hitungSesi: ba'da sholat", () => {
+  const KOTA = {
+    Bandung: { lat: -6.9147, lng: 107.6098, zonaWaktu: "WIB" },
+    Makassar: { lat: -5.1477, lng: 119.4327, zonaWaktu: "WITA" },
+    Jayapura: { lat: -2.5337, lng: 140.7181, zonaWaktu: "WIT" },
+  } satisfies Record<string, TempatJadwal>;
+
+  // Acuan Kemenag 2026-12-15 (lihat sholat.test.ts) + 15 menit.
+  it.each([
+    { kota: "Bandung", sholat: "maghrib", kemenagPlus15: "18:23", toleransi: 6 },
+    { kota: "Makassar", sholat: "maghrib", kemenagPlus15: "18:28", toleransi: 3 },
+    { kota: "Makassar", sholat: "isya", kemenagPlus15: "19:43", toleransi: 3 },
+    { kota: "Jayapura", sholat: "subuh", kemenagPlus15: "04:17", toleransi: 3 },
+    { kota: "Jayapura", sholat: "ashar", kemenagPlus15: "15:16", toleransi: 3 },
+  ] as const)(
+    "ba'da $sholat di $kota = waktu sholat + 15 menit, ditandai perkiraan",
+    ({ kota, sholat, kemenagPlus15, toleransi }) => {
+      const tempat = KOTA[kota];
+      const [sesi] = hitungSesi({
+        kajian: kajian({ waktu: { jenis: "bada", sholat } }),
+        tempat,
+        rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
+      });
+      const waktuSholat = jadwalSholat(tempat, "2026-12-15")[sholat].waktu;
+
+      expect(sesi?.perkiraan).toBe(true);
+      expect(sesi?.mulai.getTime()).toBe(waktuSholat.getTime() + 15 * 60_000);
+      expect(Math.abs(menit(sesi!.jamMulai) - menit(kemenagPlus15))).toBeLessThanOrEqual(toleransi);
+    },
+  );
+
+  it("perkiraan ba'da ikut bergeser mengikuti tanggal", () => {
+    const sesi = hitungSesi({
+      kajian: kajian({
+        pola: { jenis: "mingguan", hari: ["senin"] },
+        waktu: { jenis: "bada", sholat: "maghrib" },
+      }),
+      tempat: KOTA.Makassar,
+      rentang: { dari: "2026-06-01", sampai: "2026-12-31" },
+    });
+    const jam = new Set(sesi.map((s) => s.jamMulai));
+    expect(jam.size).toBeGreaterThan(5);
+  });
+
+  it("ganti jam pada Kajian ba'da menjadi jam pasti, bukan perkiraan", () => {
+    const [sesi] = hitungSesi({
+      kajian: kajian({ waktu: { jenis: "bada", sholat: "isya" } }),
+      perubahan: [{ tanggal: "2026-12-15", jenis: "ganti_jam", jam: "20:00" }],
+      tempat: KOTA.Makassar,
+      rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
+    });
+    expect(sesi).toMatchObject({ jamMulai: "20:00", perkiraan: false });
+    expect(sesi?.mulai.toISOString()).toBe("2026-12-15T12:00:00.000Z");
+  });
+});
+
+function menit(jam: string): number {
+  const [h, m] = jam.split(":").map(Number);
+  return h! * 60 + m!;
+}
