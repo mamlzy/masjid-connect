@@ -8,11 +8,16 @@ import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { KartuSesiArea } from "@/components/peta/kartu-sesi-area";
+import { KotakCariLokasi } from "@/components/peta/kotak-cari-lokasi";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
+import { pilihanPeta, type IsiRingkasan } from "@/lib/cari-di-peta";
+import type { HasilCariLokasi, HasilTempatCari } from "@/lib/cari-lokasi";
 import { filterDariChip, type Chip } from "@/lib/filter-chip";
 import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
+import { PANDANGAN_AWAL } from "@/lib/peta/config";
+import type { FokusPeta } from "@/lib/peta/fokus";
 import { useTema } from "@/lib/peta/use-tema";
 import { linkRute } from "@/lib/tempat";
 
@@ -46,6 +51,9 @@ const FILTER: { id: Chip; label: string; icon?: React.ReactNode }[] = [
 type PinTempat = Outputs["peta"]["tempat"]["tempat"][number];
 const TANPA_TEMPAT: PinTempat[] = [];
 const TANPA_CLUSTER: Outputs["peta"]["tempat"]["cluster"] = [];
+
+/** Tengah pencarian sebelum peta selesai dimuat. */
+const TENGAH_AWAL = { lng: PANDANGAN_AWAL.center[0], lat: PANDANGAN_AWAL.center[1] };
 
 const PANDANGAN_KOSONG: Pandangan = {
   batas: { barat: 0, selatan: 0, timur: 1, utara: 1 },
@@ -100,9 +108,18 @@ function Peta() {
   const cluster = data?.cluster ?? TANPA_CLUSTER;
 
   // Ringkasan disimpan saat dipilih, jadi tetap ada meski pin keluar dari layar.
-  const [terpilih, setTerpilih] = useState<PinTempat | null>(null);
+  const [terpilih, setTerpilih] = useState<IsiRingkasan | null>(null);
   const pilih = (id: string | null) =>
     setTerpilih(id ? (tempat.find((t) => t.id === id) ?? null) : null);
+
+  // Hasil pencarian: Tempat dibuka seperti pin yang diketuk (walau pin-nya belum dimuat),
+  // alamat hanya menggerakkan peta. Chip filter tidak disentuh.
+  const [fokus, setFokus] = useState<FokusPeta | null>(null);
+  const pilihHasil = (hasil: HasilCariLokasi) => {
+    const pilihan = pilihanPeta(hasil);
+    setFokus(pilihan.fokus);
+    setTerpilih(pilihan.ringkasan);
+  };
 
   const sheet = useRef<HTMLElement>(null);
   const [tinggiSheet, setTinggiSheet] = useState(0);
@@ -122,12 +139,20 @@ function Peta() {
         cluster={cluster}
         terpilih={terpilih?.id ?? null}
         ruangBawah={tinggiSheet}
+        fokus={fokus}
         onPandanganBerubah={setPandangan}
         onTengahBerubah={setTengah}
         onPilih={pilih}
       />
 
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      {/* Di atas sheet (z-20), supaya daftar hasil yang panjang tidak tertutup sheet. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <KotakCariLokasi
+          tengah={tengah ?? TENGAH_AWAL}
+          onPilih={pilihHasil}
+          labelTempat={labelStatus}
+          className="pointer-events-auto mb-2 sm:max-w-md"
+        />
         <div className="pointer-events-auto -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 pb-1">
           {FILTER.map((f) => {
             const aktif = filter.has(f.id);
@@ -237,7 +262,12 @@ function StatusBadge({ status }: { status: "usulan" | "terverifikasi" }) {
   );
 }
 
-function RingkasanTempat({ tempat, onTutup }: { tempat: PinTempat; onTutup: () => void }) {
+/** Label hasil Tempat di kotak pencarian Peta: status, bukan "Sudah ada di peta". */
+function labelStatus(tempat: HasilTempatCari) {
+  return <StatusBadge status={tempat.status} />;
+}
+
+function RingkasanTempat({ tempat, onTutup }: { tempat: IsiRingkasan; onTutup: () => void }) {
   const rute = linkRute(tempat.lokasi).googleMaps;
   return (
     <div className="px-4 pt-1.5">
