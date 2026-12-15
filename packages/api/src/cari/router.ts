@@ -1,11 +1,11 @@
 import { kajian, kajianPemateri, pemateri, tempat, type Db } from "@workspace/db";
-import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { bukanUsulanDitahan } from "../ditahan.ts";
 import { PemateriRingkasSchema } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, ringkasPemateri } from "../kajian/sesi.ts";
+import { ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
 const LokasiSchema = z.object({
   lng: z.number().min(-180).max(180),
@@ -68,11 +68,6 @@ function urutan(skor: SQL<number>, jarak: SQL | null) {
     sql`${jarak} ASC NULLS LAST`,
   ];
 }
-
-/** Tempat yang boleh tampil ke publik. */
-const TEMPAT_TAMPIL = and(ne(tempat.status, "ditolak"), bukanUsulanDitahan(tempat));
-/** Kajian yang boleh tampil ke publik (Tempat-nya juga harus tampil). */
-const KAJIAN_DAN_TEMPAT_TAMPIL = and(KAJIAN_TAMPIL, bukanUsulanDitahan(kajian), TEMPAT_TAMPIL);
 
 const angkaAtauNull = (x: unknown) => (x == null ? null : Number(x));
 
