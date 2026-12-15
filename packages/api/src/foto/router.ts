@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
-import { fotoJamaah, kajian, pengguna, tempat, type Db } from "@workspace/db";
-import { and, desc, eq, type SQL } from "drizzle-orm";
+import {
+  alasanLaporan,
+  fotoJamaah,
+  kajian,
+  laporan,
+  pengguna,
+  tempat,
+  type Db,
+} from "@workspace/db";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
@@ -24,6 +32,8 @@ export const FotoJamaahSchema = z.object({
   kajian: z.object({ id: z.uuid(), judul: z.string() }).nullable(),
   pengunggah: z.object({ id: z.string(), namaTampilan: z.string() }),
   dibuatPada: z.iso.datetime({ offset: true }),
+  /** Pengguna yang melihat sudah melaporkan foto ini (selalu false untuk anonim). */
+  dilaporkanSaya: z.boolean(),
 });
 export type FotoJamaah = z.infer<typeof FotoJamaahSchema>;
 
@@ -39,7 +49,15 @@ async function pastikanTempatTampil(db: Db, tempatId: string): Promise<void> {
  * Foto Jamaah, terbaru dulu. `where` menyaring (Tempat, id); jalur baca publik wajib
  * menyertakan FOTO_JAMAAH_TAMPIL.
  */
-async function muatFotoJamaah(db: Db, storage: PhotoStorage, where: SQL): Promise<FotoJamaah[]> {
+async function muatFotoJamaah(
+  db: Db,
+  storage: PhotoStorage,
+  where: SQL,
+  penggunaId: string | null,
+): Promise<FotoJamaah[]> {
+  const dilaporkanSaya = penggunaId
+    ? sql<boolean>`EXISTS (SELECT 1 FROM ${laporan} WHERE ${laporan.fotoId} = ${fotoJamaah.id} AND ${laporan.pelaporId} = ${penggunaId})`
+    : sql<boolean>`false`;
   const rows = await db
     .select({
       id: fotoJamaah.id,
@@ -51,6 +69,7 @@ async function muatFotoJamaah(db: Db, storage: PhotoStorage, where: SQL): Promis
       namaTampilan: pengguna.namaTampilan,
       kajianId: kajian.id,
       kajianJudul: kajian.judul,
+      dilaporkanSaya,
     })
     .from(fotoJamaah)
     .innerJoin(pengguna, eq(pengguna.id, fotoJamaah.pengunggahId))
@@ -66,6 +85,7 @@ async function muatFotoJamaah(db: Db, storage: PhotoStorage, where: SQL): Promis
     kajian: r.kajianId ? { id: r.kajianId, judul: r.kajianJudul! } : null,
     pengunggah: { id: r.pengunggahId, namaTampilan: r.namaTampilan },
     dibuatPada: r.dibuatPada.toISOString(),
+    dilaporkanSaya: r.dilaporkanSaya,
   }));
 }
 
@@ -122,7 +142,12 @@ const unggah = butuhLogin
       });
       await photoStorage.put(kunci, info.isi, "image/webp");
     });
-    const [foto] = await muatFotoJamaah(db, photoStorage, eq(fotoJamaah.id, id));
+    const [foto] = await muatFotoJamaah(
+      db,
+      photoStorage,
+      eq(fotoJamaah.id, id),
+      context.pengguna.id,
+    );
     return foto!;
   });
 
@@ -137,6 +162,7 @@ const tempatFoto = publik
         context.db,
         context.photoStorage,
         and(eq(fotoJamaah.tempatId, input.tempatId), FOTO_JAMAAH_TAMPIL)!,
+        context.pengguna?.id ?? null,
       ),
       arsip: [],
     };
@@ -153,4 +179,41 @@ const jatah = butuhLogin
   )
   .handler(({ context }) => hitungJatahFoto(context.db, context.pengguna.id, context.clock.now()));
 
-export const fotoRouter = { unggah, jatah, tempat: tempatFoto };
+/** Laporkan Foto Jamaah yang tidak pantas atau spam. Satu Laporan per Pengguna per foto. */
+const laporkan = butuhLogin
+  .input(
+    z.object({
+      fotoId: z.uuid(),
+      alasan: z.enum(alasanLaporan.enumValues),
+      catatan: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
+    }),
+  )
+  .output(z.object({ dilaporkan: z.literal(true) }))
+  .handler(async ({ input, context }) => {
+    const [foto] = await context.db
+      .select({ pengunggahId: fotoJamaah.pengunggahId })
+      .from(fotoJamaah)
+      .innerJoin(tempat, eq(tempat.id, fotoJamaah.tempatId))
+      .where(and(eq(fotoJamaah.id, input.fotoId), FOTO_JAMAAH_TAMPIL, TEMPAT_TAMPIL));
+    if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
+    if (foto.pengunggahId === context.pengguna.id) {
+      throw new ORPCError("BAD_REQUEST", { message: "Kamu tidak bisa melaporkan fotomu sendiri" });
+    }
+    const baru = await context.db
+      .insert(laporan)
+      .values({
+        fotoId: input.fotoId,
+        pelaporId: context.pengguna.id,
+        alasan: input.alasan,
+        catatan: input.catatan || null,
+        dibuatPada: context.clock.now(),
+      })
+      .onConflictDoNothing()
+      .returning({ id: laporan.id });
+    if (!baru.length) {
+      throw new ORPCError("CONFLICT", { message: "Kamu sudah melaporkan foto ini" });
+    }
+    return { dilaporkan: true as const };
+  });
+
+export const fotoRouter = { unggah, jatah, tempat: tempatFoto, laporkan };

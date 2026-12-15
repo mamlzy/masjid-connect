@@ -3,6 +3,7 @@ import { kajian } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
+import { daftarLaporanFoto, LaporanFotoSchema } from "../foto/laporan.ts";
 import { khususAdmin } from "../procedures.ts";
 import { ANTREAN, JENIS_ANTREAN } from "./antrean.ts";
 import { AkunDitahanSchema, daftarAkunDitahan, pertahankanAkun, pulihkanAkun } from "./ditahan.ts";
@@ -87,8 +88,14 @@ const pertahankan = khususAdmin
     return { ditahan: true as const };
   });
 
+/** Foto Jamaah yang dilaporkan dan belum ditinjau. Tindakannya (hapus, abaikan) di #19. */
+const daftarLaporan = khususAdmin
+  .output(z.array(LaporanFotoSchema))
+  .handler(({ context }) => daftarLaporanFoto(context.db, context.photoStorage, BATAS_DAFTAR));
+
 export const adminRouter = {
   antrean: { ringkasan, daftar, putuskan },
   kajian: { berhenti },
   ditahan: { daftar: daftarDitahan, pulihkan, pertahankan },
+  laporan: { daftar: daftarLaporan },
 };
