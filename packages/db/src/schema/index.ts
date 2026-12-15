@@ -3,3 +3,4 @@ export * from "./pengguna.ts";
 export * from "./kajian.ts";
 export * from "./ikuti.ts";
 export * from "./konfirmasi.ts";
+export * from "./notifikasi.ts";

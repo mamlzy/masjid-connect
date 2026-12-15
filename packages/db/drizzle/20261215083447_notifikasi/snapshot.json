@@ -1,0 +1,688 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "c341f605-e098-417a-921e-61ccf83e71d1",
+  "prevIds": [
+    "e57f3636-36ed-4030-9d63-9162a45dbc50"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "jenis_notifikasi"
+      ],
+      "writes": [
+        "s|enum|public.jenis_notifikasi",
+        "n|enum|public.jenis_notifikasi",
+        "e|enum|public.jenis_notifikasi",
+        "n|type|public.jenis_notifikasi"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "status_notifikasi"
+      ],
+      "writes": [
+        "s|enum|public.status_notifikasi",
+        "n|enum|public.status_notifikasi",
+        "e|enum|public.status_notifikasi",
+        "n|type|public.status_notifikasi"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "langganan_push"
+      ],
+      "writes": [
+        "s|tbl|public.langganan_push",
+        "n|tbl|public.langganan_push",
+        "e|tbl|public.langganan_push",
+        "n|rel|public.langganan_push",
+        "n|type|public.langganan_push",
+        "n|rel|public.langganan_push_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifikasi"
+      ],
+      "writes": [
+        "s|tbl|public.notifikasi",
+        "n|tbl|public.notifikasi",
+        "e|tbl|public.notifikasi",
+        "n|rel|public.notifikasi",
+        "n|type|public.notifikasi",
+        "n|rel|public.notifikasi_pkey",
+        "n|rel|public.notifikasi_pengguna_kunci"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.jenis_notifikasi",
+        "n|enum|public.status_notifikasi"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pengguna",
+        "notifikasi_mati"
+      ],
+      "writes": [
+        "s|col|public.pengguna.notifikasi_mati",
+        "n|col|public.pengguna.notifikasi_mati",
+        "e|col|public.pengguna.notifikasi_mati"
+      ],
+      "reads": [
+        "n|tbl|public.pengguna",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "langganan_push",
+        "langganan_push_pengguna_idx"
+      ],
+      "writes": [
+        "s|idx|public.langganan_push_pengguna_idx",
+        "n|idx|public.langganan_push_pengguna_idx",
+        "e|idx|public.langganan_push_pengguna_idx",
+        "n|rel|public.langganan_push_pengguna_idx"
+      ],
+      "reads": [
+        "n|tbl|public.langganan_push",
+        "n|sch|public",
+        "n|col|public.langganan_push.pengguna_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifikasi",
+        "notifikasi_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.notifikasi_status_idx",
+        "n|idx|public.notifikasi_status_idx",
+        "e|idx|public.notifikasi_status_idx",
+        "n|rel|public.notifikasi_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notifikasi",
+        "n|sch|public",
+        "n|col|public.notifikasi.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "notifikasi",
+        "notifikasi_pengguna_diproses_idx"
+      ],
+      "writes": [
+        "s|idx|public.notifikasi_pengguna_diproses_idx",
+        "n|idx|public.notifikasi_pengguna_diproses_idx",
+        "e|idx|public.notifikasi_pengguna_diproses_idx",
+        "n|rel|public.notifikasi_pengguna_diproses_idx"
+      ],
+      "reads": [
+        "n|tbl|public.notifikasi",
+        "n|sch|public",
+        "n|col|public.notifikasi.pengguna_id",
+        "n|col|public.notifikasi.diproses_pada"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "langganan_push"
+      ],
+      "writes": [
+        "s|fk|public.langganan_push.langganan_push_pengguna_id_pengguna_id_fkey",
+        "n|fk|public.langganan_push.langganan_push_pengguna_id_pengguna_id_fkey",
+        "e|fk|public.langganan_push.langganan_push_pengguna_id_pengguna_id_fkey",
+        "n|con|public.langganan_push.langganan_push_pengguna_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.langganan_push",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.langganan_push.pengguna_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "notifikasi"
+      ],
+      "writes": [
+        "s|fk|public.notifikasi.notifikasi_pengguna_id_pengguna_id_fkey",
+        "n|fk|public.notifikasi.notifikasi_pengguna_id_pengguna_id_fkey",
+        "e|fk|public.notifikasi.notifikasi_pengguna_id_pengguna_id_fkey",
+        "n|con|public.notifikasi.notifikasi_pengguna_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.notifikasi",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.notifikasi.pengguna_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "langganan_push",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "notifikasi",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "jenis_notifikasi",
+        "values": [
+          "perubahan",
+          "pengingat",
+          "terverifikasi",
+          "kajian_baru"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "status_notifikasi",
+        "values": [
+          "antre",
+          "terkirim",
+          "dilewati",
+          "gagal"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pengguna",
+        "name": "notifikasi_mati",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "endpoint",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "pengguna_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "p256dh",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "auth",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "dibuat_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "pengguna_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "jenis",
+        "type": "jenis_notifikasi",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "kunci",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "judul",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "isi",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "status",
+        "type": "status_notifikasi",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'antre'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "berlaku_sampai",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "dibuat_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "diproses_pada",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "langganan_push_pengguna_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "pengguna_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "notifikasi_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "notifikasi_pengguna_diproses_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "pengguna_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "diproses_pada",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "langganan_push_pengguna_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengguna_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "notifikasi_pengguna_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengguna_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "langganan_push",
+        "name": "langganan_push_pkey",
+        "columns": [
+          "endpoint"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "notifikasi_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "notifikasi",
+        "name": "notifikasi_pengguna_kunci",
+        "nameExplicit": true,
+        "columns": [
+          "pengguna_id",
+          "kunci"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}
