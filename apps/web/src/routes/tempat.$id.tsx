@@ -55,6 +55,9 @@ export const Route = createFileRoute("/tempat/$id")({
         context.queryClient.ensureQueryData(detailTempat(params.id)),
         // Tanpa meta Open Graph halaman tetap jalan.
         context.queryClient.ensureQueryData(ogTempat(params.id)).catch(() => null),
+        context.queryClient.prefetchQuery(
+          orpc.usulanEdit.daftar.queryOptions({ input: { tempatId: params.id } }),
+        ),
       ]);
       return { nama: tempat.nama, og: bagikan?.og ?? null };
     } catch (e) {

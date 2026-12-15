@@ -33,7 +33,12 @@ const kajianQuery = (id: string) => orpc.bagikan.kajian.queryOptions({ input: { 
 export const Route = createFileRoute("/kajian/$id")({
   loader: async ({ context, params }) => {
     try {
-      const data = await context.queryClient.ensureQueryData(kajianQuery(params.id));
+      const [data] = await Promise.all([
+        context.queryClient.ensureQueryData(kajianQuery(params.id)),
+        context.queryClient.prefetchQuery(
+          orpc.usulanEdit.daftar.queryOptions({ input: { kajianId: params.id } }),
+        ),
+      ]);
       return { og: data.og };
     } catch (e) {
       const code = (e as { code?: string }).code;
