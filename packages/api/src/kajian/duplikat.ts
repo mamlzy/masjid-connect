@@ -12,7 +12,7 @@ import {
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { bukanUsulanDitahan } from "../tampil.ts";
+import { bukanUsulanDitahan, PEMATERI_TAMPIL } from "../tampil.ts";
 import { PemateriRingkasSchema, PolaSchema, WaktuKajianSchema } from "./schema.ts";
 import { KAJIAN_TAMPIL, ringkasPemateri } from "./sesi.ts";
 
@@ -63,9 +63,12 @@ export async function cariKajianMirip(
     .from(kajianPemateri)
     .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
     .where(
-      inArray(
-        kajianPemateri.kajianId,
-        mirip.map((k) => k.id),
+      and(
+        inArray(
+          kajianPemateri.kajianId,
+          mirip.map((k) => k.id),
+        ),
+        PEMATERI_TAMPIL,
       ),
     )
     .orderBy(asc(kajianPemateri.urutan));

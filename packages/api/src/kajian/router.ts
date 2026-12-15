@@ -6,7 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { butuhLogin } from "../procedures.ts";
-import { TEMPAT_TAMPIL } from "../tampil.ts";
+import { PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
 import { cariKajianMirip, KajianMiripSchema } from "./duplikat.ts";
 import { HariSchema, NamaSholatSchema } from "./schema.ts";
@@ -175,7 +175,7 @@ async function siapkanPemateri(
     ? await tx
         .select({ id: pemateri.id, digabungKe: pemateri.digabungKe })
         .from(pemateri)
-        .where(inArray(pemateri.id, idAda))
+        .where(and(inArray(pemateri.id, idAda), PEMATERI_TAMPIL))
     : [];
   const tujuan = new Map(ada.map((p) => [p.id, p.digabungKe ?? p.id]));
 

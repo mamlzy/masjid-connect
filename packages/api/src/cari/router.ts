@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PemateriRingkasSchema } from "../kajian/schema.ts";
 import { ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
 const LokasiSchema = z.object({
   lng: z.number().min(-180).max(180),
@@ -108,9 +108,7 @@ async function cariPemateri(db: Kueri, q: string, lokasi: Lokasi | undefined) {
   const rows = await db
     .select({ pemateri, jarak: jarak ?? sql`NULL` })
     .from(pemateri)
-    .where(
-      and(isNull(pemateri.digabungKe), bukanUsulanDitahan(pemateri), sql`${skor} >= ${AMBANG}`),
-    )
+    .where(and(isNull(pemateri.digabungKe), PEMATERI_TAMPIL, sql`${skor} >= ${AMBANG}`))
     .orderBy(...urutan(skor, jarak), asc(pemateri.id))
     .limit(BATAS);
   return rows.map((r) => ({
@@ -159,9 +157,12 @@ async function cariKajian(db: Kueri, q: string, lokasi: Lokasi | undefined) {
     .from(kajianPemateri)
     .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
     .where(
-      inArray(
-        kajianPemateri.kajianId,
-        rows.map((r) => r.kajian.id),
+      and(
+        inArray(
+          kajianPemateri.kajianId,
+          rows.map((r) => r.kajian.id),
+        ),
+        PEMATERI_TAMPIL,
       ),
     )
     .orderBy(asc(kajianPemateri.urutan));

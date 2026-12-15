@@ -1,0 +1,106 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e57f3636-36ed-4030-9d63-9162a45dbc50",
+  "prevIds": [
+    "196f6e39-b228-4895-8bf5-ac79a09a8ba2"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "status_pemateri"
+      ],
+      "writes": [
+        "s|enum|public.status_pemateri"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pengguna",
+        "ditahan_dipertahankan"
+      ],
+      "writes": [
+        "s|col|public.pengguna.ditahan_dipertahankan",
+        "n|col|public.pengguna.ditahan_dipertahankan",
+        "e|col|public.pengguna.ditahan_dipertahankan"
+      ],
+      "reads": [
+        "n|tbl|public.pengguna",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "pengguna",
+        "ditolak_saat_dipulihkan"
+      ],
+      "writes": [
+        "s|col|public.pengguna.ditolak_saat_dipulihkan",
+        "n|col|public.pengguna.ditolak_saat_dipulihkan",
+        "e|col|public.pengguna.ditolak_saat_dipulihkan"
+      ],
+      "reads": [
+        "n|tbl|public.pengguna",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pengguna",
+        "name": "ditahan_dipertahankan",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pengguna",
+        "name": "ditolak_saat_dipulihkan",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"status_pemateri\"]",
+      "set": {
+        "values": [
+          "usulan",
+          "terverifikasi",
+          "ditolak"
+        ]
+      }
+    }
+  ]
+}

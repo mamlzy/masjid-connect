@@ -183,4 +183,27 @@ describe("tampilan publik", () => {
     expect([...cari.tempat, ...cari.kajian, ...cari.pemateri]).toEqual([]);
     expect(await t.anonim().pemateri.cari({ q: "pemateri palsu" })).toEqual([]);
   });
+
+  it("Usulan Pemateri akun Ditahan tidak tampil di Kajian milik orang lain", async () => {
+    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const spam = await akun(true);
+    const palsu = await tanamPemateri(t.db, { nama: "Pemateri Palsu", pengusulId: spam.id });
+    const asli = await tanamPemateri(t.db, { nama: "Abdullah Hakim", status: "terverifikasi" });
+    await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      judul: "Kajian Jujur",
+      pola: { jenis: "mingguan", hari: ["rabu"] },
+      pemateri: [palsu.id, asli.id],
+    });
+
+    const detail = await t.anonim().tempat.detail({ id: tempat.id });
+    expect(detail.pemateri.map((p) => p.nama)).toEqual(["Abdullah Hakim"]);
+    expect(detail.kajian.flatMap((k) => k.pemateri.map((p) => p.nama))).toEqual(["Abdullah Hakim"]);
+    const sekitar = await t.anonim().sesi.sekitar({ dari: DEKAT_ISTIQLAL, tanggal: RABU });
+    expect(sekitar.sesi.flatMap((s) => s.sesi.pemateri.map((p) => p.nama))).toEqual([
+      "Abdullah Hakim",
+    ]);
+    const cari = await t.anonim().cari.gabungan({ q: "Kajian Jujur" });
+    expect(cari.kajian.flatMap((k) => k.pemateri.map((p) => p.nama))).toEqual(["Abdullah Hakim"]);
+  });
 });

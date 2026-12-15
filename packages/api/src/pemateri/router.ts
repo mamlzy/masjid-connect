@@ -13,7 +13,7 @@ import {
 } from "../kajian/schema.ts";
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
 
 export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
   alias: z.array(z.string()),
@@ -50,9 +50,7 @@ const profil = publik
     const [row] = await context.db
       .select()
       .from(pemateri)
-      .where(
-        and(eq(pemateri.id, input.id), isNull(pemateri.digabungKe), bukanUsulanDitahan(pemateri)),
-      );
+      .where(and(eq(pemateri.id, input.id), isNull(pemateri.digabungKe), PEMATERI_TAMPIL));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
     const hariIni = tanggalLokal(context.clock.now(), "WIB");
@@ -107,7 +105,7 @@ const profil = publik
       nama: row.nama,
       gelar: row.gelar,
       gender: row.gender,
-      status: row.status,
+      status: ringkasPemateri(row).status,
       alias: row.alias,
       link: row.link,
       hariIni,
@@ -145,11 +143,7 @@ const cari = publik
       .select()
       .from(pemateri)
       .where(
-        and(
-          isNull(pemateri.digabungKe),
-          bukanUsulanDitahan(pemateri),
-          sql`(${cocok} OR ${skor} >= ${AMBANG})`,
-        ),
+        and(isNull(pemateri.digabungKe), PEMATERI_TAMPIL, sql`(${cocok} OR ${skor} >= ${AMBANG})`),
       )
       .orderBy(desc(cocok), desc(skor), asc(pemateri.nama))
       .limit(10);

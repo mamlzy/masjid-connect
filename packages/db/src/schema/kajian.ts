@@ -27,7 +27,7 @@ export const statusKajian = pgEnum("status_kajian", [
   "berhenti",
 ]);
 export const genderPemateri = pgEnum("gender_pemateri", ["pria", "wanita"]);
-export const statusPemateri = pgEnum("status_pemateri", ["usulan", "terverifikasi"]);
+export const statusPemateri = pgEnum("status_pemateri", ["usulan", "terverifikasi", "ditolak"]);
 export const jenisPerubahan = pgEnum("jenis_perubahan", ["libur", "ganti_pemateri", "ganti_jam"]);
 export const statusPerubahan = pgEnum("status_perubahan", ["usulan", "terverifikasi", "ditolak"]);
 

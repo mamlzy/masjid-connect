@@ -1,4 +1,4 @@
-import { kajian, pengguna, tempat } from "@workspace/db";
+import { kajian, pemateri, pengguna, tempat } from "@workspace/db";
 import { and, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
@@ -29,3 +29,9 @@ export const KAJIAN_TAMPIL = and(
 
 /** Kajian yang boleh tampil ke publik, di Tempat yang juga tampil (query harus join `tempat`). */
 export const KAJIAN_DAN_TEMPAT_TAMPIL = and(KAJIAN_TAMPIL, TEMPAT_TAMPIL)!;
+
+/**
+ * Pemateri yang boleh tampil ke publik: bukan Ditolak (oleh Admin) dan bukan Usulan akun
+ * Ditahan. Berlaku juga untuk daftar Pemateri sebuah Kajian milik orang lain.
+ */
+export const PEMATERI_TAMPIL = and(ne(pemateri.status, "ditolak"), bukanUsulanDitahan(pemateri))!;

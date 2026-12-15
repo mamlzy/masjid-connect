@@ -8,7 +8,7 @@ import {
 } from "@workspace/jadwal";
 import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 
-import { bukanUsulanDitahan, KAJIAN_TAMPIL } from "../tampil.ts";
+import { bukanUsulanDitahan, KAJIAN_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
 // Dipindah ke tampil.ts; diekspor ulang untuk kode yang sudah mengimpornya dari sini.
@@ -76,7 +76,7 @@ export async function muatKajian<T>(
     .select({ kajianId: kajianPemateri.kajianId, pemateri })
     .from(kajianPemateri)
     .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
-    .where(inArray(kajianPemateri.kajianId, ids))
+    .where(and(inArray(kajianPemateri.kajianId, ids), PEMATERI_TAMPIL))
     .orderBy(asc(kajianPemateri.urutan));
 
   const pemateriKajian = new Map<string, PemateriRingkas[]>();
@@ -106,7 +106,10 @@ export async function muatKajian<T>(
     (id) => !dikenal.has(id),
   );
   if (belum.length) {
-    for (const p of await db.select().from(pemateri).where(inArray(pemateri.id, belum))) {
+    for (const p of await db
+      .select()
+      .from(pemateri)
+      .where(and(inArray(pemateri.id, belum), PEMATERI_TAMPIL))) {
       dikenal.set(p.id, ringkasPemateri(p));
     }
   }
@@ -138,7 +141,9 @@ export async function muatKajian<T>(
 }
 
 export function ringkasPemateri(p: typeof pemateri.$inferSelect): PemateriRingkas {
-  return { id: p.id, nama: p.nama, gelar: p.gelar, gender: p.gender, status: p.status };
+  // Pemateri Ditolak tidak pernah dimuat untuk publik (PEMATERI_TAMPIL).
+  const status = p.status === "terverifikasi" ? "terverifikasi" : "usulan";
+  return { id: p.id, nama: p.nama, gelar: p.gelar, gender: p.gender, status };
 }
 
 export type PerubahanSesi = PerubahanTercatat<PemateriRingkas>;

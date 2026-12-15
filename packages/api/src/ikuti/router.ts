@@ -6,7 +6,7 @@ import { z } from "zod";
 import { PemateriRingkasSchema } from "../kajian/schema.ts";
 import { ringkasPemateri } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
-import { bukanUsulanDitahan, TEMPAT_TAMPIL } from "../tampil.ts";
+import { PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
 const TargetSchema = z.object({ jenis: z.enum(["pemateri", "tempat"]), id: z.uuid() });
 type Target = z.infer<typeof TargetSchema>;
@@ -50,7 +50,7 @@ async function pastikanAda(db: Db, target: Target): Promise<void> {
       : await db
           .select({ id: pemateri.id })
           .from(pemateri)
-          .where(and(eq(pemateri.id, target.id), bukanUsulanDitahan(pemateri)));
+          .where(and(eq(pemateri.id, target.id), PEMATERI_TAMPIL));
   if (!row) {
     throw new ORPCError("NOT_FOUND", {
       message: target.jenis === "tempat" ? "Tempat tidak ditemukan" : "Pemateri tidak ditemukan",
@@ -111,7 +111,7 @@ const daftar = butuhLogin
       .select({ pemateri })
       .from(ikutiPemateri)
       .innerJoin(pemateri, eq(ikutiPemateri.pemateriId, pemateri.id))
-      .where(and(eq(ikutiPemateri.penggunaId, penggunaId), bukanUsulanDitahan(pemateri)))
+      .where(and(eq(ikutiPemateri.penggunaId, penggunaId), PEMATERI_TAMPIL))
       .orderBy(asc(pemateri.nama), asc(pemateri.id));
     const barisTempat = await context.db
       .select({ tempat })

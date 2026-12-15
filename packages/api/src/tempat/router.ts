@@ -15,7 +15,7 @@ import {
 } from "../kajian/schema.ts";
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
 export const TempatSchema = z.object({
   id: z.uuid(),
@@ -91,7 +91,7 @@ const detail = publik
       .from(kajianPemateri)
       .innerJoin(kajian, eq(kajianPemateri.kajianId, kajian.id))
       .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
-      .where(and(eq(kajian.tempatId, row.id), KAJIAN_TAMPIL))
+      .where(and(eq(kajian.tempatId, row.id), KAJIAN_TAMPIL, PEMATERI_TAMPIL))
       .orderBy(asc(pemateri.nama), asc(pemateri.id));
 
     const sholatHariIni = jadwalSholat(jadwalTempat, hariIni);
