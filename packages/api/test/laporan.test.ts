@@ -168,8 +168,7 @@ describe("Ditahan karena foto dihapus Admin", () => {
     }
     const galeri = async () =>
       (await t.anonim().foto.tempat({ tempatId: tempat.id })).jamaah.map((f) => f.id);
-    const ditahan = async () =>
-      (await t.admin().admin.ditahan.daftar()).some((a) => a.id === id);
+    const ditahan = async () => (await t.admin().admin.ditahan.daftar()).some((a) => a.id === id);
     return { id, foto, galeri, ditahan };
   }
 
