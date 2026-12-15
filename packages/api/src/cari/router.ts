@@ -40,7 +40,7 @@ const HasilKajianSchema = z.object({
 });
 
 /** Batas kecocokan trigram (0..1). Salah ketik ringan seperti "istiklal" skornya 0.5. */
-const AMBANG = 0.4;
+export const AMBANG = 0.4;
 /** Hasil per kelompok. */
 const BATAS = 8;
 
@@ -76,7 +76,7 @@ const GELAR =
   /^(ustadzah|ustadz|ustazah|ustaz|ustad|ust|ustdzh|syaikh|syekh|syeikh|kh|dr|prof|lc)\.?$/i;
 
 /** Kueri tanpa kata gelar, kecuali bila kuerinya hanya gelar. */
-function tanpaGelar(q: string): string {
+export function tanpaGelar(q: string): string {
   const kata = q.split(/\s+/).filter((k) => !GELAR.test(k));
   return kata.length ? kata.join(" ") : q;
 }
@@ -86,7 +86,7 @@ function tanpaGelar(q: string): string {
  * Teks pendek (singkatan seperti "UAH") dibandingkan utuh, karena word_similarity
  * menganggap "UAH" dan "UAS" cukup mirip.
  */
-function skorPemateri(q: string) {
+export function skorPemateri(q: string) {
   return sql<number>`(
     SELECT max(CASE WHEN length(x) <= 4 THEN similarity(${q}, x) ELSE word_similarity(${q}, x) END)
     FROM unnest(ARRAY[${pemateri.nama}] || ${pemateri.alias}) AS x

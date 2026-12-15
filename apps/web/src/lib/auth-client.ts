@@ -8,12 +8,15 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
  */
 export const authClient = createAuthClient({ baseURL: API_URL });
 
-/** Go to Google. Callback URLs must be absolute web URLs (the API trusts only this origin). */
-export function masukDenganGoogle() {
+/**
+ * Go to Google. Callback URLs must be absolute web URLs (the API trusts only this origin).
+ * `kembaliKe` is the path to return to after login (default: Profil).
+ */
+export function masukDenganGoogle(kembaliKe = "/profil") {
   const origin = window.location.origin;
   return authClient.signIn.social({
     provider: "google",
-    callbackURL: `${origin}/profil`,
+    callbackURL: `${origin}${kembaliKe.startsWith("/") ? kembaliKe : "/profil"}`,
     errorCallbackURL: `${origin}/profil?gagal=1`,
   });
 }

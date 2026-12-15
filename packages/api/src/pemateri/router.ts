@@ -1,16 +1,17 @@
 import { ORPCError } from "@orpc/server";
 import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "@workspace/db";
 import { pekanDari, tanggalLokal } from "@workspace/jadwal";
-import { and, arrayContains, between, eq, isNull, ne } from "drizzle-orm";
+import { and, arrayContains, asc, between, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { AMBANG, skorPemateri, tanpaGelar } from "../cari/router.ts";
 import {
   HariSchema,
   KajianDenganSesiSchema,
   PemateriRingkasSchema,
   TanggalSchema,
 } from "../kajian/schema.ts";
-import { kajianDenganSesi } from "../kajian/sesi.ts";
+import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
 
@@ -127,4 +128,32 @@ const profil = publik
     };
   });
 
-export const pemateriRouter = { profil };
+/**
+ * Pencarian ringan untuk memilih Pemateri di form Usulan: potongan nama atau alias
+ * (tanpa beda huruf besar/kecil), atau skor trigram `cari.gabungan` untuk salah ketik.
+ * Pemateri yang sudah digabung dan Usulan akun Ditahan tidak ikut.
+ */
+const cari = publik
+  .input(z.object({ q: z.string().trim().min(1).max(80) }))
+  .output(z.array(PemateriRingkasSchema.extend({ alias: z.array(z.string()) })))
+  .handler(async ({ input, context }) => {
+    const pola = `%${input.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const cocok = sql<boolean>`(${pemateri.nama} ILIKE ${pola}
+      OR EXISTS (SELECT 1 FROM unnest(${pemateri.alias}) a WHERE a ILIKE ${pola}))`;
+    const skor = skorPemateri(tanpaGelar(input.q));
+    const rows = await context.db
+      .select()
+      .from(pemateri)
+      .where(
+        and(
+          isNull(pemateri.digabungKe),
+          bukanUsulanDitahan(pemateri),
+          sql`(${cocok} OR ${skor} >= ${AMBANG})`,
+        ),
+      )
+      .orderBy(desc(cocok), desc(skor), asc(pemateri.nama))
+      .limit(10);
+    return rows.map((p) => ({ ...ringkasPemateri(p), alias: p.alias }));
+  });
+
+export const pemateriRouter = { profil, cari };
