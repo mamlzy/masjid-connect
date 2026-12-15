@@ -174,15 +174,17 @@ describe("Usulan Edit Kajian", () => {
   });
 });
 
+/** Satu masjid hasil impor OSM (data contoh). */
+const fitur = (tags: Record<string, string>, lokasi = { lng: 106.8013, lat: -6.2355 }) => ({
+  tipe: "node" as const,
+  id: 101,
+  lokasi,
+  tags: { amenity: "place_of_worship", religion: "muslim", ...tags },
+});
+
 describe("Usulan Edit Tempat", () => {
   const t = useSeam1();
 
-  const fitur = (tags: Record<string, string>, lokasi = { lng: 106.8013, lat: -6.2355 }) => ({
-    tipe: "node" as const,
-    id: 101,
-    lokasi,
-    tags: { amenity: "place_of_worship", religion: "muslim", ...tags },
-  });
   const impor = (f: ReturnType<typeof fitur>) =>
     imporTempatOsm(t.db, [f], { waktu: t.clock.now(), sumber: "contoh" });
 
