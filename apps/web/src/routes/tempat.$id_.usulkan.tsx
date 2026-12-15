@@ -18,10 +18,12 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { IsiDariPoster, TandaPeriksa } from "@/components/usulan/isi-dari-poster";
 import { KajianMiripPanel, type KajianMirip } from "@/components/usulan/kajian-mirip";
 import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
 import { masukDenganGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
+import { isiDariPoster, KOLOM_POSTER_DARI_ISIAN, type KolomPoster } from "@/lib/poster";
 import { NAMA_SHOLAT } from "@/lib/tempat";
 import {
   ISIAN_AWAL,
@@ -117,6 +119,8 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
   const [isian, setIsian] = useState<IsianKajian>(ISIAN_AWAL);
   const [kesalahan, setKesalahan] = useState<KesalahanIsian>({});
   const [mirip, setMirip] = useState<KajianMirip[] | null>(null);
+  // Kolom hasil poster yang kurang yakin; tanda hilang begitu Pengguna mengubahnya.
+  const [ragu, setRagu] = useState<ReadonlySet<KolomPoster>>(new Set());
   const jatah = useQuery(orpc.usulan.jatah.queryOptions());
 
   // Setelah percobaan kirim pertama, pesan kesalahan ikut diperbarui saat Pengguna mengoreksi.
@@ -127,6 +131,21 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
     setIsian(baru);
     if (sudahDicoba) setKesalahan(validasiIsian(baru, hariIni));
     setMirip(null);
+    const diubah = Object.keys(sebagian).map(
+      (k) => KOLOM_POSTER_DARI_ISIAN[k as keyof IsianKajian],
+    );
+    if (diubah.some((k) => k && ragu.has(k))) {
+      setRagu(new Set([...ragu].filter((k) => !diubah.includes(k))));
+    }
+  };
+
+  const isiPoster = (hasil: Parameters<typeof isiDariPoster>[1]) => {
+    const terbaca = isiDariPoster(isian, hasil);
+    setIsian(terbaca.isian);
+    if (sudahDicoba) setKesalahan(validasiIsian(terbaca.isian, hariIni));
+    setMirip(null);
+    setRagu(new Set(terbaca.ragu));
+    return { terisi: terbaca.terisi.length, ragu: terbaca.ragu.length };
   };
 
   const kirim = useMutation(
@@ -169,9 +188,14 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
         ajukan(false);
       }}
     >
+      <IsiDariPoster hariIni={hariIni} onHasil={isiPoster} />
+
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="judul">Judul</FieldLabel>
+          <FieldLabel htmlFor="judul">
+            Judul
+            <TandaPeriksa tampil={ragu.has("judul")} />
+          </FieldLabel>
           <Input
             id="judul"
             placeholder="Misal: Kajian Tafsir Juz 'Amma"
@@ -183,7 +207,10 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
         </Field>
 
         <FieldSet>
-          <FieldLegend>Jadwal</FieldLegend>
+          <FieldLegend>
+            Jadwal
+            <TandaPeriksa tampil={ragu.has("pola")} />
+          </FieldLegend>
           <Pilihan
             label="Jenis jadwal"
             nilai={isian.jenisPola}
@@ -227,7 +254,10 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
         </FieldSet>
 
         <FieldSet>
-          <FieldLegend>Waktu</FieldLegend>
+          <FieldLegend>
+            Waktu
+            <TandaPeriksa tampil={ragu.has("waktu")} />
+          </FieldLegend>
           <Pilihan
             label="Jenis waktu"
             nilai={isian.jenisWaktu}
@@ -255,7 +285,10 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
         </FieldSet>
 
         <FieldSet>
-          <FieldLegend>Pemateri</FieldLegend>
+          <FieldLegend>
+            Pemateri
+            <TandaPeriksa tampil={ragu.has("pemateri")} />
+          </FieldLegend>
           <PilihPemateri
             nilai={isian.pemateri}
             onUbah={(pemateri) => ubah({ pemateri })}
@@ -266,7 +299,10 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
         <FieldSet>
           <FieldLegend>Lainnya (opsional)</FieldLegend>
           <Field>
-            <FieldLabel htmlFor="tema">Tema atau kitab</FieldLabel>
+            <FieldLabel htmlFor="tema">
+              Tema atau kitab
+              <TandaPeriksa tampil={ragu.has("tema")} />
+            </FieldLabel>
             <Input
               id="tema"
               placeholder="Misal: Riyadhus Shalihin"
@@ -281,7 +317,10 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
             onUbah={(audiens: Audiens) => ubah({ audiens })}
           />
           <Field>
-            <FieldLabel htmlFor="link-live">Link live</FieldLabel>
+            <FieldLabel htmlFor="link-live">
+              Link live
+              <TandaPeriksa tampil={ragu.has("linkLive")} />
+            </FieldLabel>
             <Input
               id="link-live"
               type="url"
