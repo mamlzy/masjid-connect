@@ -1,11 +1,12 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
 import type * as React from "react";
+import { useEffect } from "react";
 
 import { AppBottomNav } from "@/components/app-bottom-nav";
 import { orpc } from "@/lib/orpc";
 import { usePwa } from "@/lib/pwa";
-import { kelasTema } from "@/lib/tema";
+import { kelasTema, simpanTema, SKRIP_TEMA } from "@/lib/tema";
 
 import appCss from "@workspace/ui/globals.css?url";
 
@@ -30,6 +31,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ],
+    // Tema tersimpan untuk halaman tanpa sesi (shell Kajianku offline), sebelum tampil.
+    scripts: [{ children: SKRIP_TEMA }],
   }),
   notFoundComponent: () => (
     <main className="mx-auto max-w-lg px-4 pt-16">
@@ -42,8 +45,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootDocument({ children }: { children: React.ReactNode }) {
   const { data: saya } = useQuery(sesiSaya);
   usePwa(saya?.id);
+  // Hanya diisi saat sesi diketahui; dihapus saat keluar (halaman profil). Kelas yang
+  // dipasang skrip dari simpanan lama disamakan dengan tema sesi.
+  const tema = saya?.tema;
+  useEffect(() => {
+    if (!tema) return;
+    simpanTema(tema);
+    const html = document.documentElement;
+    const kelas = kelasTema(tema);
+    html.classList.remove("light", "dark");
+    if (kelas) html.classList.add(kelas);
+  }, [tema]);
   return (
-    <html lang="id" className={kelasTema(saya?.tema)}>
+    // Skrip tema boleh menambah kelas sebelum hydration.
+    <html lang="id" className={kelasTema(saya?.tema)} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

@@ -14,7 +14,7 @@ import { RiwayatKehadiran } from "@/components/riwayat-kehadiran";
 import { authClient, masukDenganGoogle } from "@/lib/auth-client";
 import { hapusDataPengguna } from "@/lib/offline-store";
 import { orpc } from "@/lib/orpc";
-import type { ProfilSaya, Tema } from "@/lib/tema";
+import { simpanTema, type ProfilSaya, type Tema } from "@/lib/tema";
 
 export const Route = createFileRoute("/profil")({
   // ?gagal=1 is where better-auth sends us back when Google login fails.
@@ -83,6 +83,7 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
     onSuccess: async () => {
       // Offline Kajianku data belongs to this Pengguna only.
       await hapusDataPengguna(null);
+      simpanTema(null);
       queryClient.setQueryData(sesiSaya.queryKey, null);
       await queryClient.invalidateQueries();
     },
