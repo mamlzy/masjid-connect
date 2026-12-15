@@ -116,6 +116,17 @@ describe("sesi.sekitar", () => {
     ]);
   });
 
+  it("zona waktu titik pusat diturunkan dari koordinatnya, juga tanpa Tempat di sekitar", async () => {
+    // 23:30 WIB = 01:30 WIT esok harinya di Jayapura; tidak ada Tempat sama sekali.
+    t.clock.set("2026-12-15T23:30:00+07:00");
+    const jayapura = { lat: -2.5337, lng: 140.7181 };
+
+    const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "koordinat", ...jayapura } });
+
+    expect(hasil.pusat.zonaWaktu).toBe("WIT");
+    expect(hasil.tanggal).toBe("2026-12-16");
+  });
+
   it("mengembalikan Sesi pada tanggal yang diminta", async () => {
     const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
     await tanamKajian(t.db, {

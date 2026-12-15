@@ -1,7 +1,7 @@
-import { kajian, tempat, type Db } from "@workspace/db";
+import { kajian, tempat } from "@workspace/db";
 import { KOTA, KOTA_IDS } from "@workspace/db/kota";
 import { sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -14,6 +14,7 @@ import {
 import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
 import { cocokFilterSesi, FilterSesiSchema, syaratFilter } from "./filter.ts";
 
 /** Tempat sejauh ini dari titik pusat masih dianggap "di sekitar". */
@@ -94,7 +95,8 @@ const sekitar = publik
         ),
       );
 
-    const zona = await zonaDiSekitar(context.db, input.dari, titik);
+    // Di luar Indonesia (misal laut lepas jauh) anggap WIB.
+    const zona = zonaWaktuDariKoordinat(pusat.lat, pusat.lng) ?? "WIB";
     const sekarang = context.clock.now();
     const tanggal = input.tanggal ?? tanggalLokal(sekarang, zona);
     const sholat = sholatBerikutnya({ ...pusat, zonaWaktu: zona }, sekarang);
@@ -149,21 +151,6 @@ const sekitar = publik
       sesi: urut,
     };
   });
-
-/**
- * Zona waktu titik pusat. Kota pilihan semuanya WIB. Untuk koordinat dipakai zona Tempat
- * terdekat (diturunkan dari koordinatnya); tanpa Tempat di sekitar, anggap WIB.
- */
-async function zonaDiSekitar(db: Db, dari: z.infer<typeof DariSchema>, titik: SQL) {
-  if (dari.jenis === "kota") return "WIB";
-  const [terdekat] = await db
-    .select({ zonaWaktu: tempat.zonaWaktu })
-    .from(tempat)
-    .where(sql`ST_DWithin(${tempat.lokasi}::geography, ${titik}, ${RADIUS_SEKITAR_METER})`)
-    .orderBy(sql`${tempat.lokasi}::geography <-> ${titik}`)
-    .limit(1);
-  return terdekat?.zonaWaktu ?? "WIB";
-}
 
 function titikPusat(dari: z.infer<typeof DariSchema>) {
   if (dari.jenis === "koordinat") return { lat: dari.lat, lng: dari.lng };
