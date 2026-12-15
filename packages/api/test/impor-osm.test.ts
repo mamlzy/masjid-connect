@@ -240,6 +240,21 @@ describe("impor OSM", () => {
     });
   });
 
+  it("Tempat yang disembunyikan tidak tampil di peta, termasuk dalam cluster", async () => {
+    const tetap = masjid(551, { lng: 106.8313, lat: -6.1702 }, { name: "Masjid Tetap" });
+    const hilang = masjid(552, { lng: 106.8317, lat: -6.1868 }, { name: "Masjid Hilang" });
+    await impor([tetap, hilang]);
+    t.clock.advance(24 * 60 * 60_000);
+    await impor([tetap]);
+
+    const batas = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
+    const dekat = await t.anonim().peta.tempat({ batas, zoom: 15 });
+    const jauh = await t.anonim().peta.tempat({ batas, zoom: 5 });
+
+    expect(dekat.tempat.map((p) => p.nama)).toEqual(["Masjid Tetap"]);
+    expect(jauh).toMatchObject({ cluster: [], tempat: [{ nama: "Masjid Tetap" }] });
+  });
+
   it("impor sebagian (ekstrak satu pulau) tidak menyembunyikan Tempat di luar ekstrak itu", async () => {
     const diJawa = masjid(1101, { lng: 106.8, lat: -6.2 }, { name: "Masjid di Jawa" });
     const diSulawesi = masjid(1102, { lng: 119.43, lat: -5.15 }, { name: "Masjid di Sulawesi" });

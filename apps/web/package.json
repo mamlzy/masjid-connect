@@ -19,7 +19,9 @@
     "@tanstack/react-start": "1.170.1",
     "@workspace/db": "workspace:*",
     "@workspace/ui": "workspace:*",
+    "better-auth": "1.7.30",
     "lucide-react": "1.92.0",
+    "maplibre-gl": "6.22.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "srvx": "1.0.10"

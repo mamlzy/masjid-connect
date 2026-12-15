@@ -6,19 +6,25 @@ import { createDb } from "@workspace/db";
 import { DiskPhotoStorage } from "./adapters/disk-photo-storage.ts";
 import { unconfiguredPushSender } from "./adapters/unconfigured-push-sender.ts";
 import { createApp } from "./app.ts";
+import { createAuth } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
 const config = loadConfig();
+const db = createDb(config.databaseUrl);
 const app = createApp(
   {
-    db: createDb(config.databaseUrl),
+    db,
     clock: { now: () => new Date() },
     photoStorage: new DiskPhotoStorage(config.photoDir, config.photoBaseUrl),
     pushSender: unconfiguredPushSender,
   },
-  { webOrigin: config.webOrigin },
+  {
+    webOrigin: config.webOrigin,
+    auth: createAuth(db, config.auth),
+    adminEmails: config.adminEmails,
+  },
 );
 
 serve({ fetch: app.fetch, port: config.port }, (info) => {

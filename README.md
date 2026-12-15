@@ -18,17 +18,23 @@ pnpm dev        # Postgres (Docker) + migrations + seed, then web and API togeth
 - API: http://localhost:3001 (`apps/api`, Hono + oRPC at `/rpc`)
 
 No `.env` is needed for local dev. Copy `apps/web/.env.example` to `apps/web/.env` and
-`apps/api/.env.example` to `apps/api/.env` only to change ports or URLs.
+`apps/api/.env.example` to `apps/api/.env` to change ports or URLs, or to log in.
+
+**Login Google** needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `apps/api/.env`
+(an OAuth "Web application" client with redirect URI
+`http://localhost:3001/api/auth/callback/google`). Without them everything else works
+and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admin.
 
 ## Layout
 
-| Path           | Package                 | What                                                 |
-| -------------- | ----------------------- | ---------------------------------------------------- |
-| `apps/web`     | `@workspace/web`        | TanStack Start + React, mobile-first UI              |
-| `apps/api`     | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters       |
-| `packages/api` | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests    |
-| `packages/db`  | `@workspace/db`         | Drizzle schema + migrations, local DB tooling        |
-| `packages/ui`  | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens |
+| Path              | Package                 | What                                                  |
+| ----------------- | ----------------------- | ----------------------------------------------------- |
+| `apps/web`        | `@workspace/web`        | TanStack Start + React, mobile-first UI               |
+| `apps/api`        | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters        |
+| `packages/api`    | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests     |
+| `packages/db`     | `@workspace/db`         | Drizzle schema + migrations, local DB tooling         |
+| `packages/jadwal` | `@workspace/jadwal`     | Pure schedule module: Sesi, prayer times, time format |
+| `packages/ui`     | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens  |
 
 ## Commands
 
@@ -73,7 +79,12 @@ To run several worktrees' dev servers at once, give each its own ports: `WEB_POR
 
 Test strategy is in spec #1 ("Testing Decisions"). Router tests (seam 1) live in
 `packages/api/test/` and call procedures in-process against a real database through
-`useSeam1()` from `packages/api/test/support/seam1.ts`.
+`useSeam1()` from `packages/api/test/support/seam1.ts`. Its fake sessions skip
+better-auth entirely.
+
+The better-auth wiring (cookies, CORS, origin checks, session to Pengguna) is tested
+over HTTP against the real Hono app in `apps/api/test/`, with sessions from
+better-auth's `testUtils` plugin (`useServer()` in `apps/api/test/support/server.ts`).
 
 ## OpenStreetMap import
 
