@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import type { RouterClient } from "@orpc/server";
-import { fotoJamaah } from "@workspace/db";
+import { fotoJamaah, konfirmasi } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -215,19 +215,26 @@ describe("Lencana & Kontribusiku", () => {
       expect(await lencanaDiraih(saya)).toEqual(["mata_jamaah"]);
     });
 
-    it("Konfirmasi atas data yang sudah Terverifikasi juga sejalan", async () => {
+    it("Konfirmasi atas data yang sudah Terverifikasi ditolak, jadi tidak bisa dikumpulkan", async () => {
       const pengusul = t.pengguna();
       const saya = t.pengguna();
       for (let i = 0; i < 10; i++) {
         const id = await usulKajian(pengusul);
         await setujui("kajian", id);
-        await saya.konfirmasi.beri({ jenis: "kajian", id, nilai: "benar" });
+        await expect(
+          saya.konfirmasi.beri({ jenis: "kajian", id, nilai: "benar" }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
       }
+      // Tempat dari OpenStreetMap langsung Terverifikasi.
+      const osm = await tempatBaru();
+      await expect(
+        saya.konfirmasi.beri({ jenis: "tempat", id: osm.id, nilai: "benar" }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
 
-      expect(await lencanaDiraih(saya)).toEqual(["mata_jamaah"]);
+      expect(await mataJamaah(saya)).toMatchObject({ progres: 0, diraih: false });
     });
 
-    it("tidak dicabut walau Konfirmasi kemudian diubah", async () => {
+    it("tidak dicabut walau progresnya kemudian turun", async () => {
       const pengusul = t.pengguna();
       const saya = t.pengguna();
       const ids: string[] = [];
@@ -237,7 +244,15 @@ describe("Lencana & Kontribusiku", () => {
         await setujui("kajian", id);
         ids.push(id);
       }
-      await saya.konfirmasi.beri({ jenis: "kajian", id: ids[0]!, nilai: "tidak_sesuai" });
+      // Setelah keputusan, Konfirmasi tidak bisa diubah lewat aplikasi.
+      await expect(
+        saya.konfirmasi.beri({ jenis: "kajian", id: ids[0]!, nilai: "tidak_sesuai" }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      // Misal data lama yang tidak lagi sejalan: progres turun, Lencana tetap.
+      await t.db
+        .update(konfirmasi)
+        .set({ nilai: "tidak_sesuai" })
+        .where(eq(konfirmasi.targetId, ids[0]!));
 
       expect(await mataJamaah(saya)).toMatchObject({ progres: 9, diraih: true });
     });

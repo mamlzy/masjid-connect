@@ -3,7 +3,6 @@ import { konfirmasi, type Db, type Tx } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { periksaLencana } from "../lencana/kontribusi.ts";
 import { butuhLogin, publik } from "../procedures.ts";
 import { JENIS_TARGET, TARGET_KONFIRMASI, type JenisTarget } from "./target.ts";
 import { evaluasi, hitungKonfirmasi } from "./verifikasi.ts";
@@ -27,9 +26,11 @@ export const RingkasanKonfirmasiSchema = z.object({
 export type RingkasanKonfirmasi = z.infer<typeof RingkasanKonfirmasiSchema>;
 
 /**
- * Beri atau ubah Konfirmasi atas data milik orang lain. Satu Konfirmasi per Pengguna
+ * Beri atau ubah Konfirmasi atas Usulan milik orang lain. Satu Konfirmasi per Pengguna
  * per target; mengirim lagi menggantinya. Bila ambang tercapai, statusnya langsung
- * berpindah (Terverifikasi atau Ditolak).
+ * berpindah (Terverifikasi atau Ditolak). Data yang sudah diputuskan (Terverifikasi,
+ * termasuk Tempat dari OSM) tidak menerima Konfirmasi lagi, jadi Mata Jamaah hanya
+ * menghitung Konfirmasi yang diberikan sebelum keputusan.
  */
 const beri = butuhLogin
   .input(z.object({ jenis: JenisTargetSchema, id: z.uuid(), nilai: NilaiKonfirmasiSchema }))
@@ -43,6 +44,11 @@ const beri = butuhLogin
       if (target.pengusulId === penggunaId) {
         throw new ORPCError("FORBIDDEN", {
           message: "Kamu tidak bisa mengonfirmasi Usulanmu sendiri",
+        });
+      }
+      if (target.status !== "usulan") {
+        throw new ORPCError("CONFLICT", {
+          message: "Data ini sudah Terverifikasi, tidak perlu Konfirmasi lagi",
         });
       }
 
@@ -62,8 +68,6 @@ const beri = butuhLogin
         });
 
       const status = await evaluasi(tx, input.jenis, target);
-      // Konfirmasi atas data yang sudah Terverifikasi/Ditolak juga bisa sejalan (Mata Jamaah).
-      if (status !== "usulan") await periksaLencana(tx, [penggunaId], sekarang);
       const [ringkas] = await ringkasan(tx, input.jenis, [{ ...target, status }], penggunaId);
       return ringkas!;
     });
