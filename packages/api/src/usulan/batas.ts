@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, pemateri, tempat, type Db } from "@workspace/db";
+import { kajian, pemateri, perubahan, tempat, type Db } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
 import type { Pengguna } from "../context.ts";
@@ -17,7 +17,7 @@ const SEHARI = 24 * 60 * 60_000;
  * `pakaiJatahUsulan` sebelum menyimpan. Setiap tabel wajib mengisi `dibuatPada` dari
  * `context.clock`, bukan default database.
  */
-const SUMBER_USULAN = [kajian, pemateri, tempat];
+const SUMBER_USULAN = [kajian, pemateri, tempat, perubahan];
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 

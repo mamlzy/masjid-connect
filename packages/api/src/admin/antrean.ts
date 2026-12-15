@@ -1,5 +1,6 @@
 import { antreanKajian } from "./antrean-kajian.ts";
 import { antreanPemateri } from "./antrean-pemateri.ts";
+import { antreanPerubahan } from "./antrean-perubahan.ts";
 import type { JenisAntrean } from "./item.ts";
 
 /**
@@ -10,6 +11,7 @@ import type { JenisAntrean } from "./item.ts";
 export const ANTREAN = {
   kajian: antreanKajian,
   pemateri: antreanPemateri,
+  perubahan: antreanPerubahan,
 } satisfies Record<string, JenisAntrean>;
 
 export type JenisAntreanId = keyof typeof ANTREAN;

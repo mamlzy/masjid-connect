@@ -1,6 +1,7 @@
 import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Db } from "@workspace/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
+import { kabarkanPerubahan } from "../perubahan/kabar.ts";
 import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -105,6 +106,10 @@ export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
     },
     async simpanStatus(tx, id, status) {
       await tx.update(perubahan).set({ status }).where(eq(perubahan.id, id));
+    },
+    /** Titik kait push #22: Perubahan Terverifikasi (lewat Konfirmasi atau Admin). */
+    async setelahTerverifikasi(tx, id) {
+      await kabarkanPerubahan(tx, { jenis: "terverifikasi", perubahanId: id });
     },
   },
 };

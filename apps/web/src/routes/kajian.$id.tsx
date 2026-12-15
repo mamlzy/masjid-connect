@@ -9,6 +9,7 @@ import { TombolBerhenti } from "@/components/admin/tombol-berhenti";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
+import { PerubahanSesi } from "@/components/perubahan/perubahan-sesi";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { metaOg, tanggalSesi, urlHalaman } from "@/lib/bagikan";
 import { bisaBerulang, unduhIcsBerulang } from "@/lib/kalender";
@@ -173,6 +174,7 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
                 {sesi.tanggal >= hariIni ? (
                   <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={hariIni} />
                 ) : null}
+                <PerubahanSesi kajianId={kajian.id} sesi={sesi} hariIni={hariIni} />
               </KartuSesi>
             </section>
           ))}
