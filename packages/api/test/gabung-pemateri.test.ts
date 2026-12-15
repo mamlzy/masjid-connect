@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+
+import { useSeam1 } from "./support/seam1.ts";
+import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
+
+// Jam test default: Selasa 2026-12-15 19:00 WIB.
+
+describe("admin.pemateri.gabung", () => {
+  const t = useSeam1();
+
+  async function dobel() {
+    const tujuan = await tanamPemateri(t.db, {
+      nama: "Adi Hidayat",
+      gelar: "Ustadz",
+      alias: ["Adi Hidayat Lc"],
+      status: "terverifikasi",
+    });
+    const sumber = await tanamPemateri(t.db, {
+      nama: "UAH",
+      gelar: "Ustadz",
+      alias: ["Ustadz Adi"],
+      link: ["https://www.youtube.com/@AdiHidayatOfficial"],
+    });
+    const tempat = await tanamTempat(t.db, { nama: "Masjid Istiqlal" });
+    const kajian = await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      judul: "Tafsir Al-Qur'an",
+      pola: { jenis: "mingguan", hari: ["kamis"] },
+      pemateri: [sumber.id],
+    });
+    return { tujuan, sumber, tempat, kajian };
+  }
+
+  it("memindahkan Kajian, alias, dan link ke Pemateri tujuan", async () => {
+    const { tujuan, sumber, kajian } = await dobel();
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    const profil = await t.anonim().pemateri.profil({ id: tujuan.id });
+    expect(profil.kajian.map((k) => k.id)).toEqual([kajian.id]);
+    expect(profil.alias).toEqual(["Adi Hidayat Lc", "UAH", "Ustadz Adi"]);
+    expect(profil.link).toEqual(["https://www.youtube.com/@AdiHidayatOfficial"]);
+    await expect(t.anonim().pemateri.profil({ id: sumber.id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("Pemateri sumber hilang dari pencarian, dan namanya tetap menemukan tujuan lewat alias", async () => {
+    const { tujuan, sumber } = await dobel();
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    const hasil = await t.anonim().cari.gabungan({ q: "UAH" });
+    expect(hasil.pemateri.map((p) => p.id)).toEqual([tujuan.id]);
+    expect((await t.anonim().pemateri.cari({ q: "UAH" })).map((p) => p.id)).toEqual([tujuan.id]);
+  });
+
+  it("memindahkan pengikut tanpa menggandakan yang sudah mengikuti keduanya", async () => {
+    const { tujuan, sumber } = await dobel();
+    const aisyah = t.pengguna();
+    const budi = t.pengguna();
+    await aisyah.ikuti.tambah({ jenis: "pemateri", id: sumber.id });
+    await budi.ikuti.tambah({ jenis: "pemateri", id: sumber.id });
+    await budi.ikuti.tambah({ jenis: "pemateri", id: tujuan.id });
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    expect((await aisyah.ikuti.daftar()).pemateri.map((p) => p.id)).toEqual([tujuan.id]);
+    expect((await budi.ikuti.daftar()).pemateri.map((p) => p.id)).toEqual([tujuan.id]);
+    // Status Ikuti tujuan: dua pengikut.
+    expect(await aisyah.ikuti.tambah({ jenis: "pemateri", id: tujuan.id })).toEqual({
+      diikuti: true,
+      jumlahPengikut: 2,
+    });
+  });
+
+  it("Kajian yang diisi keduanya menyebut tujuan sekali, dan Perubahan ganti Pemateri ikut pindah", async () => {
+    const { tujuan, sumber, tempat } = await dobel();
+    const bersama = await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      judul: "Tabligh Akbar",
+      pola: { jenis: "sekali", tanggal: "2026-12-19" },
+      pemateri: [tujuan.id, sumber.id],
+    });
+    const lain = await tanamPemateri(t.db, { nama: "Budi" });
+    const rutin = await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      judul: "Fiqih",
+      pola: { jenis: "mingguan", hari: ["rabu"] },
+      pemateri: [lain.id],
+    });
+    await tanamPerubahan(t.db, {
+      kajianId: rutin.id,
+      tanggal: "2026-12-16",
+      jenis: "ganti_pemateri",
+      pemateri: [sumber.id],
+      status: "terverifikasi",
+    });
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    const detail = await t.anonim().tempat.detail({ id: tempat.id });
+    const pemateriDi = (id: string) =>
+      detail.kajian.find((k) => k.id === id)!.sesi[0]!.pemateri.map((p) => p.nama);
+    expect(pemateriDi(bersama.id)).toEqual(["Adi Hidayat"]);
+    expect(pemateriDi(rutin.id)).toEqual(["Adi Hidayat"]);
+    expect(detail.pemateri.map((p) => p.nama).toSorted()).toEqual(["Adi Hidayat", "Budi"]);
+  });
+
+  it("tujuan ikut Terverifikasi bila sumbernya Terverifikasi", async () => {
+    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat", status: "usulan" });
+    const sumber = await tanamPemateri(t.db, { nama: "UAH", status: "terverifikasi" });
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    expect((await t.anonim().pemateri.profil({ id: tujuan.id })).status).toBe("terverifikasi");
+  });
+
+  it("Pemateri yang dulu digabung ke sumber kini menunjuk tujuan", async () => {
+    const { tujuan, sumber, tempat } = await dobel();
+    const lama = await tanamPemateri(t.db, { nama: "Ust Adi", digabungKe: sumber.id });
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    // Form Usulan yang masih memegang id lama tetap sampai ke tujuan.
+    const hasil = await t.pengguna().kajian.usulkan({
+      tempatId: tempat.id,
+      judul: "Kajian Subuh",
+      pola: { jenis: "mingguan", hari: ["senin"] },
+      waktu: { jenis: "bada", sholat: "subuh" },
+      pemateri: [{ id: lama.id }],
+    });
+    expect(hasil.hasil).toBe("dibuat");
+    const detail = await t.anonim().tempat.detail({ id: tempat.id });
+    const subuh = detail.kajian.find((k) => k.judul === "Kajian Subuh")!;
+    expect(subuh.pemateri.map((p) => p.id)).toEqual([tujuan.id]);
+  });
+
+  it("menolak Pemateri yang sama, sudah digabung, tidak ada, atau tanpa peran Admin", async () => {
+    const { tujuan, sumber } = await dobel();
+    const admin = t.admin();
+    await expect(
+      admin.admin.pemateri.gabung({ sumberId: tujuan.id, tujuanId: tujuan.id }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Pilih dua Pemateri yang berbeda" });
+    await expect(
+      admin.admin.pemateri.gabung({ sumberId: crypto.randomUUID(), tujuanId: tujuan.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri sumber tidak ditemukan" });
+
+    await admin.admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+    const lain = await tanamPemateri(t.db, { nama: "Budi" });
+    await expect(
+      admin.admin.pemateri.gabung({ sumberId: lain.id, tujuanId: sumber.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri tujuan tidak ditemukan" });
+    await expect(
+      t.pengguna().admin.pemateri.gabung({ sumberId: lain.id, tujuanId: tujuan.id }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});

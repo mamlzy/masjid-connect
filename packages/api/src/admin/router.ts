@@ -17,6 +17,7 @@ import {
 import { khususAdmin } from "../procedures.ts";
 import { ANTREAN, JENIS_ANTREAN } from "./antrean.ts";
 import { AkunDitahanSchema, daftarAkunDitahan, pertahankanAkun, pulihkanAkun } from "./ditahan.ts";
+import { gabungPemateri } from "./gabung-pemateri.ts";
 import { ItemAntreanSchema } from "./item.ts";
 
 /** Batas item per jenis dalam satu daftar antrean. */
@@ -143,9 +144,22 @@ const putuskanFoto = khususAdmin
     return { status: input.keputusan === "setujui" ? "disetujui" : "ditolak" };
   });
 
+/**
+ * Gabungkan Pemateri dobel (misal "UAH" ke "Adi Hidayat"): Kajian, alias, dan pengikut
+ * pindah ke tujuan, dan sumber tidak tampil lagi.
+ */
+const gabung = khususAdmin
+  .input(z.object({ sumberId: z.uuid(), tujuanId: z.uuid() }))
+  .output(z.object({ id: z.uuid() }))
+  .handler(async ({ input, context }) => {
+    await context.db.transaction((tx) => gabungPemateri(tx, input.sumberId, input.tujuanId));
+    return { id: input.tujuanId };
+  });
+
 export const adminRouter = {
   antrean: { ringkasan, daftar, putuskan },
   kajian: { berhenti },
+  pemateri: { gabung },
   ditahan: { daftar: daftarDitahan, pulihkan, pertahankan },
   laporan: { daftar: daftarLaporan, hapus: hapusFoto, abaikan: abaikanFoto },
   fotoPemateri: { daftar: daftarFotoPemateriMenunggu, putuskan: putuskanFoto },
