@@ -32,9 +32,9 @@ export async function kajianDenganSesi(
   semua: { kajian: typeof kajian.$inferSelect; tempat: TempatJadwal }[],
   rentang: { dari: Tanggal; sampai: Tanggal },
 ): Promise<KajianDenganSesi[]> {
-  const daftar = semua.flatMap(({ kajian: k, tempat }) =>
+  const daftar = semua.flatMap(({ kajian: k, tempat: lokasi }) =>
     k.status === "usulan" || k.status === "terverifikasi"
-      ? [{ kajian: { ...k, status: k.status }, tempat }]
+      ? [{ kajian: { ...k, status: k.status }, lokasi }]
       : [],
   );
   if (!daftar.length) return [];
@@ -86,12 +86,12 @@ export async function kajianDenganSesi(
   }
 
   return daftar
-    .map(({ kajian: k, tempat }) => {
+    .map(({ kajian: k, lokasi }) => {
       const pem = pemateriKajian.get(k.id) ?? [];
       const sesi = hitungSesi({
         kajian: { pola: k.pola, waktu: k.waktu, pemateri: pem },
         perubahan: perubahanKajian.get(k.id) ?? [],
-        tempat,
+        tempat: lokasi,
         rentang,
       });
       return {

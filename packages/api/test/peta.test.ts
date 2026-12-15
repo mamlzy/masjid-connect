@@ -23,6 +23,8 @@ function tanamTempat(t: ReturnType<typeof useSeam1>, ...daftar: Partial<TempatBa
     .returning({ id: tempat.id, nama: tempat.nama });
 }
 
+const sekali = (tanggal: string) => ({ jenis: "sekali", tanggal }) as const;
+
 // Sekitar Jakarta Pusat.
 const JAKARTA_PUSAT = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
 
@@ -82,7 +84,6 @@ describe("peta.tempat", () => {
       { nama: "Tanpa Kajian", lokasi: { x: 106.82, y: -6.17 } },
     );
     await tanamKajian(t.db, { tempatId: rutin!.id, status: "usulan" });
-    const sekali = (tanggal: string) => ({ jenis: "sekali", tanggal }) as const;
     await tanamKajian(t.db, { tempatId: sekaliNanti!.id, pola: sekali("2026-12-15") });
     await tanamKajian(t.db, { tempatId: sekaliLewat!.id, pola: sekali("2026-12-14") });
     await tanamKajian(t.db, { tempatId: ditolak!.id, status: "ditolak" });
