@@ -1,0 +1,127 @@
+import { tempat } from "@workspace/db";
+import { describe, expect, it } from "vitest";
+
+import { useSeam1 } from "./support/seam1.ts";
+
+type TempatBaru = typeof tempat.$inferInsert;
+
+/** Belum ada prosedur usulkan Tempat, jadi Tempat ditanam langsung. */
+function tanamTempat(t: ReturnType<typeof useSeam1>, ...daftar: Partial<TempatBaru>[]) {
+  return t.db
+    .insert(tempat)
+    .values(
+      daftar.map((d, i) => ({
+        jenis: "masjid" as const,
+        nama: `Masjid ${i + 1}`,
+        lokasi: { x: 106.8, y: -6.2 },
+        zonaWaktu: "WIB" as const,
+        status: "terverifikasi" as const,
+        ...d,
+      })),
+    )
+    .returning({ id: tempat.id, nama: tempat.nama });
+}
+
+// Sekitar Jakarta Pusat.
+const JAKARTA_PUSAT = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
+
+describe("peta.tempat", () => {
+  const t = useSeam1();
+
+  it("hanya mengembalikan Tempat di dalam bounding box", async () => {
+    await tanamTempat(
+      t,
+      { nama: "Masjid Istiqlal", lokasi: { x: 106.8313, y: -6.1702 }, alamat: "Jakarta Pusat" },
+      { nama: "Masjid Raya Bogor", lokasi: { x: 106.7972, y: -6.5944 } },
+    );
+
+    const hasil = await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15 });
+
+    expect(hasil.cluster).toEqual([]);
+    expect(hasil.tempat).toEqual([
+      {
+        id: expect.any(String),
+        jenis: "masjid",
+        nama: "Masjid Istiqlal",
+        alamat: "Jakarta Pusat",
+        lokasi: { lng: 106.8313, lat: -6.1702 },
+        status: "terverifikasi",
+      },
+    ]);
+  });
+
+  it("menampilkan Usulan dengan statusnya dan menyembunyikan Tempat yang Ditolak", async () => {
+    await tanamTempat(
+      t,
+      { nama: "Masjid Cut Meutia", lokasi: { x: 106.8317, y: -6.1868 }, status: "terverifikasi" },
+      { nama: "Aula Kajian Menteng", lokasi: { x: 106.8325, y: -6.19 }, status: "usulan" },
+      { nama: "Masjid Palsu", lokasi: { x: 106.83, y: -6.18 }, status: "ditolak" },
+    );
+
+    const hasil = await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15 });
+
+    expect(hasil.tempat.map(({ nama, status }) => ({ nama, status }))).toEqual(
+      expect.arrayContaining([
+        { nama: "Masjid Cut Meutia", status: "terverifikasi" },
+        { nama: "Aula Kajian Menteng", status: "usulan" },
+      ]),
+    );
+    expect(hasil.tempat).toHaveLength(2);
+  });
+
+  it("menolak batas peta yang terbalik dengan BAD_REQUEST", async () => {
+    await expect(
+      t.anonim().peta.tempat({
+        batas: { barat: 106.85, selatan: -6.2, timur: 106.8, utara: -6.15 },
+        zoom: 15,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  describe("clustering di zoom rendah", () => {
+    // Jabodetabek
+    const JABODETABEK = { barat: 106.5, selatan: -6.7, timur: 107.1, utara: -6.0 };
+    // Tiga Tempat berjarak ratusan meter di sekitar Istiqlal, satu jauh di Bogor.
+    const DEKAT_ISTIQLAL = [
+      { nama: "Masjid Istiqlal", lokasi: { x: 106.8313, y: -6.1702 } },
+      { nama: "Musholla Pasar Baru", lokasi: { x: 106.8345, y: -6.1665 } },
+      { nama: "Masjid Al-Azhar Gambir", lokasi: { x: 106.828, y: -6.174 } },
+    ];
+    const BOGOR = { nama: "Masjid Raya Bogor", lokasi: { x: 106.7972, y: -6.5944 } };
+
+    it("menggabungkan Tempat yang berdekatan menjadi cluster berangka", async () => {
+      await tanamTempat(t, ...DEKAT_ISTIQLAL, BOGOR);
+
+      const hasil = await t.anonim().peta.tempat({ batas: JABODETABEK, zoom: 10 });
+
+      expect(hasil.cluster).toHaveLength(1);
+      const [cluster] = hasil.cluster;
+      expect(cluster?.jumlah).toBe(3);
+      expect(cluster?.lokasi.lng).toBeCloseTo(106.831, 2);
+      expect(cluster?.lokasi.lat).toBeCloseTo(-6.17, 2);
+      // Tempat yang menyendiri tetap tampil sebagai pin.
+      expect(hasil.tempat.map((x) => x.nama)).toEqual(["Masjid Raya Bogor"]);
+    });
+
+    it("memecah cluster menjadi pin saat di-zoom in", async () => {
+      await tanamTempat(t, ...DEKAT_ISTIQLAL, BOGOR);
+
+      const hasil = await t.anonim().peta.tempat({ batas: JABODETABEK, zoom: 16 });
+
+      expect(hasil.cluster).toEqual([]);
+      expect(hasil.tempat).toHaveLength(4);
+    });
+
+    it("tidak menghitung Tempat yang Ditolak di dalam cluster", async () => {
+      await tanamTempat(t, ...DEKAT_ISTIQLAL, {
+        nama: "Masjid Palsu",
+        lokasi: { x: 106.832, y: -6.171 },
+        status: "ditolak",
+      });
+
+      const hasil = await t.anonim().peta.tempat({ batas: JABODETABEK, zoom: 10 });
+
+      expect(hasil.cluster.map((c) => c.jumlah)).toEqual([3]);
+    });
+  });
+});
