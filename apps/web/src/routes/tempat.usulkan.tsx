@@ -31,6 +31,7 @@ import { useDebounce } from "@/lib/use-debounce";
 import {
   CONTOH_NAMA,
   ISIAN_TEMPAT_AWAL,
+  isiDariSaran,
   validasiTempat,
   type IsianTempat,
   type JenisTempat,
@@ -191,10 +192,14 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
 
   // Pin selalu di tengah peta, jadi ikut pindah ke hasil yang dipilih. Hasil area luas
   // (kota, kelurahan) membuat zoom < ZOOM_MINIMAL, dan chip "Perbesar peta" tetap muncul.
+  // Masjid/musholla OSM yang belum menjadi Tempat mengisi Nama + Jenis bila Nama masih
+  // kosong; cek duplikat lalu berjalan seperti saat Nama diketik.
   const pilihHasil = (hasil: HasilCariLokasi) => {
     const aksi = aksiPilih(hasil);
     setFokus(aksi.fokus);
     setTerpilih(aksi.tempat);
+    const terisi = isiDariSaran(isian, aksi.saran);
+    if (terisi !== isian) ubah(terisi);
   };
 
   const lokasiSaya = () => {

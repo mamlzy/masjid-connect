@@ -8,7 +8,13 @@ import {
   type HasilCariLokasi,
   type HasilTempatCari,
 } from "../src/lib/cari-lokasi.ts";
-import type { HasilAlamat } from "../src/lib/photon.ts";
+import { bacaHasilAlamat, type HasilAlamat } from "../src/lib/photon.ts";
+import bangunanMasjid from "./fixtures/photon/bangunan-masjid.json";
+import gereja from "./fixtures/photon/gereja.json";
+import indomaret from "./fixtures/photon/indomaret.json";
+import jalanMargonda from "./fixtures/photon/jalan-margonda.json";
+import kelurahanCimanggis from "./fixtures/photon/kelurahan-cimanggis.json";
+import mushola from "./fixtures/photon/mushola.json";
 
 describe("barisKeduaTempat: baris kedua hasil Tempat", () => {
   it("memakai alamat bila ada", () => {
@@ -124,10 +130,11 @@ describe("gabungHasil: hasil Tempat dan alamat Photon jadi satu daftar", () => {
 });
 
 describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
-  it("Tempat: terbang ke Tempat itu (zoom 18) dan memilihnya", () => {
+  it("Tempat: terbang ke Tempat itu (zoom 18) dan memilihnya, tanpa mengisi formulir", () => {
     expect(aksiPilih({ jenis: "tempat", tempat: tempat(1) })).toEqual({
       fokus: { lat: -6.2, lng: 106.801, zoom: 18 },
       tempat: { id: "t1", nama: "Masjid 1" },
+      saran: null,
     });
   });
 
@@ -136,6 +143,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     expect(aksiPilih({ jenis: "alamat", alamat: alamat(1, { batas }) })).toEqual({
       fokus: { batas, zoomMaks: 18 },
       tempat: null,
+      saran: null,
     });
   });
 
@@ -143,6 +151,36 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     expect(aksiPilih({ jenis: "alamat", alamat: alamat(1) })).toEqual({
       fokus: { lat: -6.4, lng: 106.801, zoom: 18 },
       tempat: null,
+      saran: null,
     });
+  });
+
+  it("masjid OSM yang belum menjadi Tempat: membawa saran Nama + Jenis dari hasil itu", () => {
+    const masjid = bacaHasilAlamat(bangunanMasjid)[6]!;
+    expect(aksiPilih({ jenis: "alamat", alamat: masjid })).toMatchObject({
+      tempat: null,
+      saran: { nama: "Masjid Baiturrahim", jenis: "masjid" },
+    });
+  });
+
+  it("musholla OSM: saran Jenis Musholla", () => {
+    const musholla = bacaHasilAlamat(mushola)[0]!;
+    expect(aksiPilih({ jenis: "alamat", alamat: musholla }).saran).toEqual({
+      nama: "Mushola",
+      jenis: "musholla",
+    });
+  });
+
+  it.each([
+    ["jalan", jalanMargonda],
+    ["minimarket", indomaret],
+    ["kelurahan", kelurahanCimanggis],
+    ["gereja", gereja],
+  ])("bukan tempat ibadah Islam (%s): tanpa saran", (_, fixture) => {
+    const daftar = bacaHasilAlamat(fixture);
+    expect(daftar.length).toBeGreaterThan(0);
+    for (const hasil of daftar) {
+      expect(aksiPilih({ jenis: "alamat", alamat: hasil }).saran).toBeNull();
+    }
   });
 });

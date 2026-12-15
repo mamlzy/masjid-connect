@@ -70,21 +70,35 @@ export function gabungHasil(tempat: HasilTempatCari[], alamat: HasilAlamat[]): H
   ];
 }
 
-/** Yang dilakukan halaman saat hasil dipilih: ke mana peta bergerak, dan Tempat yang dipilih. */
+/** Isian Usulkan Tempat dari masjid/musholla OSM yang belum menjadi Tempat. */
+export interface SaranTempat {
+  nama: string;
+  jenis: NonNullable<HasilAlamat["jenis"]>;
+}
+
+/**
+ * Yang dilakukan halaman saat hasil dipilih: ke mana peta bergerak, Tempat yang dipilih,
+ * dan saran Nama + Jenis untuk formulir Usulkan Tempat.
+ */
 export interface AksiPilih {
   fokus: FokusPeta;
   tempat: { id: string; nama: string } | null;
+  saran: SaranTempat | null;
 }
 
-/** Tempat: terbang ke sana dan pilih. Alamat: sesuaikan ke batas areanya, atau terbang ke titiknya. */
+/**
+ * Tempat: terbang ke sana dan pilih. Alamat: sesuaikan ke batas areanya, atau terbang ke
+ * titiknya. Alamat yang merupakan tempat ibadah Islam juga membawa saran Nama + Jenis.
+ */
 export function aksiPilih(hasil: HasilCariLokasi): AksiPilih {
   if (hasil.jenis === "tempat") {
     const { id, nama, lokasi } = hasil.tempat;
-    return { fokus: { ...lokasi, zoom: ZOOM_TITIK }, tempat: { id, nama } };
+    return { fokus: { ...lokasi, zoom: ZOOM_TITIK }, tempat: { id, nama }, saran: null };
   }
-  const { batas, titik } = hasil.alamat;
+  const { batas, titik, nama, jenis } = hasil.alamat;
   return {
     fokus: batas ? { batas, zoomMaks: ZOOM_MAKS_BATAS } : { ...titik, zoom: ZOOM_TITIK },
     tempat: null,
+    saran: jenis ? { nama, jenis } : null,
   };
 }
