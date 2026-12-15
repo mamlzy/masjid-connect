@@ -16,6 +16,7 @@ import {
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { usulanTempatRouter } from "./usulan.ts";
 
 export const TempatSchema = z.object({
   id: z.uuid(),
@@ -122,4 +123,4 @@ const detail = publik
     };
   });
 
-export const tempatRouter = { detail };
+export const tempatRouter = { detail, ...usulanTempatRouter };

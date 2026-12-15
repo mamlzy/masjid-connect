@@ -16,6 +16,7 @@
     "@workspace/db": "workspace:*",
     "@workspace/jadwal": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
+    "geo-tz": "8.1.11",
     "zod": "4.6.7"
   },
   "devDependencies": {
