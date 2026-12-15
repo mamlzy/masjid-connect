@@ -8,11 +8,12 @@ import {
   tempat,
   usulanEdit,
   type Db,
+  type Tx,
 } from "@workspace/db";
 import { LENCANA, type JenisLencana } from "@workspace/db/lencana";
 import { and, count, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm";
 
-import type { JenisTarget, Tx } from "../konfirmasi/target.ts";
+import type { JenisTarget } from "../konfirmasi/target.ts";
 
 /** Jumlah kontribusi Terverifikasi satu Pengguna. Usulan dan Ditolak tidak dihitung. */
 export interface JumlahKontribusi {

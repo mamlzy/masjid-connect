@@ -1,9 +1,9 @@
 import { ORPCError } from "@orpc/server";
-import { pengguna, type Db } from "@workspace/db";
+import { pengguna, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { SUMBER_DITOLAK, type SumberUsulan, type Tx } from "../konfirmasi/target.ts";
+import { SUMBER_DITOLAK, type SumberUsulan } from "../konfirmasi/target.ts";
 
 /**
  * Antrean verifikasi Admin, generik per jenis Usulan. Halaman /admin hanya membaca

@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, kajianPemateri, pemateri, tempat, type Db } from "@workspace/db";
+import { kajian, kajianPemateri, pemateri, tempat, type Db, type Tx } from "@workspace/db";
 import { genderDariGelar } from "@workspace/db/gelar";
 import { tanggalLokal, type TempatJadwal } from "@workspace/jadwal";
 import { and, eq, inArray } from "drizzle-orm";
@@ -152,8 +152,6 @@ const usulkan = butuhLogin
       return { hasil: "dibuat" as const, kajian: { id: kajianId } };
     });
   });
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Lokasi Tempat tujuan Usulan; Tempat yang tidak tampil ke publik dianggap tidak ada. */
 async function muatTempat(db: Db | Tx, id: string): Promise<TempatJadwal> {

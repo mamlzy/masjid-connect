@@ -1,7 +1,5 @@
-import { ikutiPemateri, ikutiTempat, type Db } from "@workspace/db";
+import { ikutiPemateri, ikutiTempat, type Db, type Tx } from "@workspace/db";
 import { inArray } from "drizzle-orm";
-
-import type { Tx } from "../konfirmasi/target.ts";
 
 /** Id Pengguna yang mengikuti salah satu Tempat atau Pemateri ini, tanpa duplikat. */
 export async function pengikutDari(

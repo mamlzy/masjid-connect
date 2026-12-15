@@ -1,7 +1,7 @@
-import { kajian, perubahan, tempat, usulanEdit } from "@workspace/db";
+import { kajian, perubahan, tempat, usulanEdit, type Tx } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
-import type { JenisTarget, Tx } from "../konfirmasi/target.ts";
+import type { JenisTarget } from "../konfirmasi/target.ts";
 import { antrekan } from "./antrean.ts";
 
 const NAMA_PERUBAHAN = { libur: "Libur", ganti_pemateri: "Ganti Pemateri", ganti_jam: "Ganti jam" };

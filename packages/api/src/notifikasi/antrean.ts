@@ -1,8 +1,6 @@
-import { langgananPush, notifikasi, pengguna, type Db } from "@workspace/db";
+import { langgananPush, notifikasi, pengguna, type Db, type Tx } from "@workspace/db";
 import type { JenisNotifikasi } from "@workspace/db/notifikasi";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
-
-import type { Tx } from "../konfirmasi/target.ts";
 
 /** Satu notifikasi yang akan dikirim ke satu Pengguna. */
 export interface CalonNotifikasi {

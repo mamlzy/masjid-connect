@@ -1,8 +1,13 @@
 import { ORPCError } from "@orpc/server";
-import { fotoPemateri, ikutiPemateri, kajianPemateri, pemateri, perubahan } from "@workspace/db";
+import {
+  fotoPemateri,
+  ikutiPemateri,
+  kajianPemateri,
+  pemateri,
+  perubahan,
+  type Tx,
+} from "@workspace/db";
 import { and, arrayContains, eq, isNull, sql } from "drizzle-orm";
-
-import type { Tx } from "../konfirmasi/target.ts";
 
 /** Gabungkan daftar teks tanpa duplikat (abaikan huruf besar/kecil), urutan pertama menang. */
 function gabungUnik(daftar: string[], kecuali: string[] = []): string[] {

@@ -8,6 +8,7 @@ import {
   type NilaiBaru,
   type NilaiBaruKajian,
   type NilaiBaruTempat,
+  type Tx,
 } from "@workspace/db";
 import { genderDariGelar } from "@workspace/db/gelar";
 import { tanggalLokal } from "@workspace/jadwal";
@@ -15,7 +16,6 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { PemateriBaruSchema, siapkanPemateri, UsulanKajianSchema } from "../kajian/router.ts";
-import type { Tx } from "../konfirmasi/target.ts";
 import { butuhLogin, publik } from "../procedures.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { FasilitasSchema } from "../tempat/router.ts";

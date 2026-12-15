@@ -7,12 +7,12 @@ import {
   type Db,
   type NilaiBaruKajian,
   type NilaiBaruTempat,
+  type Tx,
 } from "@workspace/db";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "../bagikan/teks.ts";
-import type { Tx } from "../konfirmasi/target.ts";
 
 export const NAMA_FASILITAS = {
   parkir_motor: "Parkir motor",

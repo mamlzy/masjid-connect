@@ -1,8 +1,7 @@
-import { ikutiPemateri, kajian, kajianPemateri, pemateri, tempat } from "@workspace/db";
+import { ikutiPemateri, kajian, kajianPemateri, pemateri, tempat, type Tx } from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
 
 import { namaPemateri, teksJadwal } from "../bagikan/teks.ts";
-import type { Tx } from "../konfirmasi/target.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
 import { antrekan } from "./antrean.ts";
 

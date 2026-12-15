@@ -1,9 +1,8 @@
-import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "@workspace/db";
+import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Tx } from "@workspace/db";
 import { hitungSesi, waktuLokalKeInstan } from "@workspace/jadwal";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
 import { formatTanggalPanjang, namaPemateri } from "../bagikan/teks.ts";
-import type { Tx } from "../konfirmasi/target.ts";
 import { antrekan } from "../notifikasi/antrean.ts";
 import { pengikutDari } from "../notifikasi/pengikut.ts";
 import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";

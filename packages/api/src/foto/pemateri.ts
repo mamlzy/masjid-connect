@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
-import { fotoPemateri, pemateri, pengguna, type Db } from "@workspace/db";
+import { fotoPemateri, pemateri, pengguna, type Db, type Tx } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
-import type { Tx } from "../konfirmasi/target.ts";
 import { PEMATERI_TAMPIL } from "../tampil.ts";
 import type { BerkasFoto } from "./router.ts";
 

@@ -1,4 +1,4 @@
-import { fotoJamaah, konfirmasi, pengaturan, pengguna, type Db } from "@workspace/db";
+import { fotoJamaah, konfirmasi, pengaturan, pengguna, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
 import { periksaLencanaTarget } from "../lencana/kontribusi.ts";
@@ -9,7 +9,6 @@ import {
   TARGET_KONFIRMASI,
   type JenisTarget,
   type StatusUsulan,
-  type Tx,
 } from "./target.ts";
 
 /** Ambang verifikasi (ADR 0005). Default dipakai selama Admin belum mengubahnya. */

@@ -6,3 +6,6 @@ export function createDb(connectionString: string) {
 }
 
 export type Db = ReturnType<typeof createDb>;
+
+/** Transaksi dari `db.transaction`; punya satu koneksi, jadi query-nya harus berurutan. */
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];

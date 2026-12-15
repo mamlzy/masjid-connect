@@ -1,10 +1,17 @@
 import { ORPCError } from "@orpc/server";
-import { alasanLaporan, fotoJamaah, laporan, pengguna, tempat, type Db } from "@workspace/db";
+import {
+  alasanLaporan,
+  fotoJamaah,
+  laporan,
+  pengguna,
+  tempat,
+  type Db,
+  type Tx,
+} from "@workspace/db";
 import { aliasedTable, and, asc, eq, inArray, min } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
-import type { Tx } from "../konfirmasi/target.ts";
 import { periksaDitahan } from "../konfirmasi/verifikasi.ts";
 
 const PenggunaRingkasSchema = z.object({ id: z.string(), namaTampilan: z.string() });

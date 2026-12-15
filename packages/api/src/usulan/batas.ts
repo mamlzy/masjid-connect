@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, pemateri, perubahan, tempat, usulanEdit, type Db } from "@workspace/db";
+import { kajian, pemateri, perubahan, tempat, usulanEdit, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
 import type { Pengguna } from "../context.ts";
@@ -18,8 +18,6 @@ const SEHARI = 24 * 60 * 60_000;
  * `context.clock`, bukan default database.
  */
 const SUMBER_USULAN = [kajian, pemateri, tempat, perubahan, usulanEdit];
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export interface JatahUsulan {
   batas: number;

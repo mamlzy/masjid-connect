@@ -1,11 +1,11 @@
 import { ORPCError } from "@orpc/server";
-import { konfirmasi, type Db } from "@workspace/db";
+import { konfirmasi, type Db, type Tx } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { periksaLencana } from "../lencana/kontribusi.ts";
 import { butuhLogin, publik } from "../procedures.ts";
-import { JENIS_TARGET, TARGET_KONFIRMASI, type JenisTarget, type Tx } from "./target.ts";
+import { JENIS_TARGET, TARGET_KONFIRMASI, type JenisTarget } from "./target.ts";
 import { evaluasi, hitungKonfirmasi } from "./verifikasi.ts";
 
 export const NilaiKonfirmasiSchema = z.enum(["benar", "tidak_sesuai"]);

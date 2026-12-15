@@ -1,8 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import { fotoJamaah, type Db } from "@workspace/db";
+import { fotoJamaah, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
-
-import type { Tx } from "../konfirmasi/target.ts";
 
 /** Batas Foto Jamaah per akun per 24 jam (ADR 0005). Foto yang dihapus tetap dihitung. */
 export const BATAS_FOTO_HARIAN = 5;

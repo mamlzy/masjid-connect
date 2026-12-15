@@ -6,6 +6,7 @@ import {
   tempat,
   usulanEdit,
   type Db,
+  type Tx,
 } from "@workspace/db";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
@@ -13,8 +14,6 @@ import { kabarkanPerubahan } from "../perubahan/kabar.ts";
 import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { USULAN_EDIT_TAMPIL } from "../usulan-edit/tampil.ts";
 import { terapkanUsulanEdit } from "../usulan-edit/terapkan.ts";
-
-export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export type StatusUsulan = "usulan" | "terverifikasi" | "ditolak";
 

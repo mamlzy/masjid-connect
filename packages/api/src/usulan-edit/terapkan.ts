@@ -8,10 +8,10 @@ import {
   type KolomDikoreksi,
   type NilaiBaruKajian,
   type NilaiBaruTempat,
+  type Tx,
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 
-import type { Tx } from "../konfirmasi/target.ts";
 import { zonaWaktuIndonesia } from "../tempat/zona-waktu.ts";
 
 /**

@@ -1,9 +1,9 @@
 import { ORPCError } from "@orpc/server";
-import { fotoJamaah, kajian, pemateri, pengguna, tempat, type Db } from "@workspace/db";
+import { fotoJamaah, kajian, pemateri, pengguna, tempat, type Db, type Tx } from "@workspace/db";
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { SUMBER_DITOLAK, type Tx } from "../konfirmasi/target.ts";
+import { SUMBER_DITOLAK } from "../konfirmasi/target.ts";
 import {
   bacaAmbang,
   evaluasiUlangSemua,
