@@ -1,12 +1,19 @@
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Scripts } from "@tanstack/react-router";
 import type * as React from "react";
 
 import { AppBottomNav } from "@/components/app-bottom-nav";
+import { orpc } from "@/lib/orpc";
+import { kelasTema } from "@/lib/tema";
 
 import appCss from "@workspace/ui/globals.css?url";
 
+const sesiSaya = orpc.profil.saya.queryOptions();
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // The session (or null) is needed on every page: the shell applies its tema.
+  // An unreachable API must not take the whole site down, so errors are swallowed.
+  loader: ({ context }) => context.queryClient.ensureQueryData(sesiSaya).catch(() => null),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -30,8 +37,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const { data: saya } = useQuery(sesiSaya);
   return (
-    <html lang="id">
+    <html lang="id" className={kelasTema(saya?.tema)}>
       <head>
         <HeadContent />
       </head>
