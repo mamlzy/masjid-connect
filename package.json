@@ -19,7 +19,8 @@
     "db:setup": "pnpm --filter @workspace/db db:setup",
     "db:reset": "pnpm --filter @workspace/db db:reset",
     "db:generate": "pnpm --filter @workspace/db db:generate",
-    "db:down": "docker compose stop"
+    "db:down": "docker compose stop",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "oxfmt": "0.83.0",
