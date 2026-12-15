@@ -61,6 +61,30 @@ describe("notifikasi push", () => {
       ]);
       expect(t.pushSender.sent[0]!.target.keys).toEqual({ p256dh: "p256dh-hp", auth: "auth-hp" });
     });
+
+    it("juga untuk Tempat yang Terverifikasi lewat Konfirmasi jamaah", async () => {
+      const pengusul = t.pengguna();
+      await pengusul.notifikasi.langganan(perangkat("hp"));
+      const hasil = await pengusul.tempat.usulkan({
+        jenis: "gedung",
+        nama: "Aula RW 05",
+        lokasi: { lng: 106.8, lat: -6.2 },
+      });
+      if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+      for (let i = 0; i < 3; i++) {
+        await t
+          .pengguna()
+          .konfirmasi.beri({ jenis: "tempat", id: hasil.tempat.id, nilai: "benar" });
+      }
+      await putaran();
+      expect(terkirim()).toEqual([
+        expect.objectContaining({
+          title: "Usulanmu Terverifikasi",
+          body: "Tempat “Aula RW 05” kini Terverifikasi. Terima kasih atas kontribusimu!",
+          url: `/tempat/${hasil.tempat.id}`,
+        }),
+      ]);
+    });
   });
 
   /** Pengusul yang Kajian-nya disetujui Admin: memicu satu "Usulanmu Terverifikasi". */
