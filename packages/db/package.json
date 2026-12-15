@@ -17,6 +17,7 @@
     "db:up": "tsx src/dev/cli.ts up",
     "db:setup": "tsx src/dev/cli.ts setup",
     "db:reset": "tsx src/dev/cli.ts reset",
+    "db:migrate": "tsx src/migrate-cli.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
