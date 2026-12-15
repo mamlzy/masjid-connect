@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
     "./dev": "./src/dev/index.ts",
-    "./contoh": "./src/contoh.ts"
+    "./contoh": "./src/contoh.ts",
+    "./kota": "./src/kota.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
