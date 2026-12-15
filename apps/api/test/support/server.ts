@@ -11,6 +11,7 @@ import { betterAuth } from "better-auth";
 import { testUtils } from "better-auth/plugins";
 import { afterAll, beforeAll, beforeEach, inject } from "vitest";
 
+import { DiskPhotoStorage } from "../../src/adapters/disk-photo-storage.ts";
 import { createApp } from "../../src/app.ts";
 import { authOptions, type AuthConfig } from "../../src/auth.ts";
 import { GambarOg, type GambarKartu } from "../../src/og/gambar-og.ts";
@@ -34,6 +35,7 @@ export function useServer(
 ) {
   let database: TestDatabase | undefined;
   const ogDir = mkdtempSync(join(tmpdir(), "mc-og-"));
+  const fotoDir = mkdtempSync(join(tmpdir(), "mc-foto-"));
   const config: AuthConfig = {
     baseUrl: API_URL,
     secret: "rahasia-test-yang-cukup-panjang-untuk-better-auth",
@@ -50,10 +52,16 @@ export function useServer(
       {
         db,
         clock: { now: () => new Date() },
-        photoStorage: { put: unused, delete: unused, publicUrl: unused },
+        photoStorage: new DiskPhotoStorage(fotoDir, `${API_URL}/foto`),
         pushSender: { send: unused },
       },
-      { webOrigin: config.webOrigin, auth, adminEmails, og: new GambarOg(ogDir, gambarKartu) },
+      {
+        webOrigin: config.webOrigin,
+        auth,
+        adminEmails,
+        og: new GambarOg(ogDir, gambarKartu),
+        fotoDir,
+      },
     );
     return { auth, app };
   };
@@ -103,6 +111,7 @@ export function useServer(
   afterAll(async () => {
     await database?.dispose();
     rmSync(ogDir, { recursive: true, force: true });
+    rmSync(fotoDir, { recursive: true, force: true });
   });
   beforeEach(async () => {
     if (database) await truncateAll(database.db);

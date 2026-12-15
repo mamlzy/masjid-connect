@@ -26,6 +26,7 @@ const app = createApp(
     auth: createAuth(db, config.auth),
     adminEmails: config.adminEmails,
     og: new GambarOg(config.ogDir),
+    fotoDir: config.photoDir,
   },
 );
 

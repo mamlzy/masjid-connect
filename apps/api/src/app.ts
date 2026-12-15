@@ -1,6 +1,9 @@
+import { mkdirSync } from "node:fs";
+
+import { serveStatic } from "@hono/node-server/serve-static";
 import { createRouterClient, onError, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { router, type AppContext } from "@workspace/api";
+import { BATAS_UKURAN_FOTO, router, type AppContext } from "@workspace/api";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
@@ -16,7 +19,12 @@ export interface AppOptions {
   adminEmails: string[];
   /** Gambar preview share dengan cache di disk. */
   og: GambarOg;
+  /** Folder DiskPhotoStorage, disajikan sebagai file statis di `/foto/*`. */
+  fotoDir: string;
 }
+
+/** Batas badan permintaan unggah foto: berkas plus sedikit ruang untuk isian lain. */
+const BATAS_PERMINTAAN_FOTO = BATAS_UKURAN_FOTO + 64 * 1024;
 
 export function createApp(deps: Deps, options: AppOptions) {
   const rpc = new RPCHandler(router, {
@@ -35,6 +43,19 @@ export function createApp(deps: Deps, options: AppOptions) {
   );
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // Foto Jamaah (DiskPhotoStorage). Nama berkas berisi id acak, jadi isinya tidak berubah.
+  mkdirSync(options.fotoDir, { recursive: true });
+  app.use(
+    "/foto/*",
+    serveStatic({
+      root: options.fotoDir,
+      rewriteRequestPath: (path) => path.replace(/^\/foto/, ""),
+      onFound: (_path, c) => {
+        c.header("cache-control", "public, max-age=31536000, immutable");
+      },
+    }),
+  );
 
   // Gambar preview share (og:image), dibaca sebagai pengunjung anonim.
   const publik = createRouterClient(router, { context: () => ({ ...deps, pengguna: null }) });
@@ -64,6 +85,15 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   // better-auth: Google sign-in, callback, session, sign-out.
   app.on(["GET", "POST"], "/api/auth/*", (c) => options.auth.handler(c.req.raw));
+
+  // Tolak unggahan raksasa dari header saja, sebelum badannya dibaca. Prosedur tetap
+  // memeriksa ukuran berkasnya sendiri.
+  app.use("/rpc/foto/unggah", async (c, next) => {
+    if (Number(c.req.header("content-length") ?? 0) > BATAS_PERMINTAAN_FOTO) {
+      return c.json({ message: "Foto terlalu besar. Ukuran maksimal 1 MB." }, 413);
+    }
+    await next();
+  });
 
   // Nothing before this may read the request body, or oRPC answers 400.
   app.use("/rpc/*", async (c, next) => {
