@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import type { RouterClient } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 
@@ -182,6 +184,13 @@ describe("tampilan publik", () => {
     const cari = await t.anonim().cari.gabungan({ q: "spam" });
     expect([...cari.tempat, ...cari.kajian, ...cari.pemateri]).toEqual([]);
     expect(await t.anonim().pemateri.cari({ q: "pemateri palsu" })).toEqual([]);
+
+    const berkas = new File(
+      [readFileSync(new URL("./fixtures/foto/kecil.webp", import.meta.url))],
+      "f.webp",
+    );
+    await spam.klien.foto.unggah({ tempatId: tempat.id, berkas });
+    expect((await t.anonim().foto.tempat({ tempatId: tempat.id })).jamaah).toEqual([]);
   });
 
   it("Usulan Pemateri akun Ditahan tidak tampil di Kajian milik orang lain", async () => {
