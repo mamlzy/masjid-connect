@@ -1,5 +1,5 @@
 import { fotoJamaah, kajian, pemateri, pengguna, perubahan, tempat } from "@workspace/db";
-import { and, eq, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
  * Filter tampilan publik. Setiap jalur baca publik (peta, detail, daftar, cari, Kajianku)
@@ -38,10 +38,24 @@ export const KAJIAN_TAMPIL = and(
 export const KAJIAN_DAN_TEMPAT_TAMPIL = and(KAJIAN_TAMPIL, TEMPAT_TAMPIL)!;
 
 /**
- * Pemateri yang boleh tampil ke publik: bukan Ditolak (oleh Admin) dan bukan Usulan akun
- * Ditahan. Berlaku juga untuk daftar Pemateri sebuah Kajian milik orang lain.
+ * Pemateri yang boleh tampil ke publik: bukan Ditolak (oleh Admin), bukan Usulan akun
+ * Ditahan, dan belum digabung ke Pemateri lain. Berlaku juga untuk daftar Pemateri sebuah
+ * Kajian milik orang lain.
  */
-export const PEMATERI_TAMPIL = and(ne(pemateri.status, "ditolak"), bukanUsulanDitahan(pemateri))!;
+export const PEMATERI_TAMPIL = and(
+  ne(pemateri.status, "ditolak"),
+  bukanUsulanDitahan(pemateri),
+  isNull(pemateri.digabungKe),
+)!;
+
+/**
+ * Seperti PEMATERI_TAMPIL, tetapi Pemateri yang sudah digabung ikut terbaca. Hanya untuk
+ * jalur yang mengganti id lama dengan `digabungKe ?? id`.
+ */
+export const PEMATERI_TAMPIL_ATAU_DIGABUNG = and(
+  ne(pemateri.status, "ditolak"),
+  bukanUsulanDitahan(pemateri),
+)!;
 
 /**
  * Perubahan yang boleh tampil ke publik: bukan Ditolak dan bukan Usulan akun Ditahan.

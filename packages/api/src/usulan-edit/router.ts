@@ -17,7 +17,11 @@ import { z } from "zod";
 
 import { PemateriBaruSchema, siapkanPemateri, UsulanKajianSchema } from "../kajian/router.ts";
 import { butuhLogin, publik } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import {
+  KAJIAN_DAN_TEMPAT_TAMPIL,
+  TEMPAT_TAMPIL,
+  PEMATERI_TAMPIL_ATAU_DIGABUNG,
+} from "../tampil.ts";
 import { FasilitasSchema } from "../tempat/router.ts";
 import { pakaiJatahUsulan } from "../usulan/batas.ts";
 import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
@@ -233,7 +237,7 @@ async function idPemateriAda(tx: Tx, daftar: { id: string }[]): Promise<string[]
           pemateri.id,
           daftar.map((p) => p.id),
         ),
-        PEMATERI_TAMPIL,
+        PEMATERI_TAMPIL_ATAU_DIGABUNG,
       ),
     );
   const tujuan = new Map(ada.map((p) => [p.id, p.digabungKe ?? p.id]));

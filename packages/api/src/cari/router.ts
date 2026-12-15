@@ -1,5 +1,5 @@
 import { kajian, kajianPemateri, pemateri, tempat, type Db } from "@workspace/db";
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { PemateriRingkasSchema } from "../kajian/schema.ts";
@@ -108,7 +108,7 @@ async function cariPemateri(db: Kueri, q: string, lokasi: Lokasi | undefined) {
   const rows = await db
     .select({ pemateri, jarak: jarak ?? sql`NULL` })
     .from(pemateri)
-    .where(and(isNull(pemateri.digabungKe), PEMATERI_TAMPIL, sql`${skor} >= ${AMBANG}`))
+    .where(and(PEMATERI_TAMPIL, sql`${skor} >= ${AMBANG}`))
     .orderBy(...urutan(skor, jarak), asc(pemateri.id))
     .limit(BATAS);
   return rows.map((r) => ({

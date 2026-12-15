@@ -1,3 +1,4 @@
+import { ikutiPemateri } from "@workspace/db";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
@@ -70,5 +71,21 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
     await expect(
       aisyah.ikuti.tambah({ jenis: "pemateri", id: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("ikuti: Pemateri yang sudah digabung", () => {
+  const t = useSeam1();
+
+  it("tidak muncul di daftar Ikuti, meski baris Ikuti-nya tertinggal", async () => {
+    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat" });
+    const sumber = await tanamPemateri(t.db, { nama: "UAH", digabungKe: tujuan.id });
+    const aisyah = t.pengguna({ id: "aisyah" });
+    await aisyah.ikuti.daftar(); // membuat baris Pengguna
+    await t.db
+      .insert(ikutiPemateri)
+      .values({ penggunaId: "aisyah", pemateriId: sumber.id, dibuatPada: t.clock.now() });
+
+    expect((await aisyah.ikuti.daftar()).pemateri).toEqual([]);
   });
 });

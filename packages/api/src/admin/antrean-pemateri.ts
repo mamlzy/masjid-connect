@@ -1,19 +1,15 @@
 import { kajian, kajianPemateri, pemateri, tempat } from "@workspace/db";
-import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import { periksaDitahan } from "../konfirmasi/verifikasi.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL } from "../tampil.ts";
 import { kunciUsulan, muatPengusul, type JenisAntrean } from "./item.ts";
 
 /**
  * Usulan Pemateri yang belum digabung dan bukan milik akun Ditahan. Pemateri tidak
  * dikonfirmasi langsung: ia ikut Terverifikasi bersama Kajian-nya, atau lewat Admin.
  */
-const MENUNGGU = and(
-  eq(pemateri.status, "usulan"),
-  isNull(pemateri.digabungKe),
-  bukanUsulanDitahan(pemateri),
-);
+const MENUNGGU = and(eq(pemateri.status, "usulan"), PEMATERI_TAMPIL);
 
 export const antreanPemateri: JenisAntrean = {
   label: "Pemateri",

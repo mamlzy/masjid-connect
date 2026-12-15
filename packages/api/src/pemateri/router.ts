@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "@workspace/db";
 import { pekanDari, tanggalLokal } from "@workspace/jadwal";
-import { and, arrayContains, asc, between, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, arrayContains, asc, between, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { AMBANG, skorPemateri, tanpaGelar } from "../cari/router.ts";
@@ -53,7 +53,7 @@ const profil = publik
     const [row] = await context.db
       .select()
       .from(pemateri)
-      .where(and(eq(pemateri.id, input.id), isNull(pemateri.digabungKe), PEMATERI_TAMPIL));
+      .where(and(eq(pemateri.id, input.id), PEMATERI_TAMPIL));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
     const hariIni = tanggalLokal(context.clock.now(), "WIB");
@@ -145,9 +145,7 @@ const cari = publik
     const rows = await context.db
       .select()
       .from(pemateri)
-      .where(
-        and(isNull(pemateri.digabungKe), PEMATERI_TAMPIL, sql`(${cocok} OR ${skor} >= ${AMBANG})`),
-      )
+      .where(and(PEMATERI_TAMPIL, sql`(${cocok} OR ${skor} >= ${AMBANG})`))
       .orderBy(desc(cocok), desc(skor), asc(pemateri.nama))
       .limit(10);
     return rows.map((p) => ({ ...ringkasPemateri(p), alias: p.alias }));

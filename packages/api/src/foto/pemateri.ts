@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
 import { fotoPemateri, pemateri, pengguna, type Db, type Tx } from "@workspace/db";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
@@ -37,7 +37,7 @@ export async function usulkanFotoPemateri(
   const [p] = await db
     .select({ id: pemateri.id })
     .from(pemateri)
-    .where(and(eq(pemateri.id, data.pemateriId), isNull(pemateri.digabungKe), PEMATERI_TAMPIL));
+    .where(and(eq(pemateri.id, data.pemateriId), PEMATERI_TAMPIL));
   if (!p) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
   const id = randomUUID();
