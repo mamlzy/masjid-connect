@@ -17,14 +17,14 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 import { CalendarPlus, ChevronLeft, ChevronRight, Crosshair, MapPin, X } from "lucide-react";
 import { useState } from "react";
 
-import { KotakCariLokasi } from "@/components/peta/kotak-cari-lokasi";
+import { KotakCariPeta } from "@/components/peta/kotak-cari-peta";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
 import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { TempatMiripPanel } from "@/components/usulan/tempat-mirip";
-import { aksiPilih, type HasilCariLokasi } from "@/lib/cari-lokasi";
+import { aksiPilih, type HasilCariPeta } from "@/lib/cari-peta";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { PANDANGAN_AWAL } from "@/lib/peta/config";
-import type { FokusPeta } from "@/lib/peta/fokus";
+import { TENGAH_AWAL } from "@/lib/peta/config";
+import type { FokusPeta, Titik } from "@/lib/peta/fokus";
 import { useTema } from "@/lib/peta/use-tema";
 import { NAMA_JENIS_TEMPAT } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
@@ -101,12 +101,10 @@ function HalamanUsulkanTempat() {
   );
 }
 
-type Titik = { lng: number; lat: number };
 type PinTempat = Outputs["peta"]["tempat"]["tempat"][number];
 const TANPA_TEMPAT: PinTempat[] = [];
 /** Tempat untuk kartu "sudah ada di peta": dari pin `sekitar` atau dari hasil pencarian. */
 type TempatTerpilih = Pick<PinTempat, "id" | "nama">;
-const TENGAH_AWAL: Titik = { lng: PANDANGAN_AWAL.center[0], lat: PANDANGAN_AWAL.center[1] };
 
 function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   const queryClient = useQueryClient();
@@ -194,7 +192,7 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   // (kota, kelurahan) membuat zoom < ZOOM_MINIMAL, dan chip "Perbesar peta" tetap muncul.
   // Masjid/musholla OSM yang belum menjadi Tempat mengisi Nama + Jenis bila Nama masih
   // kosong; cek duplikat lalu berjalan seperti saat Nama diketik.
-  const pilihHasil = (hasil: HasilCariLokasi) => {
+  const pilihHasil = (hasil: HasilCariPeta) => {
     const aksi = aksiPilih(hasil);
     setFokus(aksi.fokus);
     setTerpilih(aksi.tempat);
@@ -256,7 +254,7 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
           </div>
           {/* Kotak pencarian melayang di atas; chip petunjuk zoom di bawahnya. */}
           <div className="pointer-events-none absolute inset-x-3 top-3 z-20 grid gap-2">
-            <KotakCariLokasi
+            <KotakCariPeta
               tengah={pin ?? pandanganAwal ?? TENGAH_AWAL}
               onPilih={pilihHasil}
               className="pointer-events-auto"

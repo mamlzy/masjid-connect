@@ -1,4 +1,8 @@
-type Titik = { lat: number; lng: number };
+/** Satu titik di peta, dalam derajat. */
+export interface Titik {
+  lat: number;
+  lng: number;
+}
 
 /** Batas area di peta, dalam derajat. Sama bentuknya dengan `Pandangan.batas`. */
 export interface Batas {

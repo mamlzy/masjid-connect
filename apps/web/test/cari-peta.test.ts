@@ -5,9 +5,9 @@ import {
   barisKeduaTempat,
   gabungHasil,
   kueriCari,
-  type HasilCariLokasi,
+  type HasilCariPeta,
   type HasilTempatCari,
-} from "../src/lib/cari-lokasi.ts";
+} from "../src/lib/cari-peta.ts";
 import { bacaHasilAlamat, type HasilAlamat } from "../src/lib/photon.ts";
 import bangunanMasjid from "./fixtures/photon/bangunan-masjid.json";
 import gereja from "./fixtures/photon/gereja.json";
@@ -69,7 +69,7 @@ const alamat = (n: number, sebagian: Partial<HasilAlamat> = {}): HasilAlamat => 
   ...sebagian,
 });
 
-const ringkas = (daftar: HasilCariLokasi[]) =>
+const ringkas = (daftar: HasilCariPeta[]) =>
   daftar.map((h) => (h.jenis === "tempat" ? h.tempat.id : h.alamat.nama));
 
 describe("gabungHasil: hasil Tempat dan alamat Photon jadi satu daftar", () => {

@@ -1,3 +1,5 @@
+import type { Titik } from "./fokus";
+
 /**
  * Satu-satunya tempat URL style peta (ADR 0001). Cadangan bila OpenFreeMap tidak
  * tersedia: Protomaps self-host, cukup set `VITE_MAP_STYLE_URL` saat build (atau ganti
@@ -18,6 +20,9 @@ export const FONT_TEBAL = ["Noto Sans Bold"];
 
 /** Tampilan awal sebelum lokasi pengunjung dipakai: Jakarta Pusat. */
 export const PANDANGAN_AWAL = { center: [106.8272, -6.1754] as [number, number], zoom: 12 };
+
+/** Tengah `PANDANGAN_AWAL`, misal untuk kotak pencarian sebelum peta selesai dimuat. */
+export const TENGAH_AWAL: Titik = { lng: PANDANGAN_AWAL.center[0], lat: PANDANGAN_AWAL.center[1] };
 
 export type Tema = "terang" | "gelap";
 

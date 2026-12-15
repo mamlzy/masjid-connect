@@ -5,11 +5,9 @@
  * Format respons: https://github.com/komoot/photon/blob/master/docs/api-v1.md
  */
 
-import { namaTempatIbadahIslam, tebakJenisOsm } from "@workspace/db/osm";
+import { namaTempatIbadahIslam, tebakJenisOsm, type JenisOsm } from "@workspace/db/osm";
 
-import type { Batas } from "./peta/fokus";
-
-type Titik = { lat: number; lng: number };
+import type { Batas, Titik } from "./peta/fokus";
 
 /** Kueri yang sama dengan `cari.tempat` (lihat `kueriCari`), supaya kunci cache-nya sama. */
 export interface KueriAlamat {
@@ -65,7 +63,7 @@ export interface HasilAlamat {
   /** Objek OSM-nya, untuk membuang hasil yang sudah menjadi Tempat (impor OSM). */
   osm: { tipe: "node" | "way" | "relation"; id: number } | null;
   /** Tebakan Jenis bila objeknya tempat ibadah Islam; null untuk jalan, toko, area, dst. */
-  jenis: "masjid" | "musholla" | null;
+  jenis: JenisOsm | null;
 }
 
 const TIPE_OSM = { N: "node", W: "way", R: "relation" } as const;

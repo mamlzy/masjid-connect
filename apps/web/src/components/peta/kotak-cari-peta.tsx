@@ -8,16 +8,16 @@ import {
   DEBOUNCE_MS,
   gabungHasil,
   kueriCari,
-  type HasilCariLokasi,
+  type HasilCariPeta,
   type HasilTempatCari,
-} from "@/lib/cari-lokasi";
+} from "@/lib/cari-peta";
 import { orpc } from "@/lib/orpc";
 import { GEOCODER_URL } from "@/lib/peta/config";
+import type { Titik } from "@/lib/peta/fokus";
 import { cariAlamat, type HasilAlamat } from "@/lib/photon";
 import { jarakMeter } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
 
-type Titik = { lat: number; lng: number };
 type Kueri = NonNullable<ReturnType<typeof kueriCari>>;
 
 /** Hasil untuk teks dan tengah yang sama dipakai ulang selama ini. */
@@ -48,8 +48,8 @@ const samaKueri = (a: Kueri | null, b: Kueri | null) =>
   a.tengah.lat === b.tengah.lat &&
   a.tengah.lng === b.tengah.lng;
 
-const namaHasil = (h: HasilCariLokasi) => (h.jenis === "tempat" ? h.tempat.nama : h.alamat.nama);
-const kunciHasil = (h: HasilCariLokasi) => {
+const namaHasil = (h: HasilCariPeta) => (h.jenis === "tempat" ? h.tempat.nama : h.alamat.nama);
+const kunciHasil = (h: HasilCariPeta) => {
   if (h.jenis === "tempat") return `tempat-${h.tempat.id}`;
   const { osm, titik } = h.alamat;
   return osm ? `osm-${osm.tipe}-${osm.id}` : `titik-${titik.lat},${titik.lng}`;
@@ -59,17 +59,17 @@ interface Props {
   /** Tengah peta yang sedang dilihat: hasil di dekatnya didahulukan. */
   tengah: Titik;
   /** Dipanggil saat Pengguna memilih hasil. Halaman yang menjalankan aksinya (terbang, pilih). */
-  onPilih: (hasil: HasilCariLokasi) => void;
+  onPilih: (hasil: HasilCariPeta) => void;
   /** Label kanan hasil Tempat. Default "Sudah ada di peta" (Usulkan Tempat). */
   labelTempat?: (tempat: HasilTempatCari) => ReactNode;
   className?: string;
 }
 
 /**
- * Kotak pencarian lokasi yang melayang di atas peta (combobox + listbox). Bukan `<form>`:
+ * Kotak pencarian Tempat dan alamat yang melayang di atas peta (combobox + listbox). Bukan `<form>`:
  * Enter memilih hasil yang disorot dan tidak pernah mengirim formulir di sekitarnya.
  */
-export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Props) {
+export function KotakCariPeta({ tengah, onPilih, labelTempat, className }: Props) {
   const queryClient = useQueryClient();
   const idDaftar = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -106,7 +106,7 @@ export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Pro
     setTerbuka(true);
   };
 
-  const pilih = (hasil: HasilCariLokasi) => {
+  const pilih = (hasil: HasilCariPeta) => {
     enterTertunda.current++;
     setTeks(namaHasil(hasil));
     setTerbuka(false);
@@ -185,7 +185,7 @@ export function KotakCariLokasi({ tengah, onPilih, labelTempat, className }: Pro
           inputMode="search"
           enterKeyHint="search"
           autoComplete="off"
-          aria-label="Cari lokasi di peta"
+          aria-label="Cari Tempat atau alamat di peta"
           aria-autocomplete="list"
           aria-expanded={tampilDaftar}
           aria-controls={idDaftar}

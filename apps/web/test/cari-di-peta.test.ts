@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { pilihanPeta } from "../src/lib/cari-di-peta.ts";
-import type { HasilTempatCari } from "../src/lib/cari-lokasi.ts";
+import type { HasilTempatCari } from "../src/lib/cari-peta.ts";
 import type { HasilAlamat } from "../src/lib/photon.ts";
 
 // Tempat Usulan jamaah yang jauh dari pandangan sekarang: belum ada di layer `peta.tempat`.

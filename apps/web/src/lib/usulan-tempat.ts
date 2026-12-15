@@ -1,3 +1,4 @@
+import type { SaranTempat } from "./cari-peta";
 import type { Inputs, Outputs } from "./orpc";
 
 export type JenisTempat = Inputs["tempat"]["usulkan"]["jenis"];
@@ -16,10 +17,7 @@ export const ISIAN_TEMPAT_AWAL: IsianTempat = { jenis: null, nama: "", patokan: 
  * dari saran, hanya kalau Nama masih kosong. Nama yang sudah diketik dan Jenis yang
  * sudah dipilih tidak pernah ditimpa.
  */
-export function isiDariSaran(
-  isian: IsianTempat,
-  saran: { nama: string; jenis: JenisTempat } | null,
-): IsianTempat {
+export function isiDariSaran(isian: IsianTempat, saran: SaranTempat | null): IsianTempat {
   if (!saran || isian.nama.trim()) return isian;
   return { ...isian, nama: saran.nama, jenis: isian.jenis ?? saran.jenis };
 }

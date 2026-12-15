@@ -1,6 +1,6 @@
 import type { Outputs } from "@/lib/orpc";
 
-import { aksiPilih, type HasilCariLokasi } from "./cari-lokasi";
+import { aksiPilih, type HasilCariPeta } from "./cari-peta";
 import type { FokusPeta } from "./peta/fokus";
 
 /** Isi sheet ringkasan Tempat di Peta: dari pin yang diketuk, atau dari hasil pencarian. */
@@ -21,7 +21,7 @@ export interface PilihanPeta {
  * dari hasil pencarian, jadi tidak bergantung pada pin yang sedang dimuat di layer peta.
  * Alamat: hanya menggerakkan peta; daftar di sheet mengikuti area baru.
  */
-export function pilihanPeta(hasil: HasilCariLokasi): PilihanPeta {
+export function pilihanPeta(hasil: HasilCariPeta): PilihanPeta {
   const { fokus } = aksiPilih(hasil);
   if (hasil.jenis === "alamat") return { fokus, ringkasan: null };
   const { id, jenis, nama, alamat, lokasi, status } = hasil.tempat;

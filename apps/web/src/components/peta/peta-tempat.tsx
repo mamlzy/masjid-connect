@@ -3,7 +3,7 @@ import type * as React from "react";
 import { useEffect, useRef } from "react";
 
 import { FONT_TEBAL, PANDANGAN_AWAL, STYLE_URL, WARNA_PETA, type Tema } from "@/lib/peta/config";
-import type { FokusPeta } from "@/lib/peta/fokus";
+import type { Batas, FokusPeta } from "@/lib/peta/fokus";
 import { warnaiStyle } from "@/lib/peta/warnai-style";
 
 type Style = Parameters<TransformStyleFunction>[1];
@@ -12,7 +12,7 @@ type Filter = NonNullable<Extract<Layer, { type: "circle" }>["filter"]>;
 type DataGeoJson = Parameters<GeoJSONSource["setData"]>[0];
 
 export interface Pandangan {
-  batas: { barat: number; selatan: number; timur: number; utara: number };
+  batas: Batas;
   zoom: number;
 }
 

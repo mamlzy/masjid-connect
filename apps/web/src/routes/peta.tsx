@@ -8,15 +8,15 @@ import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { KartuSesiArea } from "@/components/peta/kartu-sesi-area";
-import { KotakCariLokasi } from "@/components/peta/kotak-cari-lokasi";
+import { KotakCariPeta } from "@/components/peta/kotak-cari-peta";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
 import { pilihanPeta, type IsiRingkasan } from "@/lib/cari-di-peta";
-import type { HasilCariLokasi, HasilTempatCari } from "@/lib/cari-lokasi";
+import type { HasilCariPeta, HasilTempatCari } from "@/lib/cari-peta";
 import { filterDariChip, type Chip } from "@/lib/filter-chip";
 import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
-import { PANDANGAN_AWAL } from "@/lib/peta/config";
+import { TENGAH_AWAL } from "@/lib/peta/config";
 import type { FokusPeta } from "@/lib/peta/fokus";
 import { useTema } from "@/lib/peta/use-tema";
 import { linkRute } from "@/lib/tempat";
@@ -51,9 +51,6 @@ const FILTER: { id: Chip; label: string; icon?: React.ReactNode }[] = [
 type PinTempat = Outputs["peta"]["tempat"]["tempat"][number];
 const TANPA_TEMPAT: PinTempat[] = [];
 const TANPA_CLUSTER: Outputs["peta"]["tempat"]["cluster"] = [];
-
-/** Tengah pencarian sebelum peta selesai dimuat. */
-const TENGAH_AWAL = { lng: PANDANGAN_AWAL.center[0], lat: PANDANGAN_AWAL.center[1] };
 
 const PANDANGAN_KOSONG: Pandangan = {
   batas: { barat: 0, selatan: 0, timur: 1, utara: 1 },
@@ -115,7 +112,7 @@ function Peta() {
   // Hasil pencarian: Tempat dibuka seperti pin yang diketuk (walau pin-nya belum dimuat),
   // alamat hanya menggerakkan peta. Chip filter tidak disentuh.
   const [fokus, setFokus] = useState<FokusPeta | null>(null);
-  const pilihHasil = (hasil: HasilCariLokasi) => {
+  const pilihHasil = (hasil: HasilCariPeta) => {
     const pilihan = pilihanPeta(hasil);
     setFokus(pilihan.fokus);
     setTerpilih(pilihan.ringkasan);
@@ -147,7 +144,7 @@ function Peta() {
 
       {/* Di atas sheet (z-20), supaya daftar hasil yang panjang tidak tertutup sheet. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <KotakCariLokasi
+        <KotakCariPeta
           tengah={tengah ?? TENGAH_AWAL}
           onPilih={pilihHasil}
           labelTempat={labelStatus}

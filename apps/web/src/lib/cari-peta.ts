@@ -1,6 +1,8 @@
+import type { JenisOsm } from "@workspace/db/osm";
+
 import type { Inputs, Outputs } from "@/lib/orpc";
 
-import { ZOOM_MAKS_BATAS, type FokusPeta } from "./peta/fokus";
+import { ZOOM_MAKS_BATAS, type FokusPeta, type Titik } from "./peta/fokus";
 import type { HasilAlamat } from "./photon";
 import { formatJarak, NAMA_JENIS_TEMPAT } from "./tempat";
 
@@ -8,13 +10,14 @@ import { formatJarak, NAMA_JENIS_TEMPAT } from "./tempat";
 export type HasilTempatCari = Outputs["cari"]["tempat"][number];
 
 /** Hasil yang bisa dipilih di kotak pencarian: Tempat sendiri, atau alamat dari Photon. */
-export type HasilCariLokasi =
+export type HasilCariPeta =
   | { jenis: "tempat"; tempat: HasilTempatCari }
   | { jenis: "alamat"; alamat: HasilAlamat };
 
-type Titik = { lat: number; lng: number };
-
-/** Teks mulai dicari setelah sekian karakter (setelah trim), sama dengan `cari.tempat`. */
+/**
+ * Teks mulai dicari setelah sekian karakter (setelah trim). Salinan minimum input `q`
+ * `cari.tempat` (`packages/api/src/cari/router.ts`); web memakai `@workspace/api` hanya untuk tipe.
+ */
 export const MIN_KARAKTER = 3;
 
 /** Jeda mengetik sebelum mencari. */
@@ -45,7 +48,7 @@ export function barisKeduaTempat(
   return `${NAMA_JENIS_TEMPAT[tempat.jenis]} · ${formatJarak(jarakMeter)}`;
 }
 
-/** Hasil Tempat yang tampil (sama dengan batas `cari.tempat`). */
+/** Hasil Tempat yang tampil. Salinan `BATAS_KOTAK_PETA` di `packages/api/src/cari/router.ts`. */
 const BATAS_TEMPAT = 3;
 /** Hasil alamat yang tampil, setelah duplikat Tempat dibuang. */
 const BATAS_ALAMAT = 5;
@@ -58,7 +61,7 @@ const kunciOsm = (osm: { tipe: string; id: number }) => `${osm.tipe}/${osm.id}`;
  * Satu daftar untuk kotak pencarian: Tempat dulu, lalu alamat. Alamat yang objek OSM-nya
  * sudah menjadi salah satu Tempat di daftar (impor OSM) dibuang, supaya tidak muncul dua kali.
  */
-export function gabungHasil(tempat: HasilTempatCari[], alamat: HasilAlamat[]): HasilCariLokasi[] {
+export function gabungHasil(tempat: HasilTempatCari[], alamat: HasilAlamat[]): HasilCariPeta[] {
   const daftarTempat = tempat.slice(0, BATAS_TEMPAT);
   const sudahAda = new Set(daftarTempat.flatMap((t) => (t.osm ? [kunciOsm(t.osm)] : [])));
   const daftarAlamat = alamat
@@ -73,7 +76,7 @@ export function gabungHasil(tempat: HasilTempatCari[], alamat: HasilAlamat[]): H
 /** Isian Usulkan Tempat dari masjid/musholla OSM yang belum menjadi Tempat. */
 export interface SaranTempat {
   nama: string;
-  jenis: NonNullable<HasilAlamat["jenis"]>;
+  jenis: JenisOsm;
 }
 
 /**
@@ -90,7 +93,7 @@ export interface AksiPilih {
  * Tempat: terbang ke sana dan pilih. Alamat: sesuaikan ke batas areanya, atau terbang ke
  * titiknya. Alamat yang merupakan tempat ibadah Islam juga membawa saran Nama + Jenis.
  */
-export function aksiPilih(hasil: HasilCariLokasi): AksiPilih {
+export function aksiPilih(hasil: HasilCariPeta): AksiPilih {
   if (hasil.jenis === "tempat") {
     const { id, nama, lokasi } = hasil.tempat;
     return { fokus: { ...lokasi, zoom: ZOOM_TITIK }, tempat: { id, nama }, saran: null };

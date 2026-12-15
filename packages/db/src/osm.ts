@@ -6,8 +6,11 @@
 /** Mushola/Musholla/Musala (dan variasi ejaannya), Surau, Langgar → Musholla. */
 const POLA_MUSHOLLA = /\b(mush?[ao]ll?ah?|surau|langgar)\b/i;
 
+/** Jenis Tempat yang bisa ditebak untuk tempat ibadah Islam di OSM. */
+export type JenisOsm = "masjid" | "musholla";
+
 /** Jenis Tempat untuk tempat ibadah Islam di OSM, ditebak dari namanya. */
-export function tebakJenisOsm(nama: string): "masjid" | "musholla" {
+export function tebakJenisOsm(nama: string): JenisOsm {
   return POLA_MUSHOLLA.test(nama) ? "musholla" : "masjid";
 }
 
