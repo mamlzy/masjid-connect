@@ -15,6 +15,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
+import { pengguna } from "./pengguna.ts";
 import { tempat } from "./tempat.ts";
 
 export const jenisKajian = pgEnum("jenis_kajian", ["rutin", "sekali"]);
@@ -52,8 +53,8 @@ export const kajian = pgTable(
     linkLive: text("link_live"),
     catatan: text("catatan"),
     status: statusKajian("status").notNull().default("usulan"),
-    /** Id Pengguna pengusul (null untuk data contoh/impor). */
-    pengusulId: text("pengusul_id"),
+    /** Pengguna pengusul (null untuk data contoh/impor). */
+    pengusulId: text("pengusul_id").references(() => pengguna.id),
     dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -85,7 +86,7 @@ export const pemateri = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     status: statusPemateri("status").notNull().default("usulan"),
-    pengusulId: text("pengusul_id"),
+    pengusulId: text("pengusul_id").references(() => pengguna.id),
     /** Hasil penggabungan Admin: Pemateri ini sudah dilebur ke Pemateri lain. */
     digabungKe: uuid("digabung_ke").references((): AnyPgColumn => pemateri.id),
     dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
@@ -127,7 +128,7 @@ export const perubahan = pgTable(
     /** Jam baru `HH:MM`; hanya untuk ganti_jam. */
     jam: text("jam").$type<Jam>(),
     status: statusPerubahan("status").notNull().default("usulan"),
-    pengusulId: text("pengusul_id"),
+    pengusulId: text("pengusul_id").references(() => pengguna.id),
     dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

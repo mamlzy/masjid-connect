@@ -4,7 +4,8 @@ import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, CalendarOff, Clock, Radio, Repeat2 } from "lucide-react";
 
-import { AvatarInisial, AvatarPemateri } from "@/components/avatar-pemateri";
+import { AvatarInisial } from "@/components/avatar-inisial";
+import { AvatarPemateri } from "@/components/avatar-pemateri";
 import {
   formatTanggalPendek,
   NAMA_SHOLAT,
@@ -171,7 +172,11 @@ function BarisPemateri({
         // Beberapa Pemateri: tumpukan avatar inisial, karena tempatnya sempit.
         <span className="flex -space-x-1">
           {pemateri.slice(0, 3).map((p) => (
-            <AvatarInisial key={p.id} nama={p.nama} />
+            <AvatarInisial
+              key={p.id}
+              nama={p.nama}
+              className="ring-card size-7 text-[10px] ring-2"
+            />
           ))}
         </span>
       )}

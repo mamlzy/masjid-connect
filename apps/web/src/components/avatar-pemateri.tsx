@@ -6,7 +6,7 @@ const WARNA_WAJAH = { fill: "light-dark(#e9d6bf, #cdb89f)" };
 
 /**
  * Placeholder foto Pemateri sesuai gender: siluet berpeci (pria) atau berhijab (wanita).
- * Untuk tempat sempit, pakai `AvatarInisial`.
+ * Untuk tempat sempit, pakai `AvatarInisial` (components/avatar-inisial).
  */
 export function AvatarPemateri({
   gender,
@@ -46,26 +46,4 @@ export function AvatarPemateri({
       </svg>
     </span>
   );
-}
-
-/** Avatar inisial untuk tempat sempit (tumpukan Pemateri) dan untuk Pengguna. */
-export function AvatarInisial({ nama, className }: { nama: string; className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "bg-primary-soft text-primary-ink ring-card grid size-7 shrink-0 place-items-center rounded-full text-[10px] font-extrabold ring-2",
-        className,
-      )}
-    >
-      {inisial(nama)}
-    </span>
-  );
-}
-
-/** "Ahmad Fauzan" -> "AF", "Nurul" -> "N". */
-export function inisial(nama: string): string {
-  const kata = nama.trim().split(/\s+/).filter(Boolean);
-  const huruf = kata.length > 1 ? [kata[0]!, kata.at(-1)!] : kata;
-  return huruf.map((k) => k[0]!.toUpperCase()).join("");
 }

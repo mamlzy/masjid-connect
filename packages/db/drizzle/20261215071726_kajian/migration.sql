@@ -63,7 +63,10 @@ CREATE INDEX "kajian_pemateri_pemateri_idx" ON "kajian_pemateri" ("pemateri_id")
 CREATE INDEX "pemateri_nama_trgm" ON "pemateri" USING gin ("nama" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "perubahan_kajian_tanggal_idx" ON "perubahan" ("kajian_id","tanggal");--> statement-breakpoint
 ALTER TABLE "kajian" ADD CONSTRAINT "kajian_tempat_id_tempat_id_fkey" FOREIGN KEY ("tempat_id") REFERENCES "tempat"("id");--> statement-breakpoint
+ALTER TABLE "kajian" ADD CONSTRAINT "kajian_pengusul_id_pengguna_id_fkey" FOREIGN KEY ("pengusul_id") REFERENCES "pengguna"("id");--> statement-breakpoint
 ALTER TABLE "kajian_pemateri" ADD CONSTRAINT "kajian_pemateri_kajian_id_kajian_id_fkey" FOREIGN KEY ("kajian_id") REFERENCES "kajian"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "kajian_pemateri" ADD CONSTRAINT "kajian_pemateri_pemateri_id_pemateri_id_fkey" FOREIGN KEY ("pemateri_id") REFERENCES "pemateri"("id");--> statement-breakpoint
+ALTER TABLE "pemateri" ADD CONSTRAINT "pemateri_pengusul_id_pengguna_id_fkey" FOREIGN KEY ("pengusul_id") REFERENCES "pengguna"("id");--> statement-breakpoint
 ALTER TABLE "pemateri" ADD CONSTRAINT "pemateri_digabung_ke_pemateri_id_fkey" FOREIGN KEY ("digabung_ke") REFERENCES "pemateri"("id");--> statement-breakpoint
-ALTER TABLE "perubahan" ADD CONSTRAINT "perubahan_kajian_id_kajian_id_fkey" FOREIGN KEY ("kajian_id") REFERENCES "kajian"("id") ON DELETE CASCADE;
+ALTER TABLE "perubahan" ADD CONSTRAINT "perubahan_kajian_id_kajian_id_fkey" FOREIGN KEY ("kajian_id") REFERENCES "kajian"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "perubahan" ADD CONSTRAINT "perubahan_pengusul_id_pengguna_id_fkey" FOREIGN KEY ("pengusul_id") REFERENCES "pengguna"("id");

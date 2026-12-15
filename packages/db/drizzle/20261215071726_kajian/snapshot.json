@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "6d883dc2-1bac-407f-8477-a7e6602dafab",
+  "id": "8df53935-9fe2-4b42-9cf4-be07f9e9d948",
   "prevIds": [
-    "9a8c2b5c-47f5-4a80-abfd-1084b423280f"
+    "1c0f6ec6-25fb-4c11-bc99-8764bb2a4d5d"
   ],
   "footprints": [
     {
@@ -354,6 +354,29 @@
       "statementTarget": [
         "table",
         "public",
+        "kajian"
+      ],
+      "writes": [
+        "s|fk|public.kajian.kajian_pengusul_id_pengguna_id_fkey",
+        "n|fk|public.kajian.kajian_pengusul_id_pengguna_id_fkey",
+        "e|fk|public.kajian.kajian_pengusul_id_pengguna_id_fkey",
+        "n|con|public.kajian.kajian_pengusul_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.kajian",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.kajian.pengusul_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
         "kajian_pemateri"
       ],
       "writes": [
@@ -403,6 +426,29 @@
         "pemateri"
       ],
       "writes": [
+        "s|fk|public.pemateri.pemateri_pengusul_id_pengguna_id_fkey",
+        "n|fk|public.pemateri.pemateri_pengusul_id_pengguna_id_fkey",
+        "e|fk|public.pemateri.pemateri_pengusul_id_pengguna_id_fkey",
+        "n|con|public.pemateri.pemateri_pengusul_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.pemateri",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.pemateri.pengusul_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "pemateri"
+      ],
+      "writes": [
         "s|fk|public.pemateri.pemateri_digabung_ke_pemateri_id_fkey",
         "n|fk|public.pemateri.pemateri_digabung_ke_pemateri_id_fkey",
         "e|fk|public.pemateri.pemateri_digabung_ke_pemateri_id_fkey",
@@ -439,6 +485,29 @@
         "n|col|public.perubahan.kajian_id",
         "n|col|public.kajian.id",
         "e|uniqueness|public.kajian.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "perubahan"
+      ],
+      "writes": [
+        "s|fk|public.perubahan.perubahan_pengusul_id_pengguna_id_fkey",
+        "n|fk|public.perubahan.perubahan_pengusul_id_pengguna_id_fkey",
+        "e|fk|public.perubahan.perubahan_pengusul_id_pengguna_id_fkey",
+        "n|con|public.perubahan.perubahan_pengusul_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.perubahan",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.perubahan.pengusul_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
       ]
     }
   ],
@@ -1285,6 +1354,26 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "kajian",
+        "name": "kajian_pengusul_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengusul_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "kajian_pemateri",
         "name": "kajian_pemateri_kajian_id_kajian_id_fkey",
         "nameExplicit": false,
@@ -1313,6 +1402,26 @@
         ],
         "schemaTo": "public",
         "tableTo": "pemateri",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "pemateri",
+        "name": "pemateri_pengusul_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengusul_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
         "columnsTo": [
           "id"
         ],
@@ -1358,6 +1467,26 @@
         ],
         "onUpdate": "NO ACTION",
         "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "perubahan",
+        "name": "perubahan_pengusul_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengusul_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
         "entityType": "fks"
       }
     },
