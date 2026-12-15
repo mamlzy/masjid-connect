@@ -32,8 +32,8 @@ export function BagianDitahan() {
   return (
     <section className="grid gap-3" aria-label="Akun Ditahan">
       <p className="text-muted-foreground text-sm">
-        Akun menjadi Ditahan setelah 3 Usulannya Ditolak. Selama Ditahan, Usulannya tidak tampil dan
-        Konfirmasinya tidak dihitung.
+        Akun menjadi Ditahan setelah 3 Usulannya Ditolak atau 2 fotonya dihapus Admin. Selama
+        Ditahan, Usulan dan fotonya tidak tampil dan Konfirmasinya tidak dihitung.
       </p>
       {daftar.data.map((akun) => (
         <KartuAkun key={akun.id} akun={akun} />
@@ -62,6 +62,7 @@ function KartuAkun({ akun }: { akun: AkunDitahan }) {
           <p className="text-muted-foreground text-xs">
             {akun.usulan.ditolak} ditolak · {akun.usulan.terverifikasi} terverifikasi ·{" "}
             {akun.usulan.menunggu} menunggu
+            {akun.fotoDihapus ? ` · ${akun.fotoDihapus} foto dihapus` : ""}
           </p>
         </div>
         {akun.dipertahankan ? (

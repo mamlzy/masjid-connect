@@ -88,12 +88,14 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   // Tolak unggahan raksasa dari header saja, sebelum badannya dibaca. Prosedur tetap
   // memeriksa ukuran berkasnya sendiri.
-  app.use("/rpc/foto/unggah", async (c, next) => {
-    if (Number(c.req.header("content-length") ?? 0) > BATAS_PERMINTAAN_FOTO) {
-      return c.json({ message: "Foto terlalu besar. Ukuran maksimal 1 MB." }, 413);
-    }
-    await next();
-  });
+  for (const jalur of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
+    app.use(jalur, async (c, next) => {
+      if (Number(c.req.header("content-length") ?? 0) > BATAS_PERMINTAAN_FOTO) {
+        return c.json({ message: "Foto terlalu besar. Ukuran maksimal 1 MB." }, 413);
+      }
+      await next();
+    });
+  }
 
   // Nothing before this may read the request body, or oRPC answers 400.
   app.use("/rpc/*", async (c, next) => {

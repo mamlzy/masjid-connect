@@ -19,6 +19,7 @@ import { butuhLogin, publik } from "../procedures.ts";
 import { FOTO_JAMAAH_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { FotoArsipSchema, muatFotoArsip } from "./arsip.ts";
 import { hitungJatahFoto, pakaiJatahFoto } from "./batas.ts";
+import { usulkanFotoPemateri } from "./pemateri.ts";
 import { bersihkanWebp } from "./webp.ts";
 
 /** Batas ukuran berkas. Klien menargetkan ±300 KB; ini batas longgar untuk server. */
@@ -38,6 +39,31 @@ export const FotoJamaahSchema = z.object({
   dilaporkanSaya: z.boolean(),
 });
 export type FotoJamaah = z.infer<typeof FotoJamaahSchema>;
+
+export interface BerkasFoto {
+  lebar: number;
+  tinggi: number;
+  /** Isi WebP yang sudah dibersihkan dari EXIF/XMP. */
+  isi: Uint8Array;
+}
+
+/**
+ * Periksa berkas unggahan: ukuran, benar-benar WebP (bukan sekadar mime dari klien), dan
+ * sisi terpanjang. EXIF/XMP yang tersisa dibuang.
+ */
+export async function bacaBerkasFoto(berkas: File): Promise<BerkasFoto> {
+  if (berkas.size > BATAS_UKURAN_FOTO) {
+    throw new ORPCError("BAD_REQUEST", { message: "Foto terlalu besar. Ukuran maksimal 1 MB." });
+  }
+  const info = bersihkanWebp(new Uint8Array(await berkas.arrayBuffer()));
+  if (!info) throw new ORPCError("BAD_REQUEST", { message: "Foto harus berformat WebP" });
+  if (Math.max(info.lebar, info.tinggi) > BATAS_SISI_FOTO) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Foto terlalu besar. Sisi terpanjang maksimal ${BATAS_SISI_FOTO} px.`,
+    });
+  }
+  return info;
+}
 
 async function pastikanTempatTampil(db: Db, tempatId: string): Promise<void> {
   const [row] = await db
@@ -114,17 +140,7 @@ const unggah = butuhLogin
     const { db, clock, photoStorage } = context;
     await pastikanTempatTampil(db, input.tempatId);
     if (input.kajianId) await pastikanKajianDiTempat(db, input.kajianId, input.tempatId);
-    if (input.berkas.size > BATAS_UKURAN_FOTO) {
-      throw new ORPCError("BAD_REQUEST", { message: "Foto terlalu besar. Ukuran maksimal 1 MB." });
-    }
-    // Jangan percaya klien: periksa isi berkasnya sendiri, dan buang EXIF/XMP yang tersisa.
-    const info = bersihkanWebp(new Uint8Array(await input.berkas.arrayBuffer()));
-    if (!info) throw new ORPCError("BAD_REQUEST", { message: "Foto harus berformat WebP" });
-    if (Math.max(info.lebar, info.tinggi) > BATAS_SISI_FOTO) {
-      throw new ORPCError("BAD_REQUEST", {
-        message: `Foto terlalu besar. Sisi terpanjang maksimal ${BATAS_SISI_FOTO} px.`,
-      });
-    }
+    const info = await bacaBerkasFoto(input.berkas);
 
     const id = randomUUID();
     const kunci = `jamaah/${input.tempatId}/${id}.webp`;
@@ -219,4 +235,22 @@ const laporkan = butuhLogin
     return { dilaporkan: true as const };
   });
 
-export const fotoRouter = { unggah, jatah, tempat: tempatFoto, laporkan };
+/**
+ * Usulkan foto untuk Pemateri. Foto baru tampil di profilnya setelah disetujui Admin,
+ * supaya foto orang tidak disalahgunakan.
+ */
+const usulkanPemateri = butuhLogin
+  .input(z.object({ pemateriId: z.uuid(), berkas: z.file() }))
+  .output(z.object({ id: z.uuid(), status: z.literal("menunggu") }))
+  .handler(async ({ input, context }) => {
+    const berkas = await bacaBerkasFoto(input.berkas);
+    const { id } = await usulkanFotoPemateri(context.db, context.photoStorage, {
+      pemateriId: input.pemateriId,
+      pengunggahId: context.pengguna.id,
+      berkas,
+      sekarang: context.clock.now(),
+    });
+    return { id, status: "menunggu" as const };
+  });
+
+export const fotoRouter = { unggah, jatah, tempat: tempatFoto, laporkan, usulkanPemateri };

@@ -305,6 +305,7 @@ describe("panel Admin", () => {
           namaTampilan: "Spammer",
           dipertahankan: false,
           usulan: { menunggu: 1, terverifikasi: 0, ditolak: 3 },
+          fotoDihapus: 0,
           usulanTerbaru: [
             { jenis: "kajian", judul: "Spam 3", status: "ditolak" },
             { jenis: "kajian", judul: "Spam 2", status: "ditolak" },

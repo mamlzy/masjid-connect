@@ -31,6 +31,8 @@ export const pengguna = pgTable("pengguna", {
    * dipulihkan tidak dihitung lagi untuk aturan Ditahan.
    */
   ditolakSaatDipulihkan: integer("ditolak_saat_dipulihkan").notNull().default(0),
+  /** Jumlah Foto Jamaah yang dihapus Admin saat akun ini terakhir dipulihkan (sama seperti di atas). */
+  fotoDihapusSaatDipulihkan: integer("foto_dihapus_saat_dipulihkan").notNull().default(0),
   kota: kota("kota"),
   tema: tema("tema").notNull().default("sistem"),
   /** Jenis notifikasi push yang dimatikan Pengguna; defaultnya semua nyala. */

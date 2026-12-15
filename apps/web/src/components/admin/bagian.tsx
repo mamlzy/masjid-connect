@@ -1,9 +1,21 @@
-import { CircleStop, Inbox, ShieldAlert, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import {
+  CircleStop,
+  Flag,
+  ImageUp,
+  Inbox,
+  Merge,
+  ShieldAlert,
+  SlidersHorizontal,
+  type LucideIcon,
+} from "lucide-react";
 import type { ComponentType } from "react";
 
 import { BagianAntrean } from "@/components/admin/bagian-antrean";
 import { BagianDitahan } from "@/components/admin/bagian-ditahan";
+import { BagianFotoPemateri } from "@/components/admin/bagian-foto-pemateri";
+import { BagianGabung } from "@/components/admin/bagian-gabung";
 import { BagianKajian } from "@/components/admin/bagian-kajian";
+import { BagianLaporan } from "@/components/admin/bagian-laporan";
 import { BagianPengaturan } from "@/components/admin/bagian-pengaturan";
 
 export interface BagianAdmin {
@@ -17,8 +29,7 @@ export interface BagianAdmin {
 }
 
 /**
- * Bagian panel Admin, urut seperti di navigasinya. Fitur Admin baru (Laporan foto, foto
- * Pemateri, penggabungan Pemateri) menambah satu entri di sini. Jenis Usulan baru tidak
+ * Bagian panel Admin, urut seperti di navigasinya. Fitur Admin baru menambah satu entri di sini. Jenis Usulan baru tidak
  * perlu: antreannya otomatis muncul di bagian Antrean.
  */
 export const BAGIAN_ADMIN = [
@@ -28,6 +39,20 @@ export const BAGIAN_ADMIN = [
     ikon: Inbox,
     keterangan: "Setujui atau tolak Usulan secara langsung.",
     Isi: BagianAntrean,
+  },
+  {
+    id: "laporan",
+    label: "Laporan",
+    ikon: Flag,
+    keterangan: "Foto Jamaah yang dilaporkan tidak pantas atau spam.",
+    Isi: BagianLaporan,
+  },
+  {
+    id: "foto-pemateri",
+    label: "Foto Pemateri",
+    ikon: ImageUp,
+    keterangan: "Foto usulan Pengguna, tampil setelah disetujui.",
+    Isi: BagianFotoPemateri,
   },
   {
     id: "ditahan",
@@ -42,6 +67,13 @@ export const BAGIAN_ADMIN = [
     ikon: CircleStop,
     keterangan: "Hentikan Kajian yang sudah tidak diadakan.",
     Isi: BagianKajian,
+  },
+  {
+    id: "gabung",
+    label: "Gabung Pemateri",
+    ikon: Merge,
+    keterangan: "Satukan Pemateri yang tercatat dua kali.",
+    Isi: BagianGabung,
   },
   {
     id: "pengaturan",

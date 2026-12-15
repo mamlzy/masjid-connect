@@ -43,12 +43,14 @@ describe("Foto Jamaah lewat HTTP", () => {
   });
 
   it("menolak permintaan unggah yang terlalu besar sebelum dibaca", async () => {
-    const res = await s.app.request("/rpc/foto/unggah", {
-      method: "POST",
-      headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "5000000" },
-      body: "--x--",
-    });
-    expect(res.status).toBe(413);
+    for (const jalur of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
+      const res = await s.app.request(jalur, {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "5000000" },
+        body: "--x--",
+      });
+      expect(res.status).toBe(413);
+    }
   });
 
   it("tidak menyajikan berkas di luar folder foto", async () => {

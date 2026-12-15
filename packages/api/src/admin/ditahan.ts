@@ -1,10 +1,15 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, pemateri, pengguna, tempat, type Db } from "@workspace/db";
+import { fotoJamaah, kajian, pemateri, pengguna, tempat, type Db } from "@workspace/db";
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { SUMBER_DITOLAK, type Tx } from "../konfirmasi/target.ts";
-import { bacaAmbang, evaluasiUlangSemua, jumlahDitolak } from "../konfirmasi/verifikasi.ts";
+import {
+  bacaAmbang,
+  evaluasiUlangSemua,
+  jumlahDitolak,
+  jumlahFotoDihapus,
+} from "../konfirmasi/verifikasi.ts";
 
 /** Berapa Usulan terbaru yang ditampilkan per akun Ditahan. */
 const BATAS_USULAN_TERBARU = 5;
@@ -20,6 +25,8 @@ export const AkunDitahanSchema = z.object({
     terverifikasi: z.number().int(),
     ditolak: z.number().int(),
   }),
+  /** Foto Jamaah akun ini yang dihapus Admin, sepanjang masa. */
+  fotoDihapus: z.number().int(),
   usulanTerbaru: z.array(
     z.object({
       jenis: z.enum(["kajian", "tempat", "pemateri"]),
@@ -59,6 +66,16 @@ export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
     }
   }
 
+  const fotoDihapus = new Map(
+    (
+      await db
+        .select({ id: fotoJamaah.pengunggahId, n: count() })
+        .from(fotoJamaah)
+        .where(and(inArray(fotoJamaah.pengunggahId, ids), eq(fotoJamaah.status, "dihapus")))
+        .groupBy(fotoJamaah.pengunggahId)
+    ).map((r) => [r.id, r.n]),
+  );
+
   const terbaru = await Promise.all(
     akun.map(async (a) => {
       const sumber = await Promise.all([
@@ -96,7 +113,12 @@ export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
     }),
   );
 
-  return akun.map((a, i) => ({ ...a, usulan: jumlah.get(a.id)!, usulanTerbaru: terbaru[i]! }));
+  return akun.map((a, i) => ({
+    ...a,
+    usulan: jumlah.get(a.id)!,
+    fotoDihapus: fotoDihapus.get(a.id) ?? 0,
+    usulanTerbaru: terbaru[i]!,
+  }));
 }
 
 async function kunciAkunDitahan(tx: Tx, penggunaId: string): Promise<void> {
@@ -109,9 +131,9 @@ async function kunciAkunDitahan(tx: Tx, penggunaId: string): Promise<void> {
 }
 
 /**
- * Pulihkan akun Ditahan: isian dan Konfirmasinya berlaku lagi. Usulan yang Ditolak
- * sampai saat ini tidak dihitung lagi untuk aturan Ditahan, jadi akun baru Ditahan
- * kembali setelah tiga Ditolak berikutnya.
+ * Pulihkan akun Ditahan: isian dan Konfirmasinya berlaku lagi. Usulan yang Ditolak dan
+ * foto yang dihapus sampai saat ini tidak dihitung lagi untuk aturan Ditahan, jadi akun
+ * baru Ditahan kembali setelah tiga Ditolak atau dua foto dihapus berikutnya.
  */
 export async function pulihkanAkun(tx: Tx, penggunaId: string): Promise<void> {
   await kunciAkunDitahan(tx, penggunaId);
@@ -121,6 +143,7 @@ export async function pulihkanAkun(tx: Tx, penggunaId: string): Promise<void> {
       ditahan: false,
       ditahanDipertahankan: false,
       ditolakSaatDipulihkan: await jumlahDitolak(tx, penggunaId),
+      fotoDihapusSaatDipulihkan: await jumlahFotoDihapus(tx, penggunaId),
     })
     .where(eq(pengguna.id, penggunaId));
   // Konfirmasinya dihitung lagi, jadi Usulan yang kini memenuhi ambang langsung berpindah.

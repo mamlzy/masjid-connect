@@ -5,6 +5,8 @@ import { orpc, type Outputs } from "@/lib/orpc";
 export type JenisAntrean = Outputs["admin"]["antrean"]["ringkasan"][number]["jenis"];
 export type ItemAntrean = Outputs["admin"]["antrean"]["daftar"][number];
 export type AkunDitahan = Outputs["admin"]["ditahan"]["daftar"][number];
+export type LaporanFoto = Outputs["admin"]["laporan"]["daftar"][number];
+export type FotoPemateriMenunggu = Outputs["admin"]["fotoPemateri"]["daftar"][number];
 
 /**
  * Setelah aksi Admin: segarkan data panel dan semua data publik yang mungkin berubah

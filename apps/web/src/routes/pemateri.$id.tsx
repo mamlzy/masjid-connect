@@ -7,6 +7,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, ChevronLeft, ChevronRight, ExternalLink, MapPin } from "lucide-react";
 
 import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { UsulkanFotoPemateri } from "@/components/pemateri/usulkan-foto";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { orpc } from "@/lib/orpc";
 import { labelLink, namaLengkap, type ProfilPemateri } from "@/lib/pemateri";
@@ -66,8 +67,9 @@ function IsiPemateri({ profil }: { profil: ProfilPemateri }) {
       <header className="mt-3 grid justify-items-center text-center">
         <AvatarPemateri
           gender={profil.gender}
+          foto={profil.foto}
           className="ring-card shadow-soft size-24 ring-4"
-          label={`Foto ${profil.nama} belum ada`}
+          label={profil.foto ? `Foto ${profil.nama}` : `Foto ${profil.nama} belum ada`}
         />
         <h1
           className={cn(
@@ -109,6 +111,7 @@ function IsiPemateri({ profil }: { profil: ProfilPemateri }) {
             ))}
           </ul>
         ) : null}
+        <UsulkanFotoPemateri pemateriId={profil.id} adaFoto={!!profil.foto} />
       </header>
 
       <h2 className="mt-6 text-[15px] font-extrabold tracking-tight">Kajian pekan ini</h2>
