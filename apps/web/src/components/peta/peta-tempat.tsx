@@ -1,0 +1,270 @@
+import type { GeoJSONSource, Map as MapLibre, TransformStyleFunction } from "maplibre-gl";
+import type * as React from "react";
+import { useEffect, useRef } from "react";
+
+import { FONT_TEBAL, PANDANGAN_AWAL, STYLE_URL, WARNA_PETA, type Tema } from "@/lib/peta/config";
+import { warnaiStyle } from "@/lib/peta/warnai-style";
+
+type Style = Parameters<TransformStyleFunction>[1];
+type Layer = Style["layers"][number];
+type Filter = NonNullable<Extract<Layer, { type: "circle" }>["filter"]>;
+type DataGeoJson = Parameters<GeoJSONSource["setData"]>[0];
+
+export interface Pandangan {
+  batas: { barat: number; selatan: number; timur: number; utara: number };
+  zoom: number;
+}
+
+export interface PinPeta {
+  id: string;
+  nama: string;
+  status: "usulan" | "terverifikasi";
+  lokasi: { lng: number; lat: number };
+}
+
+export interface ClusterPeta {
+  jumlah: number;
+  lokasi: { lng: number; lat: number };
+}
+
+interface Props {
+  tema: Tema;
+  tempat: PinPeta[];
+  cluster: ClusterPeta[];
+  terpilih: string | null;
+  onPandanganBerubah: (pandangan: Pandangan) => void;
+  onPilih: (id: string | null) => void;
+  /** Tinggi bottom sheet: kamera dan atribusi digeser agar tidak tertutup. */
+  ruangBawah: number;
+}
+
+const SUMBER = "tempat";
+const LAYER_KETUK = ["tempat-cluster", "tempat-pin"];
+
+/**
+ * Peta MapLibre dengan layer Tempat sendiri. Hanya dibuat di browser: maplibre-gl
+ * menyentuh `window`, jadi modulnya di-import dinamis di dalam effect.
+ */
+export function PetaTempat(props: Props) {
+  const wadah = useRef<HTMLElement>(null);
+  const peta = useRef<MapLibre | null>(null);
+  // Nilai terbaru untuk handler yang dipasang sekali dan untuk transformStyle.
+  const terkini = useRef(props);
+  useEffect(() => {
+    terkini.current = props;
+  });
+
+  useEffect(() => {
+    let batal = false;
+    void (async () => {
+      const [maplibre, { default: workerUrl }] = await Promise.all([
+        import("maplibre-gl"),
+        import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
+      ]);
+      if (batal || !wadah.current) return;
+      maplibre.setWorkerUrl(workerUrl);
+
+      const map = new maplibre.Map({
+        container: wadah.current,
+        style: STYLE_URL,
+        transformStyle: (_lama, baru) => tambahLayerTempat(baru, terkini.current),
+        ...PANDANGAN_AWAL,
+        attributionControl: { compact: true },
+        dragRotate: false,
+        pitchWithRotate: false,
+      });
+      map.touchZoomRotate.disableRotation();
+      map.setPadding({ top: 0, right: 0, left: 0, bottom: terkini.current.ruangBawah });
+      peta.current = map;
+
+      const laporPandangan = () => {
+        const b = map.getBounds();
+        terkini.current.onPandanganBerubah({
+          batas: {
+            barat: Math.max(-180, b.getWest()),
+            selatan: Math.max(-90, b.getSouth()),
+            timur: Math.min(180, b.getEast()),
+            utara: Math.min(90, b.getNorth()),
+          },
+          zoom: map.getZoom(),
+        });
+      };
+      map.on("load", laporPandangan);
+      map.on("moveend", laporPandangan);
+
+      map.on("click", (e) => {
+        // Kotak ketuk 24 px agar pin kecil tetap mudah disentuh jari.
+        const { x, y } = e.point;
+        const [fitur] = map.queryRenderedFeatures(
+          [
+            [x - 12, y - 12],
+            [x + 12, y + 12],
+          ],
+          { layers: LAYER_KETUK },
+        );
+        if (!fitur) return terkini.current.onPilih(null);
+        if (fitur.layer.id === "tempat-cluster" && fitur.geometry.type === "Point") {
+          const [lng, lat] = fitur.geometry.coordinates as [number, number];
+          map.easeTo({ center: [lng, lat], zoom: map.getZoom() + 2 });
+          return;
+        }
+        terkini.current.onPilih(String(fitur.properties.id));
+      });
+      for (const layer of LAYER_KETUK) {
+        map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
+        map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
+      }
+    })();
+    return () => {
+      batal = true;
+      peta.current?.remove();
+      peta.current = null;
+    };
+  }, []);
+
+  // Data dari API.
+  useEffect(() => {
+    const sumber = peta.current?.getSource<GeoJSONSource>(SUMBER);
+    sumber?.setData(keGeoJson(props.tempat, props.cluster));
+  }, [props.tempat, props.cluster]);
+
+  // Pin terpilih.
+  useEffect(() => {
+    const map = peta.current;
+    if (map?.getLayer("tempat-terpilih")) {
+      map.setFilter("tempat-terpilih", filterTerpilih(props.terpilih));
+    }
+  }, [props.terpilih]);
+
+  // Terang/gelap: ganti style; transformStyle memasang ulang layer Tempat.
+  const temaAwal = useRef(props.tema);
+  useEffect(() => {
+    if (props.tema === temaAwal.current) return;
+    temaAwal.current = props.tema;
+    peta.current?.setStyle(STYLE_URL, {
+      transformStyle: (_lama, baru) => tambahLayerTempat(baru, terkini.current),
+    });
+  }, [props.tema]);
+
+  useEffect(() => {
+    peta.current?.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: props.ruangBawah } });
+  }, [props.ruangBawah]);
+
+  return (
+    // MapLibre memberi wadahnya `position: relative`, jadi posisi diatur pembungkusnya.
+    <div
+      className="absolute inset-0 [&_.maplibregl-ctrl-bottom-left]:bottom-(--peta-ruang-bawah)! [&_.maplibregl-ctrl-bottom-right]:bottom-(--peta-ruang-bawah)!"
+      style={{ "--peta-ruang-bawah": `${props.ruangBawah}px` } as React.CSSProperties}
+    >
+      <section ref={wadah} className="size-full" aria-label="Peta Tempat kajian" />
+    </div>
+  );
+}
+
+function filterTerpilih(id: string | null) {
+  return ["==", ["get", "id"], id ?? ""] as Filter;
+}
+
+function keGeoJson(tempat: PinPeta[], cluster: ClusterPeta[]): DataGeoJson {
+  return {
+    type: "FeatureCollection",
+    features: [
+      ...cluster.map((c) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [c.lokasi.lng, c.lokasi.lat] },
+        properties: { jumlah: c.jumlah },
+      })),
+      ...tempat.map((t) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [t.lokasi.lng, t.lokasi.lat] },
+        properties: { id: t.id, nama: t.nama, status: t.status },
+      })),
+    ],
+  };
+}
+
+/** Style dasar yang diwarnai ulang, ditambah sumber dan layer Tempat di paling atas. */
+function tambahLayerTempat(style: Style, p: Props): Style {
+  const w = WARNA_PETA[p.tema];
+  const usulan = ["==", ["get", "status"], "usulan"];
+  const layers: Layer[] = [
+    {
+      id: "tempat-cluster",
+      type: "circle",
+      source: SUMBER,
+      filter: ["has", "jumlah"],
+      paint: {
+        "circle-color": w.primer,
+        "circle-radius": ["step", ["get", "jumlah"], 17, 10, 21, 100, 26, 1000, 31],
+        "circle-stroke-color": w.permukaan,
+        "circle-stroke-width": 3,
+      },
+    },
+    {
+      id: "tempat-cluster-jumlah",
+      type: "symbol",
+      source: SUMBER,
+      filter: ["has", "jumlah"],
+      layout: {
+        "text-field": ["to-string", ["get", "jumlah"]],
+        "text-font": FONT_TEBAL,
+        "text-size": 13,
+        "text-allow-overlap": true,
+      },
+      paint: { "text-color": w.diAtasPrimer },
+    },
+    {
+      id: "tempat-terpilih",
+      type: "circle",
+      source: SUMBER,
+      filter: filterTerpilih(p.terpilih),
+      paint: { "circle-color": w.primer, "circle-opacity": 0.25, "circle-radius": 20 },
+    },
+    {
+      id: "tempat-pin",
+      type: "circle",
+      source: SUMBER,
+      filter: ["!", ["has", "jumlah"]],
+      paint: {
+        // Usulan: isi permukaan dan garis tipis, lebih redup dari Terverifikasi.
+        "circle-color": ["case", usulan, w.permukaan, w.primer],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 7, 16, 10],
+        "circle-stroke-color": ["case", usulan, w.primer, w.permukaan],
+        "circle-stroke-width": ["case", usulan, 2, 3],
+        "circle-opacity": ["case", usulan, 0.85, 1],
+        "circle-stroke-opacity": ["case", usulan, 0.55, 1],
+      },
+    },
+    {
+      id: "tempat-nama",
+      type: "symbol",
+      source: SUMBER,
+      minzoom: 14,
+      filter: ["!", ["has", "jumlah"]],
+      layout: {
+        "text-field": ["get", "nama"],
+        "text-font": FONT_TEBAL,
+        "text-size": 12,
+        "text-offset": [0, 1.1],
+        "text-anchor": "top",
+        "text-max-width": 10,
+        "text-optional": true,
+      },
+      paint: {
+        "text-color": ["case", usulan, w.redup, w.primerTinta],
+        "text-halo-color": w.latar,
+        "text-halo-width": 1.5,
+      },
+    },
+  ] as Layer[];
+
+  const dasar = warnaiStyle(style, w);
+  return {
+    ...dasar,
+    sources: {
+      ...dasar.sources,
+      [SUMBER]: { type: "geojson", data: keGeoJson(p.tempat, p.cluster) },
+    },
+    layers: [...dasar.layers, ...layers],
+  };
+}

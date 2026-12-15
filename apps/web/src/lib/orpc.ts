@@ -1,6 +1,6 @@
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import type { RouterClient } from "@orpc/server";
+import type { InferRouterOutputs, RouterClient } from "@orpc/server";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
 import { createIsomorphicFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
@@ -33,3 +33,6 @@ export const client: RouterClient<AppRouter> = createORPCClient(getLink());
 
 /** TanStack Query helpers: `useQuery(orpc.tempat.detail.queryOptions({ input }))`. */
 export const orpc = createTanstackQueryUtils(client);
+
+/** Output types per procedure: `Outputs["peta"]["tempat"]`. */
+export type Outputs = InferRouterOutputs<AppRouter>;
