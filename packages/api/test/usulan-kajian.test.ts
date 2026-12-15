@@ -98,3 +98,65 @@ describe("kajian.usulkan", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });
+
+describe("kajian.usulkan: validasi", () => {
+  const t = useSeam1();
+
+  it.each([
+    ["judul kosong", { judul: "  " }, "Judul wajib diisi"],
+    ["tanpa hari", { pola: { jenis: "mingguan", hari: [] } }, "Pilih minimal satu hari"],
+    [
+      "tanpa pekan",
+      { pola: { jenis: "bulanan", hari: "sabtu", pekanKe: [] } },
+      "Pilih minimal satu pekan",
+    ],
+    [
+      "pekan ke-6",
+      { pola: { jenis: "bulanan", hari: "sabtu", pekanKe: [6] } },
+      "Pekan ke-N hanya 1 sampai 5",
+    ],
+    ["jam tidak valid", { waktu: { jenis: "jam", jam: "25:00" } }, "Jam tidak valid"],
+    ["link live bukan URL", { linkLive: "youtube" }, "Link live harus berupa URL"],
+    [
+      "nama Pemateri baru kosong",
+      { pemateri: [{ baru: { nama: " ", gelar: "Ustadz" } }] },
+      "Nama Pemateri wajib diisi",
+    ],
+  ])("%s", async (_, ubah, pesan) => {
+    const tempat = await tanamTempat(t.db);
+    await expect(
+      t.pengguna().kajian.usulkan({
+        ...dasar,
+        tempatId: tempat.id,
+        pola: { jenis: "mingguan", hari: ["rabu"] },
+        ...(ubah as object),
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: pesan });
+  });
+
+  it("Kajian Sekali tidak boleh bertanggal lampau (menurut tanggal di Tempat)", async () => {
+    const tempat = await tanamTempat(t.db);
+    const pengguna = t.pengguna();
+    const sekali = (tanggal: string) => ({
+      ...dasar,
+      tempatId: tempat.id,
+      pola: { jenis: "sekali" as const, tanggal },
+    });
+
+    await expect(pengguna.kajian.usulkan(sekali("2026-12-14"))).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "Tanggal sudah lewat",
+    });
+    expect((await pengguna.kajian.usulkan(sekali("2026-12-15"))).hasil).toBe("dibuat");
+  });
+
+  it("Tempat yang tidak ada ditolak", async () => {
+    await expect(
+      t.pengguna().kajian.usulkan({
+        ...dasar,
+        tempatId: "00000000-0000-4000-8000-000000000000",
+        pola: { jenis: "mingguan", hari: ["rabu"] },
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Tempat tidak ditemukan" });
+  });
+});
