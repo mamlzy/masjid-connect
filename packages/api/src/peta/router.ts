@@ -1,9 +1,10 @@
 import { tempat, type Db } from "@workspace/db";
-import { and, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { adaKajianAktif } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { FilterSesiSchema } from "../sesi/filter.ts";
 import { TEMPAT_TAMPIL } from "../tampil.ts";
 
 const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
@@ -50,6 +51,8 @@ const tempatPeta = publik
         message: "Batas peta tidak valid",
       }),
       zoom: z.number().min(0).max(24),
+      /** `hanyaTerverifikasi`: hanya Tempat Terverifikasi; `adaKajian` hanya dari Kajian Terverifikasi. */
+      filter: FilterSesiSchema.pick({ hanyaTerverifikasi: true }).optional(),
     }),
   )
   .output(z.object({ tempat: z.array(PinTempatSchema), cluster: z.array(ClusterTempatSchema) }))
@@ -59,17 +62,19 @@ const tempatPeta = publik
     const tampil = and(
       sql`${tempat.lokasi} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`,
       TEMPAT_TAMPIL,
+      input.filter?.hanyaTerverifikasi ? eq(tempat.status, "terverifikasi") : undefined,
     )!;
+    const opsi = { hanyaTerverifikasi: input.filter?.hanyaTerverifikasi };
 
     if (input.zoom >= ZOOM_TANPA_CLUSTER) {
-      return { tempat: await ambilPin(context.db, tampil, sekarang), cluster: [] };
+      return { tempat: await ambilPin(context.db, tampil, sekarang, opsi), cluster: [] };
     }
 
     const kelompok = await kelompokkan(context.db, tampil, input.zoom);
     const sendiri = kelompok.filter((k) => k.jumlah === 1).map((k) => k.id);
     return {
       tempat: sendiri.length
-        ? await ambilPin(context.db, inArray(tempat.id, sendiri), sekarang)
+        ? await ambilPin(context.db, inArray(tempat.id, sendiri), sekarang, opsi)
         : [],
       cluster: kelompok
         .filter((k) => k.jumlah > 1)
@@ -77,7 +82,12 @@ const tempatPeta = publik
     };
   });
 
-async function ambilPin(db: Db, where: SQL, sekarang: Date): Promise<PinTempat[]> {
+async function ambilPin(
+  db: Db,
+  where: SQL,
+  sekarang: Date,
+  opsi: { hanyaTerverifikasi?: boolean },
+): Promise<PinTempat[]> {
   const rows = await db
     .select({
       id: tempat.id,
@@ -86,7 +96,7 @@ async function ambilPin(db: Db, where: SQL, sekarang: Date): Promise<PinTempat[]
       alamat: tempat.alamat,
       lokasi: tempat.lokasi,
       status: tempat.status,
-      adaKajian: adaKajianAktif(sekarang),
+      adaKajian: adaKajianAktif(sekarang, opsi),
     })
     .from(tempat)
     .where(where)

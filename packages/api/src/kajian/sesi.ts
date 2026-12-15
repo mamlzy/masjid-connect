@@ -11,14 +11,19 @@ export { KAJIAN_TAMPIL };
 /**
  * Untuk query atas tabel `tempat`: Tempat itu punya Kajian aktif, yaitu Kajian tampil
  * yang Rutin, atau Sekali yang tanggalnya belum lewat (hari ini lokal Tempat).
+ * `hanyaTerverifikasi`: hanya Kajian Terverifikasi yang dihitung.
  */
-export function adaKajianAktif(sekarang: Date): SQL<boolean> {
+export function adaKajianAktif(
+  sekarang: Date,
+  { hanyaTerverifikasi = false }: { hanyaTerverifikasi?: boolean } = {},
+): SQL<boolean> {
   const hariIniTempat = sql`(${sekarang.toISOString()}::timestamptz AT TIME ZONE CASE ${tempat.zonaWaktu}
     WHEN 'WIB' THEN 'Asia/Jakarta' WHEN 'WITA' THEN 'Asia/Makassar' ELSE 'Asia/Jayapura' END)::date`;
   return sql<boolean>`EXISTS (
     SELECT 1 FROM ${kajian}
     WHERE ${kajian.tempatId} = ${tempat.id}
       AND ${KAJIAN_TAMPIL}
+      AND ${hanyaTerverifikasi ? sql`${kajian.status} = 'terverifikasi'` : sql`true`}
       AND (${kajian.jenis} = 'rutin' OR (${kajian.pola}->>'tanggal')::date >= ${hariIniTempat})
   )`;
 }
