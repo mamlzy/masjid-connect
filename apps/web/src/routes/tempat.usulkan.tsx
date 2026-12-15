@@ -17,10 +17,13 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 import { CalendarPlus, ChevronLeft, ChevronRight, Crosshair, MapPin, X } from "lucide-react";
 import { useState } from "react";
 
+import { KotakCariLokasi } from "@/components/peta/kotak-cari-lokasi";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
 import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { TempatMiripPanel } from "@/components/usulan/tempat-mirip";
+import type { HasilCariLokasi } from "@/lib/cari-lokasi";
 import { orpc, type Outputs } from "@/lib/orpc";
+import { PANDANGAN_AWAL } from "@/lib/peta/config";
 import { useTema } from "@/lib/peta/use-tema";
 import { NAMA_JENIS_TEMPAT } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
@@ -38,6 +41,8 @@ import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 
 /** Pin baru dianggap cukup tepat mulai zoom ini (kira-kira satu blok bangunan). */
 const ZOOM_MINIMAL = 16;
+/** Zoom saat terbang ke Tempat hasil pencarian. */
+const ZOOM_HASIL_TEMPAT = 18;
 
 interface CariUsulkan {
   lat?: number;
@@ -99,6 +104,9 @@ function HalamanUsulkanTempat() {
 type Titik = { lng: number; lat: number };
 type PinTempat = Outputs["peta"]["tempat"]["tempat"][number];
 const TANPA_TEMPAT: PinTempat[] = [];
+/** Tempat untuk kartu "sudah ada di peta": dari pin `sekitar` atau dari hasil pencarian. */
+type TempatTerpilih = Pick<PinTempat, "id" | "nama">;
+const TENGAH_AWAL: Titik = { lng: PANDANGAN_AWAL.center[0], lat: PANDANGAN_AWAL.center[1] };
 
 function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   const queryClient = useQueryClient();
@@ -111,7 +119,7 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   const [pandangan, setPandangan] = useState<Pandangan | null>(null);
   const [pin, setPin] = useState<Titik | null>(null);
   const [fokus, setFokus] = useState<(Titik & { zoom: number }) | null>(null);
-  const [terpilih, setTerpilih] = useState<PinTempat | null>(null);
+  const [terpilih, setTerpilih] = useState<TempatTerpilih | null>(null);
   const [lokasiGagal, setLokasiGagal] = useState(false);
 
   const [isian, setIsian] = useState<IsianTempat>(ISIAN_TEMPAT_AWAL);
@@ -182,6 +190,12 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
     });
   };
 
+  const pilihHasil = (hasil: HasilCariLokasi) => {
+    const { id, nama, lokasi } = hasil.tempat;
+    setFokus({ ...lokasi, zoom: Math.max(pandangan?.zoom ?? 0, ZOOM_HASIL_TEMPAT) });
+    setTerpilih({ id, nama });
+  };
+
   const lokasiSaya = () => {
     setLokasiGagal(false);
     navigator.geolocation.getCurrentPosition(
@@ -234,9 +248,17 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
               strokeWidth={2.2}
             />
           </div>
-          <p className="bg-card/95 shadow-soft pointer-events-none absolute inset-x-3 top-3 z-10 mx-auto w-fit rounded-full px-3 py-1.5 text-center text-xs font-semibold">
-            {zoomCukup ? "Geser peta sampai pin tepat di Tempat" : "Perbesar peta agar pin tepat"}
-          </p>
+          {/* Kotak pencarian melayang di atas; chip petunjuk zoom di bawahnya. */}
+          <div className="pointer-events-none absolute inset-x-3 top-3 z-20 grid gap-2">
+            <KotakCariLokasi
+              tengah={pin ?? pandanganAwal ?? TENGAH_AWAL}
+              onPilih={pilihHasil}
+              className="pointer-events-auto"
+            />
+            <p className="bg-card/95 shadow-soft mx-auto w-fit rounded-full px-3 py-1.5 text-center text-xs font-semibold">
+              {zoomCukup ? "Geser peta sampai pin tepat di Tempat" : "Perbesar peta agar pin tepat"}
+            </p>
+          </div>
           <Button
             type="button"
             size="sm"
