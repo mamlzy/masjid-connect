@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
-import { fotoJamaah, pengguna, tempat, type Db } from "@workspace/db";
-import { and, desc, eq } from "drizzle-orm";
+import { fotoJamaah, kajian, pengguna, tempat, type Db } from "@workspace/db";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
 import { butuhLogin, publik } from "../procedures.ts";
-import { TEMPAT_TAMPIL } from "../tampil.ts";
+import { FOTO_JAMAAH_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { hitungJatahFoto, pakaiJatahFoto } from "./batas.ts";
 import { bersihkanWebp } from "./webp.ts";
 
 /** Batas ukuran berkas. Klien menargetkan ±300 KB; ini batas longgar untuk server. */
@@ -34,11 +35,11 @@ async function pastikanTempatTampil(db: Db, tempatId: string): Promise<void> {
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 }
 
-async function muatFotoJamaah(
-  db: Db,
-  storage: PhotoStorage,
-  tempatId: string,
-): Promise<FotoJamaah[]> {
+/**
+ * Foto Jamaah, terbaru dulu. `where` menyaring (Tempat, id); jalur baca publik wajib
+ * menyertakan FOTO_JAMAAH_TAMPIL.
+ */
+async function muatFotoJamaah(db: Db, storage: PhotoStorage, where: SQL): Promise<FotoJamaah[]> {
   const rows = await db
     .select({
       id: fotoJamaah.id,
@@ -48,29 +49,49 @@ async function muatFotoJamaah(
       dibuatPada: fotoJamaah.dibuatPada,
       pengunggahId: pengguna.id,
       namaTampilan: pengguna.namaTampilan,
+      kajianId: kajian.id,
+      kajianJudul: kajian.judul,
     })
     .from(fotoJamaah)
     .innerJoin(pengguna, eq(pengguna.id, fotoJamaah.pengunggahId))
-    .where(and(eq(fotoJamaah.tempatId, tempatId), eq(fotoJamaah.status, "tampil")))
+    // Kajian yang tidak lagi tampil (Ditolak, Berhenti) tidak disebut.
+    .leftJoin(kajian, and(eq(kajian.id, fotoJamaah.kajianId), KAJIAN_TAMPIL))
+    .where(where)
     .orderBy(desc(fotoJamaah.dibuatPada), desc(fotoJamaah.id));
   return rows.map((r) => ({
     id: r.id,
     url: storage.publicUrl(r.kunci),
     lebar: r.lebar,
     tinggi: r.tinggi,
-    kajian: null,
+    kajian: r.kajianId ? { id: r.kajianId, judul: r.kajianJudul! } : null,
     pengunggah: { id: r.pengunggahId, namaTampilan: r.namaTampilan },
     dibuatPada: r.dibuatPada.toISOString(),
   }));
 }
 
+async function pastikanKajianDiTempat(db: Db, kajianId: string, tempatId: string) {
+  const [row] = await db
+    .select({ id: kajian.id })
+    .from(kajian)
+    .where(and(eq(kajian.id, kajianId), eq(kajian.tempatId, tempatId), KAJIAN_TAMPIL));
+  if (!row) throw new ORPCError("BAD_REQUEST", { message: "Kajian ini tidak ada di Tempat ini" });
+}
+
 /** Unggah Foto Jamaah untuk sebuah Tempat. */
 const unggah = butuhLogin
-  .input(z.object({ tempatId: z.uuid(), berkas: z.file() }))
+  .input(
+    z.object({
+      tempatId: z.uuid(),
+      /** Kajian di Tempat ini yang tampak di foto (opsional). */
+      kajianId: z.uuid().optional(),
+      berkas: z.file(),
+    }),
+  )
   .output(FotoJamaahSchema)
   .handler(async ({ input, context }) => {
     const { db, clock, photoStorage } = context;
     await pastikanTempatTampil(db, input.tempatId);
+    if (input.kajianId) await pastikanKajianDiTempat(db, input.kajianId, input.tempatId);
     if (input.berkas.size > BATAS_UKURAN_FOTO) {
       throw new ORPCError("BAD_REQUEST", { message: "Foto terlalu besar. Ukuran maksimal 1 MB." });
     }
@@ -87,9 +108,11 @@ const unggah = butuhLogin
     const kunci = `jamaah/${input.tempatId}/${id}.webp`;
     const sekarang = clock.now();
     await db.transaction(async (tx) => {
+      await pakaiJatahFoto(tx, context.pengguna.id, sekarang);
       await tx.insert(fotoJamaah).values({
         id,
         tempatId: input.tempatId,
+        kajianId: input.kajianId,
         pengunggahId: context.pengguna.id,
         kunci,
         lebar: info.lebar,
@@ -99,9 +122,7 @@ const unggah = butuhLogin
       });
       await photoStorage.put(kunci, info.isi, "image/webp");
     });
-    const [foto] = (await muatFotoJamaah(db, photoStorage, input.tempatId)).filter(
-      (f) => f.id === id,
-    );
+    const [foto] = await muatFotoJamaah(db, photoStorage, eq(fotoJamaah.id, id));
     return foto!;
   });
 
@@ -112,9 +133,24 @@ const tempatFoto = publik
   .handler(async ({ input, context }) => {
     await pastikanTempatTampil(context.db, input.tempatId);
     return {
-      jamaah: await muatFotoJamaah(context.db, context.photoStorage, input.tempatId),
+      jamaah: await muatFotoJamaah(
+        context.db,
+        context.photoStorage,
+        and(eq(fotoJamaah.tempatId, input.tempatId), FOTO_JAMAAH_TAMPIL)!,
+      ),
       arsip: [],
     };
   });
 
-export const fotoRouter = { unggah, tempat: tempatFoto };
+/** Jatah unggah hari ini, untuk memberi tahu Pengguna sebelum ditolak. */
+const jatah = butuhLogin
+  .output(
+    z.object({
+      batas: z.number().int(),
+      terpakai: z.number().int(),
+      sisa: z.number().int(),
+    }),
+  )
+  .handler(({ context }) => hitungJatahFoto(context.db, context.pengguna.id, context.clock.now()));
+
+export const fotoRouter = { unggah, jatah, tempat: tempatFoto };

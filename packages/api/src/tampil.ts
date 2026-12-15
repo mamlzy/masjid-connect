@@ -1,4 +1,4 @@
-import { kajian, pemateri, pengguna, tempat } from "@workspace/db";
+import { fotoJamaah, kajian, pemateri, pengguna, tempat } from "@workspace/db";
 import { and, eq, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
@@ -42,3 +42,15 @@ export const KAJIAN_DAN_TEMPAT_TAMPIL = and(KAJIAN_TAMPIL, TEMPAT_TAMPIL)!;
  * Ditahan. Berlaku juga untuk daftar Pemateri sebuah Kajian milik orang lain.
  */
 export const PEMATERI_TAMPIL = and(ne(pemateri.status, "ditolak"), bukanUsulanDitahan(pemateri))!;
+
+/**
+ * Foto Jamaah yang boleh tampil ke publik: belum dihapus Admin, dan pengunggahnya tidak
+ * Ditahan. Berbeda dengan Usulan, foto tidak punya status Terverifikasi, jadi semua foto
+ * akun Ditahan disembunyikan sampai Admin memulihkan akunnya.
+ */
+export const FOTO_JAMAAH_TAMPIL = and(
+  eq(fotoJamaah.status, "tampil"),
+  sql`NOT EXISTS (
+    SELECT 1 FROM ${pengguna} WHERE ${pengguna.id} = ${fotoJamaah.pengunggahId} AND ${pengguna.ditahan}
+  )`,
+)!;

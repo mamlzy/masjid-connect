@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamTempat } from "./support/tanam.ts";
+import { tanamKajian, tanamTempat } from "./support/tanam.ts";
 
 const fixture = (nama: string) => readFileSync(new URL(`./fixtures/foto/${nama}`, import.meta.url));
 
@@ -23,9 +23,9 @@ describe("foto.unggah", () => {
     const foto = await saya.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
 
     expect(t.photoStorage.files.size).toBe(1);
-    const [[kunci, simpanan]] = [...t.photoStorage.files];
+    const [kunci, simpanan] = [...t.photoStorage.files][0]!;
     expect(simpanan.contentType).toBe("image/webp");
-    expect(foto.url).toBe(t.photoStorage.publicUrl(kunci!));
+    expect(foto.url).toBe(t.photoStorage.publicUrl(kunci));
 
     const galeri = await t.anonim().foto.tempat({ tempatId: tempat.id });
     expect(galeri.jamaah).toEqual([
@@ -39,6 +39,63 @@ describe("foto.unggah", () => {
       }),
     ]);
     expect(galeri.arsip).toEqual([]);
+  });
+
+  it("bisa dikaitkan ke Kajian di Tempat itu", async () => {
+    const tempat = await tanamTempat(t.db);
+    const lain = await tanamTempat(t.db, { nama: "Masjid Lain", lokasi: { x: 106.9, y: -6.2 } });
+    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Tafsir Juz 'Amma" });
+    const kajianLain = await tanamKajian(t.db, { tempatId: lain.id });
+    const saya = t.pengguna();
+
+    const foto = await saya.foto.unggah({
+      tempatId: tempat.id,
+      kajianId: kajian.id,
+      berkas: berkas(),
+    });
+    expect(foto.kajian).toEqual({ id: kajian.id, judul: "Tafsir Juz 'Amma" });
+    const galeri = await t.anonim().foto.tempat({ tempatId: tempat.id });
+    expect(galeri.jamaah[0]!.kajian).toEqual({ id: kajian.id, judul: "Tafsir Juz 'Amma" });
+
+    await expect(
+      saya.foto.unggah({ tempatId: tempat.id, kajianId: kajianLain.id, berkas: berkas() }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Kajian ini tidak ada di Tempat ini" });
+    expect(t.photoStorage.files.size).toBe(1);
+  });
+
+  it("foto dari akun Ditahan tidak tampil publik sampai Admin memulihkannya", async () => {
+    const tempat = await tanamTempat(t.db);
+    const ditahan = t.pengguna({ id: "akun-ditahan", ditahan: true });
+    await t.pengguna().foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+
+    const foto = await ditahan.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+    expect(foto.id).toBeDefined();
+
+    const sebelum = await t.anonim().foto.tempat({ tempatId: tempat.id });
+    expect(sebelum.jamaah.map((f) => f.id)).not.toContain(foto.id);
+    expect(sebelum.jamaah).toHaveLength(1);
+    // Pemiliknya pun melihat tampilan publik yang sama.
+    expect((await ditahan.foto.tempat({ tempatId: tempat.id })).jamaah).toHaveLength(1);
+
+    await t.admin().admin.ditahan.pulihkan({ penggunaId: "akun-ditahan" });
+    const sesudah = await t.anonim().foto.tempat({ tempatId: tempat.id });
+    expect(sesudah.jamaah.map((f) => f.id)).toContain(foto.id);
+  });
+
+  it("butuh login, dan hanya untuk Tempat yang tampil", async () => {
+    const tempat = await tanamTempat(t.db);
+    const ditolak = await tanamTempat(t.db, { status: "ditolak" });
+
+    await expect(
+      t.anonim().foto.unggah({ tempatId: tempat.id, berkas: berkas() }),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(
+      t.pengguna().foto.unggah({ tempatId: ditolak.id, berkas: berkas() }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(t.anonim().foto.tempat({ tempatId: ditolak.id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    expect(t.photoStorage.files.size).toBe(0);
   });
 
   it("membuang EXIF (termasuk lokasi GPS) dan XMP sebelum menyimpan", async () => {
@@ -61,6 +118,33 @@ describe("foto.unggah", () => {
     }
     expect(simpanan!.body.length).toBeLessThan(asli.length);
     expect(foto).toMatchObject({ lebar: 16, tinggi: 12 });
+  });
+
+  it("membatasi 5 foto per hari per akun, menurut jam konteks", async () => {
+    const tempat = await tanamTempat(t.db);
+    const saya = t.pengguna();
+    const unggah = () => saya.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+
+    expect(await saya.foto.jatah()).toEqual({ batas: 5, terpakai: 0, sisa: 5 });
+    for (let i = 0; i < 5; i++) {
+      await unggah();
+      t.clock.advance(60 * 60_000);
+    }
+    expect(await saya.foto.jatah()).toEqual({ batas: 5, terpakai: 5, sisa: 0 });
+    await expect(unggah()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "Batas 5 foto per hari sudah tercapai. Coba lagi besok.",
+    });
+    expect(t.photoStorage.files.size).toBe(5);
+
+    // Akun lain punya jatahnya sendiri.
+    await t.pengguna().foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+
+    // 24 jam setelah foto pertama, jatahnya terbuka satu.
+    t.clock.set(new Date(new Date("2026-12-16T19:00:00+07:00").getTime() + 1));
+    expect(await saya.foto.jatah()).toMatchObject({ terpakai: 4, sisa: 1 });
+    await unggah();
+    await expect(unggah()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 
   it("menolak berkas yang bukan WebP, walau tipe yang dikirim klien image/webp", async () => {
