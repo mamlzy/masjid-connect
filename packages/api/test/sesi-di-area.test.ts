@@ -11,10 +11,11 @@ const DI_AREA = { x: 106.8313, y: -6.1702 };
 const DI_LUAR = { x: 106.7972, y: -6.5944 }; // Bogor
 const selasa: Pola = { jenis: "mingguan", hari: ["selasa"] };
 const rabu: Pola = { jenis: "mingguan", hari: ["rabu"] };
+const judulSesi = (h: { sesi: { kajian: { judul: string } }[] }) =>
+  h.sesi.map((s) => s.kajian.judul);
 
 describe("sesi.diArea: bottom sheet Peta", () => {
   const t = useSeam1();
-  const judul = (h: { sesi: { kajian: { judul: string } }[] }) => h.sesi.map((s) => s.kajian.judul);
 
   it("menghitung dan mendaftar Sesi hari ini di area yang terlihat, urut jam", async () => {
     const istiqlal = await tanamTempat(t.db, { nama: "Masjid Istiqlal", lokasi: DI_AREA });
@@ -39,7 +40,7 @@ describe("sesi.diArea: bottom sheet Peta", () => {
     expect(hasil.dari).toBe("2026-12-15");
     expect(hasil.sampai).toBe("2026-12-15");
     expect(hasil.jumlah).toBe(2);
-    expect(judul(hasil)).toEqual(["Tafsir", "Fiqih"]);
+    expect(judulSesi(hasil)).toEqual(["Tafsir", "Fiqih"]);
     expect(hasil.sesi[0]).toMatchObject({
       sesi: { tanggal: "2026-12-15", jamMulai: "19:30" },
       tempat: { id: istiqlal.id, nama: "Masjid Istiqlal", status: "terverifikasi" },
@@ -59,7 +60,7 @@ describe("sesi.diArea: bottom sheet Peta", () => {
     await kajian("Usulan malam", { status: "usulan", waktu: { jenis: "jam", jam: "20:30" } });
 
     const cari = (filter: object) =>
-      t.anonim().sesi.diArea({ batas: JAKARTA_PUSAT, filter }).then(judul);
+      t.anonim().sesi.diArea({ batas: JAKARTA_PUSAT, filter }).then(judulSesi);
 
     expect(await cari({ khususMuslimah: true })).toEqual(["Muslimah malam"]);
     expect(await cari({ waktu: ["malam"] })).toEqual([
