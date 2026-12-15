@@ -1,0 +1,35 @@
+{
+  "name": "masjid-connect",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm db:setup && turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run oxlint",
+    "lint:fix": "oxlint --fix .",
+    "format": "oxfmt .",
+    "format:check": "turbo run oxfmt:check",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "check": "turbo run oxlint oxfmt:check typecheck test",
+    "oxlint": "oxlint .",
+    "oxfmt:check": "oxfmt --check .",
+    "db:up": "pnpm --filter @workspace/db db:up",
+    "db:setup": "pnpm --filter @workspace/db db:setup",
+    "db:reset": "pnpm --filter @workspace/db db:reset",
+    "db:generate": "pnpm --filter @workspace/db db:generate",
+    "db:down": "docker compose stop"
+  },
+  "devDependencies": {
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@11.13.0"
+}

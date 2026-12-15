@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "sortImports": true,
+  "sortTailwindcss": true,
+  "ignorePatterns": [
+    "**/routeTree.gen.ts",
+    "**/drizzle/**",
+    "pnpm-lock.yaml",
+    "prototypes/**",
+    "docs/**"
+  ]
+}
