@@ -263,6 +263,14 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     ]);
   });
 
+  it("menyembunyikan Tempat yang Ditolak dengan NOT_FOUND", async () => {
+    const ditolak = await tanamTempat(t.db, { status: "ditolak" });
+
+    await expect(t.anonim().tempat.detail({ id: ditolak.id })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
   it("menyertakan fasilitas Tempat bila sudah diisi", async () => {
     const lengkap = await tanamTempat(t.db, { fasilitas: ["parkir_motor", "area_akhwat"] });
     const kosong = await tanamTempat(t.db);

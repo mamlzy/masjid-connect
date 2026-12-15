@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { kajian, kajianPemateri, pemateri, tempat } from "@workspace/db";
 import { jadwalSholat, pekanDari, SHOLAT, sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -36,6 +36,7 @@ export const FasilitasSchema = z.enum([
 ]);
 
 export const DetailTempatSchema = TempatSchema.extend({
+  status: z.enum(["usulan", "terverifikasi"]),
   /** Kosong berarti belum ada info fasilitas. */
   fasilitas: z.array(FasilitasSchema),
   /** Tanggal hari ini di Tempat (menurut jam konteks). */
@@ -64,7 +65,11 @@ const detail = publik
   )
   .output(DetailTempatSchema)
   .handler(async ({ input, context }) => {
-    const [row] = await context.db.select().from(tempat).where(eq(tempat.id, input.id));
+    // Tempat Ditolak disembunyikan dari publik.
+    const [row] = await context.db
+      .select()
+      .from(tempat)
+      .where(and(eq(tempat.id, input.id), ne(tempat.status, "ditolak")));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
     const lokasi = { lng: row.lokasi.x, lat: row.lokasi.y };
@@ -95,7 +100,7 @@ const detail = publik
       alamat: row.alamat,
       lokasi,
       zonaWaktu: row.zonaWaktu,
-      status: row.status,
+      status: row.status === "terverifikasi" ? "terverifikasi" : "usulan",
       fasilitas: row.fasilitas,
       hariIni,
       pekan,
