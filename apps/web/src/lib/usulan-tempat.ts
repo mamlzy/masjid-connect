@@ -13,13 +13,21 @@ export interface IsianTempat {
 export const ISIAN_TEMPAT_AWAL: IsianTempat = { jenis: null, nama: "", patokan: "" };
 
 /**
- * Isian setelah memilih masjid/musholla OSM di kotak pencarian: Nama dan Jenis diisi
- * dari saran, hanya kalau Nama masih kosong. Nama yang sudah diketik dan Jenis yang
- * sudah dipilih tidak pernah ditimpa.
+ * Isian setelah memilih masjid/musholla OSM di kotak pencarian. Nama dan Jenis diisi
+ * dari saran kalau masih kosong, atau kalau masih persis hasil saran sebelumnya
+ * (`saranSebelumnya`), supaya memilih masjid lain mengganti isian itu. Nama yang
+ * diketik atau diubah Pengguna dan Jenis yang dipilihnya tidak pernah ditimpa.
  */
-export function isiDariSaran(isian: IsianTempat, saran: SaranTempat | null): IsianTempat {
-  if (!saran || isian.nama.trim()) return isian;
-  return { ...isian, nama: saran.nama, jenis: isian.jenis ?? saran.jenis };
+export function isiDariSaran(
+  isian: IsianTempat,
+  saran: SaranTempat | null,
+  saranSebelumnya: SaranTempat | null = null,
+): IsianTempat {
+  if (!saran) return isian;
+  const nama = isian.nama.trim();
+  if (nama && nama !== saranSebelumnya?.nama) return isian;
+  const jenisDariSaran = !isian.jenis || isian.jenis === saranSebelumnya?.jenis;
+  return { ...isian, nama: saran.nama, jenis: jenisDariSaran ? saran.jenis : isian.jenis };
 }
 
 export type KesalahanTempat = Partial<Record<keyof IsianTempat, string>>;

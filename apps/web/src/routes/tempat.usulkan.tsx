@@ -15,13 +15,13 @@ import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import { CalendarPlus, ChevronLeft, ChevronRight, Crosshair, MapPin, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { KotakCariPeta } from "@/components/peta/kotak-cari-peta";
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
 import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { TempatMiripPanel } from "@/components/usulan/tempat-mirip";
-import { aksiPilih, type HasilCariPeta } from "@/lib/cari-peta";
+import { aksiPilih, type HasilCariPeta, type SaranTempat } from "@/lib/cari-peta";
 import { orpc, type Outputs } from "@/lib/orpc";
 import { TENGAH_AWAL } from "@/lib/peta/config";
 import type { FokusPeta, Titik } from "@/lib/peta/fokus";
@@ -121,6 +121,8 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   const [lokasiGagal, setLokasiGagal] = useState(false);
 
   const [isian, setIsian] = useState<IsianTempat>(ISIAN_TEMPAT_AWAL);
+  // Saran yang terakhir mengisi Nama/Jenis, untuk mengenali isian yang belum diubah Pengguna.
+  const saranTerakhir = useRef<SaranTempat | null>(null);
   const [kesalahan, setKesalahan] = useState<KesalahanTempat>({});
   const [sudahDicoba, setSudahDicoba] = useState(false);
   const [dibuat, setDibuat] = useState<{ id: string; nama: string } | null>(null);
@@ -191,13 +193,16 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
   // Pin selalu di tengah peta, jadi ikut pindah ke hasil yang dipilih. Hasil area luas
   // (kota, kelurahan) membuat zoom < ZOOM_MINIMAL, dan chip "Perbesar peta" tetap muncul.
   // Masjid/musholla OSM yang belum menjadi Tempat mengisi Nama + Jenis bila Nama masih
-  // kosong; cek duplikat lalu berjalan seperti saat Nama diketik.
+  // kosong atau masih dari saran sebelumnya; cek duplikat lalu berjalan seperti saat
+  // Nama diketik.
   const pilihHasil = (hasil: HasilCariPeta) => {
     const aksi = aksiPilih(hasil);
     setFokus(aksi.fokus);
     setTerpilih(aksi.tempat);
-    const terisi = isiDariSaran(isian, aksi.saran);
-    if (terisi !== isian) ubah(terisi);
+    const terisi = isiDariSaran(isian, aksi.saran, saranTerakhir.current);
+    if (terisi === isian) return;
+    saranTerakhir.current = aksi.saran;
+    ubah(terisi);
   };
 
   const lokasiSaya = () => {
