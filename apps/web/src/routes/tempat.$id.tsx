@@ -243,8 +243,14 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                   key={p.id}
                   className="grid w-[72px] shrink-0 justify-items-center gap-1.5 text-center text-[11px] leading-tight font-semibold"
                 >
-                  <AvatarPemateri gender={p.gender} className="size-14" />
-                  {namaPemateri(p)}
+                  <Link
+                    to="/pemateri/$id"
+                    params={{ id: p.id }}
+                    className="grid justify-items-center gap-1.5"
+                  >
+                    <AvatarPemateri gender={p.gender} className="size-14" />
+                    {namaPemateri(p)}
+                  </Link>
                   <TombolIkuti jenis="pemateri" id={p.id} size="sm" />
                 </li>
               ))}

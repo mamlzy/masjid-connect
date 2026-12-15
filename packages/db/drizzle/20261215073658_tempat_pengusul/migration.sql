@@ -1,0 +1,2 @@
+ALTER TABLE "tempat" ADD COLUMN "pengusul_id" text;--> statement-breakpoint
+ALTER TABLE "tempat" ADD CONSTRAINT "tempat_pengusul_id_pengguna_id_fkey" FOREIGN KEY ("pengusul_id") REFERENCES "pengguna"("id");

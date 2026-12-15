@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "362d3467-b413-473e-8213-333253f0872b",
+  "prevIds": [
+    "2d6ee12e-85af-4b8b-9c18-ce8df3e85371"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tempat",
+        "pengusul_id"
+      ],
+      "writes": [
+        "s|col|public.tempat.pengusul_id",
+        "n|col|public.tempat.pengusul_id",
+        "e|col|public.tempat.pengusul_id"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tempat"
+      ],
+      "writes": [
+        "s|fk|public.tempat.tempat_pengusul_id_pengguna_id_fkey",
+        "n|fk|public.tempat.tempat_pengusul_id_pengguna_id_fkey",
+        "e|fk|public.tempat.tempat_pengusul_id_pengguna_id_fkey",
+        "n|con|public.tempat.tempat_pengusul_id_pengguna_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "n|tbl|public.pengguna",
+        "n|sch|public",
+        "n|col|public.tempat.pengusul_id",
+        "n|col|public.pengguna.id",
+        "e|uniqueness|public.pengguna.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "pengusul_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_pengusul_id_pengguna_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "pengusul_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "pengguna",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    }
+  ]
+}
