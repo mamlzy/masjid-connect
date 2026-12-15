@@ -10,7 +10,8 @@
     "./contoh": "./src/contoh.ts",
     "./kota": "./src/kota.ts",
     "./gelar": "./src/gelar.ts",
-    "./notifikasi": "./src/notifikasi.ts"
+    "./notifikasi": "./src/notifikasi.ts",
+    "./lencana": "./src/lencana.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
