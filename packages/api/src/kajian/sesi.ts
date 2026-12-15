@@ -2,11 +2,11 @@ import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Db } from "@w
 import { hitungSesi, type Perubahan, type Tanggal, type TempatJadwal } from "@workspace/jadwal";
 import { and, asc, between, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 
-import { bukanUsulanDitahan } from "../tampil.ts";
+import { bukanUsulanDitahan, KAJIAN_TAMPIL } from "../tampil.ts";
 import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
 
-/** Kajian yang tampil ke publik: Ditolak dan Berhenti disembunyikan. */
-export const KAJIAN_TAMPIL = inArray(kajian.status, ["usulan", "terverifikasi"]);
+// Dipindah ke tampil.ts; diekspor ulang untuk kode yang sudah mengimpornya dari sini.
+export { KAJIAN_TAMPIL };
 
 /**
  * Untuk query atas tabel `tempat`: Tempat itu punya Kajian aktif, yaitu Kajian tampil

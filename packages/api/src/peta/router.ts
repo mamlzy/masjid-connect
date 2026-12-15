@@ -1,9 +1,10 @@
 import { tempat, type Db } from "@workspace/db";
-import { and, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { adaKajianAktif } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { TEMPAT_TAMPIL } from "../tampil.ts";
 
 const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
 
@@ -57,7 +58,7 @@ const tempatPeta = publik
     const sekarang = context.clock.now();
     const tampil = and(
       sql`${tempat.lokasi} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`,
-      ne(tempat.status, "ditolak"),
+      TEMPAT_TAMPIL,
     )!;
 
     if (input.zoom >= ZOOM_TANPA_CLUSTER) {

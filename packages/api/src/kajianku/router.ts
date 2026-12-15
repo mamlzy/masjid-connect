@@ -18,8 +18,9 @@ import { and, between, eq, exists, inArray, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { HariSchema, KajianDenganSesiSchema, SesiSchema, TanggalSchema } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, kajianDenganSesi } from "../kajian/sesi.ts";
+import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
+import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
 
 export const KelompokWaktuSchema = z.enum([
   "subuh",
@@ -90,8 +91,7 @@ const pekan = butuhLogin
       .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
       .where(
         and(
-          KAJIAN_TAMPIL,
-          ne(tempat.status, "ditolak"),
+          KAJIAN_DAN_TEMPAT_TAMPIL,
           or(
             inArray(kajian.tempatId, tempatDiikuti),
             exists(
@@ -113,6 +113,7 @@ const pekan = butuhLogin
                   and(
                     eq(perubahan.kajianId, kajian.id),
                     ne(perubahan.status, "ditolak"),
+                    bukanUsulanDitahan(perubahan),
                     between(perubahan.tanggal, rentang.dari, rentang.sampai),
                     sql`${perubahan.pemateri} && ARRAY(${pemateriDiikuti})`,
                   ),

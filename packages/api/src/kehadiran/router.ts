@@ -1,11 +1,12 @@
 import { ORPCError } from "@orpc/server";
 import { kajian, kehadiran, tempat } from "@workspace/db";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { TanggalSchema } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, kajianDenganSesi } from "../kajian/sesi.ts";
+import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
 
 const SesiInputSchema = z.object({
   kajianId: z.uuid(),
@@ -27,7 +28,7 @@ const catat = butuhLogin
       .select({ kajian, tempat })
       .from(kajian)
       .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-      .where(and(eq(kajian.id, input.kajianId), KAJIAN_TAMPIL, ne(tempat.status, "ditolak")));
+      .where(and(eq(kajian.id, input.kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
     if (!baris) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
 
     const [lengkap] = await kajianDenganSesi(

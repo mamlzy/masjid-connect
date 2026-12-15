@@ -1,7 +1,7 @@
 import { kajian, tempat, type Db } from "@workspace/db";
 import { KOTA, KOTA_IDS } from "@workspace/db/kota";
 import { sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
-import { and, eq, ne, sql, type SQL } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -11,8 +11,9 @@ import {
   SesiSchema,
   TanggalSchema,
 } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, kajianDenganSesi } from "../kajian/sesi.ts";
+import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
 import { cocokFilterSesi, FilterSesiSchema, syaratFilter } from "./filter.ts";
 
 /** Tempat sejauh ini dari titik pusat masih dianggap "di sekitar". */
@@ -87,8 +88,7 @@ const sekitar = publik
       .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
       .where(
         and(
-          KAJIAN_TAMPIL,
-          ne(tempat.status, "ditolak"),
+          KAJIAN_DAN_TEMPAT_TAMPIL,
           syaratFilter(input.filter),
           sql`ST_DWithin(${tempat.lokasi}::geography, ${titik}, ${RADIUS_SEKITAR_METER})`,
         ),
