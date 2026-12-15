@@ -12,6 +12,7 @@ import {
   Droplets,
   MapPin,
   Navigation,
+  Plus,
   Snowflake,
   UsersRound,
 } from "lucide-react";
@@ -207,6 +208,14 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             </p>
           )}
         </div>
+        <Link
+          to="/tempat/$id/usulkan"
+          params={{ id: tempat.id }}
+          className={buttonVariants({ variant: "soft", className: "mt-2.5 w-full" })}
+        >
+          <Plus />
+          Usulkan kajian
+        </Link>
 
         {tempat.pemateri.length ? (
           <section className="mt-5">
