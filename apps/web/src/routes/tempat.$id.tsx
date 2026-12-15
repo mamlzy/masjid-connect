@@ -20,6 +20,7 @@ import { useState } from "react";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
+import { TombolIkuti } from "@/components/tombol-ikuti";
 import { orpc } from "@/lib/orpc";
 import {
   formatJarak,
@@ -92,6 +93,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
   const keterangan = [
     tempat.alamat,
     lokasiPengunjung ? formatJarak(jarakMeter(lokasiPengunjung, tempat.lokasi)) : null,
+    `${tempat.jumlahPengikut.toLocaleString("id-ID")} mengikuti`,
   ].filter(Boolean);
 
   return (
@@ -128,12 +130,13 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
           </p>
         ) : null}
 
-        <div className="mt-3.5 grid grid-cols-2 gap-2">
+        <div className="mt-3.5 grid grid-cols-3 gap-2">
+          <TombolIkuti jenis="tempat" id={tempat.id} />
           <a
             href={rute.googleMaps}
             target="_blank"
             rel="noreferrer"
-            className={buttonVariants({ variant: "default" })}
+            className={buttonVariants({ variant: "soft" })}
           >
             <Navigation />
             Rute
@@ -142,7 +145,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
             href={rute.waze}
             target="_blank"
             rel="noreferrer"
-            className={buttonVariants({ variant: "soft" })}
+            className={buttonVariants({ variant: "secondary" })}
           >
             <Navigation />
             Waze
@@ -219,6 +222,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                 >
                   <AvatarPemateri gender={p.gender} className="size-14" />
                   {namaPemateri(p)}
+                  <TombolIkuti jenis="pemateri" id={p.id} size="sm" />
                 </li>
               ))}
             </ul>
