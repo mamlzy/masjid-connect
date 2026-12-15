@@ -1,11 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { HARI, namaHari, SHOLAT, type Hari, type NamaSholat } from "@workspace/jadwal";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -14,17 +12,16 @@ import {
 } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import { ChevronLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { IsiDariPoster, TandaPeriksa } from "@/components/usulan/isi-dari-poster";
+import { IsianJadwal, Pilihan } from "@/components/usulan/isian-jadwal";
 import { KajianMiripPanel, type KajianMirip } from "@/components/usulan/kajian-mirip";
 import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
 import { masukDenganGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
 import { isiDariPoster, KOLOM_POSTER_DARI_ISIAN, type KolomPoster } from "@/lib/poster";
-import { NAMA_SHOLAT } from "@/lib/tempat";
 import {
   ISIAN_AWAL,
   keInput,
@@ -32,7 +29,6 @@ import {
   validasiIsian,
   type Audiens,
   type IsianKajian,
-  type JenisPola,
   type KesalahanIsian,
 } from "@/lib/usulan-kajian";
 
@@ -106,12 +102,6 @@ function MasukDulu({ kembaliKe }: { kembaliKe: string }) {
     </Card>
   );
 }
-
-const JENIS_POLA: Record<JenisPola, string> = {
-  mingguan: "Mingguan",
-  bulanan: "Bulanan",
-  sekali: "Sekali",
-};
 
 function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }) {
   const queryClient = useQueryClient();
@@ -206,83 +196,16 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
           <FieldError>{kesalahan.judul}</FieldError>
         </Field>
 
-        <FieldSet>
-          <FieldLegend>
-            Jadwal
-            <TandaPeriksa tampil={ragu.has("pola")} />
-          </FieldLegend>
-          <Pilihan
-            label="Jenis jadwal"
-            nilai={isian.jenisPola}
-            opsi={JENIS_POLA}
-            onUbah={(jenisPola) => ubah({ jenisPola })}
-          />
-          {isian.jenisPola === "mingguan" ? (
-            <PilihanBanyak
-              label="Hari"
-              nilai={isian.hariMingguan}
-              opsi={NAMA_HARI}
-              onUbah={(hariMingguan) => ubah({ hariMingguan })}
-            />
-          ) : isian.jenisPola === "bulanan" ? (
-            <>
-              <Pilihan
-                label="Hari"
-                nilai={isian.hariBulanan}
-                opsi={NAMA_HARI}
-                onUbah={(hariBulanan) => ubah({ hariBulanan })}
-              />
-              <PilihanBanyak
-                label="Pekan ke-"
-                nilai={isian.pekanKe.map(String)}
-                opsi={{ 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }}
-                onUbah={(pekan) => ubah({ pekanKe: pekan.map(Number) })}
-              />
-              <FieldDescription>Misal Sabtu pekan ke-1 dan ke-3 setiap bulan.</FieldDescription>
-            </>
-          ) : (
-            <Input
-              type="date"
-              aria-label="Tanggal"
-              min={hariIni}
-              value={isian.tanggal}
-              aria-invalid={kesalahan.pola ? true : undefined}
-              onValueChange={(tanggal) => ubah({ tanggal })}
-            />
-          )}
-          <FieldError>{kesalahan.pola}</FieldError>
-        </FieldSet>
-
-        <FieldSet>
-          <FieldLegend>
-            Waktu
-            <TandaPeriksa tampil={ragu.has("waktu")} />
-          </FieldLegend>
-          <Pilihan
-            label="Jenis waktu"
-            nilai={isian.jenisWaktu}
-            opsi={{ jam: "Jam pasti", bada: "Ba'da sholat" }}
-            onUbah={(jenisWaktu) => ubah({ jenisWaktu })}
-          />
-          {isian.jenisWaktu === "jam" ? (
-            <Input
-              type="time"
-              aria-label="Jam mulai"
-              value={isian.jam}
-              aria-invalid={kesalahan.waktu ? true : undefined}
-              onValueChange={(jam) => ubah({ jam })}
-              className="w-36"
-            />
-          ) : (
-            <Pilihan
-              label="Sholat"
-              nilai={isian.sholat}
-              opsi={NAMA_SHOLAT_OPSI}
-              onUbah={(sholat) => ubah({ sholat })}
-            />
-          )}
-          <FieldError>{kesalahan.waktu}</FieldError>
-        </FieldSet>
+        <IsianJadwal
+          isian={isian}
+          kesalahan={kesalahan}
+          hariIni={hariIni}
+          ubah={ubah}
+          tanda={{
+            pola: <TandaPeriksa tampil={ragu.has("pola")} />,
+            waktu: <TandaPeriksa tampil={ragu.has("waktu")} />,
+          }}
+        />
 
         <FieldSet>
           <FieldLegend>
@@ -373,62 +296,5 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
         </div>
       )}
     </form>
-  );
-}
-
-const NAMA_HARI = Object.fromEntries(HARI.map((h) => [h, namaHari(h)])) as Record<Hari, string>;
-const NAMA_SHOLAT_OPSI = Object.fromEntries(SHOLAT.map((s) => [s, NAMA_SHOLAT[s]])) as Record<
-  NamaSholat,
-  string
->;
-
-/** Pilih satu dari beberapa chip. */
-function Pilihan<T extends string>({
-  label,
-  nilai,
-  opsi,
-  onUbah,
-}: {
-  label: string;
-  nilai: T | null;
-  opsi: Record<T, ReactNode>;
-  onUbah: (nilai: T) => void;
-}) {
-  return (
-    <ToggleGroup<T>
-      aria-label={label}
-      deselectable={false}
-      value={nilai ? [nilai] : []}
-      onValueChange={([v]) => v && onUbah(v)}
-    >
-      {(Object.keys(opsi) as T[]).map((k) => (
-        <ToggleGroupItem key={k} value={k}>
-          {opsi[k]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  );
-}
-
-/** Pilih nol atau lebih chip. */
-function PilihanBanyak<T extends string>({
-  label,
-  nilai,
-  opsi,
-  onUbah,
-}: {
-  label: string;
-  nilai: T[];
-  opsi: Record<T, ReactNode>;
-  onUbah: (nilai: T[]) => void;
-}) {
-  return (
-    <ToggleGroup<T> aria-label={label} multiple value={nilai} onValueChange={onUbah}>
-      {(Object.keys(opsi) as T[]).map((k) => (
-        <ToggleGroupItem key={k} value={k}>
-          {opsi[k]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
   );
 }

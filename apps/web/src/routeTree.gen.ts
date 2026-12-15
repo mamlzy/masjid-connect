@@ -18,6 +18,8 @@ import { Route as ProfilRouteImport } from './routes/profil'
 import { Route as KajianIdRouteImport } from './routes/kajian.$id'
 import { Route as PemateriIdRouteImport } from './routes/pemateri.$id'
 import { Route as TempatIdRouteImport } from './routes/tempat.$id'
+import { Route as KajianIdEditRouteImport } from './routes/kajian.$id_.edit'
+import { Route as TempatIdEditRouteImport } from './routes/tempat.$id_.edit'
 import { Route as TempatIdUsulkanRouteImport } from './routes/tempat.$id_.usulkan'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +67,16 @@ const TempatIdRoute = TempatIdRouteImport.update({
   path: '/tempat/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const KajianIdEditRoute = KajianIdEditRouteImport.update({
+  id: '/kajian/$id_/edit',
+  path: '/kajian/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TempatIdEditRoute = TempatIdEditRouteImport.update({
+  id: '/tempat/$id_/edit',
+  path: '/tempat/$id/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TempatIdUsulkanRoute = TempatIdUsulkanRouteImport.update({
   id: '/tempat/$id_/usulkan',
   path: '/tempat/$id/usulkan',
@@ -81,6 +93,8 @@ export interface FileRoutesByFullPath {
   '/kajian/$id': typeof KajianIdRoute
   '/pemateri/$id': typeof PemateriIdRoute
   '/tempat/$id': typeof TempatIdRoute
+  '/kajian/$id/edit': typeof KajianIdEditRoute
+  '/tempat/$id/edit': typeof TempatIdEditRoute
   '/tempat/$id/usulkan': typeof TempatIdUsulkanRoute
 }
 export interface FileRoutesByTo {
@@ -93,6 +107,8 @@ export interface FileRoutesByTo {
   '/kajian/$id': typeof KajianIdRoute
   '/pemateri/$id': typeof PemateriIdRoute
   '/tempat/$id': typeof TempatIdRoute
+  '/kajian/$id/edit': typeof KajianIdEditRoute
+  '/tempat/$id/edit': typeof TempatIdEditRoute
   '/tempat/$id/usulkan': typeof TempatIdUsulkanRoute
 }
 export interface FileRoutesById {
@@ -106,6 +122,8 @@ export interface FileRoutesById {
   '/kajian/$id': typeof KajianIdRoute
   '/pemateri/$id': typeof PemateriIdRoute
   '/tempat/$id': typeof TempatIdRoute
+  '/kajian/$id_/edit': typeof KajianIdEditRoute
+  '/tempat/$id_/edit': typeof TempatIdEditRoute
   '/tempat/$id_/usulkan': typeof TempatIdUsulkanRoute
 }
 export interface FileRouteTypes {
@@ -120,6 +138,8 @@ export interface FileRouteTypes {
     | '/kajian/$id'
     | '/pemateri/$id'
     | '/tempat/$id'
+    | '/kajian/$id/edit'
+    | '/tempat/$id/edit'
     | '/tempat/$id/usulkan'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -132,6 +152,8 @@ export interface FileRouteTypes {
     | '/kajian/$id'
     | '/pemateri/$id'
     | '/tempat/$id'
+    | '/kajian/$id/edit'
+    | '/tempat/$id/edit'
     | '/tempat/$id/usulkan'
   id:
     | '__root__'
@@ -144,6 +166,8 @@ export interface FileRouteTypes {
     | '/kajian/$id'
     | '/pemateri/$id'
     | '/tempat/$id'
+    | '/kajian/$id_/edit'
+    | '/tempat/$id_/edit'
     | '/tempat/$id_/usulkan'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +181,8 @@ export interface RootRouteChildren {
   KajianIdRoute: typeof KajianIdRoute
   PemateriIdRoute: typeof PemateriIdRoute
   TempatIdRoute: typeof TempatIdRoute
+  KajianIdEditRoute: typeof KajianIdEditRoute
+  TempatIdEditRoute: typeof TempatIdEditRoute
   TempatIdUsulkanRoute: typeof TempatIdUsulkanRoute
 }
 
@@ -225,6 +251,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TempatIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/kajian/$id_/edit': {
+      id: '/kajian/$id_/edit'
+      path: '/kajian/$id/edit'
+      fullPath: '/kajian/$id/edit'
+      preLoaderRoute: typeof KajianIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tempat/$id_/edit': {
+      id: '/tempat/$id_/edit'
+      path: '/tempat/$id/edit'
+      fullPath: '/tempat/$id/edit'
+      preLoaderRoute: typeof TempatIdEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tempat/$id_/usulkan': {
       id: '/tempat/$id_/usulkan'
       path: '/tempat/$id/usulkan'
@@ -245,6 +285,8 @@ const rootRouteChildren: RootRouteChildren = {
   KajianIdRoute: KajianIdRoute,
   PemateriIdRoute: PemateriIdRoute,
   TempatIdRoute: TempatIdRoute,
+  KajianIdEditRoute: KajianIdEditRoute,
+  TempatIdEditRoute: TempatIdEditRoute,
   TempatIdUsulkanRoute: TempatIdUsulkanRoute,
 }
 export const routeTree = rootRouteImport

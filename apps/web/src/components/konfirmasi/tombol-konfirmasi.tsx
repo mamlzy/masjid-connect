@@ -32,9 +32,16 @@ export function useBeriKonfirmasi() {
           queryClient.invalidateQueries({ queryKey: orpc.konfirmasi.key() }),
           hasil.status !== "usulan"
             ? Promise.all(
-                [orpc.tempat, orpc.peta, orpc.sesi, orpc.kajianku, orpc.cari, orpc.pemateri].map(
-                  (r) => queryClient.invalidateQueries({ queryKey: r.key() }),
-                ),
+                [
+                  orpc.tempat,
+                  orpc.peta,
+                  orpc.sesi,
+                  orpc.kajianku,
+                  orpc.cari,
+                  orpc.pemateri,
+                  orpc.bagikan,
+                  orpc.usulanEdit,
+                ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
               )
             : null,
         ]),
