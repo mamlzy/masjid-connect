@@ -4,6 +4,7 @@ import { jadwalSholat, pekanDari, SHOLAT, sholatBerikutnya, tanggalLokal } from 
 import { and, asc, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
+import { jumlahPengikutTempat } from "../ikuti/router.ts";
 import {
   HariSchema,
   JamSchema,
@@ -39,6 +40,8 @@ export const DetailTempatSchema = TempatSchema.extend({
   status: z.enum(["usulan", "terverifikasi"]),
   /** Kosong berarti belum ada info fasilitas. */
   fasilitas: z.array(FasilitasSchema),
+  /** Jumlah Pengguna yang mengikuti Tempat ini. */
+  jumlahPengikut: z.number().int(),
   /** Tanggal hari ini di Tempat (menurut jam konteks). */
   hariIni: TanggalSchema,
   /** Senin sampai Ahad pekan yang diminta. */
@@ -102,6 +105,7 @@ const detail = publik
       zonaWaktu: row.zonaWaktu,
       status: row.status === "terverifikasi" ? "terverifikasi" : "usulan",
       fasilitas: row.fasilitas,
+      jumlahPengikut: await jumlahPengikutTempat(context.db, row.id),
       hariIni,
       pekan,
       kajian: await kajianDenganSesi(
