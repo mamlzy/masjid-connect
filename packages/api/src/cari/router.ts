@@ -49,6 +49,8 @@ const HasilKajianSchema = z.object({
 export const AMBANG = 0.4;
 /** Hasil per kelompok. */
 const BATAS = 8;
+/** Hasil `cari.tempat` (kotak pencarian peta). */
+const BATAS_KOTAK_PETA = 3;
 
 /** Penalti jarak: tiap 50 km mengurangi skor 1, paling banyak 0.3 (lihat `urutan`). */
 const METER_PER_SKOR = 50_000;
@@ -124,7 +126,7 @@ async function cariPemateri(db: Kueri, q: string, lokasi: Lokasi | undefined) {
   }));
 }
 
-async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined) {
+async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined, batas = BATAS) {
   const skor = sql<number>`word_similarity(${q}, ${tempat.nama})`;
   const jarak = lokasi ? jarakDari(tempat.lokasi, lokasi) : null;
   const rows = await db
@@ -134,7 +136,7 @@ async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined) {
     // di-set per transaksi oleh `gabungan`.
     .where(and(TEMPAT_TAMPIL, sql`${q} <% ${tempat.nama}`))
     .orderBy(...urutan(skor, jarak), asc(tempat.id))
-    .limit(BATAS);
+    .limit(batas);
   return rows.map(({ tempat: t, jarak: j }) => ({
     id: t.id,
     jenis: t.jenis,
@@ -143,6 +145,7 @@ async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined) {
     lokasi: latLng(t.lokasi),
     status: statusTampil(t.status),
     jarakMeter: angkaAtauNull(j),
+    osm: t.osmTipe && t.osmId != null ? { tipe: t.osmTipe, id: t.osmId } : null,
   }));
 }
 
@@ -184,10 +187,20 @@ async function cariKajian(db: Kueri, q: string, lokasi: Lokasi | undefined) {
   }));
 }
 
+/** Jalankan `cari` dengan ambang trigram `AMBANG` (berlaku untuk `<%` dalam transaksi ini). */
+function denganAmbang<T>(db: Db, cari: (tx: Kueri) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(AMBANG)}, true)`,
+    );
+    return cari(tx);
+  });
+}
+
 const gabungan = publik
   .input(
     z.object({
-      q: z.string().trim().min(1).max(100),
+      q: z.string().trim().min(3).max(100),
       /** Lokasi pencari (GPS atau pusat kota pilihan); hasil di dekatnya didahulukan. */
       lokasi: LokasiSchema.optional(),
     }),
@@ -200,16 +213,38 @@ const gabungan = publik
     }),
   )
   .handler(({ input: { q, lokasi }, context }) =>
-    context.db.transaction(async (tx) => {
-      await tx.execute(
-        sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(AMBANG)}, true)`,
-      );
-      return {
-        pemateri: await cariPemateri(tx, q, lokasi),
-        tempat: await cariTempat(tx, q, lokasi),
-        kajian: await cariKajian(tx, q, lokasi),
-      };
-    }),
+    denganAmbang(context.db, async (tx) => ({
+      pemateri: await cariPemateri(tx, q, lokasi),
+      // `osm` hanya untuk `cari.tempat`; skema keluaran di atas membuangnya.
+      tempat: await cariTempat(tx, q, lokasi),
+      kajian: await cariKajian(tx, q, lokasi),
+    })),
   );
 
-export const cariRouter = { gabungan };
+const HasilTempatPetaSchema = HasilTempatSchema.extend({
+  jarakMeter: z.number(),
+  /** Objek OSM asal Tempat impor; null untuk Usulan jamaah dan data contoh. */
+  osm: z.object({ tipe: z.enum(["node", "way", "relation"]), id: z.number() }).nullable(),
+});
+
+/**
+ * Kotak pencarian di Peta dan Usulkan Tempat: hanya Tempat, paling banyak 3, yang
+ * dekat tengah peta didahulukan.
+ */
+const tempatPeta = publik
+  .input(
+    z.object({
+      q: z.string().trim().min(3).max(100),
+      /** Tengah peta yang sedang dilihat (bukan GPS); jarak dihitung dari sini. */
+      tengah: LokasiSchema,
+    }),
+  )
+  .output(z.array(HasilTempatPetaSchema))
+  .handler(async ({ input: { q, tengah }, context }) => {
+    const hasil = await denganAmbang(context.db, (tx) =>
+      cariTempat(tx, q, tengah, BATAS_KOTAK_PETA),
+    );
+    return hasil.map((t) => ({ ...t, jarakMeter: Math.round(t.jarakMeter ?? 0) }));
+  });
+
+export const cariRouter = { gabungan, tempat: tempatPeta };
