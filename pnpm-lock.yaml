@@ -184,6 +184,22 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
 
+  packages/jadwal:
+    dependencies:
+      adhan:
+        specifier: 4.4.6
+        version: 4.4.6
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(vite@8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
+
   packages/ui:
     dependencies:
       '@fontsource-variable/plus-jakarta-sans':
@@ -1419,6 +1435,9 @@ packages:
 
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
+
+  adhan@4.4.6:
+    resolution: {integrity: sha512-cpLLcr6qxx+mLc6jgSXJwAAHxDFrhXhVLuzRbZPrpQKIEpJw+0LcfG6u9WEjq66kcTX/2sCkI3VztgRoUXBnFg==}
 
   ajv-formats@2.1.1:
     resolution: {integrity: sha512-Wx0Kx52hxE7C18hkMEggYlEifqWZtYaRgouJor+WMdPnQyEK13vgEWyVNup7SoeeoLMsr4kf5h6dOW11I15MUA==}
@@ -3998,6 +4017,8 @@ snapshots:
       vite: 8.4.3(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)
 
   '@vitest/spy@5.1.2': {}
+
+  adhan@4.4.6: {}
 
   ajv-formats@2.1.1(ajv@8.20.0):
     optionalDependencies:
