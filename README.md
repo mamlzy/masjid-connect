@@ -27,13 +27,14 @@ and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admi
 
 ## Layout
 
-| Path           | Package                 | What                                                 |
-| -------------- | ----------------------- | ---------------------------------------------------- |
-| `apps/web`     | `@workspace/web`        | TanStack Start + React, mobile-first UI              |
-| `apps/api`     | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters       |
-| `packages/api` | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests    |
-| `packages/db`  | `@workspace/db`         | Drizzle schema + migrations, local DB tooling        |
-| `packages/ui`  | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens |
+| Path              | Package                 | What                                                  |
+| ----------------- | ----------------------- | ----------------------------------------------------- |
+| `apps/web`        | `@workspace/web`        | TanStack Start + React, mobile-first UI               |
+| `apps/api`        | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters        |
+| `packages/api`    | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests     |
+| `packages/db`     | `@workspace/db`         | Drizzle schema + migrations, local DB tooling         |
+| `packages/jadwal` | `@workspace/jadwal`     | Pure schedule module: Sesi, prayer times, time format |
+| `packages/ui`     | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens  |
 
 ## Commands
 
