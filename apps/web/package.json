@@ -8,7 +8,9 @@
     "build": "vite build",
     "start": "srvx --prod -s ../client dist/server/server.js",
     "generate-routes": "tsr generate",
-    "typecheck": "tsr generate && tsc --noEmit"
+    "typecheck": "tsr generate && tsc --noEmit && tsc --noEmit -p src/sw",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@orpc/client": "1.17.3",
@@ -38,6 +40,7 @@
     "@workspace/api": "workspace:*",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vite": "8.4.3"
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
   }
 }

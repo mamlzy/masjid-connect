@@ -11,17 +11,21 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@fontsource/plus-jakarta-sans": "5.3.0",
     "@hono/node-server": "2.1.12",
     "@orpc/server": "1.17.3",
+    "@resvg/resvg-js": "2.6.2",
     "@workspace/api": "workspace:*",
     "@workspace/db": "workspace:*",
     "better-auth": "1.7.30",
     "hono": "5.0.3",
+    "satori": "0.64.3",
     "tsx": "4.23.16"
   },
   "devDependencies": {
     "@orpc/client": "1.17.3",
     "@types/node": "24.19.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

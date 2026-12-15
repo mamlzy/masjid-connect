@@ -11,6 +11,8 @@ export interface Config {
   webOrigin: string;
   photoDir: string;
   photoBaseUrl: string;
+  /** Cache gambar preview share (dibuat ulang bila hilang). */
+  ogDir: string;
   /** Lower-cased emails that get peran Admin (`ADMIN_EMAILS`, comma-separated). */
   adminEmails: string[];
   auth: AuthConfig;
@@ -45,6 +47,7 @@ export function loadConfig(env = process.env): Config {
     webOrigin,
     photoDir: resolve(env.PHOTO_DIR ?? "./data/foto"),
     photoBaseUrl: env.PHOTO_BASE_URL ?? `http://localhost:${port}/foto`,
+    ogDir: resolve(env.OG_DIR ?? "./data/og"),
     adminEmails: (env.ADMIN_EMAILS ?? "")
       .split(",")
       .map((email) => email.trim().toLowerCase())

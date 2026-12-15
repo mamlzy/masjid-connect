@@ -1,3 +1,4 @@
+import { bagikanRouter } from "./bagikan/router.ts";
 import { cariRouter } from "./cari/router.ts";
 import { ikutiRouter } from "./ikuti/router.ts";
 import { kajianRouter } from "./kajian/router.ts";
@@ -22,6 +23,7 @@ export const router = {
   kajianku: kajiankuRouter,
   kehadiran: kehadiranRouter,
   sesi: sesiRouter,
+  bagikan: bagikanRouter,
   kajian: kajianRouter,
   usulan: usulanRouter,
   konfirmasi: konfirmasiRouter,
