@@ -152,7 +152,10 @@ const gabung = khususAdmin
   .input(z.object({ sumberId: z.uuid(), tujuanId: z.uuid() }))
   .output(z.object({ id: z.uuid() }))
   .handler(async ({ input, context }) => {
-    await context.db.transaction((tx) => gabungPemateri(tx, input.sumberId, input.tujuanId));
+    const { buang } = await context.db.transaction((tx) =>
+      gabungPemateri(tx, input.sumberId, input.tujuanId, context.clock.now()),
+    );
+    for (const kunci of buang) await context.photoStorage.delete(kunci);
     return { id: input.tujuanId };
   });
 

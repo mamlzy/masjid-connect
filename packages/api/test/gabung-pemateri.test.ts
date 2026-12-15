@@ -1,9 +1,16 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB.
+
+const berkas = () =>
+  new File([readFileSync(new URL("./fixtures/foto/kecil.webp", import.meta.url))], "kecil.webp", {
+    type: "image/webp",
+  });
 
 describe("admin.pemateri.gabung", () => {
   const t = useSeam1();
@@ -160,6 +167,32 @@ describe("admin.pemateri.gabung", () => {
     const detail = await t.anonim().tempat.detail({ id: tempat.id });
     const subuh = detail.kajian.find((k) => k.judul === "Kajian Subuh")!;
     expect(subuh.pemateri.map((p) => p.id)).toEqual([tujuan.id]);
+  });
+
+  it("foto menunggu dari Pengguna yang sama di kedua Pemateri: yang di sumber ditolak, yang di tujuan tetap menunggu", async () => {
+    const { tujuan, sumber } = await dobel();
+    const fotografer = t.pengguna();
+    const lain = t.pengguna();
+    await fotografer.foto.usulkanPemateri({
+      pemateriId: sumber.id,
+      berkas: berkas(),
+    });
+    const diTujuan = await fotografer.foto.usulkanPemateri({
+      pemateriId: tujuan.id,
+      berkas: berkas(),
+    });
+    const milikLain = await lain.foto.usulkanPemateri({ pemateriId: sumber.id, berkas: berkas() });
+
+    await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
+
+    const antrean = await t.admin().admin.fotoPemateri.daftar();
+    expect(antrean.map((f) => [f.id, f.pemateri.id]).toSorted()).toEqual(
+      [
+        [diTujuan.id, tujuan.id],
+        [milikLain.id, tujuan.id],
+      ].toSorted(),
+    );
+    expect(t.photoStorage.files.size).toBe(2);
   });
 
   it("menolak Pemateri yang sama, sudah digabung, tidak ada, atau tanpa peran Admin", async () => {

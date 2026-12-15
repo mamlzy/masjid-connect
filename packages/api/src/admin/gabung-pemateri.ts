@@ -39,7 +39,12 @@ async function kunciPemateri(tx: Tx, id: string, peran: "sumber" | "tujuan") {
  * pengikut, dan foto pindah ke tujuan. Nama sumber menjadi alias tujuan, jadi pencarian
  * dengan nama lama tetap menemukannya. Sumber ditandai `digabungKe` dan tidak tampil lagi.
  */
-export async function gabungPemateri(tx: Tx, sumberId: string, tujuanId: string): Promise<void> {
+export async function gabungPemateri(
+  tx: Tx,
+  sumberId: string,
+  tujuanId: string,
+  sekarang: Date,
+): Promise<{ buang: string[] }> {
   if (sumberId === tujuanId) {
     throw new ORPCError("BAD_REQUEST", { message: "Pilih dua Pemateri yang berbeda" });
   }
@@ -74,6 +79,21 @@ export async function gabungPemateri(tx: Tx, sumberId: string, tujuanId: string)
     ON CONFLICT DO NOTHING`);
   await tx.delete(ikutiPemateri).where(eq(ikutiPemateri.pemateriId, sumberId));
 
+  // Satu foto menunggu per Pengguna per Pemateri: bila pengunggah yang sama juga punya foto
+  // menunggu di tujuan, foto di sumber ditolak (berkasnya dibuang pemanggil setelah commit).
+  const dobelMenunggu = await tx
+    .update(fotoPemateri)
+    .set({ status: "ditolak", diputuskanPada: sekarang })
+    .where(
+      and(
+        eq(fotoPemateri.pemateriId, sumberId),
+        eq(fotoPemateri.status, "menunggu"),
+        sql`EXISTS (SELECT 1 FROM ${fotoPemateri} AS lain
+          WHERE lain.pemateri_id = ${tujuanId} AND lain.status = 'menunggu'
+            AND lain.pengunggah_id = ${fotoPemateri.pengunggahId})`,
+      ),
+    )
+    .returning({ kunci: fotoPemateri.kunci });
   await tx
     .update(fotoPemateri)
     .set({ pemateriId: tujuanId })
@@ -91,4 +111,5 @@ export async function gabungPemateri(tx: Tx, sumberId: string, tujuanId: string)
   await tx.update(pemateri).set({ digabungKe: tujuanId }).where(eq(pemateri.id, sumberId));
   // Yang dulu digabung ke sumber langsung menunjuk tujuan (tanpa rantai).
   await tx.update(pemateri).set({ digabungKe: tujuanId }).where(eq(pemateri.digabungKe, sumberId));
+  return { buang: dobelMenunggu.map((f) => f.kunci) };
 }
