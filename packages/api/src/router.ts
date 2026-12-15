@@ -15,6 +15,7 @@ import { petaRouter } from "./peta/router.ts";
 import { profilRouter } from "./profil/router.ts";
 import { sesiRouter } from "./sesi/router.ts";
 import { tempatRouter } from "./tempat/router.ts";
+import { usulanEditRouter } from "./usulan-edit/router.ts";
 import { usulanRouter } from "./usulan/router.ts";
 
 export const router = {
@@ -36,6 +37,7 @@ export const router = {
   admin: adminRouter,
   perubahan: perubahanRouter,
   notifikasi: notifikasiRouter,
+  usulanEdit: usulanEditRouter,
 };
 
 export type AppRouter = typeof router;

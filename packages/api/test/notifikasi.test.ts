@@ -85,6 +85,29 @@ describe("notifikasi push", () => {
         }),
       ]);
     });
+
+    it("juga untuk Usulan Edit yang Terverifikasi", async () => {
+      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+      const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Tafsir Juz 'Amma" });
+      const pengusul = t.pengguna();
+      await pengusul.notifikasi.langganan(perangkat("hp"));
+      const { usulanEdit } = await pengusul.usulanEdit.usulkanKajian({
+        kajianId: kajian.id,
+        judul: "Tafsir Al-Mulk",
+      });
+      await t
+        .admin()
+        .admin.antrean.putuskan({ jenis: "usulan_edit", id: usulanEdit.id, keputusan: "setujui" });
+
+      await putaran();
+      expect(terkirim()).toEqual([
+        expect.objectContaining({
+          title: "Usulanmu Terverifikasi",
+          body: "Usulan Edit Kajian “Tafsir Al-Mulk” kini Terverifikasi. Terima kasih atas kontribusimu!",
+          url: `/kajian/${kajian.id}`,
+        }),
+      ]);
+    });
   });
 
   /** Pengusul yang Kajian-nya disetujui Admin: memicu satu "Usulanmu Terverifikasi". */

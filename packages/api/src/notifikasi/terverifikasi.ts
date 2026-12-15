@@ -1,4 +1,4 @@
-import { kajian, perubahan, tempat } from "@workspace/db";
+import { kajian, perubahan, tempat, usulanEdit } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 import type { JenisTarget, Tx } from "../konfirmasi/target.ts";
@@ -27,6 +27,22 @@ const USULAN: Record<JenisTarget, (tx: Tx, id: string) => Promise<{ nama: string
         nama: `Perubahan “${NAMA_PERUBAHAN[p!.jenis]} · ${p!.judul}”`,
         url: `/kajian/${p!.kajianId}`,
       };
+    },
+    async usulan_edit(tx, id) {
+      const [u] = await tx
+        .select({
+          kajianId: usulanEdit.kajianId,
+          tempatId: usulanEdit.tempatId,
+          judul: kajian.judul,
+          namaTempat: tempat.nama,
+        })
+        .from(usulanEdit)
+        .leftJoin(kajian, eq(usulanEdit.kajianId, kajian.id))
+        .leftJoin(tempat, eq(usulanEdit.tempatId, tempat.id))
+        .where(eq(usulanEdit.id, id));
+      return u!.kajianId
+        ? { nama: `Usulan Edit Kajian “${u!.judul}”`, url: `/kajian/${u!.kajianId}` }
+        : { nama: `Usulan Edit Tempat “${u!.namaTempat}”`, url: `/tempat/${u!.tempatId}` };
     },
   };
 
