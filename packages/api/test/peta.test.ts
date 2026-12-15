@@ -103,6 +103,35 @@ describe("peta.tempat", () => {
     });
   });
 
+  it("filter hanya terverifikasi menyembunyikan Tempat dan Kajian yang masih Usulan", async () => {
+    const [verif, usulanSaja, tempatUsulan] = await tanamTempat(
+      t,
+      { nama: "Kajian Terverifikasi", lokasi: { x: 106.81, y: -6.16 } },
+      { nama: "Kajian Usulan saja", lokasi: { x: 106.82, y: -6.16 } },
+      { nama: "Tempat Usulan", lokasi: { x: 106.83, y: -6.16 }, status: "usulan" },
+    );
+    await tanamKajian(t.db, { tempatId: verif!.id });
+    await tanamKajian(t.db, { tempatId: usulanSaja!.id, status: "usulan" });
+    await tanamKajian(t.db, { tempatId: tempatUsulan!.id });
+
+    const hasil = await t.anonim().peta.tempat({
+      batas: JAKARTA_PUSAT,
+      zoom: 15,
+      filter: { hanyaTerverifikasi: true },
+    });
+
+    expect(Object.fromEntries(hasil.tempat.map((p) => [p.nama, p.adaKajian]))).toEqual({
+      "Kajian Terverifikasi": true,
+      "Kajian Usulan saja": false,
+    });
+    const cluster = await t.anonim().peta.tempat({
+      batas: JAKARTA_PUSAT,
+      zoom: 5,
+      filter: { hanyaTerverifikasi: true },
+    });
+    expect(cluster.cluster.map((c) => c.jumlah)).toEqual([2]);
+  });
+
   it("menolak batas peta yang terbalik dengan BAD_REQUEST", async () => {
     await expect(
       t.anonim().peta.tempat({

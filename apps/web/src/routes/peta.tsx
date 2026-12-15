@@ -7,6 +7,7 @@ import { BadgeCheck, ChevronRight, MapPin, Navigation, Radio, X } from "lucide-r
 import { useEffect, useRef, useState } from "react";
 
 import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
+import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
 import { useTema } from "@/lib/peta/use-tema";
@@ -29,8 +30,9 @@ const JENIS = {
   ruang_terbuka: "Ruang Terbuka",
 } as const;
 
-// Filter baru berlaku setelah data Kajian tersedia; untuk sekarang hanya tampilan.
+// "Terverifikasi" sudah tersambung ke API; chip lain baru tampilan.
 const FILTER = [
+  { id: "terverifikasi", label: "Terverifikasi", icon: <BadgeCheck /> },
   { id: "hari-ini", label: "Hari ini" },
   { id: "muslimah", label: "Khusus muslimah" },
   { id: "malam", label: "Malam" },
@@ -51,11 +53,26 @@ const PANDANGAN_KOSONG: Pandangan = {
 function Peta() {
   const tema = useTema();
   const [pandangan, setPandangan] = useState<Pandangan | null>(null);
-  const [filter, setFilter] = useState<Set<IdFilter>>(() => new Set(["hari-ini"]));
+  const [filterLain, setFilter] = useState<Set<IdFilter>>(() => new Set(["hari-ini"]));
+  const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
+  const filter = new Set(filterLain);
+  if (hanyaTerverifikasi) filter.add("terverifikasi");
+  const ubahFilter = (id: IdFilter, aktif: boolean) => {
+    if (id === "terverifikasi") return setHanyaTerverifikasi(aktif);
+    setFilter((lama) => {
+      const baru = new Set(lama);
+      if (aktif) baru.add(id);
+      else baru.delete(id);
+      return baru;
+    });
+  };
 
   const { data, isError, isFetching } = useQuery(
     orpc.peta.tempat.queryOptions({
-      input: pandangan ?? PANDANGAN_KOSONG,
+      input: {
+        ...(pandangan ?? PANDANGAN_KOSONG),
+        filter: hanyaTerverifikasi ? { hanyaTerverifikasi } : undefined,
+      },
       enabled: pandangan !== null,
       placeholderData: keepPreviousData,
     }),
@@ -101,14 +118,7 @@ function Peta() {
                 key={f.id}
                 type="button"
                 aria-pressed={aktif}
-                onClick={() =>
-                  setFilter((lama) => {
-                    const baru = new Set(lama);
-                    if (aktif) baru.delete(f.id);
-                    else baru.add(f.id);
-                    return baru;
-                  })
-                }
+                onClick={() => ubahFilter(f.id, !aktif)}
                 className={cn(
                   "shadow-soft inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors [&>svg]:size-3.5",
                   aktif

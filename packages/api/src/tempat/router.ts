@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { kajian, kajianPemateri, pemateri, tempat } from "@workspace/db";
 import { jadwalSholat, pekanDari, SHOLAT, sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { jumlahPengikutTempat } from "../ikuti/router.ts";
@@ -13,8 +13,9 @@ import {
   PemateriRingkasSchema,
   TanggalSchema,
 } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
+import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
+import { KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 
 export const TempatSchema = z.object({
   id: z.uuid(),
@@ -68,11 +69,11 @@ const detail = publik
   )
   .output(DetailTempatSchema)
   .handler(async ({ input, context }) => {
-    // Tempat Ditolak disembunyikan dari publik.
+    // Tempat Ditolak (atau Usulan akun Ditahan) disembunyikan dari publik.
     const [row] = await context.db
       .select()
       .from(tempat)
-      .where(and(eq(tempat.id, input.id), ne(tempat.status, "ditolak")));
+      .where(and(eq(tempat.id, input.id), TEMPAT_TAMPIL));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
     const lokasi = { lng: row.lokasi.x, lat: row.lokasi.y };

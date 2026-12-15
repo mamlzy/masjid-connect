@@ -4,7 +4,9 @@ import { ikutiRouter } from "./ikuti/router.ts";
 import { kajianRouter } from "./kajian/router.ts";
 import { kajiankuRouter } from "./kajianku/router.ts";
 import { kehadiranRouter } from "./kehadiran/router.ts";
+import { konfirmasiRouter } from "./konfirmasi/router.ts";
 import { pemateriRouter } from "./pemateri/router.ts";
+import { pengaturanRouter } from "./pengaturan/router.ts";
 import { petaRouter } from "./peta/router.ts";
 import { profilRouter } from "./profil/router.ts";
 import { sesiRouter } from "./sesi/router.ts";
@@ -24,6 +26,8 @@ export const router = {
   bagikan: bagikanRouter,
   kajian: kajianRouter,
   usulan: usulanRouter,
+  konfirmasi: konfirmasiRouter,
+  pengaturan: pengaturanRouter,
 };
 
 export type AppRouter = typeof router;

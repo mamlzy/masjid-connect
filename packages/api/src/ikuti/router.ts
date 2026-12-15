@@ -1,11 +1,12 @@
 import { ORPCError } from "@orpc/server";
 import { ikutiPemateri, ikutiTempat, pemateri, tempat, type Db } from "@workspace/db";
-import { and, asc, count, eq, ne } from "drizzle-orm";
+import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { PemateriRingkasSchema } from "../kajian/schema.ts";
 import { ringkasPemateri } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
+import { bukanUsulanDitahan, TEMPAT_TAMPIL } from "../tampil.ts";
 
 const TargetSchema = z.object({ jenis: z.enum(["pemateri", "tempat"]), id: z.uuid() });
 type Target = z.infer<typeof TargetSchema>;
@@ -45,8 +46,11 @@ async function pastikanAda(db: Db, target: Target): Promise<void> {
       ? await db
           .select({ id: tempat.id })
           .from(tempat)
-          .where(and(eq(tempat.id, target.id), ne(tempat.status, "ditolak")))
-      : await db.select({ id: pemateri.id }).from(pemateri).where(eq(pemateri.id, target.id));
+          .where(and(eq(tempat.id, target.id), TEMPAT_TAMPIL))
+      : await db
+          .select({ id: pemateri.id })
+          .from(pemateri)
+          .where(and(eq(pemateri.id, target.id), bukanUsulanDitahan(pemateri)));
   if (!row) {
     throw new ORPCError("NOT_FOUND", {
       message: target.jenis === "tempat" ? "Tempat tidak ditemukan" : "Pemateri tidak ditemukan",
@@ -107,13 +111,13 @@ const daftar = butuhLogin
       .select({ pemateri })
       .from(ikutiPemateri)
       .innerJoin(pemateri, eq(ikutiPemateri.pemateriId, pemateri.id))
-      .where(eq(ikutiPemateri.penggunaId, penggunaId))
+      .where(and(eq(ikutiPemateri.penggunaId, penggunaId), bukanUsulanDitahan(pemateri)))
       .orderBy(asc(pemateri.nama), asc(pemateri.id));
     const barisTempat = await context.db
       .select({ tempat })
       .from(ikutiTempat)
       .innerJoin(tempat, eq(ikutiTempat.tempatId, tempat.id))
-      .where(and(eq(ikutiTempat.penggunaId, penggunaId), ne(tempat.status, "ditolak")))
+      .where(and(eq(ikutiTempat.penggunaId, penggunaId), TEMPAT_TAMPIL))
       .orderBy(asc(tempat.nama), asc(tempat.id));
     return {
       pemateri: barisPemateri.map((r) => ringkasPemateri(r.pemateri)),

@@ -21,6 +21,10 @@ import { useState } from "react";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
+import {
+  TombolKonfirmasi,
+  useRingkasanKonfirmasi,
+} from "@/components/konfirmasi/tombol-konfirmasi";
 import { FotoHeroPlaceholder } from "@/components/tempat/foto-hero";
 import { KartuSesi } from "@/components/tempat/kartu-sesi";
 import { TombolIkuti } from "@/components/tombol-ikuti";
@@ -100,6 +104,10 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
       kajian.sesi.filter((s) => s.tanggal === tanggalTerpilih).map((sesi) => ({ kajian, sesi })),
     )
     .toSorted((a, b) => a.sesi.mulai.localeCompare(b.sesi.mulai));
+  const konfirmasi = useRingkasanKonfirmasi(
+    "kajian",
+    tempat.kajian.filter((k) => k.status === "usulan").map((k) => k.id),
+  );
   const adaSesi = new Set(tempat.kajian.flatMap((k) => k.sesi.map((s) => s.tanggal)));
 
   const keterangan = [
@@ -217,17 +225,23 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
         </div>
         <div role="tabpanel" className="grid gap-2">
           {sesiHari.length ? (
-            sesiHari.map(({ kajian, sesi }) => (
-              <KartuSesi
-                key={`${kajian.id}-${sesi.tanggal}`}
-                kajian={kajian}
-                sesi={sesi}
-                zonaTempat={tempat.zonaWaktu}
-                zonaPengunjung={zonaPengunjung}
-              >
-                <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={tempat.hariIni} />
-              </KartuSesi>
-            ))
+            sesiHari.map(({ kajian, sesi }) => {
+              const ringkasan = kajian.status === "usulan" ? konfirmasi.get(kajian.id) : undefined;
+              return (
+                <KartuSesi
+                  key={`${kajian.id}-${sesi.tanggal}`}
+                  kajian={kajian}
+                  sesi={sesi}
+                  zonaTempat={tempat.zonaWaktu}
+                  zonaPengunjung={zonaPengunjung}
+                >
+                  <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={tempat.hariIni} />
+                  {ringkasan ? (
+                    <TombolKonfirmasi jenis="kajian" ringkasan={ringkasan} className="mt-1" />
+                  ) : null}
+                </KartuSesi>
+              );
+            })
           ) : (
             <p className="text-muted-foreground bg-card rounded-xl border px-3 py-4 text-center text-sm">
               Belum ada kajian di hari {namaHari(hari)}.

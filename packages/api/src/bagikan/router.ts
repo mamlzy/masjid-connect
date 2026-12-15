@@ -7,9 +7,9 @@ import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { KajianDenganSesiSchema, TanggalSchema } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, kajianDenganSesi } from "../kajian/sesi.ts";
+import { kajianDenganSesi } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
-import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { KAJIAN_DAN_TEMPAT_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
 import { TempatSchema } from "../tempat/router.ts";
 import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "./teks.ts";
 
@@ -137,7 +137,7 @@ const tempatProcedure = publik
       await context.db
         .select()
         .from(kajian)
-        .where(and(eq(kajian.tempatId, t.id), KAJIAN_TAMPIL, bukanUsulanDitahan(kajian)))
+        .where(and(eq(kajian.tempatId, t.id), KAJIAN_TAMPIL))
         .orderBy(asc(kajian.judul), asc(kajian.id))
     )
       // Kajian Sekali yang sudah lewat tidak ikut.

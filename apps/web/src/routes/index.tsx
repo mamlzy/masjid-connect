@@ -2,7 +2,8 @@ import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { sholatBerikutnya } from "@workspace/jadwal";
 import { Button } from "@workspace/ui/components/button";
-import { LocateFixed } from "lucide-react";
+import { cn } from "@workspace/ui/lib/utils";
+import { BadgeCheck, LocateFixed } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 
@@ -15,6 +16,7 @@ import {
 import { KepalaBeranda, type SholatTampil } from "@/components/beranda/kepala-beranda";
 import { BannerLokasi, MintaLokasi, PilihanKota } from "@/components/beranda/pilih-lokasi";
 import { Ornamen } from "@/components/ornamen";
+import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
 import { bannerLokasiTampil, namaLokasi, useLokasiAktif } from "@/lib/lokasi-aktif";
 import { orpc } from "@/lib/orpc";
 import { useZonaPengunjung } from "@/lib/use-lokasi";
@@ -33,9 +35,13 @@ function Beranda() {
   const sekarang = useSekarang();
   const [panelLokasi, setPanelLokasi] = useState(false);
 
+  const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
+
   const { data, isPending, isError, refetch } = useQuery(
     orpc.sesi.sekitar.queryOptions({
-      input: lokasi.lokasi ? { dari: lokasi.lokasi } : skipToken,
+      input: lokasi.lokasi
+        ? { dari: lokasi.lokasi, filter: hanyaTerverifikasi ? { hanyaTerverifikasi } : undefined }
+        : skipToken,
       placeholderData: keepPreviousData,
       refetchInterval: 60_000,
     }),
@@ -115,7 +121,12 @@ function Beranda() {
           </Button>
         </div>
       ) : (
-        <IsiBeranda data={data} sekarang={sekarang} />
+        <IsiBeranda
+          data={data}
+          sekarang={sekarang}
+          hanyaTerverifikasi={hanyaTerverifikasi}
+          ubahHanyaTerverifikasi={setHanyaTerverifikasi}
+        />
       )}
     </main>
   );
@@ -125,7 +136,17 @@ function keTampil(s: { sholat: SholatTampil["sholat"]; jam: string; waktu: Date 
   return { sholat: s.sholat, jam: s.jam, waktu: s.waktu.getTime() };
 }
 
-function IsiBeranda({ data, sekarang }: { data: HasilSekitar; sekarang: number | null }) {
+function IsiBeranda({
+  data,
+  sekarang,
+  hanyaTerverifikasi,
+  ubahHanyaTerverifikasi,
+}: {
+  data: HasilSekitar;
+  sekarang: number | null;
+  hanyaTerverifikasi: boolean;
+  ubahHanyaTerverifikasi: (aktif: boolean) => void;
+}) {
   const zonaPengunjung = useZonaPengunjung();
   const [lihatLewat, setLihatLewat] = useState(false);
 
@@ -159,6 +180,20 @@ function IsiBeranda({ data, sekarang }: { data: HasilSekitar; sekarang: number |
         Hari ini di sekitarmu
       </JudulBagian>
       <div className="mx-4 grid gap-2.5 pb-4">
+        <button
+          type="button"
+          aria-pressed={hanyaTerverifikasi}
+          onClick={() => ubahHanyaTerverifikasi(!hanyaTerverifikasi)}
+          className={cn(
+            "inline-flex h-8 items-center gap-1 justify-self-start rounded-full border px-3 text-xs font-semibold [&>svg]:size-3.5",
+            hanyaTerverifikasi
+              ? "bg-primary text-primary-foreground border-transparent"
+              : "bg-card text-foreground border-border",
+          )}
+        >
+          <BadgeCheck />
+          Hanya terverifikasi
+        </button>
         {sudahLewat.length ? (
           <button
             type="button"

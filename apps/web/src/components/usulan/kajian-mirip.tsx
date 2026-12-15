@@ -1,8 +1,9 @@
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Badge } from "@workspace/ui/components/badge";
-import { Button, buttonVariants } from "@workspace/ui/components/button";
+import { Button } from "@workspace/ui/components/button";
 import { BadgeCheck, CopyCheck } from "lucide-react";
 
+import { useBeriKonfirmasi } from "@/components/konfirmasi/tombol-konfirmasi";
 import type { Outputs } from "@/lib/orpc";
 import { namaPemateri } from "@/lib/tempat";
 import { ringkasPola, ringkasWaktu } from "@/lib/usulan-kajian";
@@ -10,8 +11,8 @@ import { ringkasPola, ringkasWaktu } from "@/lib/usulan-kajian";
 export type KajianMirip = Outputs["kajian"]["cekDuplikat"][number];
 
 /**
- * Isian Pengguna mirip Kajian yang sudah ada: tawarkan Konfirmasi atas Kajian itu
- * alih-alih membuat entri baru. "Bukan, ini kajian lain" mengirim ulang dengan
+ * Isian Pengguna mirip Kajian yang sudah ada: tawarkan Konfirmasi benar atas Kajian
+ * itu alih-alih membuat entri baru (GLOSSARY: mengisi data yang sama = Konfirmasi benar). "Bukan, ini kajian lain" mengirim ulang dengan
  * `bukanDuplikat`.
  */
 export function KajianMiripPanel({
@@ -25,6 +26,13 @@ export function KajianMiripPanel({
   onBukanDuplikat: () => void;
   mengirim: boolean;
 }) {
+  const navigate = useNavigate();
+  const beri = useBeriKonfirmasi();
+  const konfirmasi = (id: string) =>
+    beri.mutate(
+      { jenis: "kajian", id, nilai: "benar" },
+      { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: tempatId } }) },
+    );
   return (
     <section
       aria-labelledby="judul-kajian-mirip"
@@ -60,18 +68,24 @@ export function KajianMiripPanel({
               {k.pemateri.length ? ` · ${k.pemateri.map(namaPemateri).join(", ")}` : null}
             </p>
             {k.status === "usulan" ? (
-              // Ticket #9 (Konfirmasi) replaces this link with a "Benar" Konfirmasi on k.id.
-              <Link
-                to="/tempat/$id"
-                params={{ id: tempatId }}
-                className={buttonVariants({ size: "sm", className: "justify-self-start" })}
+              <Button
+                type="button"
+                size="sm"
+                className="justify-self-start"
+                disabled={beri.isPending || mengirim}
+                onClick={() => konfirmasi(k.id)}
               >
                 Ya, ini sama · Konfirmasi
-              </Link>
+              </Button>
             ) : null}
           </li>
         ))}
       </ul>
+      {beri.isError ? (
+        <p role="alert" className="text-destructive text-[13px] font-semibold">
+          {beri.error.message}
+        </p>
+      ) : null}
       <Button type="button" variant="outline" disabled={mengirim} onClick={onBukanDuplikat}>
         Bukan, ini kajian lain
       </Button>

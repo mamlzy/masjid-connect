@@ -27,8 +27,9 @@ import {
   SesiSchema,
   TanggalSchema,
 } from "../kajian/schema.ts";
-import { KAJIAN_TAMPIL, muatKajian } from "../kajian/sesi.ts";
+import { muatKajian } from "../kajian/sesi.ts";
 import { butuhLogin } from "../procedures.ts";
+import { bukanUsulanDitahan, KAJIAN_DAN_TEMPAT_TAMPIL } from "../tampil.ts";
 
 export const KelompokWaktuSchema = z.enum([
   "subuh",
@@ -152,8 +153,7 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
     .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
     .where(
       and(
-        KAJIAN_TAMPIL,
-        ne(tempat.status, "ditolak"),
+        KAJIAN_DAN_TEMPAT_TAMPIL,
         or(
           inArray(kajian.tempatId, tempatDiikuti),
           exists(
@@ -175,6 +175,7 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
                 and(
                   eq(perubahan.kajianId, kajian.id),
                   ne(perubahan.status, "ditolak"),
+                  bukanUsulanDitahan(perubahan),
                   between(perubahan.tanggal, rentang.dari, rentang.sampai),
                   sql`${perubahan.pemateri} && ARRAY(${pemateriDiikuti})`,
                 ),
