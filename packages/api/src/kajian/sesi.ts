@@ -106,7 +106,7 @@ export async function kajianDenganSesi(
       };
     })
     .filter((k) => k.sesi.length > 0)
-    .sort((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
+    .toSorted((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
 }
 
 export function ringkasPemateri(p: typeof pemateri.$inferSelect): PemateriRingkas {
