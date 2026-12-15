@@ -20,6 +20,7 @@
     "db:reset": "pnpm --filter @workspace/db db:reset",
     "db:generate": "pnpm --filter @workspace/db db:generate",
     "db:down": "docker compose stop",
+    "osm:impor": "pnpm --filter @workspace/api osm:impor",
     "test:watch": "vitest"
   },
   "devDependencies": {

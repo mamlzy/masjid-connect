@@ -12,7 +12,8 @@ export const TEMPAT_CONTOH = {
   lokasi: { x: 106.8313, y: -6.1702 },
   zonaWaktu: "WIB",
   status: "terverifikasi",
-  osmId: 25_434_484,
+  osmTipe: "relation",
+  osmId: 9_627_236,
 } as const;
 
 /** Tempat contoh tambahan agar Peta punya pin, cluster, dan Usulan saat pengembangan. */

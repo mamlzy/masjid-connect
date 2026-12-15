@@ -53,6 +53,7 @@ and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admi
 | `pnpm db:reset`                     | drop this worktree's database and set it up again                  |
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
+| `pnpm osm:impor`                    | import masjid & musholla from OpenStreetMap (see below)            |
 
 ## Database and several worktrees
 
@@ -85,3 +86,20 @@ better-auth entirely.
 The better-auth wiring (cookies, CORS, origin checks, session to Pengguna) is tested
 over HTTP against the real Hono app in `apps/api/test/`, with sessions from
 better-auth's `testUtils` plugin (`useServer()` in `apps/api/test/support/server.ts`).
+
+## OpenStreetMap import
+
+`pnpm osm:impor` downloads the Geofabrik Indonesia extract (~1.7 GB, cached in
+`.cache/osm/`), filters `amenity=place_of_worship` + `religion=muslim` with osmium, and
+upserts the result as Terverifikasi Tempat into this worktree's database (or
+`DATABASE_URL`). Afterwards it prints counts and samples for Jabodetabek and Bandung Raya.
+Tempat that disappeared from OSM are hidden unless they have a Kajian.
+
+- osmium-tool is used from `PATH` if installed, otherwise through Docker (the image
+  `masjid-connect-osmium` is built on first use).
+- `--wilayah java` imports one island's extract only and hides nothing.
+- `--berkas <file.osm.pbf>` uses an extract you already have. Add `--sebagian` if it does
+  not cover all of Indonesia.
+- Run `pnpm db:setup` first. `pnpm osm:impor --bantuan` lists every option.
+
+The data is ODbL: `osm.atribusi` returns the attribution the map must show.

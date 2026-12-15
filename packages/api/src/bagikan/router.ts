@@ -53,7 +53,9 @@ const kajianProcedure = publik
   .output(
     z.object({
       kajian: KajianDenganSesiSchema,
-      tempat: TempatSchema.extend({ status: z.enum(["usulan", "terverifikasi"]) }),
+      tempat: TempatSchema.omit({ osm: true, referensiCommons: true }).extend({
+        status: z.enum(["usulan", "terverifikasi"]),
+      }),
       /** Tanggal hari ini di Tempat (menurut jam konteks). */
       hariIni: TanggalSchema,
       og: OgSchema,

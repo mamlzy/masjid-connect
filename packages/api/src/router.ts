@@ -7,6 +7,7 @@ import { kajiankuRouter } from "./kajianku/router.ts";
 import { kehadiranRouter } from "./kehadiran/router.ts";
 import { konfirmasiRouter } from "./konfirmasi/router.ts";
 import { notifikasiRouter } from "./notifikasi/router.ts";
+import { osmRouter } from "./osm/router.ts";
 import { pemateriRouter } from "./pemateri/router.ts";
 import { pengaturanRouter } from "./pengaturan/router.ts";
 import { perubahanRouter } from "./perubahan/router.ts";
@@ -19,6 +20,7 @@ import { usulanRouter } from "./usulan/router.ts";
 export const router = {
   peta: petaRouter,
   tempat: tempatRouter,
+  osm: osmRouter,
   profil: profilRouter,
   cari: cariRouter,
   pemateri: pemateriRouter,

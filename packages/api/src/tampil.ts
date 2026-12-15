@@ -1,5 +1,5 @@
 import { kajian, pemateri, pengguna, tempat } from "@workspace/db";
-import { and, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, eq, inArray, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
  * Filter tampilan publik. Setiap jalur baca publik (peta, detail, daftar, cari, Kajianku)
@@ -15,8 +15,15 @@ export function bukanUsulanDitahan(kolom: { status: AnyColumn; pengusulId: AnyCo
   ))`;
 }
 
-/** Tempat yang boleh tampil ke publik: bukan Ditolak, bukan Usulan akun Ditahan. */
-export const TEMPAT_TAMPIL = and(ne(tempat.status, "ditolak"), bukanUsulanDitahan(tempat))!;
+/**
+ * Tempat yang boleh tampil ke publik: bukan Ditolak, bukan Usulan akun Ditahan, dan tidak
+ * disembunyikan (misal hilang dari OSM saat impor dan tidak punya Kajian).
+ */
+export const TEMPAT_TAMPIL = and(
+  ne(tempat.status, "ditolak"),
+  bukanUsulanDitahan(tempat),
+  eq(tempat.tersembunyi, false),
+)!;
 
 /**
  * Kajian yang boleh tampil ke publik: Usulan atau Terverifikasi (bukan Ditolak/Berhenti),

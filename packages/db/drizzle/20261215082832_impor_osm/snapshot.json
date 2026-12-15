@@ -1,0 +1,430 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "acc9a89e-714f-4490-83c5-0c78017cb7fc",
+  "prevIds": [
+    "e57f3636-36ed-4030-9d63-9162a45dbc50"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "tipe_osm"
+      ],
+      "writes": [
+        "s|enum|public.tipe_osm",
+        "n|enum|public.tipe_osm",
+        "e|enum|public.tipe_osm",
+        "n|type|public.tipe_osm"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "impor_osm"
+      ],
+      "writes": [
+        "s|tbl|public.impor_osm",
+        "n|tbl|public.impor_osm",
+        "e|tbl|public.impor_osm",
+        "n|rel|public.impor_osm",
+        "n|type|public.impor_osm",
+        "n|rel|public.impor_osm_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tempat"
+      ],
+      "writes": [
+        "s|uq|public.tempat.tempat_osm_id_key",
+        "n|uq|public.tempat.tempat_osm_id_key",
+        "e|uq|public.tempat.tempat_osm_id_key",
+        "n|con|public.tempat.tempat_osm_id_key",
+        "n|rel|public.tempat_osm_id_key"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "e|col|public.tempat.osm_id"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.tempat.osm_id"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tempat",
+        "osm_tipe"
+      ],
+      "writes": [
+        "s|col|public.tempat.osm_tipe",
+        "n|col|public.tempat.osm_tipe",
+        "e|col|public.tempat.osm_tipe"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "n|enum|public.tipe_osm"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tempat",
+        "osm_terakhir_dilihat"
+      ],
+      "writes": [
+        "s|col|public.tempat.osm_terakhir_dilihat",
+        "n|col|public.tempat.osm_terakhir_dilihat",
+        "e|col|public.tempat.osm_terakhir_dilihat"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tempat",
+        "referensi_commons"
+      ],
+      "writes": [
+        "s|col|public.tempat.referensi_commons",
+        "n|col|public.tempat.referensi_commons",
+        "e|col|public.tempat.referensi_commons"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tempat",
+        "kolom_dikoreksi"
+      ],
+      "writes": [
+        "s|col|public.tempat.kolom_dikoreksi",
+        "n|col|public.tempat.kolom_dikoreksi",
+        "e|col|public.tempat.kolom_dikoreksi"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tempat",
+        "tersembunyi"
+      ],
+      "writes": [
+        "s|col|public.tempat.tersembunyi",
+        "n|col|public.tempat.tersembunyi",
+        "e|col|public.tempat.tersembunyi"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tempat"
+      ],
+      "writes": [
+        "s|uq|public.tempat.tempat_osm_unik",
+        "n|uq|public.tempat.tempat_osm_unik",
+        "e|uq|public.tempat.tempat_osm_unik",
+        "n|con|public.tempat.tempat_osm_unik",
+        "n|rel|public.tempat_osm_unik"
+      ],
+      "reads": [
+        "n|tbl|public.tempat",
+        "n|sch|public",
+        "n|col|public.tempat.osm_tipe",
+        "n|col|public.tempat.osm_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "impor_osm",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tipe_osm",
+        "values": [
+          "node",
+          "way",
+          "relation"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "osm_tipe",
+        "type": "tipe_osm",
+        "typeSchema": "public",
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "osm_terakhir_dilihat",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "referensi_commons",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "kolom_dikoreksi",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tersembunyi",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "waktu",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "sumber",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "dibuat",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "diperbarui",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "disembunyikan",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "dilewati",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "impor_osm",
+        "name": "impor_osm_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tempat",
+        "name": "tempat_osm_unik",
+        "nameExplicit": true,
+        "columns": [
+          "osm_tipe",
+          "osm_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"tempat\",\"tempat_osm_id_key\"]"
+    }
+  ]
+}
