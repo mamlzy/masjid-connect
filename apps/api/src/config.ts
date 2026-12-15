@@ -20,10 +20,12 @@ const DEV_SECRET = "dev-only-secret-ganti-di-production-0123456789";
 
 export function loadConfig(env = process.env): Config {
   const production = env.NODE_ENV === "production";
+  /** Must be set in production; in dev falls back to `devDefault`. */
   const required = (name: string, devDefault: string) => {
-    const value = env[name] || (production ? undefined : devDefault);
-    if (!value) throw new Error(`${name} is required in production`);
-    return value;
+    const value = env[name];
+    if (value) return value;
+    if (production) throw new Error(`${name} is required in production`);
+    return devDefault;
   };
 
   const port = Number(env.PORT ?? 3001);
