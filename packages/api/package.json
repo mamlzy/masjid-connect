@@ -14,6 +14,7 @@
   "dependencies": {
     "@orpc/server": "1.17.3",
     "@workspace/db": "workspace:*",
+    "@workspace/jadwal": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "zod": "4.6.7"
   },
