@@ -15,12 +15,14 @@
     "@orpc/server": "1.17.3",
     "@workspace/db": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
+    "geo-tz": "8.1.11",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
