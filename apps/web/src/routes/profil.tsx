@@ -8,6 +8,7 @@ import { LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { AvatarInisial } from "@/components/avatar-inisial";
+import { RingkasanKontribusi } from "@/components/lencana/lencana";
 import { PengaturanNotifikasi } from "@/components/notifikasi/pengaturan-notifikasi";
 import { RiwayatKehadiran } from "@/components/riwayat-kehadiran";
 import { authClient, masukDenganGoogle } from "@/lib/auth-client";
@@ -138,6 +139,8 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
           Buka Panel Admin
         </Link>
       ) : null}
+
+      <RingkasanKontribusi />
 
       <RiwayatKehadiran />
 

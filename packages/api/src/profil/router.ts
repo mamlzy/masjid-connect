@@ -2,10 +2,13 @@ import { ORPCError } from "@orpc/server";
 import type { Db } from "@workspace/db";
 import { pengguna } from "@workspace/db";
 import { KOTA_IDS, TEMA } from "@workspace/db/kota";
+import { LENCANA } from "@workspace/db/lencana";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Pengguna } from "../context.ts";
+import { muatLencana } from "../lencana/kontribusi.ts";
+import { JenisLencanaSchema } from "../lencana/router.ts";
 import { butuhLogin, publik } from "../procedures.ts";
 
 export const ProfilSayaSchema = z.object({
@@ -61,8 +64,14 @@ const ubah = butuhLogin
     return profil;
   });
 
-/** Profil publik: nama tampilan saja (avatar inisial dibuat di web). Lencana menyusul. */
-export const ProfilPublikSchema = z.object({ id: z.string(), namaTampilan: z.string() });
+/** Profil publik: nama tampilan dan Lencana yang diraih (avatar inisial dibuat di web). */
+export const ProfilPublikSchema = z.object({
+  id: z.string(),
+  namaTampilan: z.string(),
+  lencana: z.array(
+    z.object({ jenis: JenisLencanaSchema, nama: z.string(), diraihPada: z.iso.datetime() }),
+  ),
+});
 
 const publikProfil = publik
   .input(z.object({ id: z.string().min(1) }))
@@ -73,7 +82,12 @@ const publikProfil = publik
       .from(pengguna)
       .where(eq(pengguna.id, input.id));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pengguna tidak ditemukan" });
-    return row;
+    const diraih = (await muatLencana(context.db, [row.id])).get(row.id)!;
+    const lencana = LENCANA.flatMap((l) => {
+      const pada = diraih.get(l.jenis);
+      return pada ? [{ jenis: l.jenis, nama: l.nama, diraihPada: pada.toISOString() }] : [];
+    });
+    return { ...row, lencana };
   });
 
 export const profilRouter = { saya, ubah, publik: publikProfil };

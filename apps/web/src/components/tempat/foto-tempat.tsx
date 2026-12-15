@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { cn } from "@workspace/ui/lib/utils";
@@ -347,7 +347,13 @@ function LihatFoto({
         </div>
         <div className="grid gap-2 p-3">
           <p className="text-[13px]">
-            <b>{foto.pengunggah.namaTampilan}</b>
+            <Link
+              to="/pengguna/$id"
+              params={{ id: foto.pengunggah.id }}
+              className="font-bold hover:underline"
+            >
+              {foto.pengunggah.namaTampilan}
+            </Link>
             <span className="text-muted-foreground"> · {formatTanggal(foto.dibuatPada)}</span>
           </p>
           {foto.kajian ? (

@@ -7,3 +7,4 @@ export * from "./notifikasi.ts";
 export * from "./impor-osm.ts";
 export * from "./usulan-edit.ts";
 export * from "./foto.ts";
+export * from "./lencana.ts";
