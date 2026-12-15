@@ -62,6 +62,12 @@ const PADDING_BATAS = 32;
 export function PetaTempat(props: Props) {
   const wadah = useRef<HTMLElement>(null);
   const peta = useRef<MapLibre | null>(null);
+  // Penerbangan `fokus` yang sedang berjalan (0 = tidak ada). Perubahan `ruangBawah` selama
+  // itu ditunda sampai mendarat: animasi padding akan memotong penerbangannya, karena MapLibre
+  // hanya menjalankan satu animasi kamera sekaligus.
+  const terbang = useRef(0);
+  const hitungTerbang = useRef(0);
+  const ruangTertunda = useRef<number | null>(null);
   // Nilai terbaru untuk handler yang dipasang sekali dan untuk transformStyle.
   const terkini = useRef(props);
   useEffect(() => {
@@ -112,6 +118,14 @@ export function PetaTempat(props: Props) {
       };
       map.on("load", laporPandangan);
       map.on("moveend", laporPandangan);
+      map.on("moveend", (e) => {
+        // `fokus` dari eventData `flyTo`/`fitBounds` di bawah, ikut di setiap event-nya.
+        if ((e as { fokus?: number }).fokus === terbang.current) terbang.current = 0;
+        const bawah = ruangTertunda.current;
+        if (terbang.current || bawah === null || map.isMoving()) return;
+        ruangTertunda.current = null;
+        map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: bawah } });
+      });
 
       map.on("click", (e) => {
         // Kotak ketuk 24 px agar pin kecil tetap mudah disentuh jari.
@@ -169,23 +183,37 @@ export function PetaTempat(props: Props) {
 
   useEffect(() => {
     const fokus = props.fokus;
-    if (!fokus) return;
+    const map = peta.current;
+    if (!fokus || !map) return;
+    // Ditandai di event-nya, supaya `moveend` penerbangan ini bisa dikenali.
+    const id = ++hitungTerbang.current;
+    terbang.current = id;
     if ("batas" in fokus) {
       const { barat, selatan, timur, utara } = fokus.batas;
-      peta.current?.fitBounds(
+      map.fitBounds(
         [
           [barat, selatan],
           [timur, utara],
         ],
         { maxZoom: fokus.zoomMaks, padding: PADDING_BATAS },
+        { fokus: id },
       );
     } else {
-      peta.current?.flyTo({ center: [fokus.lng, fokus.lat], zoom: fokus.zoom });
+      map.flyTo({ center: [fokus.lng, fokus.lat], zoom: fokus.zoom }, { fokus: id });
     }
+    // Tidak ada yang bergerak (sudah di sana, atau batas tidak muat): tidak ada yang ditunggu.
+    if (terbang.current === id && !map.isMoving()) terbang.current = 0;
   }, [props.fokus]);
 
   useEffect(() => {
-    peta.current?.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: props.ruangBawah } });
+    const map = peta.current;
+    if (!map) return;
+    if (terbang.current) {
+      ruangTertunda.current = props.ruangBawah;
+      return;
+    }
+    ruangTertunda.current = null;
+    map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: props.ruangBawah } });
   }, [props.ruangBawah]);
 
   return (
