@@ -45,7 +45,7 @@ const WaktuIsianSchema = z.discriminatedUnion("jenis", [
   }),
 ]);
 
-const PemateriBaruSchema = z.object({
+export const PemateriBaruSchema = z.object({
   nama: z
     .string()
     .trim()
@@ -76,7 +76,6 @@ export const UsulanKajianSchema = z.object({
   /** Pengguna sudah melihat Kajian yang mirip dan menyatakan ini Kajian lain. */
   bukanDuplikat: z.boolean().optional(),
 });
-type UsulanKajian = z.infer<typeof UsulanKajianSchema>;
 
 const IsianWaktuSchema = UsulanKajianSchema.pick({ tempatId: true, pola: true, waktu: true });
 
@@ -165,9 +164,9 @@ async function muatTempat(db: Db | Tx, id: string): Promise<TempatJadwal> {
 }
 
 /** Id Pemateri sesuai urutan: yang ada dicek (hasil gabungan diikuti), yang baru dibuat sebagai Usulan. */
-async function siapkanPemateri(
+export async function siapkanPemateri(
   tx: Tx,
-  daftar: UsulanKajian["pemateri"],
+  daftar: ({ id: string } | { baru: z.infer<typeof PemateriBaruSchema> })[],
   { pengusulId, sekarang }: { pengusulId: string; sekarang: Date },
 ): Promise<string[]> {
   const idAda = daftar.flatMap((p) => ("id" in p ? [p.id] : []));
