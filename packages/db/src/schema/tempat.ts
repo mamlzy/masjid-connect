@@ -18,6 +18,13 @@ export const jenisTempat = pgEnum("jenis_tempat", [
 ]);
 export const statusTempat = pgEnum("status_tempat", ["usulan", "terverifikasi", "ditolak"]);
 export const zonaWaktu = pgEnum("zona_waktu", ["WIB", "WITA", "WIT"]);
+export const fasilitasTempat = pgEnum("fasilitas_tempat", [
+  "parkir_motor",
+  "parkir_mobil",
+  "area_akhwat",
+  "ac",
+  "tempat_wudhu",
+]);
 
 /** Tempat: satu titik konkret tempat Kajian diadakan (lihat GLOSSARY.md). */
 export const tempat = pgTable(
@@ -31,6 +38,11 @@ export const tempat = pgTable(
     lokasi: geometry("lokasi", { type: "point", mode: "xy", srid: 4326 }).notNull(),
     zonaWaktu: zonaWaktu("zona_waktu").notNull(),
     status: statusTempat("status").notNull().default("usulan"),
+    /** Fasilitas yang sudah diisi; kosong berarti belum ada info. */
+    fasilitas: fasilitasTempat("fasilitas")
+      .array()
+      .notNull()
+      .default(sql`'{}'::fasilitas_tempat[]`),
     osmId: bigint("osm_id", { mode: "number" }).unique(),
     dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
   },

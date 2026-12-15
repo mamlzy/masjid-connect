@@ -17,6 +17,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@workspace/jadwal": "workspace:*",
     "drizzle-orm": "1.0.0-rc.6",
     "pg": "8.23.1"
   },
