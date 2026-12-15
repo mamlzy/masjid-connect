@@ -10,5 +10,6 @@ export const TEMPAT_CONTOH = {
   lokasi: { x: 106.8313, y: -6.1702 },
   zonaWaktu: "WIB",
   status: "terverifikasi",
+  osmTipe: "way",
   osmId: 25_434_484,
 } as const;
