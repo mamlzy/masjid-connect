@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamTempat } from "./support/tanam.ts";
+import { tanamKajian, tanamTempat } from "./support/tanam.ts";
 
 type Klien = RouterClient<AppRouter>;
 
@@ -211,6 +211,60 @@ describe("panel Admin", () => {
           keputusan: "setujui",
         }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+  });
+
+  describe("Berhenti", () => {
+    const RABU = "2026-12-16";
+    const DEKAT = { jenis: "koordinat", lat: -6.17, lng: 106.83 } as const;
+    const BATAS = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
+
+    it("Kajian yang ditetapkan Berhenti hilang dari peta dan daftar", async () => {
+      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+      const kajian = await tanamKajian(t.db, {
+        tempatId: tempat.id,
+        judul: "Kajian Tafsir",
+        pola: { jenis: "mingguan", hari: ["rabu"] },
+      });
+      const anonim = t.anonim();
+      expect((await anonim.tempat.detail({ id: tempat.id })).kajian).toHaveLength(1);
+
+      expect(await t.admin().admin.kajian.berhenti({ id: kajian.id })).toEqual({
+        status: "berhenti",
+      });
+
+      expect((await anonim.tempat.detail({ id: tempat.id })).kajian).toEqual([]);
+      expect((await anonim.peta.tempat({ batas: BATAS, zoom: 15 })).tempat).toMatchObject([
+        { nama: "Masjid Al Ikhlas", adaKajian: false },
+      ]);
+      expect((await anonim.sesi.sekitar({ dari: DEKAT, tanggal: RABU })).sesi).toEqual([]);
+      expect((await anonim.cari.gabungan({ q: "Kajian Tafsir" })).kajian).toEqual([]);
+      await expect(anonim.bagikan.kajian({ id: kajian.id })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    });
+
+    it("Usulan Kajian juga bisa ditetapkan Berhenti dan keluar dari antrean", async () => {
+      const tempat = await tanamTempat(t.db);
+      const pengusul = t.pengguna();
+      const kajianId = await usulkanKajian(pengusul, tempat.id);
+      const admin = t.admin();
+
+      await admin.admin.kajian.berhenti({ id: kajianId });
+
+      expect(await admin.admin.antrean.daftar({ jenis: "kajian" })).toEqual([]);
+    });
+
+    it("Kajian yang tidak tampil (Ditolak, sudah Berhenti, tidak ada): NOT_FOUND", async () => {
+      const tempat = await tanamTempat(t.db);
+      const ditolak = await tanamKajian(t.db, { tempatId: tempat.id, status: "ditolak" });
+      const berhenti = await tanamKajian(t.db, { tempatId: tempat.id, status: "berhenti" });
+      const admin = t.admin();
+      for (const id of [ditolak.id, berhenti.id, "00000000-0000-4000-8000-000000000000"]) {
+        await expect(admin.admin.kajian.berhenti({ id })).rejects.toMatchObject({
+          code: "NOT_FOUND",
+        });
+      }
     });
   });
 });

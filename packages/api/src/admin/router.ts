@@ -1,4 +1,6 @@
 import { ORPCError } from "@orpc/server";
+import { kajian } from "@workspace/db";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { khususAdmin } from "../procedures.ts";
@@ -42,13 +44,30 @@ const putuskan = khususAdmin
     return { status: input.keputusan === "setujui" ? "terverifikasi" : "ditolak" };
   });
 
+/**
+ * Tetapkan Kajian (Usulan atau Terverifikasi) menjadi Berhenti secara langsung. Kajian
+ * Berhenti hilang dari peta dan semua daftar publik (KAJIAN_TAMPIL).
+ */
+const berhenti = khususAdmin
+  .input(z.object({ id: z.uuid() }))
+  .output(z.object({ status: z.literal("berhenti") }))
+  .handler(async ({ input, context }) => {
+    const [row] = await context.db
+      .update(kajian)
+      .set({ status: "berhenti" })
+      .where(and(eq(kajian.id, input.id), inArray(kajian.status, ["usulan", "terverifikasi"])))
+      .returning({ id: kajian.id });
+    if (!row) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
+    return { status: "berhenti" as const };
+  });
+
 const belum = () => {
   throw new ORPCError("NOT_IMPLEMENTED");
 };
 
 export const adminRouter = {
   antrean: { ringkasan, daftar, putuskan },
-  kajian: { berhenti: khususAdmin.input(z.object({ id: z.uuid() })).handler(belum) },
+  kajian: { berhenti },
   ditahan: {
     daftar: khususAdmin.handler(belum),
     pulihkan: khususAdmin.input(z.object({ penggunaId: z.string() })).handler(belum),
