@@ -505,6 +505,46 @@ describe("notifikasi push", () => {
   }
 
   describe("batas 3 per hari", () => {
+    it("Kajian baru dan Usulan Terverifikasi pagi hari tidak menghabiskan jatah Perubahan dan pengingat sore", async () => {
+      t.clock.set(`${RABU}T08:00:00+07:00`);
+      const { tempat, ustadz, kajian } = await kajianRabu();
+      const jamaah = await pengikut(
+        [
+          { jenis: "tempat", id: tempat.id },
+          { jenis: "pemateri", id: ustadz.id },
+        ],
+        "jamaah",
+      );
+      const milikku = await usulkanKajian(jamaah, tempat.id, "Usulanku");
+      await t
+        .admin()
+        .admin.antrean.putuskan({ jenis: "kajian", id: milikku, keputusan: "setujui" });
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Satu");
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Dua");
+      await putaran();
+      // Prioritas rendah bersama-sama hanya boleh satu per hari.
+      expect(terkirim().map((p) => p.title)).toEqual(["Usulanmu Terverifikasi"]);
+
+      t.clock.set(`${RABU}T12:00:00+07:00`);
+      await kajianBaruDari(tempat.id, ustadz.id, "Kajian Baru Tiga");
+      await putaran();
+      expect(terkirim()).toHaveLength(1);
+
+      t.clock.set(`${RABU}T18:30:00+07:00`);
+      const pencatat = await penggunaTepercaya(tempat.id);
+      await pencatat.perubahan.catat({
+        kajianId: kajian.id,
+        tanggal: "2026-12-23",
+        jenis: "libur",
+      });
+      await putaran();
+      expect(terkirim().map((p) => p.title)).toEqual([
+        "Usulanmu Terverifikasi",
+        "Libur: Tafsir Juz 'Amma",
+        "1 jam lagi: Tafsir Juz 'Amma",
+      ]);
+    });
+
     it("mendahulukan Perubahan > pengingat > Usulan Terverifikasi > Kajian baru", async () => {
       t.clock.set(`${RABU}T18:30:00+07:00`);
       const { tempat, ustadz, kajian } = await kajianRabu();

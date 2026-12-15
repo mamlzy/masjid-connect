@@ -105,7 +105,7 @@ Navigasi bawah: **Beranda · Peta · Cari · Kajianku · Profil**.
 - **Notifikasi push** (Web Push/VAPID):
   - jenisnya: pengingat 1 jam sebelum Sesi yang diikuti, Perubahan pada Sesi yang diikuti, Kajian baru dari Pemateri yang diikuti, dan "Usulanmu terverifikasi"
   - tiap jenis bisa dimatikan sendiri
-  - maksimal 3 notifikasi per hari
+  - maksimal 3 notifikasi per hari (WIB), prioritas Perubahan > pengingat > "Usulanmu terverifikasi" > Kajian baru. Dari 3 itu, "Usulanmu terverifikasi" dan Kajian baru bersama-sama paling banyak 1, jadi 2 selalu tersisa untuk Perubahan dan pengingat. Yang melewati batas dilewati, tidak ditunda.
   - di iOS hanya jalan setelah PWA di-install
 - **Isi dari poster**: OCR di browser (tesseract.js) dicocokkan dengan pola hari/tanggal/jam/"ba'da …" dan alias Pemateri. Hasilnya selalu berupa form terisi yang wajib dicek Pengguna sebelum dikirim.
 - **Lokasi**:

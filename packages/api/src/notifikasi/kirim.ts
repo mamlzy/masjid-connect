@@ -9,12 +9,20 @@ export type DepsNotifikasi = Pick<AppContext, "db" | "clock" | "pushSender">;
 /** Paling banyak sekian notifikasi terkirim per Pengguna per hari (WIB). */
 export const BATAS_NOTIFIKASI_HARIAN = 3;
 
+/** Jenis berprioritas rendah: bersama-sama hanya boleh memakai sebagian jatah harian. */
+const PRIORITAS_RENDAH = new Set(["terverifikasi", "kajian_baru"]);
+/**
+ * Jatah harian untuk prioritas rendah. Sisanya (2) dicadangkan untuk Perubahan dan
+ * pengingat, supaya Kajian baru di pagi hari tidak membuat Perubahan sore hari dilewati.
+ */
+export const BATAS_PRIORITAS_RENDAH = 1;
+
 /**
  * Kirim semua notifikasi yang mengantre. Per Pengguna, urut prioritas (urutan enum
  * `jenis_notifikasi`: Perubahan > pengingat > Usulan Terverifikasi > Kajian baru), lalu
- * waktu masuk antrean. Yang melewati batas harian dilewati, tidak ditunda ke esok hari;
- * prioritas berlaku di antara notifikasi yang mengantre bersamaan. Langganan yang ditolak
- * layanan push dihapus.
+ * waktu masuk antrean. Batas per hari (WIB): 3 notifikasi, dan dari jumlah itu Usulan
+ * Terverifikasi dan Kajian baru bersama-sama paling banyak 1. Yang melewati batas
+ * dilewati, tidak ditunda ke esok hari. Langganan yang ditolak layanan push dihapus.
  */
 export async function kirimAntrean({ db, clock, pushSender }: DepsNotifikasi): Promise<void> {
   const antre = await db
@@ -28,21 +36,22 @@ export async function kirimAntrean({ db, clock, pushSender }: DepsNotifikasi): P
   const awalHari = waktuLokalKeInstan(tanggalLokal(sekarang, "WIB"), "00:00", "WIB");
   const ids = [...new Set(antre.map((n) => n.penggunaId))];
 
-  const sudah = new Map(
-    (
-      await db
-        .select({ id: notifikasi.penggunaId, n: count() })
-        .from(notifikasi)
-        .where(
-          and(
-            inArray(notifikasi.penggunaId, ids),
-            eq(notifikasi.status, "terkirim"),
-            gte(notifikasi.diprosesPada, awalHari),
-          ),
-        )
-        .groupBy(notifikasi.penggunaId)
-    ).map((r) => [r.id, r.n]),
-  );
+  const sudah = new Map<string, number>();
+  const sudahRendah = new Map<string, number>();
+  for (const r of await db
+    .select({ id: notifikasi.penggunaId, jenis: notifikasi.jenis, n: count() })
+    .from(notifikasi)
+    .where(
+      and(
+        inArray(notifikasi.penggunaId, ids),
+        eq(notifikasi.status, "terkirim"),
+        gte(notifikasi.diprosesPada, awalHari),
+      ),
+    )
+    .groupBy(notifikasi.penggunaId, notifikasi.jenis)) {
+    sudah.set(r.id, (sudah.get(r.id) ?? 0) + r.n);
+    if (PRIORITAS_RENDAH.has(r.jenis)) sudahRendah.set(r.id, (sudahRendah.get(r.id) ?? 0) + r.n);
+  }
   const mati = new Map(
     (
       await db
@@ -61,10 +70,13 @@ export async function kirimAntrean({ db, clock, pushSender }: DepsNotifikasi): P
 
   for (const n of antre) {
     const jumlah = sudah.get(n.penggunaId) ?? 0;
+    const rendah = PRIORITAS_RENDAH.has(n.jenis);
+    const jumlahRendah = sudahRendah.get(n.penggunaId) ?? 0;
     const lewati =
       (n.berlakuSampai !== null && n.berlakuSampai <= sekarang) ||
       mati.get(n.penggunaId)?.has(n.jenis) !== false ||
-      jumlah >= BATAS_NOTIFIKASI_HARIAN;
+      jumlah >= BATAS_NOTIFIKASI_HARIAN ||
+      (rendah && jumlahRendah >= BATAS_PRIORITAS_RENDAH);
 
     let status: "terkirim" | "dilewati" | "gagal" = "dilewati";
     if (!lewati) {
@@ -86,7 +98,10 @@ export async function kirimAntrean({ db, clock, pushSender }: DepsNotifikasi): P
         }),
       );
       status = hasil.some(Boolean) ? "terkirim" : "gagal";
-      if (status === "terkirim") sudah.set(n.penggunaId, jumlah + 1);
+      if (status === "terkirim") {
+        sudah.set(n.penggunaId, jumlah + 1);
+        if (rendah) sudahRendah.set(n.penggunaId, jumlahRendah + 1);
+      }
     }
     await db
       .update(notifikasi)
