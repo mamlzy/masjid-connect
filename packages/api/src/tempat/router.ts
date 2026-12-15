@@ -16,6 +16,7 @@ import {
 import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
 import { publik } from "../procedures.ts";
 import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
+import { usulanTempatRouter } from "./usulan.ts";
 
 export const TipeOsmSchema = z.enum(["node", "way", "relation"]);
 
@@ -157,4 +158,4 @@ const dariOsm = publik
     };
   });
 
-export const tempatRouter = { detail, dariOsm };
+export const tempatRouter = { detail, dariOsm, ...usulanTempatRouter };
