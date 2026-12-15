@@ -175,4 +175,94 @@ describe("tempat.usulkan", () => {
       expect(peta.tempat.map((p) => p.id)).toContain(ada.id);
     });
   });
+
+  /** Usulan Tempat baru milik `pengusul`, di titik `lokasi`. */
+  async function usulanTempat(pengusul = t.pengguna(), lokasi = AULA, nama = "Aula Serbaguna") {
+    const hasil = await pengusul.tempat.usulkan({ jenis: "gedung", nama, lokasi });
+    if (hasil.hasil !== "dibuat") throw new Error("duplikat");
+    return hasil.tempat.id;
+  }
+
+  describe("Konfirmasi", () => {
+    it("Tempat Usulan menjadi Terverifikasi pada Konfirmasi benar ketiga", async () => {
+      const id = await usulanTempat();
+      const beri = () => t.pengguna().konfirmasi.beri({ jenis: "tempat", id, nilai: "benar" });
+
+      await beri();
+      expect(await beri()).toMatchObject({ status: "usulan", benar: 2 });
+      expect(await beri()).toMatchObject({ status: "terverifikasi", benar: 3 });
+
+      expect((await t.anonim().tempat.detail({ id })).status).toBe("terverifikasi");
+      const peta = await t.anonim().peta.tempat(sekitar(AULA));
+      expect(peta.tempat.map((p) => p.status)).toEqual(["terverifikasi"]);
+    });
+
+    it("Tempat Usulan Ditolak pada skor −3 dan hilang dari peta", async () => {
+      const id = await usulanTempat();
+      const beri = () =>
+        t.pengguna().konfirmasi.beri({ jenis: "tempat", id, nilai: "tidak_sesuai" });
+
+      await beri();
+      await beri();
+      expect(await beri()).toMatchObject({ status: "ditolak" });
+
+      await expect(t.anonim().tempat.detail({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect((await t.anonim().peta.tempat(sekitar(AULA))).tempat).toEqual([]);
+    });
+
+    it("pengusul tidak bisa mengonfirmasi Tempat usulannya sendiri", async () => {
+      const pengusul = t.pengguna();
+      const id = await usulanTempat(pengusul);
+
+      await expect(
+        pengusul.konfirmasi.beri({ jenis: "tempat", id, nilai: "benar" }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    });
+  });
+
+  describe("batas Usulan harian", () => {
+    it("Usulan Tempat ikut dihitung dalam batas harian", async () => {
+      const akunBaru = t.pengguna({ dibuatPada: new Date("2026-12-15T12:00:00+07:00") });
+      for (let i = 0; i < 5; i++) {
+        await usulanTempat(akunBaru, utara(AULA, i * 200), `Aula ${i}`);
+      }
+
+      expect(await akunBaru.usulan.jatah()).toMatchObject({ batas: 5, terpakai: 5, sisa: 0 });
+      await expect(usulanTempat(akunBaru, utara(AULA, 2000), "Aula Baru")).rejects.toMatchObject({
+        code: "TOO_MANY_REQUESTS",
+        message: "Akun baru dibatasi 5 Usulan per hari. Coba lagi besok.",
+      });
+    });
+
+    it("jawaban duplikat tidak memakai jatah", async () => {
+      await tanamDiAula("Aula Serbaguna");
+      const pengguna = t.pengguna();
+
+      const hasil = await pengguna.tempat.usulkan({
+        jenis: "gedung",
+        nama: "Aula Serbaguna",
+        lokasi: AULA,
+      });
+
+      expect(hasil.hasil).toBe("duplikat");
+      expect(await pengguna.usulan.jatah()).toMatchObject({ terpakai: 0 });
+    });
+  });
+
+  it("pengusul bisa langsung mengusulkan Kajian di Tempat Usulan miliknya", async () => {
+    const pengusul = t.pengguna();
+    const tempatId = await usulanTempat(pengusul);
+
+    const hasil = await pengusul.kajian.usulkan({
+      tempatId,
+      judul: "Kajian Remaja",
+      pola: { jenis: "mingguan", hari: ["rabu"] },
+      waktu: { jenis: "jam", jam: "19:30" },
+      pemateri: [],
+    });
+
+    expect(hasil.hasil).toBe("dibuat");
+    const detail = await t.anonim().tempat.detail({ id: tempatId });
+    expect(detail.kajian.map((k) => [k.judul, k.status])).toEqual([["Kajian Remaja", "usulan"]]);
+  });
 });
