@@ -11,6 +11,19 @@ export interface IsianTempat {
 
 export const ISIAN_TEMPAT_AWAL: IsianTempat = { jenis: null, nama: "", patokan: "" };
 
+/**
+ * Isian setelah memilih masjid/musholla OSM di kotak pencarian: Nama dan Jenis diisi
+ * dari saran, hanya kalau Nama masih kosong. Nama yang sudah diketik dan Jenis yang
+ * sudah dipilih tidak pernah ditimpa.
+ */
+export function isiDariSaran(
+  isian: IsianTempat,
+  saran: { nama: string; jenis: JenisTempat } | null,
+): IsianTempat {
+  if (!saran || isian.nama.trim()) return isian;
+  return { ...isian, nama: saran.nama, jenis: isian.jenis ?? saran.jenis };
+}
+
 export type KesalahanTempat = Partial<Record<keyof IsianTempat, string>>;
 
 /** Aturan yang sama dengan server (`tempat.usulkan`), supaya pesan muncul sebelum dikirim. */
