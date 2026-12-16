@@ -67,7 +67,7 @@ export async function useProposalQuota(
   now: Date,
   amount: number,
 ): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`usulan:${user.id}`}))`);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`proposal:${user.id}`}))`);
   const quota = await countProposalQuota(tx, user, now);
   if (quota.used + amount <= quota.limit) return;
   throw new ORPCError("TOO_MANY_REQUESTS", {

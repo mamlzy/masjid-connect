@@ -33,7 +33,7 @@ export async function countPhotoQuota(db: Db | Tx, userId: string, now: Date): P
  * a per-User lock stops concurrent uploads from exceeding the limit.
  */
 export async function usePhotoQuota(tx: Tx, userId: string, now: Date): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`foto:${userId}`}))`);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`photo:${userId}`}))`);
   const quota = await countPhotoQuota(tx, userId, now);
   if (quota.remaining > 0) return;
   throw new ORPCError("TOO_MANY_REQUESTS", {

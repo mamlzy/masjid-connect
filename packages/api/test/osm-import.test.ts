@@ -24,7 +24,7 @@ describe("OSM import", () => {
   const t = useSeam1();
 
   const runImport = (features: OsmFeature[]) =>
-    importOsmPlaces(t.db, features, { now: t.clock.now(), source: "contoh" });
+    importOsmPlaces(t.db, features, { now: t.clock.now(), source: "sample" });
   const nodeOsm = (id: number) => t.anonymous().place.fromOsm({ type: "node", id });
 
   it("turns OSM features into Verified Places with kind, coordinates, time zone and Commons reference", async () => {
@@ -161,7 +161,8 @@ describe("OSM import", () => {
   it("does not overwrite columns a User has corrected", async () => {
     await runImport([mosque(601, { lng: 106.8, lat: -6.2 }, { name: "Masjid Nurul Iman" })]);
     const { id } = await t.anonymous().place.fromOsm({ type: "node", id: 601 });
-    // There is no Edit Proposal procedure yet (ticket #13), so the correction is seeded directly.
+    // Seeded directly to keep this test on the import; edit-proposal.test.ts covers the same
+    // through an approved Edit Proposal.
     await t.db
       .update(placesTable)
       .set({ name: "Musholla Nurul Iman", kind: "musalla", correctedFields: ["name", "kind"] })

@@ -188,7 +188,7 @@ describe("Place Edit Proposal", () => {
   const t = useSeam1();
 
   const runImport = (f: ReturnType<typeof feature>) =>
-    importOsmPlaces(t.db, [f], { now: t.clock.now(), source: "contoh" });
+    importOsmPlaces(t.db, [f], { now: t.clock.now(), source: "sample" });
 
   async function approve(id: string) {
     await t.admin().admin.queue.decide({ kind: "edit_proposal", id, decision: "approve" });
