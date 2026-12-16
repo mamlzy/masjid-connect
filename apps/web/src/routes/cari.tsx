@@ -119,7 +119,7 @@ function SearchPage() {
         ) : !result.data ? (
           <LoadingSkeleton />
         ) : (
-          <ResultList result={result.data} query={query} redup={loading} />
+          <ResultList result={result.data} query={query} dimmed={loading} />
         )}
       </div>
     </main>
@@ -129,11 +129,11 @@ function SearchPage() {
 function ResultList({
   result,
   query,
-  redup,
+  dimmed,
 }: {
   result: SearchResult;
   query: string;
-  redup: boolean;
+  dimmed: boolean;
 }) {
   if (!result.speakers.length && !result.places.length && !result.lectures.length) {
     return (
@@ -149,7 +149,7 @@ function ResultList({
     <div
       className={cn(
         "grid grid-cols-[minmax(0,1fr)] gap-5 transition-opacity",
-        redup && "opacity-60",
+        dimmed && "opacity-60",
       )}
     >
       {result.speakers.length ? (
@@ -247,7 +247,7 @@ function ResultRow({
   description: (string | null)[];
   proposal: boolean;
 }) {
-  const ket = description.filter(Boolean).join(" · ");
+  const details = description.filter(Boolean).join(" · ");
   return (
     <li>
       <Link
@@ -262,7 +262,9 @@ function ResultRow({
           >
             {title}
           </span>
-          {ket ? <span className="text-muted-foreground block truncate text-xs">{ket}</span> : null}
+          {details ? (
+            <span className="text-muted-foreground block truncate text-xs">{details}</span>
+          ) : null}
         </span>
         {proposal ? <Badge variant="proposed">Usulan</Badge> : null}
       </Link>

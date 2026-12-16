@@ -40,9 +40,9 @@ function ThresholdForm({ start }: { start: Thresholds }) {
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <Field>
-          <FieldLabel htmlFor="ambang-konfirmasi">Konfirmasi benar minimal</FieldLabel>
+          <FieldLabel htmlFor="confirmation-threshold">Konfirmasi benar minimal</FieldLabel>
           <Input
-            id="ambang-konfirmasi"
+            id="confirmation-threshold"
             type="number"
             inputMode="numeric"
             min={1}
@@ -53,9 +53,9 @@ function ThresholdForm({ start }: { start: Thresholds }) {
           <FieldDescription>Dari akun berbeda, untuk menjadi Terverifikasi.</FieldDescription>
         </Field>
         <Field>
-          <FieldLabel htmlFor="ambang-skor">Ambang skor bersih</FieldLabel>
+          <FieldLabel htmlFor="score-threshold">Ambang skor bersih</FieldLabel>
           <Input
-            id="ambang-skor"
+            id="score-threshold"
             type="number"
             inputMode="numeric"
             min={1}

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { readPoster, calonPemateri, type PosterResult } from "@workspace/poster";
+import { readPoster, speakerCandidates, type PosterResult } from "@workspace/poster";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -40,7 +40,7 @@ export function FillFromPoster({
       );
       // Cocokkan nama di poster dengan Pemateri yang sudah ada (nama dan alias).
       const searchResults = await Promise.all(
-        calonPemateri(text)
+        speakerCandidates(text)
           .slice(0, MAX_CANDIDATES)
           .map((q) =>
             queryClient

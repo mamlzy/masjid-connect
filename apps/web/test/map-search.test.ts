@@ -9,12 +9,12 @@ import {
   type PlaceSearchResult,
 } from "../src/lib/map-search.ts";
 import { readAddressResult, type AddressResult } from "../src/lib/photon.ts";
-import gereja from "./fixtures/photon/church.json";
-import kelurahanCimanggis from "./fixtures/photon/cimanggis-village.json";
+import church from "./fixtures/photon/church.json";
+import cimanggisVillage from "./fixtures/photon/cimanggis-village.json";
 import indomaret from "./fixtures/photon/indomaret.json";
-import jalanMargonda from "./fixtures/photon/margonda-street.json";
-import bangunanMasjid from "./fixtures/photon/mosque-building.json";
-import mushola from "./fixtures/photon/musalla.json";
+import margondaStreet from "./fixtures/photon/margonda-street.json";
+import mosqueBuilding from "./fixtures/photon/mosque-building.json";
+import musallaFixture from "./fixtures/photon/musalla.json";
 
 describe("barisKeduaTempat: baris kedua hasil Tempat", () => {
   it("memakai alamat bila ada", () => {
@@ -153,7 +153,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
   });
 
   it("masjid OSM yang belum menjadi Tempat: membawa saran Nama + Jenis dari hasil itu", () => {
-    const mosque = readAddressResult(bangunanMasjid)[6]!;
+    const mosque = readAddressResult(mosqueBuilding)[6]!;
     expect(selectAction({ kind: "address", address: mosque })).toMatchObject({
       place: null,
       suggestion: { name: "Masjid Baiturrahim", kind: "mosque" },
@@ -161,18 +161,18 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
   });
 
   it("musholla OSM: saran Jenis Musholla", () => {
-    const musholla = readAddressResult(mushola)[0]!;
-    expect(selectAction({ kind: "address", address: musholla }).suggestion).toEqual({
+    const musalla = readAddressResult(musallaFixture)[0]!;
+    expect(selectAction({ kind: "address", address: musalla }).suggestion).toEqual({
       name: "Mushola",
       kind: "musalla",
     });
   });
 
   it.each([
-    ["jalan", jalanMargonda],
+    ["jalan", margondaStreet],
     ["minimarket", indomaret],
-    ["kelurahan", kelurahanCimanggis],
-    ["gereja", gereja],
+    ["kelurahan", cimanggisVillage],
+    ["gereja", church],
   ])("bukan tempat ibadah Islam (%s): tanpa saran", (_, fixture) => {
     const list = readAddressResult(fixture);
     expect(list.length).toBeGreaterThan(0);

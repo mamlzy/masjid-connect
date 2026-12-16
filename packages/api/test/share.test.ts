@@ -1,4 +1,4 @@
-import { lectures as tabelKajian, places as tabelTempat } from "@workspace/db";
+import { lectures as lecturesTable, places as placesTable } from "@workspace/db";
 import type { Pattern, LectureTiming } from "@workspace/schedule";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -85,23 +85,23 @@ describe("bagikan.kajian", () => {
 
     // Usulan Edit belum ada: ubah langsung lewat tabel (seperti setelah Terverifikasi).
     await t.db
-      .update(tabelKajian)
+      .update(lecturesTable)
       .set({ title: "Fiqih Thaharah" })
-      .where(eq(tabelKajian.id, lecture.id));
+      .where(eq(lecturesTable.id, lecture.id));
     const afterTitle = await version();
     expect(afterTitle).not.toBe(start);
 
     await t.db
-      .update(tabelKajian)
+      .update(lecturesTable)
       .set({ timing: { kind: "after_prayer", prayer: "isha" } })
-      .where(eq(tabelKajian.id, lecture.id));
+      .where(eq(lecturesTable.id, lecture.id));
     const afterTime = await version();
     expect(afterTime).not.toBe(afterTitle);
 
     await t.db
-      .update(tabelTempat)
+      .update(placesTable)
       .set({ name: "Masjid Jami' Al-Ikhlas" })
-      .where(eq(tabelTempat.id, place.id));
+      .where(eq(placesTable.id, place.id));
     expect(await version()).not.toBe(afterTime);
   });
 

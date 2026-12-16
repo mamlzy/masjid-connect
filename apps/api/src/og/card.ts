@@ -21,7 +21,7 @@ const COLORS = {
   surface: "#FFFDF8",
   rule: "#E7DFCF",
   ink: "#1E2823",
-  redup: "#6A746E",
+  muted: "#6A746E",
   gold: "#B8901C",
   softGold: "#F5EACB",
 } as const;
@@ -156,7 +156,7 @@ function layout(card: OgCard): Node {
               {
                 fontSize: size,
                 fontWeight: summary ? 500 : 700,
-                color: summary ? COLORS.redup : COLORS.ink,
+                color: summary ? COLORS.muted : COLORS.ink,
               },
               line,
             ),
@@ -170,9 +170,9 @@ function layout(card: OgCard): Node {
     placeFooter
       ? div(
           { alignItems: "center", gap: 12, minWidth: 0, flex: 1 },
-          icon(ICONS.pin, COLORS.redup, 30),
+          icon(ICONS.pin, COLORS.muted, 30),
           singleLine(
-            { fontSize: 28, fontWeight: 500, color: COLORS.redup },
+            { fontSize: 28, fontWeight: 500, color: COLORS.muted },
             [card.place, card.address].filter(Boolean).join(" · "),
           ),
         )

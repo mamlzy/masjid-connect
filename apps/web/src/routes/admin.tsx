@@ -103,8 +103,8 @@ function Panel() {
           </ul>
         </nav>
 
-        <section className="px-4 pt-5 pb-8 md:px-0 md:pt-0" aria-labelledby="judul-bagian">
-          <h2 id="judul-bagian" className="text-xl font-extrabold tracking-tight">
+        <section className="px-4 pt-5 pb-8 md:px-0 md:pt-0" aria-labelledby="section-title">
+          <h2 id="section-title" className="text-xl font-extrabold tracking-tight">
             {activeSection.label}
           </h2>
           <p className="text-muted-foreground mb-4 text-sm">{activeSection.description}</p>

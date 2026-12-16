@@ -1,4 +1,4 @@
-import { places as tabelTempat } from "@workspace/db";
+import { places as placesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -128,7 +128,7 @@ describe("impor OSM", () => {
     const { id } = await t.anonymous().place.fromOsm({ type: "node", id: 502 });
     // Tempat usulan jamaah (bukan dari OSM) tidak terpengaruh impor.
     const [proposal] = await t.db
-      .insert(tabelTempat)
+      .insert(placesTable)
       .values({
         kind: "building",
         name: "Aula Kampus",
@@ -163,9 +163,9 @@ describe("impor OSM", () => {
     const { id } = await t.anonymous().place.fromOsm({ type: "node", id: 601 });
     // Belum ada prosedur Usulan Edit (tiket #13), jadi koreksinya ditanam langsung.
     await t.db
-      .update(tabelTempat)
+      .update(placesTable)
       .set({ name: "Musholla Nurul Iman", kind: "musalla", correctedFields: ["name", "kind"] })
-      .where(eq(tabelTempat.id, id));
+      .where(eq(placesTable.id, id));
 
     t.clock.advance(30 * 24 * 60 * 60_000);
     await runImport([

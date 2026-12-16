@@ -22,7 +22,7 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
   const id = layer.id;
   switch (layer.type) {
     case "background":
-      return { ...layer, paint: { ...layer.paint, "background-color": w.latar } };
+      return { ...layer, paint: { ...layer.paint, "background-color": w.background } };
     case "raster":
       // Relief Natural Earth di zoom rendah: tipis saja supaya tidak kotor.
       return {
@@ -32,13 +32,13 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
     case "fill":
       return { ...layer, paint: { ...layer.paint, "fill-color": fillColor(id, w) } };
     case "fill-extrusion":
-      return { ...layer, paint: { ...layer.paint, "fill-extrusion-color": w.gedung } };
+      return { ...layer, paint: { ...layer.paint, "fill-extrusion-color": w.building } };
     case "line":
       return { ...layer, paint: { ...layer.paint, "line-color": lineColor(id, w) } };
     case "symbol": {
       const paint = {
         ...layer.paint,
-        "text-color": id.startsWith("water") ? w.airLabel : w.label,
+        "text-color": id.startsWith("water") ? w.waterLabel : w.label,
         "text-halo-color": w.labelHalo,
       };
       if (!POI.has(id)) return { ...layer, paint };
@@ -49,7 +49,7 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
           layer.filter ?? true,
           ["!=", ["get", "class"], "place_of_worship"],
         ] as Filter,
-        paint: { ...paint, "icon-opacity": 0.35, "text-opacity": 0.5, "text-color": w.redup },
+        paint: { ...paint, "icon-opacity": 0.35, "text-opacity": 0.5, "text-color": w.muted },
       };
     }
     default:
@@ -58,22 +58,22 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
 }
 
 function fillColor(id: string, w: MapColors): string {
-  if (id === "water") return w.air;
-  if (id.startsWith("building")) return w.gedung;
-  if (id === "park" || id === "landcover_grass" || id.startsWith("landuse_pitch")) return w.taman;
+  if (id === "water") return w.water;
+  if (id.startsWith("building")) return w.building;
+  if (id === "park" || id === "landcover_grass" || id.startsWith("landuse_pitch")) return w.park;
   if (id === "landcover_wood" || id === "landuse_cemetery" || id === "landcover_wetland") {
-    return w.hutan;
+    return w.forest;
   }
-  if (id === "road_area_pattern") return w.jalan;
+  if (id === "road_area_pattern") return w.road;
   return w.area;
 }
 
 function lineColor(id: string, w: MapColors): string {
-  if (id.startsWith("waterway")) return w.air;
-  if (id.startsWith("boundary")) return w.batas;
-  if (id === "park_outline") return w.taman;
-  if (id.includes("rail")) return w.rel;
-  if (id.includes("casing")) return w.jalanTepi;
-  if (/motorway|trunk|primary|secondary|tertiary|link/.test(id)) return w.jalanUtama;
-  return w.jalan;
+  if (id.startsWith("waterway")) return w.water;
+  if (id.startsWith("boundary")) return w.boundary;
+  if (id === "park_outline") return w.park;
+  if (id.includes("rail")) return w.rail;
+  if (id.includes("casing")) return w.roadCasing;
+  if (/motorway|trunk|primary|secondary|tertiary|link/.test(id)) return w.majorRoad;
+  return w.road;
 }

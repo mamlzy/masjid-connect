@@ -42,7 +42,7 @@ export class FakePhotoStorage implements PhotoStorage {
 
 /** Records every push. Mark an endpoint expired to simulate a dead subscription. */
 export class FakePushSender implements PushSender {
-  readonly vapidPublicKey = "kunci-publik-test";
+  readonly vapidPublicKey = "test-public-key";
   readonly sent: { target: PushTarget; message: PushMessage }[] = [];
   readonly expiredEndpoints = new Set<string>();
   async send(target: PushTarget, message: PushMessage): Promise<PushResult> {

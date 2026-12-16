@@ -126,7 +126,7 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
           setSimilar(result.duplicates);
           requestAnimationFrame(() =>
             document
-              .getElementById("kajian-mirip")
+              .getElementById("similar-lectures")
               ?.scrollIntoView({ behavior: "smooth", block: "center" }),
           );
           return;
@@ -221,12 +221,12 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
             onChange={(audience: Audience) => update({ audience })}
           />
           <Field>
-            <FieldLabel htmlFor="link-live">
+            <FieldLabel htmlFor="livestream-url">
               Link live
               <CheckMark visible={uncertain.has("livestreamUrl")} />
             </FieldLabel>
             <Input
-              id="link-live"
+              id="livestream-url"
               type="url"
               inputMode="url"
               placeholder="https://youtube.com/…"
@@ -237,9 +237,9 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
             <FieldError>{errors.livestreamUrl}</FieldError>
           </Field>
           <Field>
-            <FieldLabel htmlFor="note">Catatan</FieldLabel>
+            <FieldLabel htmlFor="notes">Catatan</FieldLabel>
             <Textarea
-              id="note"
+              id="notes"
               placeholder="Misal: khusus pekan pertama di lantai 2"
               value={fields.notes}
               onChange={(e) => update({ notes: e.target.value })}
@@ -249,7 +249,7 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
       </FieldGroup>
 
       {similar ? (
-        <div id="kajian-mirip" className="scroll-mt-4">
+        <div id="similar-lectures" className="scroll-mt-4">
           <SimilarLecturesPanel
             placeId={placeId}
             list={similar}

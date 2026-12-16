@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { places as tabelTempat } from "@workspace/db";
+import { places as placesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -92,7 +92,7 @@ describe("Foto Arsip", () => {
 
     // Impor ulang atau Usulan Edit mengganti referensinya.
     const replace = (commonsRef: string | null) =>
-      t.db.update(tabelTempat).set({ commonsRef }).where(eq(tabelTempat.id, place.id));
+      t.db.update(placesTable).set({ commonsRef }).where(eq(placesTable.id, place.id));
     await replace("File:Menara.jpg");
     expect(await sync()).toMatchObject({ synced: 1 });
     expect(requests.at(-1)!.url.searchParams.get("titles")).toBe("File:Menara.jpg");

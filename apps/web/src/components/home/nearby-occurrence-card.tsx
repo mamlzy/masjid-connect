@@ -183,7 +183,7 @@ export function NearbyOccurrenceCard({
             <SpeakerRow
               speakers={occurrence.speakers}
               original={occurrence.originalSpeakers}
-              redup={occurrence.cancelled}
+              dimmed={occurrence.cancelled}
             />
           </div>
           <p className="text-muted-foreground mb-1.5 text-[11.5px]">

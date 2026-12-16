@@ -177,15 +177,15 @@ function NewSpeakerFields({
       </div>
       <div className="grid grid-cols-[7rem_1fr] gap-2">
         <Field>
-          <FieldLabel htmlFor={`${id}-gelar`}>Gelar</FieldLabel>
+          <FieldLabel htmlFor={`${id}-honorific`}>Gelar</FieldLabel>
           <Input
-            id={`${id}-gelar`}
-            list={`${id}-daftar-gelar`}
+            id={`${id}-honorific`}
+            list={`${id}-honorific-list`}
             placeholder="Ustadz"
             value={speakers.honorific}
             onValueChange={(honorific) => onChange({ honorific })}
           />
-          <datalist id={`${id}-daftar-gelar`}>
+          <datalist id={`${id}-honorific-list`}>
             {COMMON_HONORIFICS.map((g) => (
               <option key={g} value={g}>
                 {g}
@@ -194,9 +194,9 @@ function NewSpeakerFields({
           </datalist>
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-nama`}>Nama</FieldLabel>
+          <FieldLabel htmlFor={`${id}-name`}>Nama</FieldLabel>
           <Input
-            id={`${id}-nama`}
+            id={`${id}-name`}
             placeholder="Nama tanpa gelar"
             value={speakers.name}
             aria-invalid={nameError ? true : undefined}

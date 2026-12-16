@@ -1,4 +1,4 @@
-import { users as penggunaTable, type Db } from "@workspace/db";
+import { users as usersTable, type Db } from "@workspace/db";
 
 import type { User } from "../../src/context.ts";
 
@@ -8,7 +8,7 @@ import type { User } from "../../src/context.ts";
  */
 export async function createTestUser(db: Db, user: User): Promise<void> {
   await db
-    .insert(penggunaTable)
+    .insert(usersTable)
     .values({
       id: user.id,
       name: user.displayName ?? "Pengguna Contoh",

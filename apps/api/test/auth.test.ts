@@ -62,7 +62,7 @@ describe("login dan logout Google dari web", () => {
   });
 
   it("menolak callback ke origin selain web", async () => {
-    const res = await signIn("https://jahat.test/profil");
+    const res = await signIn("https://evil.test/profil");
 
     expect(res.status).toBe(403);
   });
@@ -84,7 +84,7 @@ describe("login dan logout Google dari web", () => {
 
     const res = await s.app.request(`${API_URL}/api/auth/sign-out`, {
       method: "POST",
-      headers: { origin: "https://jahat.test", cookie },
+      headers: { origin: "https://evil.test", cookie },
     });
 
     expect(res.status).toBe(403);
@@ -109,7 +109,7 @@ describe("CORS", () => {
   });
 
   it("tidak mengizinkan origin lain", async () => {
-    const res = await preflight("https://jahat.test");
+    const res = await preflight("https://evil.test");
 
     expect(res.headers.get("access-control-allow-origin")).toBeNull();
   });

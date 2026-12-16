@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { readPoster, type PosterResult, type PemateriDikenal } from "../src/index.ts";
+import { readPoster, type PosterResult, type KnownSpeaker } from "../src/index.ts";
 
 const UAH = { id: "uah", name: "Adi Hidayat", honorific: "Ustadz", alias: ["UAH"] };
 const UAS = { id: "uas", name: "Abdul Somad", honorific: "Ustadz", alias: ["UAS"] };
-const KNOWN: PemateriDikenal[] = [UAH, UAS];
+const KNOWN: KnownSpeaker[] = [UAH, UAS];
 
 const read = (text: string) => readPoster(text, { today: "2026-12-15", speakers: KNOWN });
 

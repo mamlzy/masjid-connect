@@ -25,7 +25,7 @@ export interface Config {
   osmMonthlyImport: boolean;
 }
 
-const DEV_SECRET = "dev-only-secret-ganti-di-production-0123456789";
+const DEV_SECRET = "dev-only-secret-change-in-production-0123456789";
 
 /** better-auth signs sessions with it; `openssl rand -base64 32` gives 44 characters. */
 const MIN_SECRET_LENGTH = 32;

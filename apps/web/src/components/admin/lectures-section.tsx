@@ -27,12 +27,12 @@ export function LectureSection() {
         Usulan Edit.
       </p>
       <div className="relative">
-        <label htmlFor="cari-kajian-admin" className="sr-only">
+        <label htmlFor="admin-lecture-search" className="sr-only">
           Cari Kajian
         </label>
         <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
         <Input
-          id="cari-kajian-admin"
+          id="admin-lecture-search"
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}

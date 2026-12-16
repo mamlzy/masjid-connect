@@ -51,7 +51,7 @@ interface Props {
 }
 
 const SOURCE = "places";
-const TAP_LAYERS = ["tempat-cluster", "tempat-pin"];
+const TAP_LAYERS = ["place-cluster", "place-pin"];
 /** Jarak tepi saat menyesuaikan ke batas area, supaya tepi area tidak menempel ke tepi peta. */
 const BOUNDS_PADDING = 32;
 
@@ -138,7 +138,7 @@ export function PlaceMap(props: Props) {
           { layers: TAP_LAYERS },
         );
         if (!feature) return current.current.onSelect(null);
-        if (feature.layer.id === "tempat-cluster" && feature.geometry.type === "Point") {
+        if (feature.layer.id === "place-cluster" && feature.geometry.type === "Point") {
           const [lng, lat] = feature.geometry.coordinates as [number, number];
           map.easeTo({ center: [lng, lat], zoom: map.getZoom() + 2 });
           return;
@@ -166,8 +166,8 @@ export function PlaceMap(props: Props) {
   // Pin terpilih.
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.getLayer("tempat-terpilih")) {
-      map.setFilter("tempat-terpilih", selectedFilter(props.selected));
+    if (map?.getLayer("selected-place")) {
+      map.setFilter("selected-place", selectedFilter(props.selected));
     }
   }, [props.selected]);
 
@@ -256,19 +256,19 @@ function addPlaceLayers(style: Style, p: Props): Style {
   const hasLecture = ["==", ["get", "hasLecture"], true];
   const layers: Layer[] = [
     {
-      id: "tempat-cluster",
+      id: "place-cluster",
       type: "circle",
       source: SOURCE,
       filter: ["has", "count"],
       paint: {
-        "circle-color": w.primer,
+        "circle-color": w.primary,
         "circle-radius": ["step", ["get", "count"], 17, 10, 21, 100, 26, 1000, 31],
-        "circle-stroke-color": w.permukaan,
+        "circle-stroke-color": w.surface,
         "circle-stroke-width": 3,
       },
     },
     {
-      id: "tempat-cluster-jumlah",
+      id: "place-cluster-count",
       type: "symbol",
       source: SOURCE,
       filter: ["has", "count"],
@@ -278,17 +278,17 @@ function addPlaceLayers(style: Style, p: Props): Style {
         "text-size": 13,
         "text-allow-overlap": true,
       },
-      paint: { "text-color": w.diAtasPrimer },
+      paint: { "text-color": w.onPrimary },
     },
     {
-      id: "tempat-terpilih",
+      id: "selected-place",
       type: "circle",
       source: SOURCE,
       filter: selectedFilter(p.selected),
-      paint: { "circle-color": w.primer, "circle-opacity": 0.25, "circle-radius": 20 },
+      paint: { "circle-color": w.primary, "circle-opacity": 0.25, "circle-radius": 20 },
     },
     {
-      id: "tempat-pin",
+      id: "place-pin",
       type: "circle",
       source: SOURCE,
       filter: ["!", ["has", "count"]],
@@ -297,7 +297,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
       paint: {
         // Usulan: isi permukaan dan garis tipis, lebih redup dari Terverifikasi.
         // Tempat dengan Kajian aktif lebih besar; tanpa Kajian lebih kecil dan pudar.
-        "circle-color": ["case", proposal, w.permukaan, w.primer],
+        "circle-color": ["case", proposal, w.surface, w.primary],
         "circle-radius": [
           "interpolate",
           ["linear"],
@@ -307,14 +307,14 @@ function addPlaceLayers(style: Style, p: Props): Style {
           16,
           ["case", hasLecture, 12, 7.5],
         ],
-        "circle-stroke-color": ["case", proposal, w.primer, w.permukaan],
+        "circle-stroke-color": ["case", proposal, w.primary, w.surface],
         "circle-stroke-width": ["case", proposal, 2, hasLecture, 3, 2],
         "circle-opacity": ["case", proposal, 0.85, hasLecture, 1, 0.7],
         "circle-stroke-opacity": ["case", proposal, 0.55, 1],
       },
     },
     {
-      id: "tempat-nama",
+      id: "place-name",
       type: "symbol",
       source: SOURCE,
       minzoom: 14,
@@ -329,8 +329,8 @@ function addPlaceLayers(style: Style, p: Props): Style {
         "text-optional": true,
       },
       paint: {
-        "text-color": ["case", proposal, w.redup, w.primerTinta],
-        "text-halo-color": w.latar,
+        "text-color": ["case", proposal, w.muted, w.primaryInk],
+        "text-halo-color": w.background,
         "text-halo-width": 1.5,
       },
     },

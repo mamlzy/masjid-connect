@@ -117,7 +117,7 @@ describe("notifikasi push", () => {
     it("tersimpan per perangkat dan bisa dihentikan", async () => {
       const me = t.user();
       expect(await me.notification.status({ endpoint: devices("hp").endpoint })).toEqual({
-        publicKey: "kunci-publik-test",
+        publicKey: "test-public-key",
         thisDevice: false,
         preferences: { exception: true, reminder: true, verified: true, new_lecture: true },
       });

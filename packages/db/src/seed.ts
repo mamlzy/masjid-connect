@@ -77,7 +77,7 @@ export async function seedSample(db: Db, now = new Date()) {
   // Perubahan contoh digeser ke pekan berjalan setiap kali seed jalan, agar libur dan
   // ganti Pemateri selalu terlihat di Detail Tempat.
   const week = thisWeekWib(now);
-  const [tafsir, muslimah] = SAMPLE_LECTURES as [
+  const [tafsir, womenOnly] = SAMPLE_LECTURES as [
     (typeof SAMPLE_LECTURES)[number],
     (typeof SAMPLE_LECTURES)[number],
   ];
@@ -93,7 +93,7 @@ export async function seedSample(db: Db, now = new Date()) {
     },
     {
       id: "9e4f0a2b-3c5d-4e6f-8a7b-000000000002",
-      lectureId: muslimah.id,
+      lectureId: womenOnly.id,
       occurrenceDate: week.thursday,
       kind: "cancelled" as const,
       speakerIds: null,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readPoster, calonPemateri, type PemateriDikenal } from "../src/index.ts";
+import { readPoster, speakerCandidates, type KnownSpeaker } from "../src/index.ts";
 
 const UAH = { id: "uah", name: "Adi Hidayat", honorific: "Ustadz", alias: ["UAH"] };
 const UAS = { id: "uas", name: "Abdul Somad", honorific: "Ustadz", alias: ["UAS", "Ustadz Somad"] };
@@ -8,11 +8,11 @@ const KHALID = { id: "khalid", name: "Khalid Basalamah", honorific: "Ustadz", al
 const SYAFIQ = { id: "syafiq", name: "Syafiq Riza Basalamah", honorific: "Ustadz", alias: [] };
 const OKI = { id: "oki", name: "Oki Setiana Dewi", honorific: "Ustadzah", alias: ["Teh Oki"] };
 const FIRANDA = { id: "firanda", name: "Firanda Andirja", honorific: "Ustadz Dr.", alias: [] };
-const KNOWN: PemateriDikenal[] = [UAH, UAS, KHALID, SYAFIQ, OKI, FIRANDA];
+const KNOWN: KnownSpeaker[] = [UAH, UAS, KHALID, SYAFIQ, OKI, FIRANDA];
 
 const speakers = (text: string) =>
   readPoster(text, { today: "2026-12-15", speakers: KNOWN }).speakers;
-const exists = (p: PemateriDikenal, confirmed = true) => ({
+const exists = (p: KnownSpeaker, confirmed = true) => ({
   value: { kind: "existing", speakers: p },
   confirmed,
 });
@@ -104,7 +104,7 @@ describe("bacaPoster: tanpa Pemateri", () => {
 describe("calonPemateri", () => {
   it("nama yang perlu dicari di daftar Pemateri", () => {
     expect(
-      calonPemateri("Tabligh Akbar\nBersama UAH\ndan Ust. Abdul Somad, Lc., MA\nPukul 08.00"),
+      speakerCandidates("Tabligh Akbar\nBersama UAH\ndan Ust. Abdul Somad, Lc., MA\nPukul 08.00"),
     ).toEqual(["UAH", "Abdul Somad"]);
   });
 });

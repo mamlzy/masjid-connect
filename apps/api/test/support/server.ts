@@ -35,10 +35,10 @@ export function useServer(
 ) {
   let database: TestDatabase | undefined;
   const ogDir = mkdtempSync(join(tmpdir(), "mc-og-"));
-  const photoDir = mkdtempSync(join(tmpdir(), "mc-foto-"));
+  const photoDir = mkdtempSync(join(tmpdir(), "mc-photos-"));
   const config: AuthConfig = {
     baseUrl: API_URL,
-    secret: "rahasia-test-yang-cukup-panjang-untuk-better-auth",
+    secret: "test-secret-that-is-long-enough-for-better-auth",
     webOrigin: WEB_ORIGIN,
     google: { clientId: "google-client-id-test", clientSecret: "google-secret-test" },
     cookieDomain: undefined,

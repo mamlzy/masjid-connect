@@ -151,11 +151,11 @@ function ExceptionForm({
   return (
     <form
       onSubmit={send}
-      aria-labelledby={`${id}-judul`}
+      aria-labelledby={`${id}-title`}
       className="bg-secondary/60 mt-1 grid gap-3 rounded-lg p-3"
     >
       <div className="grid gap-0.5">
-        <h5 id={`${id}-judul`} className="text-sm font-extrabold">
+        <h5 id={`${id}-title`} className="text-sm font-extrabold">
           Perubahan {formatShortDate(occurrence.date)}
         </h5>
         <p className="text-muted-foreground text-xs">
@@ -198,9 +198,9 @@ function ExceptionForm({
 
           {fields.kind === "time_changed" ? (
             <Field data-invalid={!!errors.time || undefined}>
-              <FieldLabel htmlFor={`${id}-jam`}>Jam baru (waktu setempat)</FieldLabel>
+              <FieldLabel htmlFor={`${id}-time`}>Jam baru (waktu setempat)</FieldLabel>
               <Input
-                id={`${id}-jam`}
+                id={`${id}-time`}
                 type="time"
                 value={fields.time}
                 aria-invalid={!!errors.time || undefined}

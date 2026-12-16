@@ -30,7 +30,9 @@ export function useVisitorLocation(): Coordinates | null {
       .then((permission) => {
         if (permission.state !== "granted" || !active) return;
         navigator.geolocation.getCurrentPosition(
-          (pos) => active && setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          (position) =>
+            active &&
+            setLocation({ lat: position.coords.latitude, lng: position.coords.longitude }),
           () => {},
           { maximumAge: 5 * 60_000 },
         );

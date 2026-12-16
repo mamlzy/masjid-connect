@@ -35,13 +35,13 @@ export function SimilarLecturesPanel({
     );
   return (
     <section
-      aria-labelledby="judul-kajian-mirip"
+      aria-labelledby="similar-lectures-title"
       className="border-primary bg-primary-soft/40 grid gap-3 rounded-xl border p-3.5"
     >
       <div className="flex gap-2">
         <CopyCheck className="text-primary-ink mt-0.5 size-5 shrink-0" />
         <div>
-          <h2 id="judul-kajian-mirip" className="font-extrabold">
+          <h2 id="similar-lectures-title" className="font-extrabold">
             Sepertinya kajian ini sudah ada
           </h2>
           <p className="text-muted-foreground text-[13px]">

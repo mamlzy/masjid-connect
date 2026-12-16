@@ -105,13 +105,13 @@ describe("peta.tempat", () => {
   });
 
   it("filter hanya terverifikasi menyembunyikan Tempat dan Kajian yang masih Usulan", async () => {
-    const [verif, proposedOnly, proposedPlace] = await seedPlace(
+    const [verified, proposedOnly, proposedPlace] = await seedPlace(
       t,
       { name: "Kajian Terverifikasi", location: { x: 106.81, y: -6.16 } },
       { name: "Kajian Usulan saja", location: { x: 106.82, y: -6.16 } },
       { name: "Tempat Usulan", location: { x: 106.83, y: -6.16 }, status: "proposed" },
     );
-    await seedLecture(t.db, { placeId: verif!.id });
+    await seedLecture(t.db, { placeId: verified!.id });
     await seedLecture(t.db, { placeId: proposedOnly!.id, status: "proposed" });
     await seedLecture(t.db, { placeId: proposedPlace!.id });
 
@@ -135,7 +135,7 @@ describe("peta.tempat", () => {
 
   it("chip Hari ini, Khusus muslimah, Malam, Live menentukan pin mana yang menonjol", async () => {
     // Jam test default: Selasa 2026-12-15 19:00 WIB.
-    const [tuesdayNight, wednesdayMorning, muslimah, live, empty] = await seedPlace(
+    const [tuesdayNight, wednesdayMorning, womenOnly, live, empty] = await seedPlace(
       t,
       { name: "Selasa malam", location: { x: 106.81, y: -6.16 } },
       { name: "Rabu pagi", location: { x: 106.82, y: -6.16 } },
@@ -155,7 +155,7 @@ describe("peta.tempat", () => {
       timing: { kind: "fixed", time: "08:00" },
     });
     await seedLecture(t.db, {
-      placeId: muslimah!.id,
+      placeId: womenOnly!.id,
       pattern: { kind: "weekly", days: ["thursday"] },
       timing: { kind: "fixed", time: "09:00" },
       audience: "women",

@@ -91,7 +91,7 @@ export function OccurrenceCard({
       <SpeakerRow
         speakers={occurrence.speakers}
         original={occurrence.originalSpeakers}
-        redup={occurrence.cancelled}
+        dimmed={occurrence.cancelled}
       />
       {place ? (
         <Link
@@ -191,15 +191,15 @@ const nameList = (list: SpeakerSummary[]) => list.map(speakerName).join(", ");
 export function SpeakerRow({
   speakers,
   original,
-  redup,
+  dimmed,
 }: {
   speakers: SpeakerSummary[];
   original: SpeakerSummary[] | null;
-  redup: boolean;
+  dimmed: boolean;
 }) {
   if (!speakers.length && !original?.length) return null;
   return (
-    <div className={cn("flex items-center gap-2", redup && "opacity-55")}>
+    <div className={cn("flex items-center gap-2", dimmed && "opacity-55")}>
       {speakers.length === 1 ? (
         <SpeakerAvatar gender={speakers[0]!.gender} />
       ) : (

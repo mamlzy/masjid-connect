@@ -53,8 +53,8 @@ export function useActiveLocation() {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoordinates({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      (position) => {
+        setCoordinates({ lat: position.coords.latitude, lng: position.coords.longitude });
         setPermission("granted");
       },
       (error) => setPermission(error.code === error.PERMISSION_DENIED ? "denied" : "failed"),

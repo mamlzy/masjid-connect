@@ -17,8 +17,8 @@ const PRODUCTION = {
   PHOTO_BASE_URL: "https://api.masjidconnect.id/photos",
   OG_DIR: "/data/og",
   ADMIN_EMAILS: "Admin@Contoh.id, pengurus@contoh.id",
-  VAPID_PUBLIC_KEY: "kunci-publik",
-  VAPID_PRIVATE_KEY: "kunci-privat",
+  VAPID_PUBLIC_KEY: "public-key",
+  VAPID_PRIVATE_KEY: "private-key",
   VAPID_SUBJECT: "mailto:admin@masjidconnect.id",
 };
 

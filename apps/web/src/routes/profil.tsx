@@ -167,12 +167,12 @@ function DisplayName(props: { start: string; saving: boolean; save: (v: string) 
         if (changed) props.save(clean);
       }}
     >
-      <label htmlFor="nama-tampilan" className="text-sm font-bold">
+      <label htmlFor="display-name" className="text-sm font-bold">
         Nama tampilan
       </label>
       <div className="flex gap-2">
         <input
-          id="nama-tampilan"
+          id="display-name"
           className="border-border bg-card h-10 min-w-0 flex-1 rounded-lg border px-3"
           value={name}
           maxLength={40}

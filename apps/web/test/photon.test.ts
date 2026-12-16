@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { readAddressResult, addressSearchUrl } from "../src/lib/photon.ts";
-import gereja from "./fixtures/photon/church.json";
-import kelurahanCimanggis from "./fixtures/photon/cimanggis-village.json";
-import kotaDepok from "./fixtures/photon/depok-city.json";
+import church from "./fixtures/photon/church.json";
+import cimanggisVillage from "./fixtures/photon/cimanggis-village.json";
+import depokCity from "./fixtures/photon/depok-city.json";
 import indomaret from "./fixtures/photon/indomaret.json";
-import masjidIstiqlal from "./fixtures/photon/istiqlal-mosque.json";
-import jalanMargonda from "./fixtures/photon/margonda-street.json";
-import bangunanMasjid from "./fixtures/photon/mosque-building.json";
-import mushola from "./fixtures/photon/musalla.json";
+import istiqlalMosque from "./fixtures/photon/istiqlal-mosque.json";
+import margondaStreet from "./fixtures/photon/margonda-street.json";
+import mosqueBuilding from "./fixtures/photon/mosque-building.json";
+import musalla from "./fixtures/photon/musalla.json";
 
 const query = { q: "jalan margonda raya", center: { lat: -6.37, lng: 106.83 } };
 
@@ -58,7 +58,7 @@ const worshipPlace = (name: string, religion: string) => ({
 
 describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   it("masjid OSM: nama, baris alamat, titik, batas area, referensi OSM, dan tebakan Masjid", () => {
-    expect(readAddressResult(masjidIstiqlal)[0]).toEqual({
+    expect(readAddressResult(istiqlalMosque)[0]).toEqual({
       name: "Masjid Istiqlal",
       address: "Jalan Kyai Haji Hasyim Asyari, Sawah Besar, DKI Jakarta, Jawa",
       point: { lat: -6.1702395, lng: 106.8310056 },
@@ -69,7 +69,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   });
 
   it("jalan: batas area (extent) diteruskan, tanpa tebakan Jenis", () => {
-    expect(readAddressResult(jalanMargonda)[0]).toEqual({
+    expect(readAddressResult(margondaStreet)[0]).toEqual({
       name: "Jalan Raya Margonda",
       address: "Pondok Cina, Depok, Jawa Barat",
       point: { lat: -6.370_636_3, lng: 106.833_530_3 },
@@ -80,7 +80,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   });
 
   it("kelurahan dan kota: area relation dengan batas, alamat hanya wilayah di atasnya", () => {
-    expect(readAddressResult(kelurahanCimanggis)[0]).toMatchObject({
+    expect(readAddressResult(cimanggisVillage)[0]).toMatchObject({
       name: "Cimanggis",
       address: "Bojong Gede, Kab Bogor, Jawa Barat",
       osm: { type: "relation", id: 19_957_936 },
@@ -92,7 +92,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
       },
       kind: null,
     });
-    expect(readAddressResult(kotaDepok)[0]).toMatchObject({
+    expect(readAddressResult(depokCity)[0]).toMatchObject({
       name: "Depok",
       address: "Jawa Barat",
       osm: { type: "relation", id: 14_525_364 },
@@ -112,7 +112,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   });
 
   it("bangunan masjid tanpa tag religion (building=mosque) tetap ditebak Masjid", () => {
-    const result = readAddressResult(bangunanMasjid);
+    const result = readAddressResult(mosqueBuilding);
     expect(result.map((h) => h.kind)).toEqual(Array(8).fill("mosque"));
     expect(result[6]).toMatchObject({
       name: "Masjid Baiturrahim",
@@ -122,7 +122,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   });
 
   it("Masjid vs Musholla ditebak dari nama, sama dengan impor OSM", () => {
-    expect(readAddressResult(mushola)[0]).toMatchObject({
+    expect(readAddressResult(musalla)[0]).toMatchObject({
       name: "Mushola",
       address: "Jalan H, Tebet, Jakarta, Jawa",
       kind: "musalla",
@@ -130,8 +130,8 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   });
 
   it("tempat ibadah lain dan objek non-ibadah bernama masjid tidak ditebak", () => {
-    expect(readAddressResult(gereja).map((h) => h.kind)).toEqual(Array(8).fill(null));
-    const istiqlal = readAddressResult(masjidIstiqlal);
+    expect(readAddressResult(church).map((h) => h.kind)).toEqual(Array(8).fill(null));
+    const istiqlal = readAddressResult(istiqlalMosque);
     expect(istiqlal[4]).toMatchObject({ name: "MASJID ISTIQLAL", kind: null }); // building=yes
     expect(istiqlal[7]).toMatchObject({ name: "Perpustakaan Masjid Istiqlal", kind: null });
   });
