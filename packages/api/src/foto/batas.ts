@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { fotoJamaah, type Db, type Tx } from "@workspace/db";
+import { communityPhotos, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
 /** Batas Foto Jamaah per akun per 24 jam (ADR 0005). Foto yang dihapus tetap dihitung. */
@@ -22,8 +22,8 @@ export async function hitungJatahFoto(
   const sejak = new Date(sekarang.getTime() - SEHARI);
   const [r] = await db
     .select({ n: count() })
-    .from(fotoJamaah)
-    .where(and(eq(fotoJamaah.pengunggahId, penggunaId), gt(fotoJamaah.dibuatPada, sejak)));
+    .from(communityPhotos)
+    .where(and(eq(communityPhotos.uploaderId, penggunaId), gt(communityPhotos.createdAt, sejak)));
   const terpakai = r?.n ?? 0;
   return {
     batas: BATAS_FOTO_HARIAN,

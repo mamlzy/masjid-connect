@@ -9,7 +9,7 @@ import { tanamKajian, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
 // Titik pengunjung: Monas. 0,01° lintang ≈ 1,1 km.
 const MONAS = { lat: -6.1754, lng: 106.8272 };
 const geser = (km: number) => ({ x: MONAS.lng, y: MONAS.lat - km / 111.2 });
-const selasa: Pola = { jenis: "mingguan", hari: ["selasa"] };
+const selasa: Pola = { kind: "weekly", days: ["tuesday"] };
 
 describe("sesi.sekitar", () => {
   const t = useSeam1();
@@ -21,39 +21,39 @@ describe("sesi.sekitar", () => {
       .then((h) => h.sesi.map((s) => s.kajian.judul));
 
   it("mengembalikan Sesi hari ini di sekitar koordinat, urut jam lalu jarak", async () => {
-    const dekat = await tanamTempat(t.db, { nama: "Masjid Dekat", lokasi: geser(1) });
-    const jauh = await tanamTempat(t.db, { nama: "Masjid Jauh", lokasi: geser(5) });
-    const luarRadius = await tanamTempat(t.db, { nama: "Masjid Bandung", lokasi: geser(120) });
+    const dekat = await tanamTempat(t.db, { name: "Masjid Dekat", location: geser(1) });
+    const jauh = await tanamTempat(t.db, { name: "Masjid Jauh", location: geser(5) });
+    const luarRadius = await tanamTempat(t.db, { name: "Masjid Bandung", location: geser(120) });
     await tanamKajian(t.db, {
       tempatId: jauh.id,
-      judul: "Sirah",
-      pola: selasa,
-      waktu: { jenis: "jam", jam: "19:30" },
+      title: "Sirah",
+      pattern: selasa,
+      timing: { kind: "fixed", time: "19:30" },
     });
     await tanamKajian(t.db, {
       tempatId: dekat.id,
-      judul: "Tafsir",
-      pola: selasa,
-      waktu: { jenis: "jam", jam: "19:30" },
+      title: "Tafsir",
+      pattern: selasa,
+      timing: { kind: "fixed", time: "19:30" },
     });
     await tanamKajian(t.db, {
       tempatId: dekat.id,
-      judul: "Fiqih",
-      pola: selasa,
-      waktu: { jenis: "jam", jam: "20:00" },
+      title: "Fiqih",
+      pattern: selasa,
+      timing: { kind: "fixed", time: "20:00" },
     });
     await tanamKajian(t.db, {
       tempatId: jauh.id,
-      judul: "Kitab Tauhid",
-      pola: selasa,
-      waktu: { jenis: "jam", jam: "05:30" },
+      title: "Kitab Tauhid",
+      pattern: selasa,
+      timing: { kind: "fixed", time: "05:30" },
     });
     await tanamKajian(t.db, {
       tempatId: dekat.id,
-      judul: "Hari lain",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Hari lain",
+      pattern: { kind: "weekly", days: ["wednesday"] },
     });
-    await tanamKajian(t.db, { tempatId: luarRadius.id, judul: "Terlalu jauh", pola: selasa });
+    await tanamKajian(t.db, { tempatId: luarRadius.id, title: "Terlalu jauh", pattern: selasa });
 
     const hasil = await t.anonim().sesi.sekitar({
       dari: { jenis: "koordinat", ...MONAS },
@@ -77,12 +77,12 @@ describe("sesi.sekitar", () => {
 
   it("memakai titik tengah kota bila pengunjung memilih kota", async () => {
     const bandung = await tanamTempat(t.db, {
-      nama: "Masjid Pusdai",
-      lokasi: { x: 107.6311, y: -6.9025 },
+      name: "Masjid Pusdai",
+      location: { x: 107.6311, y: -6.9025 },
     });
-    const jakarta = await tanamTempat(t.db, { nama: "Masjid Istiqlal", lokasi: geser(0.5) });
-    await tanamKajian(t.db, { tempatId: bandung.id, judul: "Kajian Bandung" });
-    await tanamKajian(t.db, { tempatId: jakarta.id, judul: "Kajian Jakarta" });
+    const jakarta = await tanamTempat(t.db, { name: "Masjid Istiqlal", location: geser(0.5) });
+    await tanamKajian(t.db, { tempatId: bandung.id, title: "Kajian Bandung" });
+    await tanamKajian(t.db, { tempatId: jakarta.id, title: "Kajian Jakarta" });
 
     const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "kota", kota: "bandung" } });
 
@@ -97,14 +97,14 @@ describe("sesi.sekitar", () => {
     t.clock.set("2026-12-15T23:30:00+07:00");
     const makassar = { lat: -5.1477, lng: 119.4327 };
     const tempat = await tanamTempat(t.db, {
-      nama: "Masjid Raya Makassar",
-      lokasi: { x: makassar.lng, y: makassar.lat - 0.01 },
-      zonaWaktu: "WITA",
+      name: "Masjid Raya Makassar",
+      location: { x: makassar.lng, y: makassar.lat - 0.01 },
+      timeZone: "WITA",
     });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Kajian Rabu",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Kajian Rabu",
+      pattern: { kind: "weekly", days: ["wednesday"] },
     });
 
     const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "koordinat", ...makassar } });
@@ -128,11 +128,11 @@ describe("sesi.sekitar", () => {
   });
 
   it("mengembalikan Sesi pada tanggal yang diminta", async () => {
-    const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
+    const tempat = await tanamTempat(t.db, { location: geser(1) });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Kajian Jumat",
-      pola: { jenis: "mingguan", hari: ["jumat"] },
+      title: "Kajian Jumat",
+      pattern: { kind: "weekly", days: ["friday"] },
     });
 
     const hasil = await t.anonim().sesi.sekitar({
@@ -151,7 +151,7 @@ describe("sesi.sekitar", () => {
     const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "koordinat", ...MONAS } });
 
     const { sholat, tanggal, jam, waktu } = hasil.sholatBerikutnya;
-    expect({ sholat, tanggal }).toEqual({ sholat: "isya", tanggal: "2026-12-15" });
+    expect({ sholat, tanggal }).toEqual({ sholat: "isha", tanggal: "2026-12-15" });
     expect(jam >= "19:18" && jam <= "19:24").toBe(true);
     expect(waktu).toBe(`2026-12-15T12:${jam.slice(3)}:00.000Z`);
   });
@@ -161,22 +161,26 @@ describe("sesi.sekitar", () => {
 
     const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "kota", kota: "bandung" } });
 
-    expect(hasil.sholatBerikutnya).toMatchObject({ sholat: "subuh", tanggal: "2026-12-16" });
+    expect(hasil.sholatBerikutnya).toMatchObject({ sholat: "fajr", tanggal: "2026-12-16" });
   });
 
   it("menyorot Sesi terdekat yang belum dimulai dan tidak libur", async () => {
-    const dekat = await tanamTempat(t.db, { nama: "Masjid Dekat", lokasi: geser(1) });
-    const jauh = await tanamTempat(t.db, { nama: "Masjid Jauh", lokasi: geser(3) });
+    const dekat = await tanamTempat(t.db, { name: "Masjid Dekat", location: geser(1) });
+    const jauh = await tanamTempat(t.db, { name: "Masjid Jauh", location: geser(3) });
     const kajianJam = (tempatId: string, judul: string, jam: string) =>
       tanamKajian(t.db, {
         tempatId,
-        judul,
-        pola: { jenis: "mingguan", hari: ["selasa"] },
-        waktu: { jenis: "jam", jam },
+        title: judul,
+        pattern: { kind: "weekly", days: ["tuesday"] },
+        timing: { kind: "fixed", time: jam },
       });
     await kajianJam(dekat.id, "Sudah mulai", "18:30");
     const libur = await kajianJam(dekat.id, "Libur malam ini", "19:15");
-    await tanamPerubahan(t.db, { kajianId: libur.id, tanggal: "2026-12-15", jenis: "libur" });
+    await tanamPerubahan(t.db, {
+      lectureId: libur.id,
+      occurrenceDate: "2026-12-15",
+      kind: "cancelled",
+    });
     await kajianJam(jauh.id, "Jam sama, lebih jauh", "19:45");
     await kajianJam(dekat.id, "Sebentar lagi", "19:45");
     await kajianJam(dekat.id, "Nanti", "20:30");
@@ -189,8 +193,11 @@ describe("sesi.sekitar", () => {
 
   it("tanpa Sesi yang akan datang, tidak ada sorotan", async () => {
     t.clock.set("2026-12-15T22:00:00+07:00");
-    const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
-    await tanamKajian(t.db, { tempatId: tempat.id, pola: { jenis: "mingguan", hari: ["selasa"] } });
+    const tempat = await tanamTempat(t.db, { location: geser(1) });
+    await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      pattern: { kind: "weekly", days: ["tuesday"] },
+    });
 
     const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "koordinat", ...MONAS } });
 
@@ -199,32 +206,36 @@ describe("sesi.sekitar", () => {
   });
 
   it("ikut menampilkan Usulan, tetapi menyembunyikan Kajian Ditolak/Berhenti dan Tempat Ditolak", async () => {
-    const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
-    const tempatUsulan = await tanamTempat(t.db, { lokasi: geser(2), status: "usulan" });
-    const tempatDitolak = await tanamTempat(t.db, { lokasi: geser(2), status: "ditolak" });
+    const tempat = await tanamTempat(t.db, { location: geser(1) });
+    const tempatUsulan = await tanamTempat(t.db, { location: geser(2), status: "proposed" });
+    const tempatDitolak = await tanamTempat(t.db, { location: geser(2), status: "rejected" });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Usulan",
-      status: "usulan",
-      pola: selasa,
+      title: "Usulan",
+      status: "proposed",
+      pattern: selasa,
     });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Ditolak",
-      status: "ditolak",
-      pola: selasa,
+      title: "Ditolak",
+      status: "rejected",
+      pattern: selasa,
     });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Berhenti",
-      status: "berhenti",
-      pola: selasa,
+      title: "Berhenti",
+      status: "discontinued",
+      pattern: selasa,
     });
-    await tanamKajian(t.db, { tempatId: tempatUsulan.id, judul: "Di Tempat usulan", pola: selasa });
+    await tanamKajian(t.db, {
+      tempatId: tempatUsulan.id,
+      title: "Di Tempat usulan",
+      pattern: selasa,
+    });
     await tanamKajian(t.db, {
       tempatId: tempatDitolak.id,
-      judul: "Di Tempat ditolak",
-      pola: selasa,
+      title: "Di Tempat ditolak",
+      pattern: selasa,
     });
 
     const hasil = await t.anonim().sesi.sekitar({ dari: { jenis: "koordinat", ...MONAS } });
@@ -232,42 +243,46 @@ describe("sesi.sekitar", () => {
     expect(
       hasil.sesi.map((s) => [s.kajian.judul, s.kajian.status, s.tempat.status]).toSorted(),
     ).toEqual([
-      ["Di Tempat usulan", "terverifikasi", "usulan"],
-      ["Usulan", "usulan", "terverifikasi"],
+      ["Di Tempat usulan", "verified", "proposed"],
+      ["Usulan", "proposed", "verified"],
     ]);
   });
 
   describe("filter", () => {
     it("hanya terverifikasi: Kajian dan Tempat Usulan disaring", async () => {
-      const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
-      const tempatUsulan = await tanamTempat(t.db, { lokasi: geser(2), status: "usulan" });
-      await tanamKajian(t.db, { tempatId: tempat.id, judul: "Pasti", pola: selasa });
+      const tempat = await tanamTempat(t.db, { location: geser(1) });
+      const tempatUsulan = await tanamTempat(t.db, { location: geser(2), status: "proposed" });
+      await tanamKajian(t.db, { tempatId: tempat.id, title: "Pasti", pattern: selasa });
       await tanamKajian(t.db, {
         tempatId: tempat.id,
-        judul: "Usulan",
-        status: "usulan",
-        pola: selasa,
+        title: "Usulan",
+        status: "proposed",
+        pattern: selasa,
       });
-      await tanamKajian(t.db, { tempatId: tempatUsulan.id, judul: "Tempat usulan", pola: selasa });
+      await tanamKajian(t.db, {
+        tempatId: tempatUsulan.id,
+        title: "Tempat usulan",
+        pattern: selasa,
+      });
 
       expect(await cari({ hanyaTerverifikasi: true })).toEqual(["Pasti"]);
     });
 
     it("khusus muslimah dan ada live", async () => {
-      const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
-      await tanamKajian(t.db, { tempatId: tempat.id, judul: "Umum", pola: selasa });
+      const tempat = await tanamTempat(t.db, { location: geser(1) });
+      await tanamKajian(t.db, { tempatId: tempat.id, title: "Umum", pattern: selasa });
       await tanamKajian(t.db, {
         tempatId: tempat.id,
-        judul: "Muslimah",
-        audiens: "muslimah",
-        pola: selasa,
+        title: "Muslimah",
+        audience: "women",
+        pattern: selasa,
       });
       await tanamKajian(t.db, {
         tempatId: tempat.id,
-        judul: "Muslimah live",
-        audiens: "muslimah",
-        linkLive: "https://youtube.com/@contoh",
-        pola: selasa,
+        title: "Muslimah live",
+        audience: "women",
+        livestreamUrl: "https://youtube.com/@contoh",
+        pattern: selasa,
       });
 
       expect((await cari({ khususMuslimah: true })).toSorted()).toEqual([
@@ -278,18 +293,18 @@ describe("sesi.sekitar", () => {
     });
 
     it("rentang waktu memakai jam Sesi yang berlaku (pagi < 11:00, siang < 18:00, malam)", async () => {
-      const tempat = await tanamTempat(t.db, { lokasi: geser(1) });
-      const kajian = (judul: string, waktu: Parameters<typeof tanamKajian>[1]["waktu"]) =>
-        tanamKajian(t.db, { tempatId: tempat.id, judul, pola: selasa, waktu });
-      await kajian("Ba'da Subuh", { jenis: "bada", sholat: "subuh" });
-      await kajian("Siang", { jenis: "jam", jam: "13:00" });
-      await kajian("Ba'da Maghrib", { jenis: "bada", sholat: "maghrib" });
-      const digeser = await kajian("Malam digeser ke pagi", { jenis: "jam", jam: "19:30" });
+      const tempat = await tanamTempat(t.db, { location: geser(1) });
+      const kajian = (judul: string, waktu: Parameters<typeof tanamKajian>[1]["timing"]) =>
+        tanamKajian(t.db, { tempatId: tempat.id, title: judul, pattern: selasa, timing: waktu });
+      await kajian("Ba'da Subuh", { kind: "after_prayer", prayer: "fajr" });
+      await kajian("Siang", { kind: "fixed", time: "13:00" });
+      await kajian("Ba'da Maghrib", { kind: "after_prayer", prayer: "maghrib" });
+      const digeser = await kajian("Malam digeser ke pagi", { kind: "fixed", time: "19:30" });
       await tanamPerubahan(t.db, {
-        kajianId: digeser.id,
-        tanggal: "2026-12-15",
-        jenis: "ganti_jam",
-        jam: "10:00",
+        lectureId: digeser.id,
+        occurrenceDate: "2026-12-15",
+        kind: "time_changed",
+        time: "10:00",
       });
 
       expect(await cari({ waktu: ["malam"] })).toEqual(["Ba'da Maghrib"]);

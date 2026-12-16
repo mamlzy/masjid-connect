@@ -1,4 +1,4 @@
-import { pengguna as penggunaTable, type Db } from "@workspace/db";
+import { users as penggunaTable, type Db } from "@workspace/db";
 
 import type { Pengguna } from "../../src/context.ts";
 
@@ -11,13 +11,13 @@ export async function createTestUser(db: Db, pengguna: Pengguna): Promise<void> 
     .insert(penggunaTable)
     .values({
       id: pengguna.id,
-      nama: pengguna.namaTampilan ?? "Pengguna Contoh",
+      name: pengguna.namaTampilan ?? "Pengguna Contoh",
       email: pengguna.email,
-      fotoGoogle: "https://lh3.googleusercontent.com/a/foto-rahasia",
-      namaTampilan: pengguna.namaTampilan ?? "Pengguna",
-      ditahan: pengguna.ditahan,
-      dibuatPada: pengguna.dibuatPada,
-      diubahPada: pengguna.dibuatPada,
+      image: "https://lh3.googleusercontent.com/a/foto-rahasia",
+      displayName: pengguna.namaTampilan ?? "Pengguna",
+      onHold: pengguna.ditahan,
+      createdAt: pengguna.dibuatPada,
+      updatedAt: pengguna.dibuatPada,
     })
     .onConflictDoNothing();
 }

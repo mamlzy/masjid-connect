@@ -1,11 +1,11 @@
 import {
-  ikutiPemateri,
-  ikutiTempat,
-  kajian,
-  kajianPemateri,
-  kehadiran,
-  perubahan,
-  tempat,
+  speakerFollows,
+  placeFollows,
+  lectures,
+  lectureSpeakers,
+  attendances,
+  exceptions,
+  places,
   type Db,
 } from "@workspace/db";
 import {
@@ -46,7 +46,7 @@ export const SesiKajiankuSchema = z.object({
   tempat: z.object({
     id: z.uuid(),
     nama: z.string(),
-    jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+    jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
     lokasi: z.object({ lng: z.number(), lat: z.number() }),
     zonaWaktu: ZonaWaktuSchema,
   }),
@@ -73,10 +73,10 @@ export const KajiankuSchema = z.object({
 });
 
 const PerubahanKajiankuSchema = z
-  .discriminatedUnion("jenis", [
-    z.object({ jenis: z.literal("libur") }),
-    z.object({ jenis: z.literal("ganti_pemateri"), pemateri: z.array(PemateriRingkasSchema) }),
-    z.object({ jenis: z.literal("ganti_jam"), jam: JamSchema }),
+  .discriminatedUnion("kind", [
+    z.object({ kind: z.literal("cancelled") }),
+    z.object({ kind: z.literal("speaker_changed"), pemateri: z.array(PemateriRingkasSchema) }),
+    z.object({ kind: z.literal("time_changed"), jam: JamSchema }),
   ])
   .and(z.object({ id: z.uuid(), tanggal: TanggalSchema, status: StatusTampilSchema }));
 
@@ -139,62 +139,62 @@ const offline = butuhLogin.output(KajiankuOfflineSchema).handler(async ({ contex
  */
 export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang) {
   const pemateriDiikuti = db
-    .select({ id: ikutiPemateri.pemateriId })
-    .from(ikutiPemateri)
-    .where(eq(ikutiPemateri.penggunaId, penggunaId));
+    .select({ id: speakerFollows.speakerId })
+    .from(speakerFollows)
+    .where(eq(speakerFollows.userId, penggunaId));
   const tempatDiikuti = db
-    .select({ id: ikutiTempat.tempatId })
-    .from(ikutiTempat)
-    .where(eq(ikutiTempat.penggunaId, penggunaId));
+    .select({ id: placeFollows.placeId })
+    .from(placeFollows)
+    .where(eq(placeFollows.userId, penggunaId));
 
   const baris = await db
-    .select({ kajian, tempat })
-    .from(kajian)
-    .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+    .select({ kajian: lectures, tempat: places })
+    .from(lectures)
+    .innerJoin(places, eq(lectures.placeId, places.id))
     .where(
       and(
         KAJIAN_DAN_TEMPAT_TAMPIL,
         or(
-          inArray(kajian.tempatId, tempatDiikuti),
+          inArray(lectures.placeId, tempatDiikuti),
           exists(
             db
               .select({ x: sql`1` })
-              .from(kajianPemateri)
+              .from(lectureSpeakers)
               .where(
                 and(
-                  eq(kajianPemateri.kajianId, kajian.id),
-                  inArray(kajianPemateri.pemateriId, pemateriDiikuti),
+                  eq(lectureSpeakers.lectureId, lectures.id),
+                  inArray(lectureSpeakers.speakerId, pemateriDiikuti),
                 ),
               ),
           ),
           exists(
             db
               .select({ x: sql`1` })
-              .from(perubahan)
+              .from(exceptions)
               .where(
                 and(
-                  eq(perubahan.kajianId, kajian.id),
+                  eq(exceptions.lectureId, lectures.id),
                   PERUBAHAN_TAMPIL,
-                  between(perubahan.tanggal, rentang.dari, rentang.sampai),
-                  sql`${perubahan.pemateri} && ARRAY(${pemateriDiikuti})`,
+                  between(exceptions.occurrenceDate, rentang.dari, rentang.sampai),
+                  sql`${exceptions.speakerIds} && ARRAY(${pemateriDiikuti})`,
                 ),
               ),
           ),
         ),
       ),
     )
-    .orderBy(asc(kajian.id));
+    .orderBy(asc(lectures.id));
 
   const hadir = await db
-    .select({ kajianId: kehadiran.kajianId, tanggal: kehadiran.tanggal })
-    .from(kehadiran)
+    .select({ kajianId: attendances.lectureId, tanggal: attendances.occurrenceDate })
+    .from(attendances)
     .where(
       and(
-        eq(kehadiran.penggunaId, penggunaId),
-        between(kehadiran.tanggal, rentang.dari, rentang.sampai),
+        eq(attendances.userId, penggunaId),
+        between(attendances.occurrenceDate, rentang.dari, rentang.sampai),
       ),
     )
-    .orderBy(asc(kehadiran.tanggal), asc(kehadiran.kajianId));
+    .orderBy(asc(attendances.occurrenceDate), asc(attendances.lectureId));
 
   return {
     rentang,
@@ -204,10 +204,10 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
         kajian: b.kajian,
         tempat: {
           id: b.tempat.id,
-          nama: b.tempat.nama,
-          jenis: b.tempat.jenis,
-          lokasi: latLng(b.tempat.lokasi),
-          zonaWaktu: b.tempat.zonaWaktu,
+          nama: b.tempat.name,
+          jenis: b.tempat.kind,
+          lokasi: latLng(b.tempat.location),
+          zonaWaktu: b.tempat.timeZone,
         },
       })),
       rentang,

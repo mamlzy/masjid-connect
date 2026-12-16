@@ -1,4 +1,4 @@
-import { fotoJamaah, konfirmasi, pengaturan, pengguna, type Db, type Tx } from "@workspace/db";
+import { communityPhotos, confirmations, settings, users, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
 import { periksaLencanaTarget } from "../lencana/kontribusi.ts";
@@ -28,8 +28,11 @@ export const BATAS_FOTO_DIHAPUS_DITAHAN = 2;
 
 export async function bacaAmbang(db: Db | Tx): Promise<Ambang> {
   const [row] = await db
-    .select({ ambangKonfirmasi: pengaturan.ambangKonfirmasi, ambangSkor: pengaturan.ambangSkor })
-    .from(pengaturan);
+    .select({
+      ambangKonfirmasi: settings.confirmationThreshold,
+      ambangSkor: settings.scoreThreshold,
+    })
+    .from(settings);
   return row ?? AMBANG_DEFAULT;
 }
 
@@ -50,20 +53,20 @@ export async function hitungKonfirmasi(
   const hasil = new Map(ids.map((id) => [id, { benar: 0, tidakSesuai: 0 }]));
   if (!ids.length) return hasil;
   const rows = await db
-    .select({ id: konfirmasi.targetId, nilai: konfirmasi.nilai, n: count() })
-    .from(konfirmasi)
-    .innerJoin(pengguna, eq(konfirmasi.penggunaId, pengguna.id))
+    .select({ id: confirmations.targetId, nilai: confirmations.verdict, n: count() })
+    .from(confirmations)
+    .innerJoin(users, eq(confirmations.userId, users.id))
     .where(
       and(
-        eq(konfirmasi.jenis, jenis),
-        inArray(konfirmasi.targetId, ids),
-        eq(pengguna.ditahan, false),
+        eq(confirmations.targetKind, jenis),
+        inArray(confirmations.targetId, ids),
+        eq(users.onHold, false),
       ),
     )
-    .groupBy(konfirmasi.targetId, konfirmasi.nilai);
+    .groupBy(confirmations.targetId, confirmations.verdict);
   for (const r of rows) {
     const h = hasil.get(r.id)!;
-    if (r.nilai === "benar") h.benar = r.n;
+    if (r.nilai === "correct") h.benar = r.n;
     else h.tidakSesuai = r.n;
   }
   return hasil;
@@ -72,8 +75,8 @@ export async function hitungKonfirmasi(
 /** Status yang dicapai Usulan dengan hitungan ini, atau null bila belum mencapai ambang. */
 export function statusDariHitungan(h: HitunganKonfirmasi, a: Ambang): StatusUsulan | null {
   const skor = h.benar - h.tidakSesuai;
-  if (h.benar >= a.ambangKonfirmasi && skor >= a.ambangSkor) return "terverifikasi";
-  if (skor <= -a.ambangSkor) return "ditolak";
+  if (h.benar >= a.ambangKonfirmasi && skor >= a.ambangSkor) return "verified";
+  if (skor <= -a.ambangSkor) return "rejected";
   return null;
 }
 
@@ -88,7 +91,7 @@ export async function evaluasi(
   target: { id: string; status: StatusUsulan; pengusulId: string | null },
   ambang?: Ambang,
 ): Promise<StatusUsulan> {
-  if (target.status !== "usulan") return target.status;
+  if (target.status !== "proposed") return target.status;
   const hitungan = (await hitungKonfirmasi(tx, jenis, [target.id])).get(target.id)!;
   const baru = statusDariHitungan(hitungan, ambang ?? (await bacaAmbang(tx)));
   if (!baru) return target.status;
@@ -109,14 +112,14 @@ export async function ubahStatus(
 ): Promise<void> {
   const t = TARGET_KONFIRMASI[jenis];
   await t.simpanStatus(tx, target.id, status);
-  if (status === "terverifikasi") {
+  if (status === "verified") {
     await t.setelahTerverifikasi?.(tx, target.id);
     await kabarkanTerverifikasi(tx, jenis, target);
   }
-  if (status === "ditolak" && target.pengusulId) {
+  if (status === "rejected" && target.pengusulId) {
     await periksaDitahan(tx, target.pengusulId);
   }
-  if (status !== "usulan") await periksaLencanaTarget(tx, jenis, target);
+  if (status !== "proposed") await periksaLencanaTarget(tx, jenis, target);
 }
 
 /** Jumlah Usulan Ditolak milik Pengguna ini, semua jenis, sepanjang masa. */
@@ -126,7 +129,7 @@ export async function jumlahDitolak(db: Db | Tx, penggunaId: string): Promise<nu
     const [r] = await db
       .select({ n: count() })
       .from(t)
-      .where(and(eq(t.pengusulId, penggunaId), eq(t.status, "ditolak")));
+      .where(and(eq(t.proposerId, penggunaId), eq(t.status, "rejected")));
     jumlah += r?.n ?? 0;
   }
   return jumlah;
@@ -136,8 +139,8 @@ export async function jumlahDitolak(db: Db | Tx, penggunaId: string): Promise<nu
 export async function jumlahFotoDihapus(db: Db | Tx, penggunaId: string): Promise<number> {
   const [r] = await db
     .select({ n: count() })
-    .from(fotoJamaah)
-    .where(and(eq(fotoJamaah.pengunggahId, penggunaId), eq(fotoJamaah.status, "dihapus")));
+    .from(communityPhotos)
+    .where(and(eq(communityPhotos.uploaderId, penggunaId), eq(communityPhotos.status, "removed")));
   return r?.n ?? 0;
 }
 
@@ -149,21 +152,18 @@ export async function jumlahFotoDihapus(db: Db | Tx, penggunaId: string): Promis
 export async function periksaDitahan(tx: Tx, penggunaId: string): Promise<void> {
   const [akun] = await tx
     .select({
-      ditahan: pengguna.ditahan,
-      ditolakDasar: pengguna.ditolakSaatDipulihkan,
-      fotoDasar: pengguna.fotoDihapusSaatDipulihkan,
+      ditahan: users.onHold,
+      ditolakDasar: users.rejectedCountAtRestore,
+      fotoDasar: users.removedPhotoCountAtRestore,
     })
-    .from(pengguna)
-    .where(eq(pengguna.id, penggunaId));
+    .from(users)
+    .where(eq(users.id, penggunaId));
   if (!akun || akun.ditahan) return;
   const melewatiBatas =
     (await jumlahDitolak(tx, penggunaId)) - akun.ditolakDasar >= BATAS_DITOLAK_DITAHAN ||
     (await jumlahFotoDihapus(tx, penggunaId)) - akun.fotoDasar >= BATAS_FOTO_DIHAPUS_DITAHAN;
   if (!melewatiBatas) return;
-  await tx
-    .update(pengguna)
-    .set({ ditahan: true, ditahanDipertahankan: false })
-    .where(eq(pengguna.id, penggunaId));
+  await tx.update(users).set({ onHold: true, holdUpheld: false }).where(eq(users.id, penggunaId));
 }
 
 /**
@@ -174,9 +174,9 @@ export async function evaluasiUlangSemua(tx: Tx, ambang: Ambang): Promise<void> 
   for (const jenis of JENIS_TARGET) {
     const ids = (
       await tx
-        .selectDistinct({ id: konfirmasi.targetId })
-        .from(konfirmasi)
-        .where(eq(konfirmasi.jenis, jenis))
+        .selectDistinct({ id: confirmations.targetId })
+        .from(confirmations)
+        .where(eq(confirmations.targetKind, jenis))
     ).map((r) => r.id);
     if (!ids.length) continue;
     for (const target of await TARGET_KONFIRMASI[jenis].muat(tx, ids, true)) {

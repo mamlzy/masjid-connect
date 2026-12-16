@@ -8,8 +8,8 @@ import { createTestUser } from "./support/test-user.ts";
 
 const kajianDasar: { judul: string; pola: Pola; waktu: WaktuKajian } = {
   judul: "Kajian Pekanan",
-  pola: { jenis: "mingguan", hari: ["rabu"] },
-  waktu: { jenis: "jam", jam: "19:30" },
+  pola: { kind: "weekly", days: ["wednesday"] },
+  waktu: { kind: "fixed", time: "19:30" },
 };
 
 describe("kajian.usulkan: Pemateri", () => {
@@ -17,7 +17,11 @@ describe("kajian.usulkan: Pemateri", () => {
 
   it("memakai Pemateri yang sudah ada dan mengusulkan Pemateri baru, sesuai urutan", async () => {
     const tempat = await tanamTempat(t.db);
-    const ada = await tanamPemateri(t.db, { nama: "Adi Hidayat", gelar: "Ustadz", alias: ["UAH"] });
+    const ada = await tanamPemateri(t.db, {
+      name: "Adi Hidayat",
+      honorific: "Ustadz",
+      aliases: ["UAH"],
+    });
 
     await t.pengguna().kajian.usulkan({
       ...kajianDasar,
@@ -34,26 +38,26 @@ describe("kajian.usulkan: Pemateri", () => {
         id: expect.any(String),
         nama: "Halimah Alaydrus",
         gelar: "Syaikhah",
-        gender: "wanita",
-        status: "usulan",
+        gender: "female",
+        status: "proposed",
       },
-      { id: ada.id, nama: "Adi Hidayat", gelar: "Ustadz", gender: "pria", status: "usulan" },
+      { id: ada.id, nama: "Adi Hidayat", gelar: "Ustadz", gender: "male", status: "proposed" },
     ]);
   });
 
   it.each([
-    ["Ustadz", "pria"],
-    ["Syaikh", "pria"],
-    ["Kyai", "pria"],
-    ["Habib", "pria"],
-    ["KH.", "pria"],
-    ["Ustadzah", "wanita"],
-    ["Syaikhah", "wanita"],
-    ["Nyai", "wanita"],
-    ["Ustadzah Dr.", "wanita"],
+    ["Ustadz", "male"],
+    ["Syaikh", "male"],
+    ["Kyai", "male"],
+    ["Habib", "male"],
+    ["KH.", "male"],
+    ["Ustadzah", "female"],
+    ["Syaikhah", "female"],
+    ["Nyai", "female"],
+    ["Ustadzah Dr.", "female"],
   ] as const)("gelar %s menurunkan gender %s, isian gender diabaikan", async (gelar, gender) => {
     const tempat = await tanamTempat(t.db);
-    const lawan = gender === "pria" ? "wanita" : "pria";
+    const lawan = gender === "male" ? "female" : "male";
 
     await t.pengguna().kajian.usulkan({
       ...kajianDasar,
@@ -63,7 +67,7 @@ describe("kajian.usulkan: Pemateri", () => {
 
     const detail = await t.anonim().tempat.detail({ id: tempat.id });
     expect(detail.pemateri.map((p) => [p.gelar, p.gender, p.status])).toEqual([
-      [gelar, gender, "usulan"],
+      [gelar, gender, "proposed"],
     ]);
   });
 
@@ -84,10 +88,10 @@ describe("kajian.usulkan: Pemateri", () => {
       await pengguna.kajian.usulkan({
         ...kajianDasar,
         tempatId: tempat.id,
-        pemateri: [{ baru: { nama: "Fulan", gelar, gender: "wanita" } }],
+        pemateri: [{ baru: { nama: "Fulan", gelar, gender: "female" } }],
       });
       const detail = await t.anonim().tempat.detail({ id: tempat.id });
-      expect(detail.pemateri.map((p) => p.gender)).toEqual(["wanita"]);
+      expect(detail.pemateri.map((p) => p.gender)).toEqual(["female"]);
     },
   );
 
@@ -108,19 +112,19 @@ describe("pemateri.cari", () => {
 
   it("menemukan Pemateri lewat nama atau alias, tanpa yang sudah digabung", async () => {
     const uah = await tanamPemateri(t.db, {
-      nama: "Adi Hidayat",
-      gelar: "Ustadz",
-      alias: ["UAH", "Ustadz Adi"],
+      name: "Adi Hidayat",
+      honorific: "Ustadz",
+      aliases: ["UAH", "Ustadz Adi"],
     });
-    await tanamPemateri(t.db, { nama: "Abdul Somad", gelar: "Ustadz", alias: ["UAS"] });
-    await tanamPemateri(t.db, { nama: "Adi Hidayat Lc", digabungKe: uah.id });
+    await tanamPemateri(t.db, { name: "Abdul Somad", honorific: "Ustadz", aliases: ["UAS"] });
+    await tanamPemateri(t.db, { name: "Adi Hidayat Lc", mergedIntoId: uah.id });
 
     const ringkasUah = {
       id: uah.id,
       nama: "Adi Hidayat",
       gelar: "Ustadz",
-      gender: "pria",
-      status: "usulan",
+      gender: "male",
+      status: "proposed",
       alias: ["UAH", "Ustadz Adi"],
     };
     expect(await t.anonim().pemateri.cari({ q: "uah" })).toEqual([ringkasUah]);
@@ -132,10 +136,10 @@ describe("pemateri.cari", () => {
   });
 
   it("toleran salah ketik dan tidak menampilkan Usulan akun Ditahan", async () => {
-    await tanamPemateri(t.db, { nama: "Khalid Basalamah", gelar: "Ustadz" });
+    await tanamPemateri(t.db, { name: "Khalid Basalamah", honorific: "Ustadz" });
     const ditahan = fakePengguna({ ditahan: true });
     await createTestUser(t.db, ditahan);
-    await tanamPemateri(t.db, { nama: "Khalid Palsu", pengusulId: ditahan.id });
+    await tanamPemateri(t.db, { name: "Khalid Palsu", proposerId: ditahan.id });
 
     expect((await t.anonim().pemateri.cari({ q: "basalamh" })).map((p) => p.nama)).toEqual([
       "Khalid Basalamah",
@@ -154,7 +158,7 @@ describe("pemateri.cari", () => {
     });
 
     expect(await t.anonim().pemateri.cari({ q: "ukb" })).toMatchObject([
-      { nama: "Khalid Basalamah", gender: "pria", status: "usulan" },
+      { nama: "Khalid Basalamah", gender: "male", status: "proposed" },
     ]);
   });
 });

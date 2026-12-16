@@ -1,4 +1,4 @@
-import { langgananPush, pengguna, type Db } from "@workspace/db";
+import { pushSubscriptions, users, type Db } from "@workspace/db";
 import { JENIS_NOTIFIKASI, type JenisNotifikasi } from "@workspace/db/notifikasi";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -30,9 +30,9 @@ async function bacaStatus(
 ): Promise<StatusNotifikasi> {
   const { db, pengguna: saya } = context;
   const [row] = await db
-    .select({ mati: pengguna.notifikasiMati })
-    .from(pengguna)
-    .where(eq(pengguna.id, saya.id));
+    .select({ mati: users.mutedNotificationKinds })
+    .from(users)
+    .where(eq(users.id, saya.id));
   const mati = new Set(row?.mati ?? []);
   return {
     kunciPublik: context.pushSender.vapidPublicKey,
@@ -45,9 +45,9 @@ async function bacaStatus(
 
 async function terdaftar(db: Db, penggunaId: string, endpoint: string) {
   const [row] = await db
-    .select({ endpoint: langgananPush.endpoint })
-    .from(langgananPush)
-    .where(and(eq(langgananPush.endpoint, endpoint), eq(langgananPush.penggunaId, penggunaId)));
+    .select({ endpoint: pushSubscriptions.endpoint })
+    .from(pushSubscriptions)
+    .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, penggunaId)));
   return Boolean(row);
 }
 
@@ -71,14 +71,14 @@ const langganan = butuhLogin
   .output(StatusNotifikasiSchema)
   .handler(async ({ input, context }) => {
     const nilai = {
-      penggunaId: context.pengguna.id,
+      userId: context.pengguna.id,
       p256dh: input.keys.p256dh,
       auth: input.keys.auth,
     };
     await context.db
-      .insert(langgananPush)
-      .values({ endpoint: input.endpoint, ...nilai, dibuatPada: context.clock.now() })
-      .onConflictDoUpdate({ target: langgananPush.endpoint, set: nilai });
+      .insert(pushSubscriptions)
+      .values({ endpoint: input.endpoint, ...nilai, createdAt: context.clock.now() })
+      .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: nilai });
     return bacaStatus(context, input.endpoint);
   });
 
@@ -88,11 +88,11 @@ const berhenti = butuhLogin
   .output(StatusNotifikasiSchema)
   .handler(async ({ input, context }) => {
     await context.db
-      .delete(langgananPush)
+      .delete(pushSubscriptions)
       .where(
         and(
-          eq(langgananPush.endpoint, input.endpoint),
-          eq(langgananPush.penggunaId, context.pengguna.id),
+          eq(pushSubscriptions.endpoint, input.endpoint),
+          eq(pushSubscriptions.userId, context.pengguna.id),
         ),
       );
     return bacaStatus(context, input.endpoint);
@@ -109,11 +109,13 @@ const ubahPreferensi = butuhLogin
   )
   .output(StatusNotifikasiSchema)
   .handler(async ({ input, context }) => {
-    const tanpa = sql`array_remove(${pengguna.notifikasiMati}, ${input.jenis})`;
+    const tanpa = sql`array_remove(${users.mutedNotificationKinds}, ${input.jenis})`;
     await context.db
-      .update(pengguna)
-      .set({ notifikasiMati: input.nyala ? tanpa : sql`array_append(${tanpa}, ${input.jenis})` })
-      .where(eq(pengguna.id, context.pengguna.id));
+      .update(users)
+      .set({
+        mutedNotificationKinds: input.nyala ? tanpa : sql`array_append(${tanpa}, ${input.jenis})`,
+      })
+      .where(eq(users.id, context.pengguna.id));
     return bacaStatus(context, input.endpoint);
   });
 

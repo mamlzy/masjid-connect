@@ -1,4 +1,4 @@
-import { imporOsm } from "@workspace/db";
+import { osmImports } from "@workspace/db";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 
@@ -22,9 +22,9 @@ const AtribusiSchema = z.object({
 /** Untuk layer Tempat di peta, misal sebagai `attribution` pada source GeoJSON MapLibre. */
 const atribusi = publik.output(AtribusiSchema).handler(async ({ context }) => {
   const [terakhir] = await context.db
-    .select({ waktu: imporOsm.waktu })
-    .from(imporOsm)
-    .orderBy(desc(imporOsm.waktu))
+    .select({ waktu: osmImports.ranAt })
+    .from(osmImports)
+    .orderBy(desc(osmImports.ranAt))
     .limit(1);
   return { ...ATRIBUSI_OSM, diimporPada: terakhir?.waktu.toISOString() ?? null };
 });

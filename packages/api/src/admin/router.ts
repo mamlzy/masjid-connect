@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian } from "@workspace/db";
+import { lectures } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -49,12 +49,12 @@ const putuskan = khususAdmin
   .input(
     z.object({ jenis: JenisAntreanSchema, id: z.uuid(), keputusan: z.enum(["setujui", "tolak"]) }),
   )
-  .output(z.object({ status: z.enum(["terverifikasi", "ditolak"]) }))
+  .output(z.object({ status: z.enum(["verified", "rejected"]) }))
   .handler(async ({ input, context }) => {
     await context.db.transaction((tx) =>
       ANTREAN[input.jenis].putuskan(tx, input.id, input.keputusan),
     );
-    return { status: input.keputusan === "setujui" ? "terverifikasi" : "ditolak" };
+    return { status: input.keputusan === "setujui" ? "verified" : "rejected" };
   });
 
 /**
@@ -63,15 +63,15 @@ const putuskan = khususAdmin
  */
 const berhenti = khususAdmin
   .input(z.object({ id: z.uuid() }))
-  .output(z.object({ status: z.literal("berhenti") }))
+  .output(z.object({ status: z.literal("discontinued") }))
   .handler(async ({ input, context }) => {
     const [row] = await context.db
-      .update(kajian)
-      .set({ status: "berhenti" })
-      .where(and(eq(kajian.id, input.id), inArray(kajian.status, ["usulan", "terverifikasi"])))
-      .returning({ id: kajian.id });
+      .update(lectures)
+      .set({ status: "discontinued" })
+      .where(and(eq(lectures.id, input.id), inArray(lectures.status, ["proposed", "verified"])))
+      .returning({ id: lectures.id });
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
-    return { status: "berhenti" as const };
+    return { status: "discontinued" as const };
   });
 
 /** Akun Ditahan untuk ditinjau: yang belum ditinjau dulu. */
@@ -109,22 +109,22 @@ const FotoInput = z.object({ fotoId: z.uuid() });
 /** Hapus foto yang dilaporkan. Pengunggah yang fotonya sering dihapus menjadi Ditahan. */
 const hapusFoto = khususAdmin
   .input(FotoInput)
-  .output(z.object({ status: z.literal("dihapus") }))
+  .output(z.object({ status: z.literal("removed") }))
   .handler(async ({ input, context }) => {
     const { kunci } = await context.db.transaction((tx) =>
       hapusFotoDilaporkan(tx, input.fotoId, context.clock.now()),
     );
     await context.photoStorage.delete(kunci);
-    return { status: "dihapus" as const };
+    return { status: "removed" as const };
   });
 
 /** Abaikan Laporan sebuah foto: foto tetap tampil. */
 const abaikanFoto = khususAdmin
   .input(FotoInput)
-  .output(z.object({ status: z.literal("tampil") }))
+  .output(z.object({ status: z.literal("visible") }))
   .handler(async ({ input, context }) => {
     await context.db.transaction((tx) => abaikanLaporan(tx, input.fotoId, context.clock.now()));
-    return { status: "tampil" as const };
+    return { status: "visible" as const };
   });
 
 /** Foto Pemateri usulan Pengguna yang menunggu persetujuan, terlama dulu. */
@@ -135,13 +135,13 @@ const daftarFotoPemateriMenunggu = khususAdmin
 /** Setujui (langsung tampil di profil Pemateri) atau tolak foto Pemateri. */
 const putuskanFoto = khususAdmin
   .input(z.object({ id: z.uuid(), keputusan: z.enum(["setujui", "tolak"]) }))
-  .output(z.object({ status: z.enum(["disetujui", "ditolak"]) }))
+  .output(z.object({ status: z.enum(["approved", "rejected"]) }))
   .handler(async ({ input, context }) => {
     const { buang } = await context.db.transaction((tx) =>
       putuskanFotoPemateri(tx, input.id, input.keputusan, context.clock.now()),
     );
     if (buang) await context.photoStorage.delete(buang);
-    return { status: input.keputusan === "setujui" ? "disetujui" : "ditolak" };
+    return { status: input.keputusan === "setujui" ? "approved" : "rejected" };
   });
 
 /**

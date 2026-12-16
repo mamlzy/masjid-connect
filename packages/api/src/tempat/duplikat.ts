@@ -1,4 +1,4 @@
-import { tempat, type Db } from "@workspace/db";
+import { places, type Db } from "@workspace/db";
 import { and, asc, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -13,7 +13,7 @@ export const AMBANG_NAMA_MIRIP = 0.6;
 /** Tempat yang mirip dengan isian Pengguna, untuk ditawari dipakai atau dikonfirmasi. */
 export const TempatMiripSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
   nama: z.string(),
   alamat: z.string().nullable(),
   status: StatusTampilSchema,
@@ -42,29 +42,29 @@ export async function cariTempatMirip(
   isian: { nama: string; lokasi: { lat: number; lng: number } },
 ): Promise<TempatMirip[]> {
   const titik = sql`ST_SetSRID(ST_MakePoint(${isian.lokasi.lng}, ${isian.lokasi.lat}), 4326)::geography`;
-  const jarak = sql<number>`ST_Distance(${tempat.lokasi}::geography, ${titik})`;
+  const jarak = sql<number>`ST_Distance(${places.location}::geography, ${titik})`;
   const a = intiNama(isian.nama);
-  const b = intiNama(sql`${tempat.nama}`);
+  const b = intiNama(sql`${places.name}`);
   const skor = sql`greatest(similarity(${a}, ${b}), strict_word_similarity(${a}, ${b}), strict_word_similarity(${b}, ${a}))`;
 
   const rows = await db
     .select({
-      id: tempat.id,
-      jenis: tempat.jenis,
-      nama: tempat.nama,
-      alamat: tempat.alamat,
-      status: tempat.status,
+      id: places.id,
+      jenis: places.kind,
+      nama: places.name,
+      alamat: places.address,
+      status: places.status,
       jarakMeter: jarak,
     })
-    .from(tempat)
+    .from(places)
     .where(
       and(
         TEMPAT_TAMPIL,
-        sql`ST_DWithin(${tempat.lokasi}::geography, ${titik}, ${RADIUS_DUPLIKAT_METER})`,
+        sql`ST_DWithin(${places.location}::geography, ${titik}, ${RADIUS_DUPLIKAT_METER})`,
         sql`${skor} >= ${AMBANG_NAMA_MIRIP}`,
       ),
     )
-    .orderBy(asc(jarak), asc(tempat.id));
+    .orderBy(asc(jarak), asc(places.id));
 
   return rows.map((r) => ({
     ...r,

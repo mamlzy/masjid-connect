@@ -17,8 +17,8 @@ function kajianKe(
   return {
     tempatId,
     judul: `Kajian ${i}`,
-    pola: { jenis: "sekali" as const, tanggal },
-    waktu: { jenis: "jam" as const, jam: "19:30" },
+    pola: { kind: "one_off" as const, date: tanggal },
+    waktu: { kind: "fixed" as const, time: "19:30" },
     pemateri,
   };
 }

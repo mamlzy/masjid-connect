@@ -1,30 +1,30 @@
-import { tempat } from "@workspace/db";
+import { places } from "@workspace/db";
 import type { Pola } from "@workspace/jadwal";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
 import { tanamKajian } from "./support/tanam.ts";
 
-type TempatBaru = typeof tempat.$inferInsert;
+type TempatBaru = typeof places.$inferInsert;
 
 /** Belum ada prosedur usulkan Tempat, jadi Tempat ditanam langsung. */
 function tanamTempat(t: ReturnType<typeof useSeam1>, ...daftar: Partial<TempatBaru>[]) {
   return t.db
-    .insert(tempat)
+    .insert(places)
     .values(
       daftar.map((d, i) => ({
-        jenis: "masjid" as const,
-        nama: `Masjid ${i + 1}`,
-        lokasi: { x: 106.8, y: -6.2 },
-        zonaWaktu: "WIB" as const,
-        status: "terverifikasi" as const,
+        kind: "mosque" as const,
+        name: `Masjid ${i + 1}`,
+        location: { x: 106.8, y: -6.2 },
+        timeZone: "WIB" as const,
+        status: "verified" as const,
         ...d,
       })),
     )
-    .returning({ id: tempat.id, nama: tempat.nama });
+    .returning({ id: places.id, nama: places.name });
 }
 
-const sekali = (tanggal: string) => ({ jenis: "sekali", tanggal }) as const;
+const sekali = (tanggal: string) => ({ kind: "one_off", date: tanggal }) as const;
 
 // Sekitar Jakarta Pusat.
 const JAKARTA_PUSAT = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
@@ -35,8 +35,8 @@ describe("peta.tempat", () => {
   it("hanya mengembalikan Tempat di dalam bounding box", async () => {
     await tanamTempat(
       t,
-      { nama: "Masjid Istiqlal", lokasi: { x: 106.8313, y: -6.1702 }, alamat: "Jakarta Pusat" },
-      { nama: "Masjid Raya Bogor", lokasi: { x: 106.7972, y: -6.5944 } },
+      { name: "Masjid Istiqlal", location: { x: 106.8313, y: -6.1702 }, address: "Jakarta Pusat" },
+      { name: "Masjid Raya Bogor", location: { x: 106.7972, y: -6.5944 } },
     );
 
     const hasil = await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15 });
@@ -45,11 +45,11 @@ describe("peta.tempat", () => {
     expect(hasil.tempat).toEqual([
       {
         id: expect.any(String),
-        jenis: "masjid",
+        jenis: "mosque",
         nama: "Masjid Istiqlal",
         alamat: "Jakarta Pusat",
         lokasi: { lng: 106.8313, lat: -6.1702 },
-        status: "terverifikasi",
+        status: "verified",
         adaKajian: false,
       },
     ]);
@@ -58,17 +58,17 @@ describe("peta.tempat", () => {
   it("menampilkan Usulan dengan statusnya dan menyembunyikan Tempat yang Ditolak", async () => {
     await tanamTempat(
       t,
-      { nama: "Masjid Cut Meutia", lokasi: { x: 106.8317, y: -6.1868 }, status: "terverifikasi" },
-      { nama: "Aula Kajian Menteng", lokasi: { x: 106.8325, y: -6.19 }, status: "usulan" },
-      { nama: "Masjid Palsu", lokasi: { x: 106.83, y: -6.18 }, status: "ditolak" },
+      { name: "Masjid Cut Meutia", location: { x: 106.8317, y: -6.1868 }, status: "verified" },
+      { name: "Aula Kajian Menteng", location: { x: 106.8325, y: -6.19 }, status: "proposed" },
+      { name: "Masjid Palsu", location: { x: 106.83, y: -6.18 }, status: "rejected" },
     );
 
     const hasil = await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15 });
 
     expect(hasil.tempat.map(({ nama, status }) => ({ nama, status }))).toEqual(
       expect.arrayContaining([
-        { nama: "Masjid Cut Meutia", status: "terverifikasi" },
-        { nama: "Aula Kajian Menteng", status: "usulan" },
+        { nama: "Masjid Cut Meutia", status: "verified" },
+        { nama: "Aula Kajian Menteng", status: "proposed" },
       ]),
     );
     expect(hasil.tempat).toHaveLength(2);
@@ -77,18 +77,18 @@ describe("peta.tempat", () => {
   it("menandai Tempat yang punya Kajian aktif agar pinnya lebih menonjol", async () => {
     const [rutin, sekaliNanti, sekaliLewat, ditolak, berhenti, kosong] = await tanamTempat(
       t,
-      { nama: "Rutin", lokasi: { x: 106.81, y: -6.16 } },
-      { nama: "Sekali nanti", lokasi: { x: 106.82, y: -6.16 } },
-      { nama: "Sekali lewat", lokasi: { x: 106.83, y: -6.16 } },
-      { nama: "Hanya Ditolak", lokasi: { x: 106.84, y: -6.16 } },
-      { nama: "Hanya Berhenti", lokasi: { x: 106.81, y: -6.17 } },
-      { nama: "Tanpa Kajian", lokasi: { x: 106.82, y: -6.17 } },
+      { name: "Rutin", location: { x: 106.81, y: -6.16 } },
+      { name: "Sekali nanti", location: { x: 106.82, y: -6.16 } },
+      { name: "Sekali lewat", location: { x: 106.83, y: -6.16 } },
+      { name: "Hanya Ditolak", location: { x: 106.84, y: -6.16 } },
+      { name: "Hanya Berhenti", location: { x: 106.81, y: -6.17 } },
+      { name: "Tanpa Kajian", location: { x: 106.82, y: -6.17 } },
     );
-    await tanamKajian(t.db, { tempatId: rutin!.id, status: "usulan" });
-    await tanamKajian(t.db, { tempatId: sekaliNanti!.id, pola: sekali("2026-12-15") });
-    await tanamKajian(t.db, { tempatId: sekaliLewat!.id, pola: sekali("2026-12-14") });
-    await tanamKajian(t.db, { tempatId: ditolak!.id, status: "ditolak" });
-    await tanamKajian(t.db, { tempatId: berhenti!.id, status: "berhenti" });
+    await tanamKajian(t.db, { tempatId: rutin!.id, status: "proposed" });
+    await tanamKajian(t.db, { tempatId: sekaliNanti!.id, pattern: sekali("2026-12-15") });
+    await tanamKajian(t.db, { tempatId: sekaliLewat!.id, pattern: sekali("2026-12-14") });
+    await tanamKajian(t.db, { tempatId: ditolak!.id, status: "rejected" });
+    await tanamKajian(t.db, { tempatId: berhenti!.id, status: "discontinued" });
     void kosong;
 
     const hasil = await t.anonim().peta.tempat({ batas: JAKARTA_PUSAT, zoom: 15 });
@@ -107,12 +107,12 @@ describe("peta.tempat", () => {
   it("filter hanya terverifikasi menyembunyikan Tempat dan Kajian yang masih Usulan", async () => {
     const [verif, usulanSaja, tempatUsulan] = await tanamTempat(
       t,
-      { nama: "Kajian Terverifikasi", lokasi: { x: 106.81, y: -6.16 } },
-      { nama: "Kajian Usulan saja", lokasi: { x: 106.82, y: -6.16 } },
-      { nama: "Tempat Usulan", lokasi: { x: 106.83, y: -6.16 }, status: "usulan" },
+      { name: "Kajian Terverifikasi", location: { x: 106.81, y: -6.16 } },
+      { name: "Kajian Usulan saja", location: { x: 106.82, y: -6.16 } },
+      { name: "Tempat Usulan", location: { x: 106.83, y: -6.16 }, status: "proposed" },
     );
     await tanamKajian(t.db, { tempatId: verif!.id });
-    await tanamKajian(t.db, { tempatId: usulanSaja!.id, status: "usulan" });
+    await tanamKajian(t.db, { tempatId: usulanSaja!.id, status: "proposed" });
     await tanamKajian(t.db, { tempatId: tempatUsulan!.id });
 
     const hasil = await t.anonim().peta.tempat({
@@ -137,34 +137,34 @@ describe("peta.tempat", () => {
     // Jam test default: Selasa 2026-12-15 19:00 WIB.
     const [selasaMalam, rabuPagi, muslimah, live, kosong] = await tanamTempat(
       t,
-      { nama: "Selasa malam", lokasi: { x: 106.81, y: -6.16 } },
-      { nama: "Rabu pagi", lokasi: { x: 106.82, y: -6.16 } },
-      { nama: "Muslimah", lokasi: { x: 106.83, y: -6.16 } },
-      { nama: "Live", lokasi: { x: 106.84, y: -6.16 } },
-      { nama: "Tanpa Kajian", lokasi: { x: 106.81, y: -6.17 } },
+      { name: "Selasa malam", location: { x: 106.81, y: -6.16 } },
+      { name: "Rabu pagi", location: { x: 106.82, y: -6.16 } },
+      { name: "Muslimah", location: { x: 106.83, y: -6.16 } },
+      { name: "Live", location: { x: 106.84, y: -6.16 } },
+      { name: "Tanpa Kajian", location: { x: 106.81, y: -6.17 } },
     );
-    const selasa: Pola = { jenis: "mingguan", hari: ["selasa"] };
+    const selasa: Pola = { kind: "weekly", days: ["tuesday"] };
     await tanamKajian(t.db, {
       tempatId: selasaMalam!.id,
-      pola: selasa,
-      waktu: { jenis: "jam", jam: "19:30" },
+      pattern: selasa,
+      timing: { kind: "fixed", time: "19:30" },
     });
     await tanamKajian(t.db, {
       tempatId: rabuPagi!.id,
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pattern: { kind: "weekly", days: ["wednesday"] },
+      timing: { kind: "fixed", time: "08:00" },
     });
     await tanamKajian(t.db, {
       tempatId: muslimah!.id,
-      pola: { jenis: "mingguan", hari: ["kamis"] },
-      waktu: { jenis: "jam", jam: "09:00" },
-      audiens: "muslimah",
+      pattern: { kind: "weekly", days: ["thursday"] },
+      timing: { kind: "fixed", time: "09:00" },
+      audience: "women",
     });
     await tanamKajian(t.db, {
       tempatId: live!.id,
-      pola: { jenis: "mingguan", hari: ["jumat"] },
-      waktu: { jenis: "jam", jam: "20:00" },
-      linkLive: "https://youtu.be/x",
+      pattern: { kind: "weekly", days: ["friday"] },
+      timing: { kind: "fixed", time: "20:00" },
+      livestreamUrl: "https://youtu.be/x",
     });
     void kosong;
 
@@ -204,11 +204,11 @@ describe("peta.tempat", () => {
     const JABODETABEK = { barat: 106.5, selatan: -6.7, timur: 107.1, utara: -6.0 };
     // Tiga Tempat berjarak ratusan meter di sekitar Istiqlal, satu jauh di Bogor.
     const DEKAT_ISTIQLAL = [
-      { nama: "Masjid Istiqlal", lokasi: { x: 106.8313, y: -6.1702 } },
-      { nama: "Musholla Pasar Baru", lokasi: { x: 106.8345, y: -6.1665 } },
-      { nama: "Masjid Al-Azhar Gambir", lokasi: { x: 106.828, y: -6.174 } },
+      { name: "Masjid Istiqlal", location: { x: 106.8313, y: -6.1702 } },
+      { name: "Musholla Pasar Baru", location: { x: 106.8345, y: -6.1665 } },
+      { name: "Masjid Al-Azhar Gambir", location: { x: 106.828, y: -6.174 } },
     ];
-    const BOGOR = { nama: "Masjid Raya Bogor", lokasi: { x: 106.7972, y: -6.5944 } };
+    const BOGOR = { name: "Masjid Raya Bogor", location: { x: 106.7972, y: -6.5944 } };
 
     it("menggabungkan Tempat yang berdekatan menjadi cluster berangka", async () => {
       await tanamTempat(t, ...DEKAT_ISTIQLAL, BOGOR);
@@ -235,9 +235,9 @@ describe("peta.tempat", () => {
 
     it("tidak menghitung Tempat yang Ditolak di dalam cluster", async () => {
       await tanamTempat(t, ...DEKAT_ISTIQLAL, {
-        nama: "Masjid Palsu",
-        lokasi: { x: 106.832, y: -6.171 },
-        status: "ditolak",
+        name: "Masjid Palsu",
+        location: { x: 106.832, y: -6.171 },
+        status: "rejected",
       });
 
       const hasil = await t.anonim().peta.tempat({ batas: JABODETABEK, zoom: 10 });

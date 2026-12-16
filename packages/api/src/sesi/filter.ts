@@ -1,4 +1,4 @@
-import { kajian, tempat } from "@workspace/db";
+import { lectures, places } from "@workspace/db";
 import type { Jam } from "@workspace/jadwal";
 import { and, eq, isNotNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -20,10 +20,10 @@ export type FilterSesi = z.infer<typeof FilterSesiSchema>;
 /** Syarat SQL atas `kajian` + `tempat` (sudah di-join) untuk filter yang tidak butuh Sesi. */
 export function syaratFilter(filter: FilterSesi = {}): SQL | undefined {
   return and(
-    filter.hanyaTerverifikasi ? eq(kajian.status, "terverifikasi") : undefined,
-    filter.hanyaTerverifikasi ? eq(tempat.status, "terverifikasi") : undefined,
-    filter.khususMuslimah ? eq(kajian.audiens, "muslimah") : undefined,
-    filter.adaLive ? isNotNull(kajian.linkLive) : undefined,
+    filter.hanyaTerverifikasi ? eq(lectures.status, "verified") : undefined,
+    filter.hanyaTerverifikasi ? eq(places.status, "verified") : undefined,
+    filter.khususMuslimah ? eq(lectures.audience, "women") : undefined,
+    filter.adaLive ? isNotNull(lectures.livestreamUrl) : undefined,
   );
 }
 

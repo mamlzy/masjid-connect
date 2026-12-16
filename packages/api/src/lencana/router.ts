@@ -36,13 +36,13 @@ const saya = butuhLogin
     return {
       jumlah,
       lencana: LENCANA.map((l) => ({
-        jenis: l.jenis,
+        jenis: l.kind,
         nama: l.nama,
         syarat: l.syarat,
         ambang: l.ambang,
-        progres: progresLencana(l.jenis, jumlah),
-        diraih: diraih.has(l.jenis),
-        diraihPada: diraih.get(l.jenis)?.toISOString() ?? null,
+        progres: progresLencana(l.kind, jumlah),
+        diraih: diraih.has(l.kind),
+        diraihPada: diraih.get(l.kind)?.toISOString() ?? null,
       })),
     };
   });

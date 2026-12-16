@@ -15,12 +15,12 @@ describe("foto Pemateri", () => {
   const fotoProfil = async (id: string) => (await t.anonim().pemateri.profil({ id })).foto;
 
   it("foto usulan Pengguna masuk antrean dan baru tampil setelah disetujui Admin", async () => {
-    const p = await tanamPemateri(t.db, { nama: "Adi Hidayat", status: "terverifikasi" });
+    const p = await tanamPemateri(t.db, { name: "Adi Hidayat", status: "verified" });
 
     const usulan = await t
       .pengguna({ namaTampilan: "Fotografer" })
       .foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() });
-    expect(usulan).toEqual({ id: expect.any(String), status: "menunggu" });
+    expect(usulan).toEqual({ id: expect.any(String), status: "pending" });
     expect(await fotoProfil(p.id)).toBeNull();
 
     const admin = t.admin();
@@ -86,8 +86,8 @@ describe("foto Pemateri", () => {
   });
 
   it("menolak Pemateri yang tidak ada atau sudah digabung, berkas bukan WebP, dan anonim", async () => {
-    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat" });
-    const digabung = await tanamPemateri(t.db, { nama: "UAH", digabungKe: tujuan.id });
+    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat" });
+    const digabung = await tanamPemateri(t.db, { name: "UAH", mergedIntoId: tujuan.id });
     for (const pemateriId of [crypto.randomUUID(), digabung.id]) {
       await expect(
         t.pengguna().foto.usulkanPemateri({ pemateriId, berkas: berkas() }),

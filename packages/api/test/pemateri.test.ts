@@ -12,38 +12,38 @@ describe("pemateri.profil", () => {
 
   it("menampilkan gelar, alias, link resmi, dan Sesi pekan ini di semua Tempat", async () => {
     const uah = await tanamPemateri(t.db, {
-      nama: "Adi Hidayat",
-      gelar: "Ustadz",
-      alias: ["UAH"],
-      link: ["https://www.youtube.com/@AdiHidayatOfficial"],
-      status: "terverifikasi",
+      name: "Adi Hidayat",
+      honorific: "Ustadz",
+      aliases: ["UAH"],
+      links: ["https://www.youtube.com/@AdiHidayatOfficial"],
+      status: "verified",
     });
-    const istiqlal = await tanamTempat(t.db, { nama: "Masjid Istiqlal" });
+    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
     const makassar = await tanamTempat(t.db, {
-      nama: "Masjid Al-Markaz Al-Islami",
-      jenis: "masjid",
-      lokasi: { x: 119.4269, y: -5.1347 },
-      zonaWaktu: "WITA",
+      name: "Masjid Al-Markaz Al-Islami",
+      kind: "mosque",
+      location: { x: 119.4269, y: -5.1347 },
+      timeZone: "WITA",
     });
     const tafsir = await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Tafsir Al-Qur'an",
-      pola: { jenis: "mingguan", hari: ["kamis"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      title: "Tafsir Al-Qur'an",
+      pattern: { kind: "weekly", days: ["thursday"] },
+      timing: { kind: "fixed", time: "19:30" },
       pemateri: [uah.id],
     });
     const tabligh = await tanamKajian(t.db, {
       tempatId: makassar.id,
-      judul: "Tabligh Akbar",
-      pola: { jenis: "sekali", tanggal: "2026-12-19" },
-      waktu: { jenis: "jam", jam: "08:00" },
+      title: "Tabligh Akbar",
+      pattern: { kind: "one_off", date: "2026-12-19" },
+      timing: { kind: "fixed", time: "08:00" },
       pemateri: [uah.id],
     });
     // Di luar pekan ini: tidak ikut.
     await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Tabligh Tahun Baru",
-      pola: { jenis: "sekali", tanggal: "2026-12-31" },
+      title: "Tabligh Tahun Baru",
+      pattern: { kind: "one_off", date: "2026-12-31" },
       pemateri: [uah.id],
     });
 
@@ -53,12 +53,12 @@ describe("pemateri.profil", () => {
       id: uah.id,
       nama: "Adi Hidayat",
       gelar: "Ustadz",
-      gender: "pria",
-      status: "terverifikasi",
+      gender: "male",
+      status: "verified",
       alias: ["UAH"],
       link: ["https://www.youtube.com/@AdiHidayatOfficial"],
       hariIni: "2026-12-15",
-      pekan: expect.arrayContaining([{ tanggal: "2026-12-14", hari: "senin" }]),
+      pekan: expect.arrayContaining([{ tanggal: "2026-12-14", hari: "monday" }]),
     });
     expect(
       profil.kajian.map((k) => ({
@@ -73,7 +73,7 @@ describe("pemateri.profil", () => {
     expect(profil.kajian[1]!.tempat).toEqual({
       id: makassar.id,
       nama: "Masjid Al-Markaz Al-Islami",
-      jenis: "masjid",
+      jenis: "mosque",
       zonaWaktu: "WITA",
       lokasi: { lng: 119.4269, lat: -5.1347 },
     });
@@ -81,41 +81,45 @@ describe("pemateri.profil", () => {
 
   it("menerapkan Perubahan: libur, digantikan, dan menggantikan Pemateri lain", async () => {
     const tempat = await tanamTempat(t.db);
-    const uah = await tanamPemateri(t.db, { nama: "Adi Hidayat" });
-    const lain = await tanamPemateri(t.db, { nama: "Khalid Basalamah" });
+    const uah = await tanamPemateri(t.db, { name: "Adi Hidayat" });
+    const lain = await tanamPemateri(t.db, { name: "Khalid Basalamah" });
     const rutin = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir",
-      pola: { jenis: "mingguan", hari: ["senin", "rabu", "jumat"] },
+      title: "Tafsir",
+      pattern: { kind: "weekly", days: ["monday", "wednesday", "friday"] },
       pemateri: [uah.id],
     });
     // Kajian Pemateri lain yang Sabtu ini diisi UAH.
     const milikLain = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Fiqih",
-      pola: { jenis: "mingguan", hari: ["kamis", "sabtu"] },
-      pemateri: [lain.id],
-    });
-    await tanamPerubahan(t.db, { kajianId: rutin.id, tanggal: "2026-12-16", jenis: "libur" });
-    await tanamPerubahan(t.db, {
-      kajianId: rutin.id,
-      tanggal: "2026-12-18",
-      jenis: "ganti_pemateri",
+      title: "Fiqih",
+      pattern: { kind: "weekly", days: ["thursday", "saturday"] },
       pemateri: [lain.id],
     });
     await tanamPerubahan(t.db, {
-      kajianId: milikLain.id,
-      tanggal: "2026-12-19",
-      jenis: "ganti_pemateri",
-      pemateri: [uah.id],
-      status: "terverifikasi",
+      lectureId: rutin.id,
+      occurrenceDate: "2026-12-16",
+      kind: "cancelled",
+    });
+    await tanamPerubahan(t.db, {
+      lectureId: rutin.id,
+      occurrenceDate: "2026-12-18",
+      kind: "speaker_changed",
+      speakerIds: [lain.id],
+    });
+    await tanamPerubahan(t.db, {
+      lectureId: milikLain.id,
+      occurrenceDate: "2026-12-19",
+      kind: "speaker_changed",
+      speakerIds: [uah.id],
+      status: "verified",
     });
     // Perubahan Ditolak tidak berlaku.
     await tanamPerubahan(t.db, {
-      kajianId: rutin.id,
-      tanggal: "2026-12-14",
-      jenis: "libur",
-      status: "ditolak",
+      lectureId: rutin.id,
+      occurrenceDate: "2026-12-14",
+      kind: "cancelled",
+      status: "rejected",
     });
 
     const profil = await t.anonim().pemateri.profil({ id: uah.id });
@@ -173,12 +177,12 @@ describe("pemateri.profil: data yang disembunyikan", () => {
   }
 
   it("NOT_FOUND untuk Pemateri yang tidak ada, digabung ke Pemateri Ditolak, atau Usulan akun Ditahan", async () => {
-    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat", status: "ditolak" });
-    const digabung = await tanamPemateri(t.db, { nama: "UAH", digabungKe: tujuan.id });
+    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat", status: "rejected" });
+    const digabung = await tanamPemateri(t.db, { name: "UAH", mergedIntoId: tujuan.id });
     const usulanDitahan = await tanamPemateri(t.db, {
-      nama: "Nama Palsu",
-      status: "usulan",
-      pengusulId: await akunDitahan(),
+      name: "Nama Palsu",
+      status: "proposed",
+      proposerId: await akunDitahan(),
     });
 
     for (const id of [crypto.randomUUID(), digabung.id, usulanDitahan.id]) {
@@ -188,30 +192,30 @@ describe("pemateri.profil: data yang disembunyikan", () => {
 
   it("tidak menampilkan Kajian Ditolak, Berhenti, di Tempat Ditolak, atau Usulan akun Ditahan", async () => {
     const pengusulDitahan = await akunDitahan();
-    const uah = await tanamPemateri(t.db, { nama: "Adi Hidayat" });
+    const uah = await tanamPemateri(t.db, { name: "Adi Hidayat" });
     const tempat = await tanamTempat(t.db);
-    const tempatDitolak = await tanamTempat(t.db, { status: "ditolak" });
+    const tempatDitolak = await tanamTempat(t.db, { status: "rejected" });
     const tempatDitahan = await tanamTempat(t.db, {
-      status: "usulan",
-      pengusulId: pengusulDitahan,
+      status: "proposed",
+      proposerId: pengusulDitahan,
     });
     const tampil = await tanamKajian(t.db, { tempatId: tempat.id, pemateri: [uah.id] });
-    await tanamKajian(t.db, { tempatId: tempat.id, status: "ditolak", pemateri: [uah.id] });
-    await tanamKajian(t.db, { tempatId: tempat.id, status: "berhenti", pemateri: [uah.id] });
+    await tanamKajian(t.db, { tempatId: tempat.id, status: "rejected", pemateri: [uah.id] });
+    await tanamKajian(t.db, { tempatId: tempat.id, status: "discontinued", pemateri: [uah.id] });
     await tanamKajian(t.db, { tempatId: tempatDitolak.id, pemateri: [uah.id] });
     await tanamKajian(t.db, { tempatId: tempatDitahan.id, pemateri: [uah.id] });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      status: "usulan",
-      pengusulId: pengusulDitahan,
+      status: "proposed",
+      proposerId: pengusulDitahan,
       pemateri: [uah.id],
     });
     // Info libur dari akun Ditahan tidak diterapkan.
     await tanamPerubahan(t.db, {
-      kajianId: tampil.id,
-      tanggal: "2026-12-15",
-      jenis: "libur",
-      pengusulId: pengusulDitahan,
+      lectureId: tampil.id,
+      occurrenceDate: "2026-12-15",
+      kind: "cancelled",
+      proposerId: pengusulDitahan,
     });
 
     const profil = await t.anonim().pemateri.profil({ id: uah.id });

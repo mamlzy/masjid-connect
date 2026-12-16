@@ -1,4 +1,5 @@
-import { kajian, pemateri, perubahan, tempat } from "@workspace/db";
+import { lectures, speakers, exceptions, places } from "@workspace/db";
+import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
 import { hitungSesi } from "@workspace/jadwal";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
@@ -7,10 +8,8 @@ import { hitungKonfirmasi, ubahStatus } from "../konfirmasi/verifikasi.ts";
 import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
 import { kunciUsulan, muatPengusul, type JenisAntrean } from "./item.ts";
 
-const NAMA_JENIS = { libur: "Libur", ganti_pemateri: "Ganti Pemateri", ganti_jam: "Ganti jam" };
-
 /** Usulan Perubahan yang tampil ke publik: bukan milik akun Ditahan, Kajian dan Tempat-nya tampil. */
-const MENUNGGU = and(eq(perubahan.status, "usulan"), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL);
+const MENUNGGU = and(eq(exceptions.status, "proposed"), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL);
 
 export const antreanPerubahan: JenisAntrean = {
   label: "Perubahan",
@@ -18,9 +17,9 @@ export const antreanPerubahan: JenisAntrean = {
   async hitung(db) {
     const [r] = await db
       .select({ n: count() })
-      .from(perubahan)
-      .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+      .from(exceptions)
+      .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
+      .innerJoin(places, eq(lectures.placeId, places.id))
       .where(MENUNGGU);
     return r?.n ?? 0;
   },
@@ -28,75 +27,70 @@ export const antreanPerubahan: JenisAntrean = {
   async daftar(db, batas) {
     const rows = await db
       .select({
-        perubahan,
-        kajian: { judul: kajian.judul, pola: kajian.pola, waktu: kajian.waktu },
-        tempat: { nama: tempat.nama, lokasi: tempat.lokasi, zona: tempat.zonaWaktu },
+        perubahan: exceptions,
+        kajian: { judul: lectures.title, pola: lectures.pattern, waktu: lectures.timing },
+        tempat: { nama: places.name, lokasi: places.location, zona: places.timeZone },
       })
-      .from(perubahan)
-      .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+      .from(exceptions)
+      .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
+      .innerJoin(places, eq(lectures.placeId, places.id))
       .where(MENUNGGU)
-      .orderBy(asc(perubahan.dibuatPada), asc(perubahan.id))
+      .orderBy(asc(exceptions.createdAt), asc(exceptions.id))
       .limit(batas);
     if (!rows.length) return [];
     const ids = rows.map((r) => r.perubahan.id);
 
     // Pemateri pengganti, termasuk yang baru diusulkan bersama Perubahan ini.
-    const idPemateri = [...new Set(rows.flatMap((r) => r.perubahan.pemateri ?? []))];
+    const idPemateri = [...new Set(rows.flatMap((r) => r.perubahan.speakerIds ?? []))];
     const daftarPemateri = new Map(
       (idPemateri.length
-        ? await db.select().from(pemateri).where(inArray(pemateri.id, idPemateri))
+        ? await db.select().from(speakers).where(inArray(speakers.id, idPemateri))
         : []
-      ).map((p) => [p.id, namaPemateri(p) + (p.status === "usulan" ? " (baru)" : "")]),
+      ).map((p) => [p.id, namaPemateri(p) + (p.status === "proposed" ? " (baru)" : "")]),
     );
 
-    const konfirmasi = await hitungKonfirmasi(db, "perubahan", ids);
+    const konfirmasi = await hitungKonfirmasi(db, "exception", ids);
     const pengusul = await muatPengusul(
       db,
-      rows.map((r) => r.perubahan.pengusulId),
+      rows.map((r) => r.perubahan.proposerId),
     );
 
     return rows.map(({ perubahan: p, kajian: k, tempat: t }) => {
       const [sesi] = hitungSesi({
         kajian: { pola: k.pola, waktu: k.waktu, pemateri: [] },
         tempat: { ...latLng(t.lokasi), zonaWaktu: t.zona },
-        rentang: { dari: p.tanggal, sampai: p.tanggal },
+        rentang: { dari: p.occurrenceDate, sampai: p.occurrenceDate },
       });
       const jamSemula = sesi ? `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${t.zona}` : null;
       const isi =
-        p.jenis === "ganti_pemateri"
-          ? `Ganti Pemateri: ${(p.pemateri ?? []).map((id) => daftarPemateri.get(id) ?? "?").join(", ")}`
-          : p.jenis === "ganti_jam"
-            ? `Ganti jam: ${p.jam} ${t.zona}`
+        p.kind === "speaker_changed"
+          ? `Ganti Pemateri: ${(p.speakerIds ?? []).map((id) => daftarPemateri.get(id) ?? "?").join(", ")}`
+          : p.kind === "time_changed"
+            ? `Ganti jam: ${p.time} ${t.zona}`
             : "Libur";
       return {
         id: p.id,
-        judul: `${NAMA_JENIS[p.jenis]} · ${k.judul}`,
+        judul: `${EXCEPTION_KIND_LABEL[p.kind]} · ${k.judul}`,
         subjudul: t.nama,
         rincian: [
           { label: "Perubahan", nilai: isi },
           {
             label: "Sesi",
-            nilai: formatTanggalPanjang(p.tanggal) + (jamSemula ? ` · ${jamSemula}` : ""),
+            nilai: formatTanggalPanjang(p.occurrenceDate) + (jamSemula ? ` · ${jamSemula}` : ""),
           },
           { label: "Jadwal biasa", nilai: teksJadwal(k.pola, k.waktu, t.zona) },
         ],
-        tautan: { label: "Lihat Kajian", href: `/kajian/${p.kajianId}` },
-        pengusul: (p.pengusulId && pengusul.get(p.pengusulId)) || null,
+        tautan: { label: "Lihat Kajian", href: `/kajian/${p.lectureId}` },
+        pengusul: (p.proposerId && pengusul.get(p.proposerId)) || null,
         konfirmasi: konfirmasi.get(p.id)!,
-        dibuatPada: p.dibuatPada.toISOString(),
+        dibuatPada: p.createdAt.toISOString(),
       };
     });
   },
 
   /** Lewat `ubahStatus`: Ditolak dihitung untuk Ditahan, Terverifikasi dikabarkan (#22). */
   async putuskan(tx, id, keputusan) {
-    const target = await kunciUsulan(tx, perubahan, id);
-    await ubahStatus(
-      tx,
-      "perubahan",
-      target,
-      keputusan === "setujui" ? "terverifikasi" : "ditolak",
-    );
+    const target = await kunciUsulan(tx, exceptions, id);
+    await ubahStatus(tx, "exception", target, keputusan === "setujui" ? "verified" : "rejected");
   },
 };

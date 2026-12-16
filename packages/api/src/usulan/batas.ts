@@ -1,5 +1,13 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, pemateri, perubahan, tempat, usulanEdit, type Db, type Tx } from "@workspace/db";
+import {
+  lectures,
+  speakers,
+  exceptions,
+  places,
+  editProposals,
+  type Db,
+  type Tx,
+} from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
 import type { Pengguna } from "../context.ts";
@@ -17,7 +25,7 @@ const SEHARI = 24 * 60 * 60_000;
  * `pakaiJatahUsulan` sebelum menyimpan. Setiap tabel wajib mengisi `dibuatPada` dari
  * `context.clock`, bukan default database.
  */
-const SUMBER_USULAN = [kajian, pemateri, tempat, perubahan, usulanEdit];
+const SUMBER_USULAN = [lectures, speakers, places, exceptions, editProposals];
 
 export interface JatahUsulan {
   batas: number;
@@ -40,7 +48,7 @@ export async function hitungJatahUsulan(
     const [r] = await db
       .select({ n: count() })
       .from(t)
-      .where(and(eq(t.pengusulId, pengguna.id), gt(t.dibuatPada, sejak)));
+      .where(and(eq(t.proposerId, pengguna.id), gt(t.createdAt, sejak)));
     terpakai += r?.n ?? 0;
   }
   const akunBaru = sekarang.getTime() - pengguna.dibuatPada.getTime() < SEHARI;

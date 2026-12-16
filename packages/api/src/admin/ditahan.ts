@@ -1,5 +1,13 @@
 import { ORPCError } from "@orpc/server";
-import { fotoJamaah, kajian, pemateri, pengguna, tempat, type Db, type Tx } from "@workspace/db";
+import {
+  communityPhotos,
+  lectures,
+  speakers,
+  users,
+  places,
+  type Db,
+  type Tx,
+} from "@workspace/db";
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -31,7 +39,7 @@ export const AkunDitahanSchema = z.object({
     z.object({
       jenis: z.enum(["kajian", "tempat", "pemateri"]),
       judul: z.string(),
-      status: z.enum(["usulan", "terverifikasi", "ditolak", "berhenti"]),
+      status: z.enum(["proposed", "verified", "rejected", "discontinued"]),
     }),
   ),
 });
@@ -41,38 +49,38 @@ export type AkunDitahan = z.infer<typeof AkunDitahanSchema>;
 export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
   const akun = await db
     .select({
-      id: pengguna.id,
-      namaTampilan: pengguna.namaTampilan,
-      dipertahankan: pengguna.ditahanDipertahankan,
+      id: users.id,
+      namaTampilan: users.displayName,
+      dipertahankan: users.holdUpheld,
     })
-    .from(pengguna)
-    .where(eq(pengguna.ditahan, true))
-    .orderBy(asc(pengguna.ditahanDipertahankan), asc(pengguna.namaTampilan), asc(pengguna.id));
+    .from(users)
+    .where(eq(users.onHold, true))
+    .orderBy(asc(users.holdUpheld), asc(users.displayName), asc(users.id));
   if (!akun.length) return [];
   const ids = akun.map((a) => a.id);
 
   const jumlah = new Map(ids.map((id) => [id, { menunggu: 0, terverifikasi: 0, ditolak: 0 }]));
   for (const t of SUMBER_DITOLAK) {
     const rows = await db
-      .select({ id: t.pengusulId, status: t.status, n: count() })
+      .select({ id: t.proposerId, status: t.status, n: count() })
       .from(t)
-      .where(inArray(t.pengusulId, ids))
-      .groupBy(t.pengusulId, t.status);
+      .where(inArray(t.proposerId, ids))
+      .groupBy(t.proposerId, t.status);
     for (const r of rows) {
       const j = jumlah.get(r.id!)!;
-      if (r.status === "usulan") j.menunggu += r.n;
-      else if (r.status === "terverifikasi") j.terverifikasi += r.n;
-      else if (r.status === "ditolak") j.ditolak += r.n;
+      if (r.status === "proposed") j.menunggu += r.n;
+      else if (r.status === "verified") j.terverifikasi += r.n;
+      else if (r.status === "rejected") j.ditolak += r.n;
     }
   }
 
   const fotoDihapus = new Map(
     (
       await db
-        .select({ id: fotoJamaah.pengunggahId, n: count() })
-        .from(fotoJamaah)
-        .where(and(inArray(fotoJamaah.pengunggahId, ids), eq(fotoJamaah.status, "dihapus")))
-        .groupBy(fotoJamaah.pengunggahId)
+        .select({ id: communityPhotos.uploaderId, n: count() })
+        .from(communityPhotos)
+        .where(and(inArray(communityPhotos.uploaderId, ids), eq(communityPhotos.status, "removed")))
+        .groupBy(communityPhotos.uploaderId)
     ).map((r) => [r.id, r.n]),
   );
 
@@ -80,28 +88,32 @@ export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
     akun.map(async (a) => {
       const sumber = await Promise.all([
         db
-          .select({ judul: kajian.judul, status: kajian.status, dibuatPada: kajian.dibuatPada })
-          .from(kajian)
-          .where(eq(kajian.pengusulId, a.id))
-          .orderBy(desc(kajian.dibuatPada))
+          .select({
+            judul: lectures.title,
+            status: lectures.status,
+            dibuatPada: lectures.createdAt,
+          })
+          .from(lectures)
+          .where(eq(lectures.proposerId, a.id))
+          .orderBy(desc(lectures.createdAt))
           .limit(BATAS_USULAN_TERBARU)
           .then((r) => r.map((x) => ({ ...x, jenis: "kajian" as const }))),
         db
-          .select({ judul: tempat.nama, status: tempat.status, dibuatPada: tempat.dibuatPada })
-          .from(tempat)
-          .where(eq(tempat.pengusulId, a.id))
-          .orderBy(desc(tempat.dibuatPada))
+          .select({ judul: places.name, status: places.status, dibuatPada: places.createdAt })
+          .from(places)
+          .where(eq(places.proposerId, a.id))
+          .orderBy(desc(places.createdAt))
           .limit(BATAS_USULAN_TERBARU)
           .then((r) => r.map((x) => ({ ...x, jenis: "tempat" as const }))),
         db
           .select({
-            judul: pemateri.nama,
-            status: pemateri.status,
-            dibuatPada: pemateri.dibuatPada,
+            judul: speakers.name,
+            status: speakers.status,
+            dibuatPada: speakers.createdAt,
           })
-          .from(pemateri)
-          .where(eq(pemateri.pengusulId, a.id))
-          .orderBy(desc(pemateri.dibuatPada))
+          .from(speakers)
+          .where(eq(speakers.proposerId, a.id))
+          .orderBy(desc(speakers.createdAt))
           .limit(BATAS_USULAN_TERBARU)
           .then((r) => r.map((x) => ({ ...x, jenis: "pemateri" as const }))),
       ]);
@@ -123,9 +135,9 @@ export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
 
 async function kunciAkunDitahan(tx: Tx, penggunaId: string): Promise<void> {
   const [row] = await tx
-    .select({ id: pengguna.id })
-    .from(pengguna)
-    .where(and(eq(pengguna.id, penggunaId), eq(pengguna.ditahan, true)))
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, penggunaId), eq(users.onHold, true)))
     .for("update");
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Akun Ditahan tidak ditemukan" });
 }
@@ -138,14 +150,14 @@ async function kunciAkunDitahan(tx: Tx, penggunaId: string): Promise<void> {
 export async function pulihkanAkun(tx: Tx, penggunaId: string): Promise<void> {
   await kunciAkunDitahan(tx, penggunaId);
   await tx
-    .update(pengguna)
+    .update(users)
     .set({
-      ditahan: false,
-      ditahanDipertahankan: false,
-      ditolakSaatDipulihkan: await jumlahDitolak(tx, penggunaId),
-      fotoDihapusSaatDipulihkan: await jumlahFotoDihapus(tx, penggunaId),
+      onHold: false,
+      holdUpheld: false,
+      rejectedCountAtRestore: await jumlahDitolak(tx, penggunaId),
+      removedPhotoCountAtRestore: await jumlahFotoDihapus(tx, penggunaId),
     })
-    .where(eq(pengguna.id, penggunaId));
+    .where(eq(users.id, penggunaId));
   // Konfirmasinya dihitung lagi, jadi Usulan yang kini memenuhi ambang langsung berpindah.
   await evaluasiUlangSemua(tx, await bacaAmbang(tx));
 }
@@ -153,5 +165,5 @@ export async function pulihkanAkun(tx: Tx, penggunaId: string): Promise<void> {
 /** Pertahankan status Ditahan: akun tetap Ditahan dan ditandai sudah ditinjau. */
 export async function pertahankanAkun(tx: Tx, penggunaId: string): Promise<void> {
   await kunciAkunDitahan(tx, penggunaId);
-  await tx.update(pengguna).set({ ditahanDipertahankan: true }).where(eq(pengguna.id, penggunaId));
+  await tx.update(users).set({ holdUpheld: true }).where(eq(users.id, penggunaId));
 }

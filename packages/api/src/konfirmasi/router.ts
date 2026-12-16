@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { konfirmasi, type Db, type Tx } from "@workspace/db";
+import { confirmations, type Db, type Tx } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -7,13 +7,13 @@ import { butuhLogin, publik } from "../procedures.ts";
 import { JENIS_TARGET, TARGET_KONFIRMASI, type JenisTarget } from "./target.ts";
 import { evaluasi, hitungKonfirmasi } from "./verifikasi.ts";
 
-export const NilaiKonfirmasiSchema = z.enum(["benar", "tidak_sesuai"]);
+export const NilaiKonfirmasiSchema = z.enum(["correct", "incorrect"]);
 export const JenisTargetSchema = z.enum(JENIS_TARGET);
 
 /** Keadaan Konfirmasi sebuah Usulan, dilihat dari Pengguna yang meminta. */
 export const RingkasanKonfirmasiSchema = z.object({
   id: z.uuid(),
-  status: z.enum(["usulan", "terverifikasi", "ditolak"]),
+  status: z.enum(["proposed", "verified", "rejected"]),
   /** Jumlah Konfirmasi benar dan tidak sesuai (akun Ditahan tidak dihitung). */
   benar: z.number().int(),
   tidakSesuai: z.number().int(),
@@ -46,25 +46,25 @@ const beri = butuhLogin
           message: "Kamu tidak bisa mengonfirmasi Usulanmu sendiri",
         });
       }
-      if (target.status !== "usulan") {
+      if (target.status !== "proposed") {
         throw new ORPCError("CONFLICT", {
           message: "Data ini sudah Terverifikasi, tidak perlu Konfirmasi lagi",
         });
       }
 
       await tx
-        .insert(konfirmasi)
+        .insert(confirmations)
         .values({
-          jenis: input.jenis,
+          targetKind: input.jenis,
           targetId: input.id,
-          penggunaId,
-          nilai: input.nilai,
-          dibuatPada: sekarang,
-          diubahPada: sekarang,
+          userId: penggunaId,
+          verdict: input.nilai,
+          createdAt: sekarang,
+          updatedAt: sekarang,
         })
         .onConflictDoUpdate({
-          target: [konfirmasi.jenis, konfirmasi.targetId, konfirmasi.penggunaId],
-          set: { nilai: input.nilai, diubahPada: sekarang },
+          target: [confirmations.targetKind, confirmations.targetId, confirmations.userId],
+          set: { verdict: input.nilai, updatedAt: sekarang },
         });
 
       const status = await evaluasi(tx, input.jenis, target);
@@ -95,13 +95,13 @@ async function ringkasan(
     penggunaId && ids.length
       ? (
           await db
-            .select({ id: konfirmasi.targetId, nilai: konfirmasi.nilai })
-            .from(konfirmasi)
+            .select({ id: confirmations.targetId, nilai: confirmations.verdict })
+            .from(confirmations)
             .where(
               and(
-                eq(konfirmasi.jenis, jenis),
-                inArray(konfirmasi.targetId, ids),
-                eq(konfirmasi.penggunaId, penggunaId),
+                eq(confirmations.targetKind, jenis),
+                inArray(confirmations.targetId, ids),
+                eq(confirmations.userId, penggunaId),
               ),
             )
         ).map((r) => [r.id, r.nilai])

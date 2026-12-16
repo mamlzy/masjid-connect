@@ -1,3 +1,4 @@
+import { PRAYER_LABEL } from "@workspace/db/label";
 import {
   hariDari,
   HARI,
@@ -10,21 +11,6 @@ import {
 } from "@workspace/jadwal";
 
 /** Teks untuk kartu preview dan meta Open Graph. Semua stabil: tidak bergantung hari ini. */
-
-const NAMA_SHOLAT = {
-  subuh: "Subuh",
-  dzuhur: "Dzuhur",
-  ashar: "Ashar",
-  maghrib: "Maghrib",
-  isya: "Isya",
-} as const;
-
-export const NAMA_JENIS_TEMPAT = {
-  masjid: "Masjid",
-  musholla: "Musholla",
-  gedung: "Gedung",
-  ruang_terbuka: "Ruang Terbuka",
-} as const;
 
 const NAMA_BULAN = [
   "Januari",
@@ -44,9 +30,9 @@ const NAMA_BULAN = [
 const GELAR_SINGKAT: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
 /** "Ust. Ahmad Fauzan", sama seperti di web (`namaPemateri` di apps/web/src/lib/tempat.ts). */
-export function namaPemateri(p: { gelar: string | null; nama: string }): string {
-  if (!p.gelar) return p.nama;
-  return `${GELAR_SINGKAT[p.gelar] ?? p.gelar} ${p.nama}`;
+export function namaPemateri(p: { honorific: string | null; name: string }): string {
+  if (!p.honorific) return p.name;
+  return `${GELAR_SINGKAT[p.honorific] ?? p.honorific} ${p.name}`;
 }
 
 /** "a", "a & b", "a, b & c". */
@@ -68,15 +54,16 @@ export function formatTanggalPanjang(tanggal: Tanggal): string {
  * "Jumat pekan ke-1 & ke-3 · Ba'da Maghrib", "Sabtu, 20 Desember 2026 · 09:00 WIB".
  */
 export function teksJadwal(pola: Pola, waktu: WaktuKajian, zona: ZonaWaktu): string {
-  const jam = waktu.jenis === "jam" ? `${waktu.jam} ${zona}` : `Ba'da ${NAMA_SHOLAT[waktu.sholat]}`;
-  switch (pola.jenis) {
-    case "mingguan":
-      return `Setiap ${gabung(urutHari(pola.hari).map(namaHari))} · ${jam}`;
-    case "bulanan": {
-      const pekan = [...new Set(pola.pekanKe)].toSorted((a, b) => a - b).map((n) => `ke-${n}`);
-      return `${namaHari(pola.hari)} pekan ${gabung(pekan)} · ${jam}`;
+  const jam =
+    waktu.kind === "fixed" ? `${waktu.time} ${zona}` : `Ba'da ${PRAYER_LABEL[waktu.prayer]}`;
+  switch (pola.kind) {
+    case "weekly":
+      return `Setiap ${gabung(urutHari(pola.days).map(namaHari))} · ${jam}`;
+    case "monthly": {
+      const pekan = [...new Set(pola.weeksOfMonth)].toSorted((a, b) => a - b).map((n) => `ke-${n}`);
+      return `${namaHari(pola.day)} pekan ${gabung(pekan)} · ${jam}`;
     }
-    case "sekali":
-      return `${formatTanggalPanjang(pola.tanggal)} · ${jam}`;
+    case "one_off":
+      return `${formatTanggalPanjang(pola.date)} · ${jam}`;
   }
 }

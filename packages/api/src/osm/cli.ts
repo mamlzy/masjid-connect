@@ -189,19 +189,19 @@ function jalankanOsmium(dir: string): (args: string[]) => void {
 /** Ringkasan Tempat yang tampil di area cek, untuk diperiksa manual setelah impor. */
 async function laporkanAreaCek(koneksi: Db) {
   for (const [nama, [barat, selatan, timur, utara]] of Object.entries(AREA_CEK)) {
-    const dalamArea = sql`not tersembunyi and osm_id is not null
-      and lokasi && st_makeenvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`;
-    const jumlah = await koneksi.execute<{ jenis: string; zona_waktu: string; jumlah: number }>(
-      sql`select jenis, zona_waktu, count(*)::int as jumlah from tempat
-          where ${dalamArea} group by jenis, zona_waktu order by jenis`,
+    const dalamArea = sql`not hidden and osm_id is not null
+      and location && st_makeenvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`;
+    const jumlah = await koneksi.execute<{ kind: string; time_zone: string; jumlah: number }>(
+      sql`select kind, time_zone, count(*)::int as jumlah from places
+          where ${dalamArea} group by kind, time_zone order by kind`,
     );
     const contoh = await koneksi.execute<{
-      nama: string;
-      jenis: string;
-      referensi_commons: string;
+      name: string;
+      kind: string;
+      commons_ref: string;
     }>(
-      sql`select nama, jenis, referensi_commons from tempat
-          where ${dalamArea} and referensi_commons is not null order by nama limit 5`,
+      sql`select name, kind, commons_ref from places
+          where ${dalamArea} and commons_ref is not null order by name limit 5`,
     );
     console.log(`\n[osm] ${nama}`);
     console.table(jumlah.rows);

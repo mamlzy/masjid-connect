@@ -1,13 +1,13 @@
 import { ORPCError } from "@orpc/server";
 import {
-  kajian,
-  kajianPemateri,
-  pemateri,
-  tempat,
-  usulanEdit,
-  type NilaiBaru,
-  type NilaiBaruKajian,
-  type NilaiBaruTempat,
+  lectures,
+  lectureSpeakers,
+  speakers,
+  places,
+  editProposals,
+  type ProposedChanges,
+  type LectureChanges,
+  type PlaceChanges,
   type Tx,
 } from "@workspace/db";
 import { genderDariGelar } from "@workspace/db/gelar";
@@ -50,7 +50,7 @@ export const UsulanEditKajianSchema = z.object({
   waktu: UsulanKajianSchema.shape.waktu.optional(),
   judul: UsulanKajianSchema.shape.judul.optional(),
   tema: teksBoleh(200, "Tema terlalu panjang").optional(),
-  audiens: z.enum(["umum", "muslimah", "ikhwan"]).optional(),
+  audiens: z.enum(["general", "women", "men"]).optional(),
   /** Pemateri tetap pengganti (seluruh daftar, urut). */
   pemateri: z
     .array(z.union([z.object({ id: z.uuid() }), z.object({ baru: PemateriBaruSchema })]))
@@ -61,7 +61,7 @@ export const UsulanEditKajianSchema = z.object({
 export const UsulanEditTempatSchema = z.object({
   tempatId: z.uuid(),
   nama: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang").optional(),
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]).optional(),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"]).optional(),
   /** Alamat atau patokan; string kosong = dikosongkan. */
   alamat: teksBoleh(200, "Patokan terlalu panjang").optional(),
   lokasi: z
@@ -82,7 +82,7 @@ const sama = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Data yang hanya boleh diedit bila sudah Terverifikasi (GLOSSARY: Usulan Edit). */
 function wajibTerverifikasi(status: string) {
-  if (status !== "terverifikasi") {
+  if (status !== "verified") {
     throw new ORPCError("BAD_REQUEST", {
       message: "Usulan Edit hanya untuk data yang sudah Terverifikasi. Beri Konfirmasi saja.",
     });
@@ -115,45 +115,42 @@ const usulkanKajian = butuhLogin
 
     return context.db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ kajian, zona: tempat.zonaWaktu })
-        .from(kajian)
-        .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-        .where(and(eq(kajian.id, kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
+        .select({ kajian: lectures, zona: places.timeZone })
+        .from(lectures)
+        .innerJoin(places, eq(lectures.placeId, places.id))
+        .where(and(eq(lectures.id, kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
       if (!row) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
       const k = row.kajian;
       wajibTerverifikasi(k.status);
 
-      let nilaiBaru: NilaiBaruKajian;
+      let nilaiBaru: LectureChanges;
       const pemateriBaru = (kolom.pemateri ?? []).filter((p) => "baru" in p).length;
       if (berhenti) {
-        nilaiBaru = { berhenti: true };
+        nilaiBaru = { discontinue: true };
       } else {
-        if (
-          kolom.pola?.jenis === "sekali" &&
-          kolom.pola.tanggal < tanggalLokal(sekarang, row.zona)
-        ) {
+        if (kolom.pola?.kind === "one_off" && kolom.pola.date < tanggalLokal(sekarang, row.zona)) {
           throw new ORPCError("BAD_REQUEST", { message: "Tanggal sudah lewat" });
         }
         const pemateriSekarang = (
           await tx
-            .select({ id: kajianPemateri.pemateriId })
-            .from(kajianPemateri)
-            .where(eq(kajianPemateri.kajianId, k.id))
-            .orderBy(asc(kajianPemateri.urutan))
+            .select({ id: lectureSpeakers.speakerId })
+            .from(lectureSpeakers)
+            .where(eq(lectureSpeakers.lectureId, k.id))
+            .orderBy(asc(lectureSpeakers.position))
         ).map((r) => r.id);
         const pemateriAda = pemateriBaru
           ? null
           : await idPemateriAda(tx, (kolom.pemateri ?? []) as { id: string }[]);
         // Urutan kunci tetap, supaya Usulan Edit yang sama bisa dikenali.
         nilaiBaru = {
-          ...(kolom.pola && !sama(kolom.pola, k.pola) && { pola: kolom.pola }),
-          ...(kolom.waktu && !sama(kolom.waktu, k.waktu) && { waktu: kolom.waktu }),
-          ...(kolom.judul !== undefined && kolom.judul !== k.judul && { judul: kolom.judul }),
-          ...(kolom.tema !== undefined && kolom.tema !== k.tema && { tema: kolom.tema }),
-          ...(kolom.audiens && kolom.audiens !== k.audiens && { audiens: kolom.audiens }),
+          ...(kolom.pola && !sama(kolom.pola, k.pattern) && { pattern: kolom.pola }),
+          ...(kolom.waktu && !sama(kolom.waktu, k.timing) && { timing: kolom.waktu }),
+          ...(kolom.judul !== undefined && kolom.judul !== k.title && { title: kolom.judul }),
+          ...(kolom.tema !== undefined && kolom.tema !== k.topic && { topic: kolom.tema }),
+          ...(kolom.audiens && kolom.audiens !== k.audience && { audience: kolom.audiens }),
           ...(kolom.pemateri &&
             (pemateriAda === null || !sama(pemateriAda, pemateriSekarang)) && {
-              pemateri: pemateriAda ?? [],
+              speakerIds: pemateriAda ?? [],
             }),
         };
         if (!Object.keys(nilaiBaru).length) {
@@ -162,14 +159,19 @@ const usulkanKajian = butuhLogin
       }
 
       if (!pemateriBaru) {
-        const ada = await cariYangSama(tx, eq(usulanEdit.kajianId, k.id), nilaiBaru);
+        const ada = await cariYangSama(tx, eq(editProposals.lectureId, k.id), nilaiBaru);
         if (ada) return { hasil: "sudah_ada" as const, usulanEdit: { id: ada } };
       }
       await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1 + pemateriBaru);
-      if (!berhenti && pemateriBaru && "pemateri" in nilaiBaru) {
-        nilaiBaru.pemateri = await siapkanPemateri(tx, kolom.pemateri!, { pengusulId, sekarang });
+      if (!berhenti && pemateriBaru && "speakerIds" in nilaiBaru) {
+        nilaiBaru.speakerIds = await siapkanPemateri(tx, kolom.pemateri!, { pengusulId, sekarang });
       }
-      const id = await simpan(tx, { kajianId: k.id, nilaiBaru, pengusulId, dibuatPada: sekarang });
+      const id = await simpan(tx, {
+        lectureId: k.id,
+        changes: nilaiBaru,
+        proposerId: pengusulId,
+        createdAt: sekarang,
+      });
       return { hasil: "dibuat" as const, usulanEdit: { id } };
     });
   });
@@ -191,35 +193,35 @@ const usulkanTempat = butuhLogin
     return context.db.transaction(async (tx) => {
       const [t] = await tx
         .select()
-        .from(tempat)
-        .where(and(eq(tempat.id, tempatId), TEMPAT_TAMPIL));
+        .from(places)
+        .where(and(eq(places.id, tempatId), TEMPAT_TAMPIL));
       if (!t) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
       wajibTerverifikasi(t.status);
 
       const pindah =
         kolom.lokasi &&
-        (Math.abs(kolom.lokasi.lat - t.lokasi.y) > 1e-7 ||
-          Math.abs(kolom.lokasi.lng - t.lokasi.x) > 1e-7);
-      const nilaiBaru: NilaiBaruTempat = {
-        ...(kolom.nama !== undefined && kolom.nama !== t.nama && { nama: kolom.nama }),
-        ...(kolom.jenis && kolom.jenis !== t.jenis && { jenis: kolom.jenis }),
-        ...(kolom.alamat !== undefined && kolom.alamat !== t.alamat && { alamat: kolom.alamat }),
-        ...(pindah && { lokasi: { lng: kolom.lokasi!.lng, lat: kolom.lokasi!.lat } }),
+        (Math.abs(kolom.lokasi.lat - t.location.y) > 1e-7 ||
+          Math.abs(kolom.lokasi.lng - t.location.x) > 1e-7);
+      const nilaiBaru: PlaceChanges = {
+        ...(kolom.nama !== undefined && kolom.nama !== t.name && { name: kolom.nama }),
+        ...(kolom.jenis && kolom.jenis !== t.kind && { kind: kolom.jenis }),
+        ...(kolom.alamat !== undefined && kolom.alamat !== t.address && { address: kolom.alamat }),
+        ...(pindah && { location: { lng: kolom.lokasi!.lng, lat: kolom.lokasi!.lat } }),
         ...(kolom.fasilitas &&
-          !sama(kolom.fasilitas, t.fasilitas.toSorted()) && { fasilitas: kolom.fasilitas }),
+          !sama(kolom.fasilitas, t.facilities.toSorted()) && { facilities: kolom.fasilitas }),
       };
       if (!Object.keys(nilaiBaru).length) {
         throw new ORPCError("BAD_REQUEST", { message: TIDAK_BERUBAH });
       }
 
-      const ada = await cariYangSama(tx, eq(usulanEdit.tempatId, t.id), nilaiBaru);
+      const ada = await cariYangSama(tx, eq(editProposals.placeId, t.id), nilaiBaru);
       if (ada) return { hasil: "sudah_ada" as const, usulanEdit: { id: ada } };
       await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1);
       const id = await simpan(tx, {
-        tempatId: t.id,
-        nilaiBaru,
-        pengusulId: context.pengguna.id,
-        dibuatPada: sekarang,
+        placeId: t.id,
+        changes: nilaiBaru,
+        proposerId: context.pengguna.id,
+        createdAt: sekarang,
       });
       return { hasil: "dibuat" as const, usulanEdit: { id } };
     });
@@ -229,12 +231,12 @@ const usulkanTempat = butuhLogin
 async function idPemateriAda(tx: Tx, daftar: { id: string }[]): Promise<string[]> {
   if (!daftar.length) return [];
   const ada = await tx
-    .select({ id: pemateri.id, digabungKe: pemateri.digabungKe })
-    .from(pemateri)
+    .select({ id: speakers.id, digabungKe: speakers.mergedIntoId })
+    .from(speakers)
     .where(
       and(
         inArray(
-          pemateri.id,
+          speakers.id,
           daftar.map((p) => p.id),
         ),
         PEMATERI_TAMPIL_ATAU_DIGABUNG,
@@ -256,25 +258,25 @@ async function idPemateriAda(tx: Tx, daftar: { id: string }[]): Promise<string[]
 async function cariYangSama(
   tx: Tx,
   target: ReturnType<typeof eq>,
-  nilaiBaru: NilaiBaru,
+  nilaiBaru: ProposedChanges,
 ): Promise<string | null> {
   const [row] = await tx
-    .select({ id: usulanEdit.id })
-    .from(usulanEdit)
+    .select({ id: editProposals.id })
+    .from(editProposals)
     .where(
       and(
         target,
-        eq(usulanEdit.status, "usulan"),
+        eq(editProposals.status, "proposed"),
         USULAN_EDIT_TAMPIL,
-        sql`${usulanEdit.nilaiBaru} = ${JSON.stringify(nilaiBaru)}::jsonb`,
+        sql`${editProposals.changes} = ${JSON.stringify(nilaiBaru)}::jsonb`,
       ),
     )
     .limit(1);
   return row?.id ?? null;
 }
 
-async function simpan(tx: Tx, data: typeof usulanEdit.$inferInsert): Promise<string> {
-  const [row] = await tx.insert(usulanEdit).values(data).returning({ id: usulanEdit.id });
+async function simpan(tx: Tx, data: typeof editProposals.$inferInsert): Promise<string> {
+  const [row] = await tx.insert(editProposals).values(data).returning({ id: editProposals.id });
   return row!.id;
 }
 
@@ -298,25 +300,25 @@ const daftar = publik
   .handler(async ({ input, context }) => {
     const target =
       "kajianId" in input
-        ? eq(usulanEdit.kajianId, input.kajianId)
+        ? eq(editProposals.lectureId, input.kajianId)
         : or(
-            eq(usulanEdit.tempatId, input.tempatId),
+            eq(editProposals.placeId, input.tempatId),
             and(
-              isNull(usulanEdit.tempatId),
+              isNull(editProposals.placeId),
               inArray(
-                usulanEdit.kajianId,
+                editProposals.lectureId,
                 context.db
-                  .select({ id: kajian.id })
-                  .from(kajian)
-                  .where(eq(kajian.tempatId, input.tempatId)),
+                  .select({ id: lectures.id })
+                  .from(lectures)
+                  .where(eq(lectures.placeId, input.tempatId)),
               ),
             ),
           );
     const rows = await context.db
       .select()
-      .from(usulanEdit)
-      .where(and(target, eq(usulanEdit.status, "usulan"), USULAN_EDIT_TAMPIL))
-      .orderBy(asc(usulanEdit.dibuatPada), asc(usulanEdit.id));
+      .from(editProposals)
+      .where(and(target, eq(editProposals.status, "proposed"), USULAN_EDIT_TAMPIL))
+      .orderBy(asc(editProposals.createdAt), asc(editProposals.id));
     const ringkasan = await ringkasUsulanEdit(context.db, rows);
     return rows.flatMap((r) => {
       const ringkas = ringkasan.get(r.id);
@@ -327,7 +329,7 @@ const daftar = publik
           target: ringkas.target,
           berhenti: ringkas.berhenti,
           rincian: ringkas.rincian,
-          dibuatPada: r.dibuatPada.toISOString(),
+          dibuatPada: r.createdAt.toISOString(),
         },
       ];
     });

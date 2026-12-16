@@ -1,4 +1,4 @@
-import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Db } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, exceptions, places, type Db } from "@workspace/db";
 import {
   hitungSesi,
   sesiKeJson,
@@ -20,14 +20,14 @@ export function adaKajianAktif(
   sekarang: Date,
   { hanyaTerverifikasi = false }: { hanyaTerverifikasi?: boolean } = {},
 ): SQL<boolean> {
-  const hariIniTempat = sql`(${sekarang.toISOString()}::timestamptz AT TIME ZONE CASE ${tempat.zonaWaktu}
+  const hariIniTempat = sql`(${sekarang.toISOString()}::timestamptz AT TIME ZONE CASE ${places.timeZone}
     WHEN 'WIB' THEN 'Asia/Jakarta' WHEN 'WITA' THEN 'Asia/Makassar' ELSE 'Asia/Jayapura' END)::date`;
   return sql<boolean>`EXISTS (
-    SELECT 1 FROM ${kajian}
-    WHERE ${kajian.tempatId} = ${tempat.id}
+    SELECT 1 FROM ${lectures}
+    WHERE ${lectures.placeId} = ${places.id}
       AND ${KAJIAN_TAMPIL}
-      AND ${hanyaTerverifikasi ? sql`${kajian.status} = 'terverifikasi'` : sql`true`}
-      AND (${kajian.jenis} = 'rutin' OR (${kajian.pola}->>'tanggal')::date >= ${hariIniTempat})
+      AND ${hanyaTerverifikasi ? sql`${lectures.status} = 'verified'` : sql`true`}
+      AND (${lectures.kind} = 'recurring' OR (${lectures.pattern}->>'date')::date >= ${hariIniTempat})
   )`;
 }
 
@@ -38,7 +38,7 @@ export function adaKajianAktif(
  */
 export async function kajianDenganSesi(
   db: Db,
-  semua: { kajian: typeof kajian.$inferSelect; tempat: TempatJadwal }[],
+  semua: { kajian: typeof lectures.$inferSelect; tempat: TempatJadwal }[],
   rentang: { dari: Tanggal; sampai: Tanggal },
 ): Promise<KajianDenganSesi[]> {
   return (await muatKajian(db, semua, rentang))
@@ -58,11 +58,11 @@ export type KajianTanpaSesi = Omit<KajianDenganSesi, "sesi">;
  */
 export async function muatKajian<T>(
   db: Db,
-  semua: { kajian: typeof kajian.$inferSelect; tempat: T }[],
+  semua: { kajian: typeof lectures.$inferSelect; tempat: T }[],
   rentang: { dari: Tanggal; sampai: Tanggal },
 ): Promise<{ kajian: KajianTanpaSesi; tempat: T; perubahan: PerubahanSesi[] }[]> {
   const daftar = semua.flatMap(({ kajian: k, tempat: lokasi }) =>
-    k.status === "usulan" || k.status === "terverifikasi"
+    k.status === "proposed" || k.status === "verified"
       ? [{ kajian: { ...k, status: k.status }, lokasi }]
       : [],
   );
@@ -70,11 +70,11 @@ export async function muatKajian<T>(
   const ids = daftar.map((d) => d.kajian.id);
 
   const relasi = await db
-    .select({ kajianId: kajianPemateri.kajianId, pemateri })
-    .from(kajianPemateri)
-    .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
-    .where(and(inArray(kajianPemateri.kajianId, ids), PEMATERI_TAMPIL))
-    .orderBy(asc(kajianPemateri.urutan));
+    .select({ kajianId: lectureSpeakers.lectureId, pemateri: speakers })
+    .from(lectureSpeakers)
+    .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
+    .where(and(inArray(lectureSpeakers.lectureId, ids), PEMATERI_TAMPIL))
+    .orderBy(asc(lectureSpeakers.position));
 
   const pemateriKajian = new Map<string, PemateriRingkas[]>();
   for (const r of relasi) {
@@ -86,49 +86,49 @@ export async function muatKajian<T>(
   // Perubahan Ditolak (atau Usulan akun Ditahan) tidak berlaku. Urut waktu dibuat: yang terakhir menang (lihat hitungSesi).
   const barisPerubahan = await db
     .select()
-    .from(perubahan)
+    .from(exceptions)
     .where(
       and(
-        inArray(perubahan.kajianId, ids),
-        between(perubahan.tanggal, rentang.dari, rentang.sampai),
+        inArray(exceptions.lectureId, ids),
+        between(exceptions.occurrenceDate, rentang.dari, rentang.sampai),
         PERUBAHAN_TAMPIL,
       ),
     )
-    .orderBy(asc(perubahan.dibuatPada), asc(perubahan.id));
+    .orderBy(asc(exceptions.createdAt), asc(exceptions.id));
 
   // Pemateri pengganti yang belum termuat lewat relasi Kajian.
   const dikenal = new Map(relasi.map((r) => [r.pemateri.id, ringkasPemateri(r.pemateri)]));
-  const belum = [...new Set(barisPerubahan.flatMap((p) => p.pemateri ?? []))].filter(
+  const belum = [...new Set(barisPerubahan.flatMap((p) => p.speakerIds ?? []))].filter(
     (id) => !dikenal.has(id),
   );
   if (belum.length) {
     for (const p of await db
       .select()
-      .from(pemateri)
-      .where(and(inArray(pemateri.id, belum), PEMATERI_TAMPIL))) {
+      .from(speakers)
+      .where(and(inArray(speakers.id, belum), PEMATERI_TAMPIL))) {
       dikenal.set(p.id, ringkasPemateri(p));
     }
   }
 
   const perubahanKajian = new Map<string, PerubahanSesi[]>();
   for (const p of barisPerubahan) {
-    const list = perubahanKajian.get(p.kajianId) ?? [];
+    const list = perubahanKajian.get(p.lectureId) ?? [];
     list.push(kePerubahanSesi(p, dikenal));
-    perubahanKajian.set(p.kajianId, list);
+    perubahanKajian.set(p.lectureId, list);
   }
 
   return daftar.map(({ kajian: k, lokasi }) => ({
     kajian: {
       id: k.id,
-      jenis: k.jenis,
-      judul: k.judul,
-      tema: k.tema,
-      audiens: k.audiens,
-      linkLive: k.linkLive,
-      catatan: k.catatan,
+      jenis: k.kind,
+      judul: k.title,
+      tema: k.topic,
+      audiens: k.audience,
+      linkLive: k.livestreamUrl,
+      catatan: k.notes,
       status: k.status,
-      pola: k.pola,
-      waktu: k.waktu,
+      pola: k.pattern,
+      waktu: k.timing,
       pemateri: pemateriKajian.get(k.id) ?? [],
     },
     tempat: lokasi,
@@ -136,33 +136,33 @@ export async function muatKajian<T>(
   }));
 }
 
-export function ringkasPemateri(p: typeof pemateri.$inferSelect): PemateriRingkas {
+export function ringkasPemateri(p: typeof speakers.$inferSelect): PemateriRingkas {
   // Pemateri Ditolak tidak pernah dimuat untuk publik (PEMATERI_TAMPIL).
   const status = statusTampil(p.status);
-  return { id: p.id, nama: p.nama, gelar: p.gelar, gender: p.gender, status };
+  return { id: p.id, nama: p.name, gelar: p.honorific, gender: p.gender, status };
 }
 
 export type PerubahanSesi = PerubahanTercatat<PemateriRingkas>;
 
 function kePerubahanSesi(
-  p: typeof perubahan.$inferSelect,
+  p: typeof exceptions.$inferSelect,
   dikenal: Map<string, PemateriRingkas>,
 ): PerubahanSesi {
   const info = {
     id: p.id,
-    tanggal: p.tanggal,
+    tanggal: p.occurrenceDate,
     status: statusTampil(p.status),
   } as const;
-  switch (p.jenis) {
-    case "libur":
-      return { ...info, jenis: "libur" };
-    case "ganti_pemateri":
+  switch (p.kind) {
+    case "cancelled":
+      return { ...info, kind: "cancelled" };
+    case "speaker_changed":
       return {
         ...info,
-        jenis: "ganti_pemateri",
-        pemateri: (p.pemateri ?? []).flatMap((id) => dikenal.get(id) ?? []),
+        kind: "speaker_changed",
+        pemateri: (p.speakerIds ?? []).flatMap((id) => dikenal.get(id) ?? []),
       };
-    case "ganti_jam":
-      return { ...info, jenis: "ganti_jam", jam: p.jam! };
+    case "time_changed":
+      return { ...info, kind: "time_changed", jam: p.time! };
   }
 }

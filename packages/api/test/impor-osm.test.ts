@@ -1,4 +1,4 @@
-import { tempat as tabelTempat } from "@workspace/db";
+import { places as tabelTempat } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -40,23 +40,23 @@ describe("impor OSM", () => {
 
     expect(tempat).toMatchObject({
       nama: "Masjid Agung Al-Azhar",
-      jenis: "masjid",
+      jenis: "mosque",
       lokasi: { lng: 106.8013, lat: -6.2355 },
       zonaWaktu: "WIB",
-      status: "terverifikasi",
+      status: "verified",
       referensiCommons: "File:Masjid Al-Azhar Jakarta.jpg",
       osm: { tipe: "node", id: 101 },
     });
   });
 
   it.each([
-    ["Mushola Al-Ikhlas", "musholla"],
-    ["MUSHOLLA NURUL HUDA", "musholla"],
-    ["Musala Baitussalam", "musholla"],
-    ["Surau Gadang", "musholla"],
-    ["Langgar Kidul", "musholla"],
-    ["Masjid Raya Bandung", "masjid"],
-    ["Al-Furqon", "masjid"],
+    ["Mushola Al-Ikhlas", "musalla"],
+    ["MUSHOLLA NURUL HUDA", "musalla"],
+    ["Musala Baitussalam", "musalla"],
+    ["Surau Gadang", "musalla"],
+    ["Langgar Kidul", "musalla"],
+    ["Masjid Raya Bandung", "mosque"],
+    ["Al-Furqon", "mosque"],
   ])("menebak jenis dari nama %s", async (nama, jenis) => {
     await impor([masjid(201, { lng: 107.6069, lat: -6.9218 }, { name: nama })]);
 
@@ -126,10 +126,10 @@ describe("impor OSM", () => {
     const [usulan] = await t.db
       .insert(tabelTempat)
       .values({
-        jenis: "gedung",
-        nama: "Aula Kampus",
-        lokasi: { x: 107.61, y: -6.89 },
-        zonaWaktu: "WIB",
+        kind: "building",
+        name: "Aula Kampus",
+        location: { x: 107.61, y: -6.89 },
+        timeZone: "WIB",
       })
       .returning();
 
@@ -160,7 +160,7 @@ describe("impor OSM", () => {
     // Belum ada prosedur Usulan Edit (tiket #13), jadi koreksinya ditanam langsung.
     await t.db
       .update(tabelTempat)
-      .set({ nama: "Musholla Nurul Iman", jenis: "musholla", kolomDikoreksi: ["nama", "jenis"] })
+      .set({ name: "Musholla Nurul Iman", kind: "musalla", correctedFields: ["name", "kind"] })
       .where(eq(tabelTempat.id, id));
 
     t.clock.advance(30 * 24 * 60 * 60_000);
@@ -174,7 +174,7 @@ describe("impor OSM", () => {
 
     expect(await t.anonim().tempat.detail({ id })).toMatchObject({
       nama: "Musholla Nurul Iman",
-      jenis: "musholla",
+      jenis: "musalla",
       lokasi: { lng: 106.8002, lat: -6.2001 },
       referensiCommons: "Category:Masjid Nurul Iman",
     });
@@ -232,7 +232,7 @@ describe("impor OSM", () => {
 
     expect(await t.anonim().tempat.dariOsm({ tipe: "node", id: 901 })).toMatchObject({
       nama: "Masjid",
-      jenis: "masjid",
+      jenis: "mosque",
     });
   });
 
@@ -305,8 +305,8 @@ describe("impor OSM", () => {
     const lainnya = masjid(1303, { lng: 106.82, lat: -6.22 }, { name: "Masjid Lain" });
     await impor([berKajian, kajianDitolak, lainnya]);
     const { id } = await nodeOsm(1301);
-    await tanamKajian(t.db, { tempatId: id, status: "usulan" });
-    await tanamKajian(t.db, { tempatId: (await nodeOsm(1302)).id, status: "ditolak" });
+    await tanamKajian(t.db, { tempatId: id, status: "proposed" });
+    await tanamKajian(t.db, { tempatId: (await nodeOsm(1302)).id, status: "rejected" });
 
     t.clock.advance(30 * 24 * 60 * 60_000);
     const hasil = await impor([lainnya]);

@@ -43,8 +43,8 @@ describe("foto.unggah", () => {
 
   it("bisa dikaitkan ke Kajian di Tempat itu", async () => {
     const tempat = await tanamTempat(t.db);
-    const lain = await tanamTempat(t.db, { nama: "Masjid Lain", lokasi: { x: 106.9, y: -6.2 } });
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Tafsir Juz 'Amma" });
+    const lain = await tanamTempat(t.db, { name: "Masjid Lain", location: { x: 106.9, y: -6.2 } });
+    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Tafsir Juz 'Amma" });
     const kajianLain = await tanamKajian(t.db, { tempatId: lain.id });
     const saya = t.pengguna();
 
@@ -84,7 +84,7 @@ describe("foto.unggah", () => {
 
   it("butuh login, dan hanya untuk Tempat yang tampil", async () => {
     const tempat = await tanamTempat(t.db);
-    const ditolak = await tanamTempat(t.db, { status: "ditolak" });
+    const ditolak = await tanamTempat(t.db, { status: "rejected" });
 
     await expect(
       t.anonim().foto.unggah({ tempatId: tempat.id, berkas: berkas() }),

@@ -14,12 +14,12 @@ describe("tempat.detail", () => {
 
     expect(tempat).toMatchObject({
       id: TEMPAT_CONTOH.id,
-      jenis: "masjid",
+      jenis: "mosque",
       nama: "Masjid Istiqlal",
       alamat: "Jl. Taman Wijaya Kusuma, Pasar Baru, Sawah Besar, Jakarta Pusat",
       lokasi: { lng: 106.8313, lat: -6.1702 },
       zonaWaktu: "WIB",
-      status: "terverifikasi",
+      status: "verified",
       osm: { tipe: "relation", id: 9_627_236 },
       referensiCommons: "Category:Istiqlal Mosque",
     });

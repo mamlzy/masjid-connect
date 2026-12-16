@@ -14,7 +14,7 @@ describe("foto.laporkan", () => {
   const t = useSeam1();
 
   async function siapkanFoto() {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Nurul Iman" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
     const pengunggah = t.pengguna({ namaTampilan: "Pengunggah" });
     const foto = await pengunggah.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
     return { tempat, pengunggah, foto };
@@ -28,7 +28,7 @@ describe("foto.laporkan", () => {
     t.clock.advance(60_000);
     await t.pengguna({ namaTampilan: "Pelapor Dua" }).foto.laporkan({
       fotoId: foto.id,
-      alasan: "tidak_pantas",
+      alasan: "inappropriate",
     });
 
     const antrean = await t.admin().admin.laporan.daftar();
@@ -47,7 +47,7 @@ describe("foto.laporkan", () => {
             pelapor: expect.objectContaining({ namaTampilan: "Pelapor" }),
           }),
           expect.objectContaining({
-            alasan: "tidak_pantas",
+            alasan: "inappropriate",
             catatan: null,
             pelapor: expect.objectContaining({ namaTampilan: "Pelapor Dua" }),
           }),
@@ -62,7 +62,7 @@ describe("foto.laporkan", () => {
     await pelapor.foto.laporkan({ fotoId: foto.id, alasan: "spam" });
 
     await expect(
-      pelapor.foto.laporkan({ fotoId: foto.id, alasan: "tidak_pantas" }),
+      pelapor.foto.laporkan({ fotoId: foto.id, alasan: "inappropriate" }),
     ).rejects.toMatchObject({ code: "CONFLICT", message: "Kamu sudah melaporkan foto ini" });
 
     const [item] = await t.admin().admin.laporan.daftar();
@@ -77,7 +77,7 @@ describe("foto.laporkan", () => {
 
   it("tidak bisa melaporkan foto sendiri, foto yang tidak tampil, atau tanpa login", async () => {
     const { pengunggah, foto } = await siapkanFoto();
-    const tempat = await tanamTempat(t.db, { nama: "Lain", lokasi: { x: 107, y: -6.9 } });
+    const tempat = await tanamTempat(t.db, { name: "Lain", location: { x: 107, y: -6.9 } });
     const fotoDitahan = await t
       .pengguna({ ditahan: true })
       .foto.unggah({ tempatId: tempat.id, berkas: berkas() });
@@ -106,7 +106,7 @@ describe("admin.laporan: hapus dan abaikan", () => {
   const t = useSeam1();
 
   async function fotoDilaporkan(pengunggah = t.pengguna({ namaTampilan: "Pengunggah" })) {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Nurul Iman" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
     const foto = await pengunggah.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
     await t.pengguna().foto.laporkan({ fotoId: foto.id, alasan: "spam" });
     return { tempat, foto, pengunggah };
@@ -156,7 +156,7 @@ describe("Ditahan karena foto dihapus Admin", () => {
 
   /** Pengunggah dengan `n` foto yang semuanya sudah dilaporkan. */
   async function pengunggahDenganFoto(n: number) {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Nurul Iman" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
     const id = "pengunggah-foto";
     const pengunggah = t.pengguna({ id, namaTampilan: "Pengunggah" });
     const pelapor = t.pengguna();

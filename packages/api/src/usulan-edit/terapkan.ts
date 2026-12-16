@@ -1,13 +1,13 @@
 import {
-  kajian,
-  kajianPemateri,
-  KOLOM_DIKOREKSI,
-  pemateri,
-  tempat,
-  usulanEdit,
-  type KolomDikoreksi,
-  type NilaiBaruKajian,
-  type NilaiBaruTempat,
+  lectures,
+  lectureSpeakers,
+  CORRECTABLE_FIELDS,
+  speakers,
+  places,
+  editProposals,
+  type CorrectableField,
+  type LectureChanges,
+  type PlaceChanges,
   type Tx,
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
@@ -19,74 +19,78 @@ import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
  * atau Tempat-nya. Kajian yang sudah Ditolak/Berhenti tidak diubah lagi.
  */
 export async function terapkanUsulanEdit(tx: Tx, id: string): Promise<void> {
-  const [row] = await tx.select().from(usulanEdit).where(eq(usulanEdit.id, id));
+  const [row] = await tx.select().from(editProposals).where(eq(editProposals.id, id));
   if (!row) return;
-  if (row.kajianId) await terapkanKeKajian(tx, row.kajianId, row.nilaiBaru as NilaiBaruKajian);
-  if (row.tempatId) await terapkanKeTempat(tx, row.tempatId, row.nilaiBaru as NilaiBaruTempat);
+  if (row.lectureId) await terapkanKeKajian(tx, row.lectureId, row.changes as LectureChanges);
+  if (row.placeId) await terapkanKeTempat(tx, row.placeId, row.changes as PlaceChanges);
 }
 
-async function terapkanKeKajian(tx: Tx, kajianId: string, nilai: NilaiBaruKajian) {
+async function terapkanKeKajian(tx: Tx, kajianId: string, nilai: LectureChanges) {
   const [k] = await tx
-    .select({ status: kajian.status })
-    .from(kajian)
-    .where(eq(kajian.id, kajianId))
+    .select({ status: lectures.status })
+    .from(lectures)
+    .where(eq(lectures.id, kajianId))
     .for("update");
-  if (!k || (k.status !== "usulan" && k.status !== "terverifikasi")) return;
+  if (!k || (k.status !== "proposed" && k.status !== "verified")) return;
 
-  if (nilai.berhenti) {
-    await tx.update(kajian).set({ status: "berhenti" }).where(eq(kajian.id, kajianId));
+  if (nilai.discontinue) {
+    await tx.update(lectures).set({ status: "discontinued" }).where(eq(lectures.id, kajianId));
     return;
   }
-  const { pemateri: daftarPemateri, ...kolom } = nilai;
-  const set: Partial<typeof kajian.$inferInsert> = { ...kolom };
-  if (kolom.pola) set.jenis = kolom.pola.jenis === "sekali" ? "sekali" : "rutin";
-  if (Object.keys(set).length) await tx.update(kajian).set(set).where(eq(kajian.id, kajianId));
+  const { speakerIds: daftarPemateri, ...kolom } = nilai;
+  const set: Partial<typeof lectures.$inferInsert> = { ...kolom };
+  if (kolom.pattern) set.kind = kolom.pattern.kind === "one_off" ? "one_off" : "recurring";
+  if (Object.keys(set).length) await tx.update(lectures).set(set).where(eq(lectures.id, kajianId));
 
   if (daftarPemateri) {
     // Pemateri yang sudah digabung Admin sejak usulan dibuat diganti tujuannya.
     const tujuan = new Map(
       (daftarPemateri.length
         ? await tx
-            .select({ id: pemateri.id, digabungKe: pemateri.digabungKe })
-            .from(pemateri)
-            .where(inArray(pemateri.id, daftarPemateri))
+            .select({ id: speakers.id, digabungKe: speakers.mergedIntoId })
+            .from(speakers)
+            .where(inArray(speakers.id, daftarPemateri))
         : []
       ).map((p) => [p.id, p.digabungKe ?? p.id]),
     );
     const ids = [...new Set(daftarPemateri.flatMap((id) => tujuan.get(id) ?? []))];
-    await tx.delete(kajianPemateri).where(eq(kajianPemateri.kajianId, kajianId));
+    await tx.delete(lectureSpeakers).where(eq(lectureSpeakers.lectureId, kajianId));
     if (ids.length) {
-      await tx
-        .insert(kajianPemateri)
-        .values(ids.map((pemateriId, urutan) => ({ kajianId, pemateriId, urutan })));
+      await tx.insert(lectureSpeakers).values(
+        ids.map((pemateriId, urutan) => ({
+          lectureId: kajianId,
+          speakerId: pemateriId,
+          position: urutan,
+        })),
+      );
     }
     // Pemateri menjadi Terverifikasi begitu salah satu Kajian-nya Terverifikasi.
-    if (k.status === "terverifikasi" && ids.length) {
+    if (k.status === "verified" && ids.length) {
       await tx
-        .update(pemateri)
-        .set({ status: "terverifikasi" })
-        .where(and(eq(pemateri.status, "usulan"), inArray(pemateri.id, ids)));
+        .update(speakers)
+        .set({ status: "verified" })
+        .where(and(eq(speakers.status, "proposed"), inArray(speakers.id, ids)));
     }
   }
 }
 
-async function terapkanKeTempat(tx: Tx, tempatId: string, nilai: NilaiBaruTempat) {
+async function terapkanKeTempat(tx: Tx, tempatId: string, nilai: PlaceChanges) {
   const [t] = await tx
-    .select({ status: tempat.status, kolomDikoreksi: tempat.kolomDikoreksi })
-    .from(tempat)
-    .where(eq(tempat.id, tempatId))
+    .select({ status: places.status, kolomDikoreksi: places.correctedFields })
+    .from(places)
+    .where(eq(places.id, tempatId))
     .for("update");
-  if (!t || t.status === "ditolak") return;
+  if (!t || t.status === "rejected") return;
 
-  const { lokasi, ...kolom } = nilai;
-  const set: Partial<typeof tempat.$inferInsert> = { ...kolom };
+  const { location: lokasi, ...kolom } = nilai;
+  const set: Partial<typeof places.$inferInsert> = { ...kolom };
   if (lokasi) {
-    set.lokasi = { x: lokasi.lng, y: lokasi.lat };
+    set.location = { x: lokasi.lng, y: lokasi.lat };
     const zona = zonaWaktuDariKoordinat(lokasi.lat, lokasi.lng);
-    if (zona) set.zonaWaktu = zona;
+    if (zona) set.timeZone = zona;
   }
   // Kolom yang dikoreksi Pengguna tidak ditimpa impor OSM berikutnya.
-  const dikoreksi = KOLOM_DIKOREKSI.filter((k: KolomDikoreksi) => k in nilai);
-  set.kolomDikoreksi = [...new Set([...t.kolomDikoreksi, ...dikoreksi])];
-  await tx.update(tempat).set(set).where(eq(tempat.id, tempatId));
+  const dikoreksi = CORRECTABLE_FIELDS.filter((k: CorrectableField) => k in nilai);
+  set.correctedFields = [...new Set([...t.kolomDikoreksi, ...dikoreksi])];
+  await tx.update(places).set(set).where(eq(places.id, tempatId));
 }

@@ -1,4 +1,4 @@
-import { type Db, imporOsm, kajian, type KolomDikoreksi, tempat } from "@workspace/db";
+import { type Db, osmImports, lectures, type CorrectableField, places } from "@workspace/db";
 import { tebakJenisOsm } from "@workspace/db/osm";
 import { and, eq, isNotNull, lt, not, sql } from "drizzle-orm";
 
@@ -39,7 +39,7 @@ const UKURAN_BATCH = 1000;
  * supaya kontribusi jamaah tetap bisa ditemukan. Kajian Berhenti tetap dihitung.
  */
 const punyaKajian = sql<boolean>`exists (
-  select 1 from ${kajian} where ${kajian.tempatId} = ${tempat.id} and ${kajian.status} <> 'ditolak'
+  select 1 from ${lectures} where ${lectures.placeId} = ${places.id} and ${lectures.status} <> 'rejected'
 )`;
 
 /** Saringan ADR 0002. Ekstrak sudah disaring osmium; ini menjaga inti tetap benar sendiri. */
@@ -63,9 +63,9 @@ function alamatDariTag(tags: FiturOsm["tags"]): string | null {
 }
 
 /** Nilai dari OSM, kecuali Pengguna sudah mengoreksi `kolom`; nilai koreksinya dipertahankan. */
-function kecualiDikoreksi(kolom: KolomDikoreksi, namaKolomSql: string) {
+function kecualiDikoreksi(kolom: CorrectableField, namaKolomSql: string) {
   const c = sql.identifier(namaKolomSql);
-  return sql`case when ${kolom} = any(${tempat.kolomDikoreksi}) then ${tempat}.${c} else excluded.${c} end`;
+  return sql`case when ${kolom} = any(${places.correctedFields}) then ${places}.${c} else excluded.${c} end`;
 }
 
 /**
@@ -78,7 +78,7 @@ export async function imporTempatOsm(
   opsi: OpsiImpor,
 ): Promise<HasilImpor> {
   const hasil: HasilImpor = { dibuat: 0, diperbarui: 0, disembunyikan: 0, dilewati: 0 };
-  const baris: (typeof tempat.$inferInsert)[] = [];
+  const baris: (typeof places.$inferInsert)[] = [];
   const terlihat = new Set<string>();
   for (const f of fitur) {
     // osmium bisa mengekspor satu way tertutup dua kali (garis dan area); ambil yang pertama.
@@ -93,36 +93,36 @@ export async function imporTempatOsm(
     }
     const nama = f.tags.name?.trim() || "Masjid";
     baris.push({
-      osmTipe: f.tipe,
+      osmType: f.tipe,
       osmId: f.id,
-      nama,
-      jenis: tebakJenisOsm(nama),
-      lokasi: { x: f.lokasi.lng, y: f.lokasi.lat },
-      zonaWaktu,
-      alamat: alamatDariTag(f.tags),
-      referensiCommons: f.tags.wikimedia_commons ?? null,
-      status: "terverifikasi",
-      osmTerakhirDilihat: opsi.waktu,
-      dibuatPada: opsi.waktu,
+      name: nama,
+      kind: tebakJenisOsm(nama),
+      location: { x: f.lokasi.lng, y: f.lokasi.lat },
+      timeZone: zonaWaktu,
+      address: alamatDariTag(f.tags),
+      commonsRef: f.tags.wikimedia_commons ?? null,
+      status: "verified",
+      osmLastSeenAt: opsi.waktu,
+      createdAt: opsi.waktu,
     });
   }
   await db.transaction(async (tx) => {
     for (let i = 0; i < baris.length; i += UKURAN_BATCH) {
       const tersimpan = await tx
-        .insert(tempat)
+        .insert(places)
         .values(baris.slice(i, i + UKURAN_BATCH))
         .onConflictDoUpdate({
-          target: [tempat.osmTipe, tempat.osmId],
+          target: [places.osmType, places.osmId],
           set: {
-            nama: kecualiDikoreksi("nama", "nama"),
-            jenis: kecualiDikoreksi("jenis", "jenis"),
-            alamat: kecualiDikoreksi("alamat", "alamat"),
-            lokasi: kecualiDikoreksi("lokasi", "lokasi"),
+            name: kecualiDikoreksi("name", "name"),
+            kind: kecualiDikoreksi("kind", "kind"),
+            address: kecualiDikoreksi("address", "address"),
+            location: kecualiDikoreksi("location", "location"),
             // Zona waktu mengikuti lokasi: bila lokasi dikoreksi, zonanya ikut dipertahankan.
-            zonaWaktu: kecualiDikoreksi("lokasi", "zona_waktu"),
-            referensiCommons: kecualiDikoreksi("referensiCommons", "referensi_commons"),
-            osmTerakhirDilihat: sql`excluded.osm_terakhir_dilihat`,
-            tersembunyi: false,
+            timeZone: kecualiDikoreksi("location", "time_zone"),
+            commonsRef: kecualiDikoreksi("commonsRef", "commons_ref"),
+            osmLastSeenAt: sql`excluded.osm_last_seen_at`,
+            hidden: false,
           },
         })
         // xmax = 0 hanya pada baris yang baru dibuat oleh INSERT ini.
@@ -135,21 +135,28 @@ export async function imporTempatOsm(
 
     if (opsi.sembunyikanYangHilang ?? true) {
       const disembunyikan = await tx
-        .update(tempat)
-        .set({ tersembunyi: true })
+        .update(places)
+        .set({ hidden: true })
         .where(
           and(
-            isNotNull(tempat.osmId),
-            lt(tempat.osmTerakhirDilihat, opsi.waktu),
-            eq(tempat.tersembunyi, false),
+            isNotNull(places.osmId),
+            lt(places.osmLastSeenAt, opsi.waktu),
+            eq(places.hidden, false),
             not(punyaKajian),
           ),
         )
-        .returning({ id: tempat.id });
+        .returning({ id: places.id });
       hasil.disembunyikan = disembunyikan.length;
     }
 
-    await tx.insert(imporOsm).values({ waktu: opsi.waktu, sumber: opsi.sumber, ...hasil });
+    await tx.insert(osmImports).values({
+      ranAt: opsi.waktu,
+      source: opsi.sumber,
+      created: hasil.dibuat,
+      updated: hasil.diperbarui,
+      hidden: hasil.disembunyikan,
+      skipped: hasil.dilewati,
+    });
   });
   return hasil;
 }

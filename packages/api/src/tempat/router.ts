@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, kajianPemateri, pemateri, tempat } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, places } from "@workspace/db";
 import { jadwalSholat, pekanDari, SHOLAT, sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -24,12 +24,12 @@ export const TipeOsmSchema = z.enum(["node", "way", "relation"]);
 
 export const TempatSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
   nama: z.string(),
   alamat: z.string().nullable(),
   lokasi: z.object({ lng: z.number(), lat: z.number() }),
   zonaWaktu: ZonaWaktuSchema,
-  status: z.enum(["usulan", "terverifikasi", "ditolak"]),
+  status: z.enum(["proposed", "verified", "rejected"]),
   /** Asal OpenStreetMap, untuk Tempat hasil impor. */
   osm: z.object({ tipe: TipeOsmSchema, id: z.number().int() }).nullable(),
   /** Tag `wikimedia_commons` (File:… atau Category:…), sumber Foto Arsip. */
@@ -39,11 +39,11 @@ export const TempatSchema = z.object({
 export type Tempat = z.infer<typeof TempatSchema>;
 
 export const FasilitasSchema = z.enum([
-  "parkir_motor",
-  "parkir_mobil",
-  "area_akhwat",
-  "ac",
-  "tempat_wudhu",
+  "motorcycle_parking",
+  "car_parking",
+  "womens_area",
+  "air_conditioning",
+  "ablution_area",
 ]);
 
 export const DetailTempatSchema = TempatSchema.extend({
@@ -81,42 +81,42 @@ const detail = publik
     // Tempat Ditolak (atau Usulan akun Ditahan) disembunyikan dari publik.
     const [row] = await context.db
       .select()
-      .from(tempat)
-      .where(and(eq(tempat.id, input.id), TEMPAT_TAMPIL));
+      .from(places)
+      .where(and(eq(places.id, input.id), TEMPAT_TAMPIL));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
-    const lokasi = latLng(row.lokasi);
-    const jadwalTempat = { ...lokasi, zonaWaktu: row.zonaWaktu };
-    const hariIni = tanggalLokal(context.clock.now(), row.zonaWaktu);
+    const lokasi = latLng(row.location);
+    const jadwalTempat = { ...lokasi, zonaWaktu: row.timeZone };
+    const hariIni = tanggalLokal(context.clock.now(), row.timeZone);
     const pekan = pekanDari(input.tanggal ?? hariIni);
 
     const barisKajian = await context.db
       .select()
-      .from(kajian)
-      .where(and(eq(kajian.tempatId, row.id), KAJIAN_TAMPIL));
+      .from(lectures)
+      .where(and(eq(lectures.placeId, row.id), KAJIAN_TAMPIL));
 
     const pemateriDiSini = await context.db
-      .selectDistinct({ pemateri })
-      .from(kajianPemateri)
-      .innerJoin(kajian, eq(kajianPemateri.kajianId, kajian.id))
-      .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
-      .where(and(eq(kajian.tempatId, row.id), KAJIAN_TAMPIL, PEMATERI_TAMPIL))
-      .orderBy(asc(pemateri.nama), asc(pemateri.id));
+      .selectDistinct({ pemateri: speakers })
+      .from(lectureSpeakers)
+      .innerJoin(lectures, eq(lectureSpeakers.lectureId, lectures.id))
+      .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
+      .where(and(eq(lectures.placeId, row.id), KAJIAN_TAMPIL, PEMATERI_TAMPIL))
+      .orderBy(asc(speakers.name), asc(speakers.id));
 
     const sholatHariIni = jadwalSholat(jadwalTempat, hariIni);
     const berikutnya = sholatBerikutnya(jadwalTempat, context.clock.now());
 
     return {
       id: row.id,
-      jenis: row.jenis,
-      nama: row.nama,
-      alamat: row.alamat,
+      jenis: row.kind,
+      nama: row.name,
+      alamat: row.address,
       lokasi,
-      zonaWaktu: row.zonaWaktu,
+      zonaWaktu: row.timeZone,
       status: statusTampil(row.status),
       osm: asalOsm(row),
-      referensiCommons: row.referensiCommons,
-      fasilitas: row.fasilitas,
+      referensiCommons: row.commonsRef,
+      fasilitas: row.facilities,
       jumlahPengikut: await jumlahPengikutTempat(context.db, row.id),
       hariIni,
       pekan,
@@ -133,8 +133,8 @@ const detail = publik
     };
   });
 
-function asalOsm(row: typeof tempat.$inferSelect): Tempat["osm"] {
-  return row.osmTipe && row.osmId !== null ? { tipe: row.osmTipe, id: row.osmId } : null;
+function asalOsm(row: typeof places.$inferSelect): Tempat["osm"] {
+  return row.osmType && row.osmId !== null ? { tipe: row.osmType, id: row.osmId } : null;
 }
 
 /** Tempat hasil impor menurut elemen OSM asalnya (misal dari tautan openstreetmap.org). */
@@ -144,19 +144,19 @@ const dariOsm = publik
   .handler(async ({ input, context }) => {
     const [row] = await context.db
       .select()
-      .from(tempat)
-      .where(and(eq(tempat.osmTipe, input.tipe), eq(tempat.osmId, input.id), TEMPAT_TAMPIL));
+      .from(places)
+      .where(and(eq(places.osmType, input.tipe), eq(places.osmId, input.id), TEMPAT_TAMPIL));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
     return {
       id: row.id,
-      jenis: row.jenis,
-      nama: row.nama,
-      alamat: row.alamat,
-      lokasi: latLng(row.lokasi),
-      zonaWaktu: row.zonaWaktu,
+      jenis: row.kind,
+      nama: row.name,
+      alamat: row.address,
+      lokasi: latLng(row.location),
+      zonaWaktu: row.timeZone,
       status: row.status,
       osm: asalOsm(row),
-      referensiCommons: row.referensiCommons,
+      referensiCommons: row.commonsRef,
     };
   });
 

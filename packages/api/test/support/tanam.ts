@@ -1,61 +1,69 @@
-import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Db } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, exceptions, places, type Db } from "@workspace/db";
 
 /**
  * Menanam data langsung ke tabel untuk menyiapkan test, selama prosedur usulan
  * (Tempat, Kajian, Pemateri, Perubahan) belum ada. Hasilnya tetap dibaca lewat router.
  */
 
-export async function tanamTempat(db: Db, data: Partial<typeof tempat.$inferInsert> = {}) {
+export async function tanamTempat(db: Db, data: Partial<typeof places.$inferInsert> = {}) {
   const [row] = await db
-    .insert(tempat)
+    .insert(places)
     .values({
-      jenis: "masjid",
-      nama: "Masjid Contoh",
-      lokasi: { x: 106.8313, y: -6.1702 },
-      zonaWaktu: "WIB",
-      status: "terverifikasi",
+      kind: "mosque",
+      name: "Masjid Contoh",
+      location: { x: 106.8313, y: -6.1702 },
+      timeZone: "WIB",
+      status: "verified",
       ...data,
     })
     .returning();
   return row!;
 }
 
-export async function tanamPemateri(db: Db, data: Partial<typeof pemateri.$inferInsert> = {}) {
+export async function tanamPemateri(db: Db, data: Partial<typeof speakers.$inferInsert> = {}) {
   const [row] = await db
-    .insert(pemateri)
-    .values({ nama: "Ahmad Fauzan", gelar: "Ustadz", gender: "pria", ...data })
+    .insert(speakers)
+    .values({ name: "Ahmad Fauzan", honorific: "Ustadz", gender: "male", ...data })
     .returning();
   return row!;
 }
 
-type KajianBaru = Partial<Omit<typeof kajian.$inferInsert, "tempatId">> & {
+type KajianBaru = Partial<Omit<typeof lectures.$inferInsert, "placeId">> & {
   tempatId: string;
   /** Id Pemateri tetap, sesuai urutan. */
   pemateri?: string[];
 };
 
-export async function tanamKajian(db: Db, { pemateri: daftar = [], ...data }: KajianBaru) {
-  const pola = data.pola ?? { jenis: "mingguan", hari: ["selasa"] };
+export async function tanamKajian(
+  db: Db,
+  { pemateri: daftar = [], tempatId, ...data }: KajianBaru,
+) {
+  const pola = data.pattern ?? { kind: "weekly", days: ["tuesday"] };
   const [row] = await db
-    .insert(kajian)
+    .insert(lectures)
     .values({
-      jenis: pola.jenis === "sekali" ? "sekali" : "rutin",
-      waktu: { jenis: "jam", jam: "19:30" },
-      judul: "Kajian Contoh",
-      status: "terverifikasi",
+      kind: pola.kind === "one_off" ? "one_off" : "recurring",
+      timing: { kind: "fixed", time: "19:30" },
+      title: "Kajian Contoh",
+      status: "verified",
       ...data,
-      pola,
+      placeId: tempatId,
+      pattern: pola,
     })
     .returning();
   if (daftar.length) {
-    await db
-      .insert(kajianPemateri)
-      .values(daftar.map((pemateriId, urutan) => ({ kajianId: row!.id, pemateriId, urutan })));
+    await db.insert(lectureSpeakers).values(
+      daftar.map((pemateriId, urutan) => ({
+        lectureId: row!.id,
+        speakerId: pemateriId,
+        position: urutan,
+      })),
+    );
   }
   return row!;
 }
 
-export async function tanamPerubahan(db: Db, data: typeof perubahan.$inferInsert) {
-  const [row] = await db.insert(perubahan).values(data).returning();
+export async function tanamPerubahan(db: Db, data: typeof exceptions.$inferInsert) {
+  const [row] = await db.insert(exceptions).values(data).returning();
   return row!;
 }

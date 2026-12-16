@@ -1,4 +1,5 @@
-import { kajian, kajianPemateri, pemateri, perubahan, tempat, type Tx } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, exceptions, places, type Tx } from "@workspace/db";
+import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
 import { hitungSesi, waktuLokalKeInstan } from "@workspace/jadwal";
 import { and, eq, inArray } from "drizzle-orm";
 
@@ -12,9 +13,7 @@ import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL, latLng } f
  * - `dicatat`: Pengguna baru mencatat Perubahan (langsung tampil sebagai info jamaah).
  * - `terverifikasi`: Perubahan menjadi Terverifikasi (lewat Konfirmasi atau Admin).
  */
-export type PeristiwaPerubahan = { jenis: "dicatat" | "terverifikasi"; perubahanId: string };
-
-const NAMA_JENIS = { libur: "Libur", ganti_pemateri: "Ganti Pemateri", ganti_jam: "Ganti jam" };
+export type PeristiwaPerubahan = { jenis: "dicatat" | "verified"; perubahanId: string };
 
 /**
  * Antrekan notifikasi Perubahan untuk pengikut Tempat, Pemateri tetap Kajian, dan Pemateri
@@ -25,15 +24,15 @@ const NAMA_JENIS = { libur: "Libur", ganti_pemateri: "Ganti Pemateri", ganti_jam
 export async function kabarkanPerubahan(tx: Tx, peristiwa: PeristiwaPerubahan): Promise<void> {
   const [baris] = await tx
     .select({
-      perubahan,
-      kajian: { judul: kajian.judul, pola: kajian.pola, waktu: kajian.waktu },
-      tempat: { id: tempat.id, nama: tempat.nama, lokasi: tempat.lokasi, zona: tempat.zonaWaktu },
+      perubahan: exceptions,
+      kajian: { judul: lectures.title, pola: lectures.pattern, waktu: lectures.timing },
+      tempat: { id: places.id, nama: places.name, lokasi: places.location, zona: places.timeZone },
     })
-    .from(perubahan)
-    .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
-    .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+    .from(exceptions)
+    .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
+    .innerJoin(places, eq(lectures.placeId, places.id))
     .where(
-      and(eq(perubahan.id, peristiwa.perubahanId), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL),
+      and(eq(exceptions.id, peristiwa.perubahanId), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL),
     );
   if (!baris) return;
   const { perubahan: p, kajian: k, tempat: t } = baris;
@@ -41,47 +40,47 @@ export async function kabarkanPerubahan(tx: Tx, peristiwa: PeristiwaPerubahan): 
   const [sesi] = hitungSesi({
     kajian: { pola: k.pola, waktu: k.waktu, pemateri: [] },
     tempat: { ...latLng(t.lokasi), zonaWaktu: t.zona },
-    rentang: { dari: p.tanggal, sampai: p.tanggal },
+    rentang: { dari: p.occurrenceDate, sampai: p.occurrenceDate },
   });
   if (!sesi) return;
   const jamSemula = `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${t.zona}`;
 
   const tetap = (
     await tx
-      .select({ id: kajianPemateri.pemateriId })
-      .from(kajianPemateri)
-      .where(eq(kajianPemateri.kajianId, p.kajianId))
+      .select({ id: lectureSpeakers.speakerId })
+      .from(lectureSpeakers)
+      .where(eq(lectureSpeakers.lectureId, p.lectureId))
   ).map((r) => r.id);
-  const pengganti = p.pemateri?.length
+  const pengganti = p.speakerIds?.length
     ? await tx
         .select()
-        .from(pemateri)
-        .where(and(inArray(pemateri.id, p.pemateri), PEMATERI_TAMPIL))
+        .from(speakers)
+        .where(and(inArray(speakers.id, p.speakerIds), PEMATERI_TAMPIL))
     : [];
 
-  const awal = `Sesi ${formatTanggalPanjang(p.tanggal)}`;
+  const awal = `Sesi ${formatTanggalPanjang(p.occurrenceDate)}`;
   let isi: string;
   let berlakuSampai = sesi.mulai;
-  switch (p.jenis) {
-    case "libur":
+  switch (p.kind) {
+    case "cancelled":
       isi = `${awal} (${jamSemula}) di ${t.nama} libur.`;
       break;
-    case "ganti_pemateri": {
-      const nama = (p.pemateri ?? []).flatMap((id) => {
+    case "speaker_changed": {
+      const nama = (p.speakerIds ?? []).flatMap((id) => {
         const x = pengganti.find((q) => q.id === id);
         return x ? [namaPemateri(x)] : [];
       });
       isi = `${awal} (${jamSemula}) di ${t.nama} diisi ${nama.join(", ")}.`;
       break;
     }
-    case "ganti_jam": {
-      isi = `${awal} di ${t.nama} pindah ke ${p.jam} ${t.zona} (semula ${jamSemula}).`;
-      const baru = waktuLokalKeInstan(p.tanggal, p.jam!, t.zona);
+    case "time_changed": {
+      isi = `${awal} di ${t.nama} pindah ke ${p.time} ${t.zona} (semula ${jamSemula}).`;
+      const baru = waktuLokalKeInstan(p.occurrenceDate, p.time!, t.zona);
       if (baru > berlakuSampai) berlakuSampai = baru;
       break;
     }
   }
-  if (p.status === "usulan") isi += " Info jamaah, belum terverifikasi.";
+  if (p.status === "proposed") isi += " Info jamaah, belum terverifikasi.";
 
   const penerima = await pengikutDari(tx, {
     tempat: [t.id],
@@ -90,14 +89,14 @@ export async function kabarkanPerubahan(tx: Tx, peristiwa: PeristiwaPerubahan): 
   await antrekan(
     tx,
     penerima
-      .filter((id) => id !== p.pengusulId)
+      .filter((id) => id !== p.proposerId)
       .map((penggunaId) => ({
         penggunaId,
-        jenis: "perubahan" as const,
+        jenis: "exception" as const,
         kunci: `perubahan:${p.id}`,
-        judul: `${NAMA_JENIS[p.jenis]}: ${k.judul}`,
+        judul: `${EXCEPTION_KIND_LABEL[p.kind]}: ${k.judul}`,
         isi,
-        url: `/kajian/${p.kajianId}`,
+        url: `/kajian/${p.lectureId}`,
         berlakuSampai,
       })),
   );

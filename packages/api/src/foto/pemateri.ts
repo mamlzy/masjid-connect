@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
-import { fotoPemateri, pemateri, pengguna, type Db, type Tx } from "@workspace/db";
+import { speakerPhotos, speakers, users, type Db, type Tx } from "@workspace/db";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -35,27 +35,27 @@ export async function usulkanFotoPemateri(
   data: { pemateriId: string; pengunggahId: string; berkas: BerkasFoto; sekarang: Date },
 ): Promise<{ id: string }> {
   const [p] = await db
-    .select({ id: pemateri.id })
-    .from(pemateri)
-    .where(and(eq(pemateri.id, data.pemateriId), PEMATERI_TAMPIL));
+    .select({ id: speakers.id })
+    .from(speakers)
+    .where(and(eq(speakers.id, data.pemateriId), PEMATERI_TAMPIL));
   if (!p) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
   const id = randomUUID();
   const kunci = `pemateri/${data.pemateriId}/${id}.webp`;
   const baru = await db
-    .insert(fotoPemateri)
+    .insert(speakerPhotos)
     .values({
       id,
-      pemateriId: data.pemateriId,
-      pengunggahId: data.pengunggahId,
-      kunci,
-      lebar: data.berkas.lebar,
-      tinggi: data.berkas.tinggi,
-      ukuran: data.berkas.isi.length,
-      dibuatPada: data.sekarang,
+      speakerId: data.pemateriId,
+      uploaderId: data.pengunggahId,
+      storageKey: kunci,
+      width: data.berkas.lebar,
+      height: data.berkas.tinggi,
+      sizeBytes: data.berkas.isi.length,
+      createdAt: data.sekarang,
     })
     .onConflictDoNothing()
-    .returning({ id: fotoPemateri.id });
+    .returning({ id: speakerPhotos.id });
   if (!baru.length) {
     throw new ORPCError("CONFLICT", {
       message: "Fotomu untuk Pemateri ini masih menunggu persetujuan Admin",
@@ -73,17 +73,13 @@ export async function fotoTampil(
 ): Promise<Map<string, string>> {
   if (!pemateriIds.length) return new Map();
   const rows = await db
-    .selectDistinctOn([fotoPemateri.pemateriId], {
-      pemateriId: fotoPemateri.pemateriId,
-      kunci: fotoPemateri.kunci,
+    .selectDistinctOn([speakerPhotos.speakerId], {
+      pemateriId: speakerPhotos.speakerId,
+      kunci: speakerPhotos.storageKey,
     })
-    .from(fotoPemateri)
-    .where(and(inArray(fotoPemateri.pemateriId, pemateriIds), eq(fotoPemateri.status, "disetujui")))
-    .orderBy(
-      fotoPemateri.pemateriId,
-      desc(fotoPemateri.diputuskanPada),
-      desc(fotoPemateri.dibuatPada),
-    );
+    .from(speakerPhotos)
+    .where(and(inArray(speakerPhotos.speakerId, pemateriIds), eq(speakerPhotos.status, "approved")))
+    .orderBy(speakerPhotos.speakerId, desc(speakerPhotos.decidedAt), desc(speakerPhotos.createdAt));
   return new Map(rows.map((r) => [r.pemateriId, storage.publicUrl(r.kunci)]));
 }
 
@@ -95,21 +91,21 @@ export async function daftarFotoPemateri(
 ): Promise<FotoPemateriMenunggu[]> {
   const rows = await db
     .select({
-      id: fotoPemateri.id,
-      kunci: fotoPemateri.kunci,
-      dibuatPada: fotoPemateri.dibuatPada,
-      pemateriId: pemateri.id,
-      nama: pemateri.nama,
-      gelar: pemateri.gelar,
-      pengunggahId: pengguna.id,
-      namaTampilan: pengguna.namaTampilan,
-      ditahan: pengguna.ditahan,
+      id: speakerPhotos.id,
+      kunci: speakerPhotos.storageKey,
+      dibuatPada: speakerPhotos.createdAt,
+      pemateriId: speakers.id,
+      nama: speakers.name,
+      gelar: speakers.honorific,
+      pengunggahId: users.id,
+      namaTampilan: users.displayName,
+      ditahan: users.onHold,
     })
-    .from(fotoPemateri)
-    .innerJoin(pemateri, eq(pemateri.id, fotoPemateri.pemateriId))
-    .innerJoin(pengguna, eq(pengguna.id, fotoPemateri.pengunggahId))
-    .where(eq(fotoPemateri.status, "menunggu"))
-    .orderBy(asc(fotoPemateri.dibuatPada), asc(fotoPemateri.id))
+    .from(speakerPhotos)
+    .innerJoin(speakers, eq(speakers.id, speakerPhotos.speakerId))
+    .innerJoin(users, eq(users.id, speakerPhotos.uploaderId))
+    .where(eq(speakerPhotos.status, "pending"))
+    .orderBy(asc(speakerPhotos.createdAt), asc(speakerPhotos.id))
     .limit(batas);
   const sekarang = await fotoTampil(
     db,
@@ -141,18 +137,18 @@ export async function putuskanFotoPemateri(
   sekarang: Date,
 ): Promise<{ buang: string | null }> {
   const [foto] = await tx
-    .select({ status: fotoPemateri.status, kunci: fotoPemateri.kunci })
-    .from(fotoPemateri)
-    .where(eq(fotoPemateri.id, id))
+    .select({ status: speakerPhotos.status, kunci: speakerPhotos.storageKey })
+    .from(speakerPhotos)
+    .where(eq(speakerPhotos.id, id))
     .for("update");
   if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
-  if (foto.status !== "menunggu") {
+  if (foto.status !== "pending") {
     throw new ORPCError("CONFLICT", { message: "Foto ini sudah diputuskan" });
   }
-  const status = keputusan === "setujui" ? "disetujui" : "ditolak";
+  const status = keputusan === "setujui" ? "approved" : "rejected";
   await tx
-    .update(fotoPemateri)
-    .set({ status, diputuskanPada: sekarang })
-    .where(eq(fotoPemateri.id, id));
-  return { buang: status === "ditolak" ? foto.kunci : null };
+    .update(speakerPhotos)
+    .set({ status, decidedAt: sekarang })
+    .where(eq(speakerPhotos.id, id));
+  return { buang: status === "rejected" ? foto.kunci : null };
 }

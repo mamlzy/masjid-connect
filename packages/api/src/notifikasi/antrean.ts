@@ -1,4 +1,4 @@
-import { langgananPush, notifikasi, pengguna, type Db, type Tx } from "@workspace/db";
+import { pushSubscriptions, notifications, users, type Db, type Tx } from "@workspace/db";
 import type { JenisNotifikasi } from "@workspace/db/notifikasi";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 
@@ -24,16 +24,16 @@ export async function antrekan(db: Db | Tx, daftar: CalonNotifikasi[]): Promise<
   if (!daftar.length) return;
   const ids = [...new Set(daftar.map((n) => n.penggunaId))];
   const penerima = await db
-    .select({ id: pengguna.id, mati: pengguna.notifikasiMati })
-    .from(pengguna)
+    .select({ id: users.id, mati: users.mutedNotificationKinds })
+    .from(users)
     .where(
       and(
-        inArray(pengguna.id, ids),
+        inArray(users.id, ids),
         exists(
           db
             .select({ x: sql`1` })
-            .from(langgananPush)
-            .where(eq(langgananPush.penggunaId, pengguna.id)),
+            .from(pushSubscriptions)
+            .where(eq(pushSubscriptions.userId, users.id)),
         ),
       ),
     );
@@ -41,7 +41,17 @@ export async function antrekan(db: Db | Tx, daftar: CalonNotifikasi[]): Promise<
   const baris = daftar.filter((n) => mati.get(n.penggunaId)?.has(n.jenis) === false);
   if (!baris.length) return;
   await db
-    .insert(notifikasi)
-    .values(baris.map((n) => ({ ...n, berlakuSampai: n.berlakuSampai ?? null })))
+    .insert(notifications)
+    .values(
+      baris.map((n) => ({
+        userId: n.penggunaId,
+        kind: n.jenis,
+        dedupeKey: n.kunci,
+        title: n.judul,
+        body: n.isi,
+        url: n.url,
+        expiresAt: n.berlakuSampai ?? null,
+      })),
+    )
     .onConflictDoNothing();
 }

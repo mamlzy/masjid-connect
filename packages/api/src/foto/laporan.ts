@@ -1,10 +1,10 @@
 import { ORPCError } from "@orpc/server";
 import {
-  alasanLaporan,
-  fotoJamaah,
-  laporan,
-  pengguna,
-  tempat,
+  reportReason,
+  communityPhotos,
+  reports,
+  users,
+  places,
   type Db,
   type Tx,
 } from "@workspace/db";
@@ -28,7 +28,7 @@ export const LaporanFotoSchema = z.object({
   laporan: z.array(
     z.object({
       id: z.uuid(),
-      alasan: z.enum(alasanLaporan.enumValues),
+      alasan: z.enum(reportReason.enumValues),
       catatan: z.string().nullable(),
       pelapor: PenggunaRingkasSchema,
       dibuatPada: z.iso.datetime({ offset: true }),
@@ -46,52 +46,52 @@ export async function daftarLaporanFoto(
   storage: PhotoStorage,
   batas: number,
 ): Promise<LaporanFoto[]> {
-  const menunggu = and(eq(laporan.status, "menunggu"), eq(fotoJamaah.status, "tampil"));
+  const menunggu = and(eq(reports.status, "open"), eq(communityPhotos.status, "visible"));
   const foto = await db
     .select({
-      id: fotoJamaah.id,
-      kunci: fotoJamaah.kunci,
-      dibuatPada: fotoJamaah.dibuatPada,
-      tempatId: tempat.id,
-      tempatNama: tempat.nama,
-      pengunggahId: pengguna.id,
-      pengunggahNama: pengguna.namaTampilan,
-      pengunggahDitahan: pengguna.ditahan,
-      pertama: min(laporan.dibuatPada),
+      id: communityPhotos.id,
+      kunci: communityPhotos.storageKey,
+      dibuatPada: communityPhotos.createdAt,
+      tempatId: places.id,
+      tempatNama: places.name,
+      pengunggahId: users.id,
+      pengunggahNama: users.displayName,
+      pengunggahDitahan: users.onHold,
+      pertama: min(reports.createdAt),
     })
-    .from(laporan)
-    .innerJoin(fotoJamaah, eq(fotoJamaah.id, laporan.fotoId))
-    .innerJoin(tempat, eq(tempat.id, fotoJamaah.tempatId))
-    .innerJoin(pengguna, eq(pengguna.id, fotoJamaah.pengunggahId))
+    .from(reports)
+    .innerJoin(communityPhotos, eq(communityPhotos.id, reports.photoId))
+    .innerJoin(places, eq(places.id, communityPhotos.placeId))
+    .innerJoin(users, eq(users.id, communityPhotos.uploaderId))
     .where(menunggu)
-    .groupBy(fotoJamaah.id, tempat.id, pengguna.id)
-    .orderBy(asc(min(laporan.dibuatPada)), asc(fotoJamaah.id))
+    .groupBy(communityPhotos.id, places.id, users.id)
+    .orderBy(asc(min(reports.createdAt)), asc(communityPhotos.id))
     .limit(batas);
   if (!foto.length) return [];
 
-  const pelapor = aliasedTable(pengguna, "pelapor");
+  const pelapor = aliasedTable(users, "pelapor");
   const rows = await db
     .select({
-      id: laporan.id,
-      fotoId: laporan.fotoId,
-      alasan: laporan.alasan,
-      catatan: laporan.catatan,
-      dibuatPada: laporan.dibuatPada,
+      id: reports.id,
+      fotoId: reports.photoId,
+      alasan: reports.reason,
+      catatan: reports.note,
+      dibuatPada: reports.createdAt,
       pelaporId: pelapor.id,
-      pelaporNama: pelapor.namaTampilan,
+      pelaporNama: pelapor.displayName,
     })
-    .from(laporan)
-    .innerJoin(pelapor, eq(pelapor.id, laporan.pelaporId))
+    .from(reports)
+    .innerJoin(pelapor, eq(pelapor.id, reports.reporterId))
     .where(
       and(
-        eq(laporan.status, "menunggu"),
+        eq(reports.status, "open"),
         inArray(
-          laporan.fotoId,
+          reports.photoId,
           foto.map((f) => f.id),
         ),
       ),
     )
-    .orderBy(asc(laporan.dibuatPada), asc(laporan.id));
+    .orderBy(asc(reports.createdAt), asc(reports.id));
 
   return foto.map((f) => ({
     foto: {
@@ -120,10 +120,10 @@ export async function daftarLaporanFoto(
 /** Tandai semua Laporan menunggu untuk foto ini sudah ditinjau. Jumlah yang ditandai. */
 async function tandaiDitinjau(tx: Tx, fotoId: string, sekarang: Date): Promise<number> {
   const rows = await tx
-    .update(laporan)
-    .set({ status: "ditinjau", ditinjauPada: sekarang })
-    .where(and(eq(laporan.fotoId, fotoId), eq(laporan.status, "menunggu")))
-    .returning({ id: laporan.id });
+    .update(reports)
+    .set({ status: "reviewed", reviewedAt: sekarang })
+    .where(and(eq(reports.photoId, fotoId), eq(reports.status, "open")))
+    .returning({ id: reports.id });
   return rows.length;
 }
 
@@ -138,15 +138,15 @@ export async function hapusFotoDilaporkan(
   sekarang: Date,
 ): Promise<{ kunci: string }> {
   const [foto] = await tx
-    .select({ kunci: fotoJamaah.kunci, pengunggahId: fotoJamaah.pengunggahId })
-    .from(fotoJamaah)
-    .where(and(eq(fotoJamaah.id, fotoId), eq(fotoJamaah.status, "tampil")))
+    .select({ kunci: communityPhotos.storageKey, pengunggahId: communityPhotos.uploaderId })
+    .from(communityPhotos)
+    .where(and(eq(communityPhotos.id, fotoId), eq(communityPhotos.status, "visible")))
     .for("update");
   if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
   await tx
-    .update(fotoJamaah)
-    .set({ status: "dihapus", dihapusPada: sekarang })
-    .where(eq(fotoJamaah.id, fotoId));
+    .update(communityPhotos)
+    .set({ status: "removed", removedAt: sekarang })
+    .where(eq(communityPhotos.id, fotoId));
   await tandaiDitinjau(tx, fotoId, sekarang);
   await periksaDitahan(tx, foto.pengunggahId);
   return { kunci: foto.kunci };

@@ -1,4 +1,4 @@
-import { langgananPush, pengguna } from "@workspace/db";
+import { pushSubscriptions, users } from "@workspace/db";
 import { sesiDiikuti, tambahHari, tanggalLokal } from "@workspace/jadwal";
 import { eq, sql } from "drizzle-orm";
 
@@ -23,10 +23,10 @@ export async function antrekanPengingat({ db, clock }: DepsNotifikasi): Promise<
   const rentang = { dari: tambahHari(hariIni, -1), sampai: tambahHari(hariIni, 1) };
 
   const penerima = await db
-    .selectDistinct({ id: langgananPush.penggunaId })
-    .from(langgananPush)
-    .innerJoin(pengguna, eq(langgananPush.penggunaId, pengguna.id))
-    .where(sql`NOT ('pengingat' = ANY(${pengguna.notifikasiMati}))`);
+    .selectDistinct({ id: pushSubscriptions.userId })
+    .from(pushSubscriptions)
+    .innerJoin(users, eq(pushSubscriptions.userId, users.id))
+    .where(sql`NOT ('reminder' = ANY(${users.mutedNotificationKinds}))`);
 
   for (const { id: penggunaId } of penerima) {
     const data = await dataKajianku(db, penggunaId, rentang);
@@ -38,10 +38,12 @@ export async function antrekanPengingat({ db, clock }: DepsNotifikasi): Promise<
       .map(({ kajian, tempat, sesi }) => {
         const menit = Math.round((sesi.mulai.getTime() - sekarang.getTime()) / 60_000);
         const jam = `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${tempat.zonaWaktu}`;
-        const pemateri = sesi.pemateri.map(namaPemateri).join(", ");
+        const pemateri = sesi.pemateri
+          .map((p) => namaPemateri({ honorific: p.gelar, name: p.nama }))
+          .join(", ");
         return {
           penggunaId,
-          jenis: "pengingat",
+          jenis: "reminder",
           kunci: `pengingat:${kajian.id}:${sesi.tanggal}`,
           judul: `${menit >= 55 ? "1 jam" : `${menit} menit`} lagi: ${kajian.judul}`,
           isi: `${jam} di ${tempat.nama}${pemateri ? ` · ${pemateri}` : ""}`,

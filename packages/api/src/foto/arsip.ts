@@ -1,4 +1,4 @@
-import { fotoArsip, sinkronFotoArsip, tempat, type Db } from "@workspace/db";
+import { archivePhotos, archivePhotoSyncs, places, type Db } from "@workspace/db";
 import { and, asc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
@@ -22,18 +22,18 @@ export type FotoArsip = z.infer<typeof FotoArsipSchema>;
 export async function muatFotoArsip(db: Db, tempatId: string): Promise<FotoArsip[]> {
   const rows = await db
     .select()
-    .from(fotoArsip)
-    .where(eq(fotoArsip.tempatId, tempatId))
-    .orderBy(asc(fotoArsip.urutan));
+    .from(archivePhotos)
+    .where(eq(archivePhotos.placeId, tempatId))
+    .orderBy(asc(archivePhotos.position));
   return rows.map((r) => ({
-    berkas: r.berkas,
-    thumbnail: thumbnailCommons(r.berkas),
-    halaman: r.halaman,
-    pembuat: r.pembuat,
-    lisensi: r.lisensi,
-    lisensiUrl: r.lisensiUrl,
-    lebar: r.lebar,
-    tinggi: r.tinggi,
+    berkas: r.fileName,
+    thumbnail: thumbnailCommons(r.fileName),
+    halaman: r.pageUrl,
+    pembuat: r.author,
+    lisensi: r.license,
+    lisensiUrl: r.licenseUrl,
+    lebar: r.width,
+    tinggi: r.height,
   }));
 }
 
@@ -58,31 +58,31 @@ export async function sinkronkanFotoArsip(
 ): Promise<HasilSinkronArsip> {
   const dibersihkan = await db.transaction(async (tx) => {
     const usang = await tx
-      .select({ id: sinkronFotoArsip.tempatId })
-      .from(sinkronFotoArsip)
-      .innerJoin(tempat, eq(tempat.id, sinkronFotoArsip.tempatId))
-      .where(isNull(tempat.referensiCommons));
+      .select({ id: archivePhotoSyncs.placeId })
+      .from(archivePhotoSyncs)
+      .innerJoin(places, eq(places.id, archivePhotoSyncs.placeId))
+      .where(isNull(places.commonsRef));
     for (const { id } of usang) {
-      await tx.delete(fotoArsip).where(eq(fotoArsip.tempatId, id));
-      await tx.delete(sinkronFotoArsip).where(eq(sinkronFotoArsip.tempatId, id));
+      await tx.delete(archivePhotos).where(eq(archivePhotos.placeId, id));
+      await tx.delete(archivePhotoSyncs).where(eq(archivePhotoSyncs.placeId, id));
     }
     return usang.length;
   });
 
   const perlu = await db
-    .select({ id: tempat.id, referensi: tempat.referensiCommons })
-    .from(tempat)
-    .leftJoin(sinkronFotoArsip, eq(sinkronFotoArsip.tempatId, tempat.id))
+    .select({ id: places.id, referensi: places.commonsRef })
+    .from(places)
+    .leftJoin(archivePhotoSyncs, eq(archivePhotoSyncs.placeId, places.id))
     .where(
       and(
-        isNotNull(tempat.referensiCommons),
+        isNotNull(places.commonsRef),
         or(
-          isNull(sinkronFotoArsip.tempatId),
-          ne(sinkronFotoArsip.referensi, sql`${tempat.referensiCommons}`),
+          isNull(archivePhotoSyncs.placeId),
+          ne(archivePhotoSyncs.commonsRef, sql`${places.commonsRef}`),
         ),
       ),
     )
-    .orderBy(asc(tempat.id))
+    .orderBy(asc(places.id))
     .limit(batas);
 
   let disinkron = 0;
@@ -97,18 +97,28 @@ export async function sinkronkanFotoArsip(
       continue;
     }
     await db.transaction(async (tx) => {
-      await tx.delete(fotoArsip).where(eq(fotoArsip.tempatId, id));
+      await tx.delete(archivePhotos).where(eq(archivePhotos.placeId, id));
       if (berkas.length) {
-        await tx
-          .insert(fotoArsip)
-          .values(berkas.map((b, urutan) => ({ ...b, tempatId: id, urutan })));
+        await tx.insert(archivePhotos).values(
+          berkas.map((b, position) => ({
+            placeId: id,
+            position,
+            fileName: b.berkas,
+            pageUrl: b.halaman,
+            author: b.pembuat,
+            license: b.lisensi,
+            licenseUrl: b.lisensiUrl,
+            width: b.lebar,
+            height: b.tinggi,
+          })),
+        );
       }
       await tx
-        .insert(sinkronFotoArsip)
-        .values({ tempatId: id, referensi: referensi!, disinkronPada: waktu })
+        .insert(archivePhotoSyncs)
+        .values({ placeId: id, commonsRef: referensi!, syncedAt: waktu })
         .onConflictDoUpdate({
-          target: sinkronFotoArsip.tempatId,
-          set: { referensi: referensi!, disinkronPada: waktu },
+          target: archivePhotoSyncs.placeId,
+          set: { commonsRef: referensi!, syncedAt: waktu },
         });
     });
     disinkron += 1;

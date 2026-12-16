@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, kajianPemateri, pemateri, perubahan, tempat } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, exceptions, places } from "@workspace/db";
 import { pekanDari, tanggalLokal } from "@workspace/jadwal";
 import { and, arrayContains, asc, between, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -34,7 +34,7 @@ export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
       tempat: z.object({
         id: z.uuid(),
         nama: z.string(),
-        jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+        jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
         zonaWaktu: ZonaWaktuSchema,
         lokasi: z.object({ lng: z.number(), lat: z.number() }),
       }),
@@ -57,8 +57,8 @@ const profil = publik
     const [row] = id
       ? await context.db
           .select()
-          .from(pemateri)
-          .where(and(eq(pemateri.id, id), PEMATERI_TAMPIL))
+          .from(speakers)
+          .where(and(eq(speakers.id, id), PEMATERI_TAMPIL))
       : [];
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
@@ -69,20 +69,20 @@ const profil = publik
     // Kajian yang ia isi menurut pola, ditambah Kajian lain yang pekan ini ia isi
     // sebagai Pemateri pengganti.
     const milikSendiri = await context.db
-      .select({ kajian, tempat })
-      .from(kajianPemateri)
-      .innerJoin(kajian, eq(kajianPemateri.kajianId, kajian.id))
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-      .where(and(eq(kajianPemateri.pemateriId, row.id), KAJIAN_DAN_TEMPAT_TAMPIL));
+      .select({ kajian: lectures, tempat: places })
+      .from(lectureSpeakers)
+      .innerJoin(lectures, eq(lectureSpeakers.lectureId, lectures.id))
+      .innerJoin(places, eq(lectures.placeId, places.id))
+      .where(and(eq(lectureSpeakers.speakerId, row.id), KAJIAN_DAN_TEMPAT_TAMPIL));
     const menggantikan = await context.db
-      .selectDistinct({ kajian, tempat })
-      .from(perubahan)
-      .innerJoin(kajian, eq(perubahan.kajianId, kajian.id))
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+      .selectDistinct({ kajian: lectures, tempat: places })
+      .from(exceptions)
+      .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
+      .innerJoin(places, eq(lectures.placeId, places.id))
       .where(
         and(
-          arrayContains(perubahan.pemateri, [row.id]),
-          between(perubahan.tanggal, rentang.dari, rentang.sampai),
+          arrayContains(exceptions.speakerIds, [row.id]),
+          between(exceptions.occurrenceDate, rentang.dari, rentang.sampai),
           PERUBAHAN_TAMPIL,
           KAJIAN_DAN_TEMPAT_TAMPIL,
         ),
@@ -95,7 +95,7 @@ const profil = publik
         context.db,
         [...baris.values()].map((b) => ({
           kajian: b.kajian,
-          tempat: { ...latLng(b.tempat.lokasi), zonaWaktu: b.tempat.zonaWaktu },
+          tempat: { ...latLng(b.tempat.location), zonaWaktu: b.tempat.timeZone },
         })),
         rentang,
       )
@@ -110,12 +110,12 @@ const profil = publik
 
     return {
       id: row.id,
-      nama: row.nama,
-      gelar: row.gelar,
+      nama: row.name,
+      gelar: row.honorific,
       gender: row.gender,
       status: ringkasPemateri(row).status,
-      alias: row.alias,
-      link: row.link,
+      alias: row.aliases,
+      link: row.links,
       foto: (await fotoTampil(context.db, context.photoStorage, [row.id])).get(row.id) ?? null,
       hariIni,
       pekan,
@@ -125,10 +125,10 @@ const profil = publik
           ...k,
           tempat: {
             id: t.id,
-            nama: t.nama,
-            jenis: t.jenis,
-            zonaWaktu: t.zonaWaktu,
-            lokasi: latLng(t.lokasi),
+            nama: t.name,
+            jenis: t.kind,
+            zonaWaktu: t.timeZone,
+            lokasi: latLng(t.location),
           },
         };
       }),
@@ -145,16 +145,16 @@ const cari = publik
   .output(z.array(PemateriRingkasSchema.extend({ alias: z.array(z.string()) })))
   .handler(async ({ input, context }) => {
     const pola = `%${input.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const cocok = sql<boolean>`(${pemateri.nama} ILIKE ${pola}
-      OR EXISTS (SELECT 1 FROM unnest(${pemateri.alias}) a WHERE a ILIKE ${pola}))`;
+    const cocok = sql<boolean>`(${speakers.name} ILIKE ${pola}
+      OR EXISTS (SELECT 1 FROM unnest(${speakers.aliases}) a WHERE a ILIKE ${pola}))`;
     const skor = skorPemateri(tanpaGelar(input.q));
     const rows = await context.db
       .select()
-      .from(pemateri)
+      .from(speakers)
       .where(and(PEMATERI_TAMPIL, sql`(${cocok} OR ${skor} >= ${AMBANG})`))
-      .orderBy(desc(cocok), desc(skor), asc(pemateri.nama))
+      .orderBy(desc(cocok), desc(skor), asc(speakers.name))
       .limit(10);
-    return rows.map((p) => ({ ...ringkasPemateri(p), alias: p.alias }));
+    return rows.map((p) => ({ ...ringkasPemateri(p), alias: p.aliases }));
   });
 
 export const pemateriRouter = { profil, cari };

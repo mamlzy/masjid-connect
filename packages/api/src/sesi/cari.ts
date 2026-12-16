@@ -1,4 +1,4 @@
-import { kajian, tempat, type Db } from "@workspace/db";
+import { lectures, places, type Db } from "@workspace/db";
 import type { Tanggal } from "@workspace/jadwal";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 
@@ -12,12 +12,12 @@ export interface SesiDitemukan {
   kajian: Omit<KajianDenganSesi, "sesi">;
   tempat: {
     id: string;
-    jenis: "masjid" | "musholla" | "gedung" | "ruang_terbuka";
+    jenis: "mosque" | "musalla" | "building" | "open_space";
     nama: string;
     alamat: string | null;
     lokasi: { lat: number; lng: number };
     zonaWaktu: "WIB" | "WITA" | "WIT";
-    status: "usulan" | "terverifikasi";
+    status: "proposed" | "verified";
   };
   /** Jarak garis lurus dari `titik`; 0 bila tidak ada titik. */
   jarakMeter: number;
@@ -43,12 +43,12 @@ export async function cariSesi(
   },
 ): Promise<SesiDitemukan[]> {
   const jarak = titik
-    ? sql<number>`ST_Distance(${tempat.lokasi}::geography, ${titik})`
+    ? sql<number>`ST_Distance(${places.location}::geography, ${titik})`
     : sql<number>`0`;
   const baris = await db
-    .select({ kajian, tempat, jarak })
-    .from(kajian)
-    .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+    .select({ kajian: lectures, tempat: places, jarak })
+    .from(lectures)
+    .innerJoin(places, eq(lectures.placeId, places.id))
     .where(and(KAJIAN_DAN_TEMPAT_TAMPIL, syaratFilter(filter), diTempat));
 
   const perKajian = new Map(baris.map((b) => [b.kajian.id, b]));
@@ -56,7 +56,7 @@ export async function cariSesi(
     db,
     baris.map((b) => ({
       kajian: b.kajian,
-      tempat: { ...latLng(b.tempat.lokasi), zonaWaktu: b.tempat.zonaWaktu },
+      tempat: { ...latLng(b.tempat.location), zonaWaktu: b.tempat.timeZone },
     })),
     rentang,
   );
@@ -70,11 +70,11 @@ export async function cariSesi(
         kajian: k,
         tempat: {
           id: b.tempat.id,
-          jenis: b.tempat.jenis,
-          nama: b.tempat.nama,
-          alamat: b.tempat.alamat,
-          lokasi: latLng(b.tempat.lokasi),
-          zonaWaktu: b.tempat.zonaWaktu,
+          jenis: b.tempat.kind,
+          nama: b.tempat.name,
+          alamat: b.tempat.address,
+          lokasi: latLng(b.tempat.location),
+          zonaWaktu: b.tempat.timeZone,
           status: statusTampil(b.tempat.status),
         },
         jarakMeter: Number(b.jarak),

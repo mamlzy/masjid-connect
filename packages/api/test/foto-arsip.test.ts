@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { tempat as tabelTempat } from "@workspace/db";
+import { places as tabelTempat } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -31,8 +31,8 @@ describe("Foto Arsip", () => {
   const t = useSeam1();
 
   it("tampil dengan atribusi dan lisensi untuk Tempat yang punya referensi Commons", async () => {
-    const tempat = await tanamTempat(t.db, { referensiCommons: "Category:Istiqlal Mosque" });
-    const tanpa = await tanamTempat(t.db, { nama: "Tanpa Commons", lokasi: { x: 107, y: -6.9 } });
+    const tempat = await tanamTempat(t.db, { commonsRef: "Category:Istiqlal Mosque" });
+    const tanpa = await tanamTempat(t.db, { name: "Tanpa Commons", location: { x: 107, y: -6.9 } });
     const { fetch, permintaan } = fetchPalsu();
 
     await sinkronkanFotoArsip(t.db, commonsHttp({ fetch }), { waktu: t.clock.now() });
@@ -76,7 +76,7 @@ describe("Foto Arsip", () => {
   });
 
   it("hanya menelusuri ulang referensi yang baru atau berubah, dan membuang yang hilang", async () => {
-    const tempat = await tanamTempat(t.db, { referensiCommons: "Category:Istiqlal Mosque" });
+    const tempat = await tanamTempat(t.db, { commonsRef: "Category:Istiqlal Mosque" });
     const satuBerkas = {
       query: { pages: [{ ...JAWABAN_KATEGORI.query.pages[1], title: "File:Menara.jpg" }] },
     };
@@ -94,7 +94,10 @@ describe("Foto Arsip", () => {
 
     // Impor ulang atau Usulan Edit mengganti referensinya.
     const ganti = (referensiCommons: string | null) =>
-      t.db.update(tabelTempat).set({ referensiCommons }).where(eq(tabelTempat.id, tempat.id));
+      t.db
+        .update(tabelTempat)
+        .set({ commonsRef: referensiCommons })
+        .where(eq(tabelTempat.id, tempat.id));
     await ganti("File:Menara.jpg");
     expect(await sinkron()).toMatchObject({ disinkron: 1 });
     expect(permintaan.at(-1)!.url.searchParams.get("titles")).toBe("File:Menara.jpg");
@@ -106,7 +109,7 @@ describe("Foto Arsip", () => {
   });
 
   it("Tempat yang gagal ditelusuri dicoba lagi pada sinkron berikutnya", async () => {
-    const tempat = await tanamTempat(t.db, { referensiCommons: "Category:Istiqlal Mosque" });
+    const tempat = await tanamTempat(t.db, { commonsRef: "Category:Istiqlal Mosque" });
     let putus = true;
     const { fetch } = fetchPalsu(() => (putus ? new Error("jaringan putus") : JAWABAN_KATEGORI));
     const sinkron = () =>

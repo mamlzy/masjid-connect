@@ -1,4 +1,4 @@
-import { fotoJamaah, kajian, pemateri, pengguna, perubahan, tempat } from "@workspace/db";
+import { communityPhotos, lectures, speakers, users, exceptions, places } from "@workspace/db";
 import { and, eq, inArray, isNull, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
@@ -9,9 +9,9 @@ import { and, eq, inArray, isNull, ne, sql, type AnyColumn, type SQL } from "dri
  * `bukanUsulanDitahan`: buang Usulan yang pengusulnya Ditahan. Data yang sudah Terverifikasi
  * tetap tampil, karena sudah dibenarkan akun lain atau Admin. Pakai untuk tabel apa pun yang punya kolom `status` dan `pengusulId`.
  */
-export function bukanUsulanDitahan(kolom: { status: AnyColumn; pengusulId: AnyColumn }): SQL {
-  return sql`NOT (${kolom.status} = 'usulan' AND EXISTS (
-    SELECT 1 FROM ${pengguna} WHERE ${pengguna.id} = ${kolom.pengusulId} AND ${pengguna.ditahan}
+export function bukanUsulanDitahan(kolom: { status: AnyColumn; proposerId: AnyColumn }): SQL {
+  return sql`NOT (${kolom.status} = 'proposed' AND EXISTS (
+    SELECT 1 FROM ${users} WHERE ${users.id} = ${kolom.proposerId} AND ${users.onHold}
   ))`;
 }
 
@@ -20,9 +20,9 @@ export function bukanUsulanDitahan(kolom: { status: AnyColumn; pengusulId: AnyCo
  * disembunyikan (misal hilang dari OSM saat impor dan tidak punya Kajian).
  */
 export const TEMPAT_TAMPIL = and(
-  ne(tempat.status, "ditolak"),
-  bukanUsulanDitahan(tempat),
-  eq(tempat.tersembunyi, false),
+  ne(places.status, "rejected"),
+  bukanUsulanDitahan(places),
+  eq(places.hidden, false),
 )!;
 
 /**
@@ -30,8 +30,8 @@ export const TEMPAT_TAMPIL = and(
  * dan bukan Usulan akun Ditahan. Tidak memeriksa Tempat-nya; lihat KAJIAN_DAN_TEMPAT_TAMPIL.
  */
 export const KAJIAN_TAMPIL = and(
-  inArray(kajian.status, ["usulan", "terverifikasi"]),
-  bukanUsulanDitahan(kajian),
+  inArray(lectures.status, ["proposed", "verified"]),
+  bukanUsulanDitahan(lectures),
 )!;
 
 /** Kajian yang boleh tampil ke publik, di Tempat yang juga tampil (query harus join `tempat`). */
@@ -43,9 +43,9 @@ export const KAJIAN_DAN_TEMPAT_TAMPIL = and(KAJIAN_TAMPIL, TEMPAT_TAMPIL)!;
  * Kajian milik orang lain.
  */
 export const PEMATERI_TAMPIL = and(
-  ne(pemateri.status, "ditolak"),
-  bukanUsulanDitahan(pemateri),
-  isNull(pemateri.digabungKe),
+  ne(speakers.status, "rejected"),
+  bukanUsulanDitahan(speakers),
+  isNull(speakers.mergedIntoId),
 )!;
 
 /**
@@ -53,8 +53,8 @@ export const PEMATERI_TAMPIL = and(
  * jalur yang mengganti id lama dengan `digabungKe ?? id` (lihat `tujuanPemateri`).
  */
 export const PEMATERI_TAMPIL_ATAU_DIGABUNG = and(
-  ne(pemateri.status, "ditolak"),
-  bukanUsulanDitahan(pemateri),
+  ne(speakers.status, "rejected"),
+  bukanUsulanDitahan(speakers),
 )!;
 
 /**
@@ -62,8 +62,8 @@ export const PEMATERI_TAMPIL_ATAU_DIGABUNG = and(
  * Tidak memeriksa Kajian-nya; gabungkan dengan KAJIAN_DAN_TEMPAT_TAMPIL bila perlu.
  */
 export const PERUBAHAN_TAMPIL = and(
-  ne(perubahan.status, "ditolak"),
-  bukanUsulanDitahan(perubahan),
+  ne(exceptions.status, "rejected"),
+  bukanUsulanDitahan(exceptions),
 )!;
 
 /**
@@ -72,15 +72,15 @@ export const PERUBAHAN_TAMPIL = and(
  * akun Ditahan disembunyikan sampai Admin memulihkan akunnya.
  */
 export const FOTO_JAMAAH_TAMPIL = and(
-  eq(fotoJamaah.status, "tampil"),
+  eq(communityPhotos.status, "visible"),
   sql`NOT EXISTS (
-    SELECT 1 FROM ${pengguna} WHERE ${pengguna.id} = ${fotoJamaah.pengunggahId} AND ${pengguna.ditahan}
+    SELECT 1 FROM ${users} WHERE ${users.id} = ${communityPhotos.uploaderId} AND ${users.onHold}
   )`,
 )!;
 
 /** Status untuk keluaran publik: semua yang belum Terverifikasi tampil sebagai Usulan. */
-export function statusTampil(status: string): "usulan" | "terverifikasi" {
-  return status === "terverifikasi" ? "terverifikasi" : "usulan";
+export function statusTampil(status: string): "proposed" | "verified" {
+  return status === "verified" ? "verified" : "proposed";
 }
 
 /** Kolom geometri PostGIS (`x` = bujur, `y` = lintang) sebagai `{ lat, lng }`. */

@@ -14,8 +14,8 @@ describe("konfirmasi", () => {
     const hasil = await pengusul.kajian.usulkan({
       tempatId: tempat.id,
       judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      pola: { kind: "weekly", days: ["wednesday"] },
+      waktu: { kind: "fixed", time: "19:30" },
       pemateri: [],
     });
     if (hasil.hasil !== "dibuat") throw new Error("duplikat");
@@ -25,7 +25,7 @@ describe("konfirmasi", () => {
   /** Tiga Konfirmasi tidak sesuai: skor −3, Ditolak. */
   async function tolak(kajianId: string) {
     for (let i = 0; i < 3; i++) {
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "tidak_sesuai" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "incorrect" });
     }
   }
 
@@ -34,14 +34,14 @@ describe("konfirmasi", () => {
 
     const hasil = await t
       .pengguna()
-      .konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      .konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
 
     expect(hasil).toEqual({
       id: kajianId,
-      status: "usulan",
+      status: "proposed",
       benar: 1,
       tidakSesuai: 0,
-      saya: "benar",
+      saya: "correct",
       usulanSaya: false,
     });
   });
@@ -50,15 +50,15 @@ describe("konfirmasi", () => {
     const { kajianId } = await usulanKajian();
     const penilai = t.pengguna();
 
-    await penilai.konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-    await penilai.konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+    await penilai.konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+    await penilai.konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
     const diubah = await penilai.konfirmasi.beri({
-      jenis: "kajian",
+      jenis: "lecture",
       id: kajianId,
-      nilai: "tidak_sesuai",
+      nilai: "incorrect",
     });
 
-    expect(diubah).toMatchObject({ benar: 0, tidakSesuai: 1, saya: "tidak_sesuai" });
+    expect(diubah).toMatchObject({ benar: 0, tidakSesuai: 1, saya: "incorrect" });
   });
 
   it("pengusul tidak bisa mengonfirmasi Usulannya sendiri", async () => {
@@ -66,63 +66,63 @@ describe("konfirmasi", () => {
     const { kajianId } = await usulanKajian(pengusul);
 
     await expect(
-      pengusul.konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" }),
+      pengusul.konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Kamu tidak bisa mengonfirmasi Usulanmu sendiri",
     });
-    const [ringkas] = await pengusul.konfirmasi.lihat({ jenis: "kajian", ids: [kajianId] });
+    const [ringkas] = await pengusul.konfirmasi.lihat({ jenis: "lecture", ids: [kajianId] });
     expect(ringkas).toMatchObject({ benar: 0, usulanSaya: true, saya: null });
   });
 
   it("anonim harus masuk dulu untuk memberi Konfirmasi", async () => {
     const { kajianId } = await usulanKajian();
     await expect(
-      t.anonim().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" }),
+      t.anonim().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
   it("Usulan Kajian Terverifikasi tepat pada Konfirmasi benar ketiga", async () => {
     const { tempat, kajianId } = await usulanKajian();
     const beri = () =>
-      t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
 
-    expect((await beri()).status).toBe("usulan");
-    expect((await beri()).status).toBe("usulan");
-    expect(await beri()).toMatchObject({ status: "terverifikasi", benar: 3, tidakSesuai: 0 });
+    expect((await beri()).status).toBe("proposed");
+    expect((await beri()).status).toBe("proposed");
+    expect(await beri()).toMatchObject({ status: "verified", benar: 3, tidakSesuai: 0 });
 
     const detail = await t.anonim().tempat.detail({ id: tempat.id });
-    expect(detail.kajian.map((k) => k.status)).toEqual(["terverifikasi"]);
+    expect(detail.kajian.map((k) => k.status)).toEqual(["verified"]);
   });
 
   it("Terverifikasi juga butuh skor bersih ≥ +3", async () => {
     const { kajianId } = await usulanKajian();
-    const beri = (nilai: "benar" | "tidak_sesuai") =>
-      t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai });
+    const beri = (nilai: "correct" | "incorrect") =>
+      t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai });
 
-    await beri("tidak_sesuai");
-    await beri("benar");
-    await beri("benar");
+    await beri("incorrect");
+    await beri("correct");
+    await beri("correct");
     // 3 benar, 1 tidak sesuai: skor +2.
-    expect(await beri("benar")).toMatchObject({ status: "usulan", benar: 3, tidakSesuai: 1 });
-    expect(await beri("benar")).toMatchObject({ status: "terverifikasi", benar: 4 });
+    expect(await beri("correct")).toMatchObject({ status: "proposed", benar: 3, tidakSesuai: 1 });
+    expect(await beri("correct")).toMatchObject({ status: "verified", benar: 4 });
   });
 
   it("Usulan Ditolak tepat pada skor bersih −3", async () => {
     const { tempat, kajianId } = await usulanKajian();
-    const beri = (nilai: "benar" | "tidak_sesuai") =>
-      t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai });
+    const beri = (nilai: "correct" | "incorrect") =>
+      t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai });
 
-    await beri("benar");
-    await beri("tidak_sesuai");
-    await beri("tidak_sesuai");
-    expect(await beri("tidak_sesuai")).toMatchObject({ status: "usulan", tidakSesuai: 3 });
-    expect(await beri("tidak_sesuai")).toMatchObject({ status: "ditolak", tidakSesuai: 4 });
+    await beri("correct");
+    await beri("incorrect");
+    await beri("incorrect");
+    expect(await beri("incorrect")).toMatchObject({ status: "proposed", tidakSesuai: 3 });
+    expect(await beri("incorrect")).toMatchObject({ status: "rejected", tidakSesuai: 4 });
 
     const detail = await t.anonim().tempat.detail({ id: tempat.id });
     expect(detail.kajian).toEqual([]);
     // Data Ditolak tidak bisa dikonfirmasi lagi.
-    await expect(beri("benar")).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(beri("correct")).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   describe("ambang di Pengaturan", () => {
@@ -142,24 +142,24 @@ describe("konfirmasi", () => {
       expect(await t.anonim().pengaturan.ambang()).toEqual({ ambangKonfirmasi: 2, ambangSkor: 2 });
 
       const beri = () =>
-        t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      expect((await beri()).status).toBe("usulan");
-      expect((await beri()).status).toBe("terverifikasi");
+        t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      expect((await beri()).status).toBe("proposed");
+      expect((await beri()).status).toBe("verified");
     });
 
     it("ambang yang diturunkan langsung memindahkan Usulan yang sudah memenuhinya", async () => {
       const { tempat, kajianId } = await usulanKajian();
       const lain = await usulanKajian();
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
       await t
         .pengguna()
-        .konfirmasi.beri({ jenis: "kajian", id: lain.kajianId, nilai: "tidak_sesuai" });
+        .konfirmasi.beri({ jenis: "lecture", id: lain.kajianId, nilai: "incorrect" });
 
       await t.admin().pengaturan.ubahAmbang({ ambangKonfirmasi: 2, ambangSkor: 1 });
 
       const detail = await t.anonim().tempat.detail({ id: tempat.id });
-      expect(detail.kajian.map((k) => k.status)).toEqual(["terverifikasi"]);
+      expect(detail.kajian.map((k) => k.status)).toEqual(["verified"]);
       const ditolak = await t.anonim().tempat.detail({ id: lain.tempat.id });
       expect(ditolak.kajian).toEqual([]);
     });
@@ -170,8 +170,8 @@ describe("konfirmasi", () => {
     const hasil = await t.pengguna().kajian.usulkan({
       tempatId: tempat.id,
       judul: "Kajian Fiqih",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      pola: { kind: "weekly", days: ["wednesday"] },
+      waktu: { kind: "fixed", time: "19:30" },
       pemateri: [{ baru: { nama: "Abdul Somad", gelar: "Ustadz" } }],
     });
     if (hasil.hasil !== "dibuat") throw new Error("duplikat");
@@ -179,11 +179,13 @@ describe("konfirmasi", () => {
       (await t.anonim().tempat.detail({ id: tempat.id })).pemateri.map((p) => p.status);
 
     for (let i = 0; i < 2; i++) {
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: hasil.kajian.id, nilai: "benar" });
+      await t
+        .pengguna()
+        .konfirmasi.beri({ jenis: "lecture", id: hasil.kajian.id, nilai: "correct" });
     }
-    expect(await statusPemateri()).toEqual(["usulan"]);
-    await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: hasil.kajian.id, nilai: "benar" });
-    expect(await statusPemateri()).toEqual(["terverifikasi"]);
+    expect(await statusPemateri()).toEqual(["proposed"]);
+    await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: hasil.kajian.id, nilai: "correct" });
+    expect(await statusPemateri()).toEqual(["verified"]);
   });
 
   describe("Ditahan", () => {
@@ -200,7 +202,7 @@ describe("konfirmasi", () => {
       await tolak(ketiga.kajianId);
       expect((await t.anonim().tempat.detail({ id: sisa.tempat.id })).kajian).toEqual([]);
       await expect(
-        t.pengguna().konfirmasi.beri({ jenis: "kajian", id: sisa.kajianId, nilai: "benar" }),
+        t.pengguna().konfirmasi.beri({ jenis: "lecture", id: sisa.kajianId, nilai: "correct" }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
@@ -208,11 +210,11 @@ describe("konfirmasi", () => {
       const { kajianId } = await usulanKajian();
       await t
         .pengguna({ ditahan: true })
-        .konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+        .konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
 
-      const [ringkas] = await t.anonim().konfirmasi.lihat({ jenis: "kajian", ids: [kajianId] });
-      expect(ringkas).toMatchObject({ benar: 1, status: "usulan" });
+      const [ringkas] = await t.anonim().konfirmasi.lihat({ jenis: "lecture", ids: [kajianId] });
+      expect(ringkas).toMatchObject({ benar: 1, status: "proposed" });
     });
   });
 });

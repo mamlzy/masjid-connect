@@ -8,7 +8,7 @@ import { tanamTempat } from "./support/tanam.ts";
 
 const dasar: { judul: string; waktu: WaktuKajian; pemateri: [] } = {
   judul: "Tafsir Juz 'Amma",
-  waktu: { jenis: "jam", jam: "19:30" },
+  waktu: { kind: "fixed", time: "19:30" },
   pemateri: [],
 };
 
@@ -21,9 +21,9 @@ describe("kajian.usulkan", () => {
     const hasil = await t.pengguna().kajian.usulkan({
       ...dasar,
       tempatId: tempat.id,
-      pola: { jenis: "mingguan", hari: ["rabu", "jumat"] },
+      pola: { kind: "weekly", days: ["wednesday", "friday"] },
       tema: "Tafsir Ibnu Katsir",
-      audiens: "muslimah",
+      audiens: "women",
       linkLive: "https://youtube.com/@masjidcontoh",
       catatan: "Bawa mushaf",
     });
@@ -33,15 +33,15 @@ describe("kajian.usulkan", () => {
     expect(detail.kajian).toHaveLength(1);
     expect(detail.kajian[0]).toMatchObject({
       id: hasil.hasil === "dibuat" ? hasil.kajian.id : "",
-      jenis: "rutin",
+      jenis: "recurring",
       judul: "Tafsir Juz 'Amma",
       tema: "Tafsir Ibnu Katsir",
-      audiens: "muslimah",
+      audiens: "women",
       linkLive: "https://youtube.com/@masjidcontoh",
       catatan: "Bawa mushaf",
-      status: "usulan",
-      pola: { jenis: "mingguan", hari: ["rabu", "jumat"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      status: "proposed",
+      pola: { kind: "weekly", days: ["wednesday", "friday"] },
+      waktu: { kind: "fixed", time: "19:30" },
       pemateri: [],
     });
     expect(detail.kajian[0]!.sesi.map((s) => s.tanggal)).toEqual(["2026-12-16", "2026-12-18"]);
@@ -54,14 +54,14 @@ describe("kajian.usulkan", () => {
       ...dasar,
       tempatId: tempat.id,
       judul: "Kajian Kitab Riyadhus Shalihin",
-      pola: { jenis: "bulanan", hari: "sabtu", pekanKe: [1, 3] },
-      waktu: { jenis: "bada", sholat: "maghrib" },
+      pola: { kind: "monthly", day: "saturday", weeksOfMonth: [1, 3] },
+      waktu: { kind: "after_prayer", prayer: "maghrib" },
     });
 
     // Sabtu 19 Des 2026 adalah Sabtu ke-3; Sabtu 2 Jan 2027 adalah Sabtu ke-1.
     const pekanIni = await t.anonim().tempat.detail({ id: tempat.id });
     expect(pekanIni.kajian.map((k) => [k.status, k.sesi.map((s) => s.tanggal)])).toEqual([
-      ["usulan", ["2026-12-19"]],
+      ["proposed", ["2026-12-19"]],
     ]);
     const pekanDepan = await t.anonim().tempat.detail({ id: tempat.id, tanggal: "2026-12-22" });
     expect(pekanDepan.kajian).toEqual([]);
@@ -77,13 +77,13 @@ describe("kajian.usulkan", () => {
       ...dasar,
       tempatId: tempat.id,
       judul: "Tabligh Akbar",
-      pola: { jenis: "sekali", tanggal: "2026-12-27" },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pola: { kind: "one_off", date: "2026-12-27" },
+      waktu: { kind: "fixed", time: "08:00" },
     });
 
     const detail = await t.anonim().tempat.detail({ id: tempat.id, tanggal: "2026-12-27" });
     expect(detail.kajian.map((k) => [k.jenis, k.status, k.sesi.map((s) => s.tanggal)])).toEqual([
-      ["sekali", "usulan", ["2026-12-27"]],
+      ["one_off", "proposed", ["2026-12-27"]],
     ]);
   });
 
@@ -93,7 +93,7 @@ describe("kajian.usulkan", () => {
       t.anonim().kajian.usulkan({
         ...dasar,
         tempatId: tempat.id,
-        pola: { jenis: "mingguan", hari: ["rabu"] },
+        pola: { kind: "weekly", days: ["wednesday"] },
       }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
@@ -104,18 +104,18 @@ describe("kajian.usulkan: validasi", () => {
 
   it.each([
     ["judul kosong", { judul: "  " }, "Judul wajib diisi"],
-    ["tanpa hari", { pola: { jenis: "mingguan", hari: [] } }, "Pilih minimal satu hari"],
+    ["tanpa hari", { pola: { kind: "weekly", days: [] } }, "Pilih minimal satu hari"],
     [
       "tanpa pekan",
-      { pola: { jenis: "bulanan", hari: "sabtu", pekanKe: [] } },
+      { pola: { kind: "monthly", day: "saturday", weeksOfMonth: [] } },
       "Pilih minimal satu pekan",
     ],
     [
       "pekan ke-6",
-      { pola: { jenis: "bulanan", hari: "sabtu", pekanKe: [6] } },
+      { pola: { kind: "monthly", day: "saturday", weeksOfMonth: [6] } },
       "Pekan ke-N hanya 1 sampai 5",
     ],
-    ["jam tidak valid", { waktu: { jenis: "jam", jam: "25:00" } }, "Jam tidak valid"],
+    ["jam tidak valid", { waktu: { kind: "fixed", time: "25:00" } }, "Jam tidak valid"],
     ["link live bukan URL", { linkLive: "youtube" }, "Link live harus berupa URL"],
     [
       "nama Pemateri baru kosong",
@@ -128,7 +128,7 @@ describe("kajian.usulkan: validasi", () => {
       t.pengguna().kajian.usulkan({
         ...dasar,
         tempatId: tempat.id,
-        pola: { jenis: "mingguan", hari: ["rabu"] },
+        pola: { kind: "weekly", days: ["wednesday"] },
         ...(ubah as object),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: pesan });
@@ -140,7 +140,7 @@ describe("kajian.usulkan: validasi", () => {
     const sekali = (tanggal: string) => ({
       ...dasar,
       tempatId: tempat.id,
-      pola: { jenis: "sekali" as const, tanggal },
+      pola: { kind: "one_off" as const, date: tanggal },
     });
 
     await expect(pengguna.kajian.usulkan(sekali("2026-12-14"))).rejects.toMatchObject({
@@ -155,7 +155,7 @@ describe("kajian.usulkan: validasi", () => {
       t.pengguna().kajian.usulkan({
         ...dasar,
         tempatId: "00000000-0000-4000-8000-000000000000",
-        pola: { jenis: "mingguan", hari: ["rabu"] },
+        pola: { kind: "weekly", days: ["wednesday"] },
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Tempat tidak ditemukan" });
   });

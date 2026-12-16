@@ -1,12 +1,12 @@
 import {
-  fotoJamaah,
-  kajian,
-  konfirmasi,
-  lencana,
-  pengguna,
-  perubahan,
-  tempat,
-  usulanEdit,
+  communityPhotos,
+  lectures,
+  confirmations,
+  badges,
+  users,
+  exceptions,
+  places,
+  editProposals,
   type Db,
   type Tx,
 } from "@workspace/db";
@@ -33,12 +33,12 @@ export interface JumlahKontribusi {
 
 /** Jumlah mana yang menjadi syarat tiap Lencana. */
 const UKURAN: Record<JenisLencana, keyof JumlahKontribusi> = {
-  langkah_pertama: "kajian",
-  penunjuk_jalan: "tempat",
-  mata_jamaah: "konfirmasi",
-  pencatat_majelis: "kajian",
-  juru_foto: "foto",
-  penjaga_kabar: "perubahan",
+  first_step: "kajian",
+  pathfinder: "tempat",
+  watchful_eye: "konfirmasi",
+  scribe: "kajian",
+  photographer: "foto",
+  news_keeper: "perubahan",
 };
 
 export const progresLencana = (jenis: JenisLencana, jumlah: JumlahKontribusi) =>
@@ -47,12 +47,12 @@ export const progresLencana = (jenis: JenisLencana, jumlah: JumlahKontribusi) =>
 /** Tabel target Konfirmasi. Jenis target baru wajib ditambahkan di sini (typecheck). */
 const TABEL_TARGET: Record<
   JenisTarget,
-  typeof kajian | typeof tempat | typeof perubahan | typeof usulanEdit
+  typeof lectures | typeof places | typeof exceptions | typeof editProposals
 > = {
-  kajian,
-  tempat,
-  perubahan,
-  usulan_edit: usulanEdit,
+  lecture: lectures,
+  place: places,
+  exception: exceptions,
+  edit_proposal: editProposals,
 };
 
 const subquery = (q: SQL | { getSQL(): SQL }) => sql<number>`(${q})`.mapWith(Number);
@@ -63,49 +63,53 @@ export async function hitungKontribusi(
   penggunaIds: string[],
 ): Promise<Map<string, JumlahKontribusi>> {
   if (!penggunaIds.length) return new Map();
-  const terverifikasi = (t: typeof kajian | typeof tempat | typeof perubahan | typeof usulanEdit) =>
+  const terverifikasi = (
+    t: typeof lectures | typeof places | typeof exceptions | typeof editProposals,
+  ) =>
     subquery(
       db
         .select({ n: count() })
         .from(t)
-        .where(and(eq(t.pengusulId, pengguna.id), eq(t.status, "terverifikasi"))),
+        .where(and(eq(t.proposerId, users.id), eq(t.status, "verified"))),
     );
-  const hasilAkhir = sql`CASE ${konfirmasi.nilai} WHEN 'benar' THEN 'terverifikasi' ELSE 'ditolak' END`;
+  const hasilAkhir = sql`CASE ${confirmations.verdict} WHEN 'correct' THEN 'verified' ELSE 'rejected' END`;
   const sejalan = or(
     ...Object.entries(TABEL_TARGET).map(([jenis, t]) =>
       and(
-        eq(konfirmasi.jenis, jenis as JenisTarget),
+        eq(confirmations.targetKind, jenis as JenisTarget),
         exists(
           db
             .select({ x: sql`1` })
             .from(t)
-            .where(and(eq(t.id, konfirmasi.targetId), sql`${t.status}::text = ${hasilAkhir}`)),
+            .where(and(eq(t.id, confirmations.targetId), sql`${t.status}::text = ${hasilAkhir}`)),
         ),
       ),
     ),
   );
   const rows = await db
     .select({
-      id: pengguna.id,
-      kajian: terverifikasi(kajian),
-      tempat: terverifikasi(tempat),
-      perubahan: terverifikasi(perubahan),
-      usulanEdit: terverifikasi(usulanEdit),
+      id: users.id,
+      kajian: terverifikasi(lectures),
+      tempat: terverifikasi(places),
+      perubahan: terverifikasi(exceptions),
+      usulanEdit: terverifikasi(editProposals),
       konfirmasi: subquery(
         db
           .select({ n: count() })
-          .from(konfirmasi)
-          .where(and(eq(konfirmasi.penggunaId, pengguna.id), sejalan)),
+          .from(confirmations)
+          .where(and(eq(confirmations.userId, users.id), sejalan)),
       ),
       foto: subquery(
         db
           .select({ n: count() })
-          .from(fotoJamaah)
-          .where(and(eq(fotoJamaah.pengunggahId, pengguna.id), eq(fotoJamaah.status, "tampil"))),
+          .from(communityPhotos)
+          .where(
+            and(eq(communityPhotos.uploaderId, users.id), eq(communityPhotos.status, "visible")),
+          ),
       ),
     })
-    .from(pengguna)
-    .where(inArray(pengguna.id, penggunaIds));
+    .from(users)
+    .where(inArray(users.id, penggunaIds));
   return new Map(rows.map(({ id, ...jumlah }) => [id, jumlah]));
 }
 
@@ -126,13 +130,13 @@ export async function periksaLencana(
   const ids = [...new Set(penggunaIds.filter((id): id is string => id !== null))];
   const jumlah = await hitungKontribusi(tx, ids);
   const baru = [...jumlah].flatMap(([penggunaId, j]) =>
-    LENCANA.filter((l) => progresLencana(l.jenis, j) >= l.ambang).map((l) => ({
-      penggunaId,
-      jenis: l.jenis,
-      diraihPada: sekarang ?? sql`now()`,
+    LENCANA.filter((l) => progresLencana(l.kind, j) >= l.ambang).map((l) => ({
+      userId: penggunaId,
+      kind: l.kind,
+      earnedAt: sekarang ?? sql`now()`,
     })),
   );
-  if (baru.length) await tx.insert(lencana).values(baru).onConflictDoNothing();
+  if (baru.length) await tx.insert(badges).values(baru).onConflictDoNothing();
 }
 
 /**
@@ -145,9 +149,9 @@ export async function periksaLencanaTarget(
   target: { id: string; pengusulId: string | null },
 ): Promise<void> {
   const pemberi = await tx
-    .select({ id: konfirmasi.penggunaId })
-    .from(konfirmasi)
-    .where(and(eq(konfirmasi.jenis, jenis), eq(konfirmasi.targetId, target.id)));
+    .select({ id: confirmations.userId })
+    .from(confirmations)
+    .where(and(eq(confirmations.targetKind, jenis), eq(confirmations.targetId, target.id)));
   await periksaLencana(tx, [target.pengusulId, ...pemberi.map((p) => p.id)]);
 }
 
@@ -158,7 +162,7 @@ export async function muatLencana(
 ): Promise<Map<string, Map<JenisLencana, Date>>> {
   const hasil = new Map(penggunaIds.map((id) => [id, new Map<JenisLencana, Date>()]));
   if (!penggunaIds.length) return hasil;
-  const rows = await db.select().from(lencana).where(inArray(lencana.penggunaId, penggunaIds));
-  for (const r of rows) hasil.get(r.penggunaId)?.set(r.jenis, r.diraihPada);
+  const rows = await db.select().from(badges).where(inArray(badges.userId, penggunaIds));
+  for (const r of rows) hasil.get(r.userId)?.set(r.kind, r.earnedAt);
   return hasil;
 }

@@ -27,39 +27,39 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
   const t = useSeam1();
 
   it("hanya berisi Sesi dari yang diikuti, per hari dan waktu sholat", async () => {
-    const istiqlal = await tanamTempat(t.db, { nama: "Istiqlal" });
-    const cutMeutia = await tanamTempat(t.db, { nama: "Cut Meutia" });
-    const fauzan = await tanamPemateri(t.db, { nama: "Ahmad Fauzan" });
-    const lain = await tanamPemateri(t.db, { nama: "Rizal Maulana" });
+    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
+    const cutMeutia = await tanamTempat(t.db, { name: "Cut Meutia" });
+    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
+    const lain = await tanamPemateri(t.db, { name: "Rizal Maulana" });
 
     // Di Tempat yang diikuti: semua Sesi-nya ikut.
     await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Riyadhus Shalihin",
-      pola: { jenis: "mingguan", hari: ["selasa"] },
-      waktu: { jenis: "bada", sholat: "subuh" },
+      title: "Riyadhus Shalihin",
+      pattern: { kind: "weekly", days: ["tuesday"] },
+      timing: { kind: "after_prayer", prayer: "fajr" },
       pemateri: [lain.id],
     });
     await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["selasa", "kamis"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
+      timing: { kind: "fixed", time: "19:30" },
     });
     // Pemateri yang diikuti di Tempat lain.
     await tanamKajian(t.db, {
       tempatId: cutMeutia.id,
-      judul: "Sirah Nabawiyah",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "bada", sholat: "maghrib" },
+      title: "Sirah Nabawiyah",
+      pattern: { kind: "weekly", days: ["wednesday"] },
+      timing: { kind: "after_prayer", prayer: "maghrib" },
       pemateri: [fauzan.id],
     });
     // Tidak diikuti sama sekali.
     await tanamKajian(t.db, {
       tempatId: cutMeutia.id,
-      judul: "Fiqih Muamalah",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "bada", sholat: "ashar" },
+      title: "Fiqih Muamalah",
+      pattern: { kind: "weekly", days: ["wednesday"] },
+      timing: { kind: "after_prayer", prayer: "asr" },
       pemateri: [lain.id],
     });
 
@@ -71,13 +71,13 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
 
     expect(pekan.hariIni).toBe("2026-12-15");
     expect(pekan.hari.map((h) => `${h.hari} ${h.tanggal}`)).toEqual([
-      "senin 2026-12-14",
-      "selasa 2026-12-15",
-      "rabu 2026-12-16",
-      "kamis 2026-12-17",
-      "jumat 2026-12-18",
-      "sabtu 2026-12-19",
-      "ahad 2026-12-20",
+      "monday 2026-12-14",
+      "tuesday 2026-12-15",
+      "wednesday 2026-12-16",
+      "thursday 2026-12-17",
+      "friday 2026-12-18",
+      "saturday 2026-12-19",
+      "sunday 2026-12-20",
     ]);
     expect(ringkas(pekan)).toEqual({
       "2026-12-15": [
@@ -90,7 +90,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
   });
 
   it("tanpa Ikuti apa pun, Kajianku kosong; Pengguna lain tidak memengaruhi", async () => {
-    const istiqlal = await tanamTempat(t.db, { nama: "Istiqlal" });
+    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
     await tanamKajian(t.db, { tempatId: istiqlal.id });
     await t.pengguna().ikuti.tambah({ jenis: "tempat", id: istiqlal.id });
 
@@ -100,21 +100,21 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
   });
 
   it("Sesi pengganti oleh Pemateri yang diikuti ikut muncul", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Al-Azhar" });
-    const fauzan = await tanamPemateri(t.db, { nama: "Ahmad Fauzan" });
-    const lain = await tanamPemateri(t.db, { nama: "Rizal Maulana" });
+    const tempat = await tanamTempat(t.db, { name: "Al-Azhar" });
+    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
+    const lain = await tanamPemateri(t.db, { name: "Rizal Maulana" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tadabbur Al-Kahfi",
-      pola: { jenis: "mingguan", hari: ["jumat", "sabtu"] },
-      waktu: { jenis: "jam", jam: "09:00" },
+      title: "Tadabbur Al-Kahfi",
+      pattern: { kind: "weekly", days: ["friday", "saturday"] },
+      timing: { kind: "fixed", time: "09:00" },
       pemateri: [lain.id],
     });
     await tanamPerubahan(t.db, {
-      kajianId: kajian.id,
-      tanggal: "2026-12-19",
-      jenis: "ganti_pemateri",
-      pemateri: [fauzan.id],
+      lectureId: kajian.id,
+      occurrenceDate: "2026-12-19",
+      kind: "speaker_changed",
+      speakerIds: [fauzan.id],
     });
 
     const aisyah = t.pengguna();
@@ -127,12 +127,12 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
   });
 
   it("pekan lain bisa diminta lewat tanggal", async () => {
-    const istiqlal = await tanamTempat(t.db, { nama: "Istiqlal" });
+    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
     await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Tabligh Akbar",
-      pola: { jenis: "sekali", tanggal: "2026-12-26" },
-      waktu: { jenis: "jam", jam: "08:00" },
+      title: "Tabligh Akbar",
+      pattern: { kind: "one_off", date: "2026-12-26" },
+      timing: { kind: "fixed", time: "08:00" },
     });
     const aisyah = t.pengguna();
     await aisyah.ikuti.tambah({ jenis: "tempat", id: istiqlal.id });

@@ -20,8 +20,8 @@ async function usulkanKajian(klien: Klien, tempatId: string, judul = "Tafsir Juz
   const hasil = await klien.kajian.usulkan({
     tempatId,
     judul,
-    pola: { jenis: "mingguan", hari: ["sabtu"] },
-    waktu: { jenis: "jam", jam: "08:00" },
+    pola: { kind: "weekly", days: ["saturday"] },
+    waktu: { kind: "fixed", time: "08:00" },
     pemateri: [],
     bukanDuplikat: true,
   });
@@ -66,7 +66,7 @@ describe("notifikasi push", () => {
       const pengusul = t.pengguna();
       await pengusul.notifikasi.langganan(perangkat("hp"));
       const hasil = await pengusul.tempat.usulkan({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Aula RW 05",
         lokasi: { lng: 106.8, lat: -6.2 },
       });
@@ -74,7 +74,7 @@ describe("notifikasi push", () => {
       for (let i = 0; i < 3; i++) {
         await t
           .pengguna()
-          .konfirmasi.beri({ jenis: "tempat", id: hasil.tempat.id, nilai: "benar" });
+          .konfirmasi.beri({ jenis: "place", id: hasil.tempat.id, nilai: "correct" });
       }
       await putaran();
       expect(terkirim()).toEqual([
@@ -87,8 +87,8 @@ describe("notifikasi push", () => {
     });
 
     it("juga untuk Usulan Edit yang Terverifikasi", async () => {
-      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-      const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Tafsir Juz 'Amma" });
+      const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+      const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Tafsir Juz 'Amma" });
       const pengusul = t.pengguna();
       await pengusul.notifikasi.langganan(perangkat("hp"));
       const { usulanEdit } = await pengusul.usulanEdit.usulkanKajian({
@@ -112,7 +112,7 @@ describe("notifikasi push", () => {
 
   /** Pengusul yang Kajian-nya disetujui Admin: memicu satu "Usulanmu Terverifikasi". */
   async function setujuiUsulanDari(klien: Klien) {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const kajianId = await usulkanKajian(klien, tempat.id);
     await t.admin().admin.antrean.putuskan({ jenis: "kajian", id: kajianId, keputusan: "setujui" });
   }
@@ -123,7 +123,7 @@ describe("notifikasi push", () => {
       expect(await saya.notifikasi.status({ endpoint: perangkat("hp").endpoint })).toEqual({
         kunciPublik: "kunci-publik-test",
         perangkatIni: false,
-        preferensi: { perubahan: true, pengingat: true, terverifikasi: true, kajian_baru: true },
+        preferensi: { exception: true, reminder: true, verified: true, new_lecture: true },
       });
       await saya.notifikasi.langganan(perangkat("hp"));
       await saya.notifikasi.langganan(perangkat("hp"));
@@ -178,32 +178,32 @@ describe("notifikasi push", () => {
     it("jenis yang dimatikan tidak dikirim, termasuk yang sudah mengantre", async () => {
       const saya = t.pengguna();
       await saya.notifikasi.langganan(perangkat("hp"));
-      const status = await saya.notifikasi.ubahPreferensi({ jenis: "terverifikasi", nyala: false });
+      const status = await saya.notifikasi.ubahPreferensi({ jenis: "verified", nyala: false });
       expect(status.preferensi).toEqual({
-        perubahan: true,
-        pengingat: true,
-        terverifikasi: false,
-        kajian_baru: true,
+        exception: true,
+        reminder: true,
+        verified: false,
+        new_lecture: true,
       });
       await setujuiUsulanDari(saya);
       await putaran();
       expect(terkirim()).toEqual([]);
 
       // Dinyalakan lagi, lalu dimatikan saat notifikasinya sudah mengantre.
-      await saya.notifikasi.ubahPreferensi({ jenis: "terverifikasi", nyala: true });
-      await saya.notifikasi.ubahPreferensi({ jenis: "terverifikasi", nyala: true });
-      const tempat = await tanamTempat(t.db, { nama: "Masjid Kedua" });
+      await saya.notifikasi.ubahPreferensi({ jenis: "verified", nyala: true });
+      await saya.notifikasi.ubahPreferensi({ jenis: "verified", nyala: true });
+      const tempat = await tanamTempat(t.db, { name: "Masjid Kedua" });
       const kajianId = await usulkanKajian(saya, tempat.id, "Fiqih Shalat");
       await t
         .admin()
         .admin.antrean.putuskan({ jenis: "kajian", id: kajianId, keputusan: "setujui" });
-      await saya.notifikasi.ubahPreferensi({ jenis: "terverifikasi", nyala: false });
+      await saya.notifikasi.ubahPreferensi({ jenis: "verified", nyala: false });
       await putaran();
       expect(terkirim()).toEqual([]);
 
-      await saya.notifikasi.ubahPreferensi({ jenis: "terverifikasi", nyala: true });
+      await saya.notifikasi.ubahPreferensi({ jenis: "verified", nyala: true });
       const lagi = await saya.notifikasi.status({});
-      expect(lagi.preferensi.terverifikasi).toBe(true);
+      expect(lagi.preferensi.verified).toBe(true);
     });
   });
 
@@ -225,12 +225,12 @@ describe("notifikasi push", () => {
 
   /** Tafsir Juz 'Amma, tiap Rabu 19:30 WIB di Masjid Al Ikhlas bersama Ust. Ahmad Fauzan. */
   async function kajianRabu() {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-    const ustadz = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+    const ustadz = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["wednesday"] },
       pemateri: [ustadz.id],
     });
     return { tempat, ustadz, kajian };
@@ -239,7 +239,7 @@ describe("notifikasi push", () => {
   describe("Perubahan", () => {
     it("dikabarkan ke pengikut Tempat, Pemateri tetap, dan Pemateri pengganti", async () => {
       const { tempat, ustadz, kajian } = await kajianRabu();
-      const pengganti = await tanamPemateri(t.db, { nama: "Budi Santoso", gelar: "Ustadz" });
+      const pengganti = await tanamPemateri(t.db, { name: "Budi Santoso", honorific: "Ustadz" });
       await pengikut([{ jenis: "tempat", id: tempat.id }], "ikut-tempat");
       await pengikut([{ jenis: "pemateri", id: ustadz.id }], "ikut-ustadz");
       await pengikut([{ jenis: "pemateri", id: pengganti.id }], "ikut-pengganti");
@@ -253,7 +253,7 @@ describe("notifikasi push", () => {
       await pencatat.perubahan.catat({
         kajianId: kajian.id,
         tanggal: RABU,
-        jenis: "ganti_pemateri",
+        jenis: "speaker_changed",
         pemateri: [{ id: pengganti.id }],
       });
       expect(terkirim()).toEqual([]);
@@ -278,11 +278,11 @@ describe("notifikasi push", () => {
       await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
       const pencatat = await penggunaTepercaya(tempat.id);
 
-      await pencatat.perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "libur" });
+      await pencatat.perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "cancelled" });
       const { perubahan } = await pencatat.perubahan.catat({
         kajianId: kajian.id,
         tanggal: "2026-12-23",
-        jenis: "ganti_jam",
+        jenis: "time_changed",
         jam: "20:00",
       });
       await putaran();
@@ -304,7 +304,7 @@ describe("notifikasi push", () => {
       for (let i = 0; i < 3; i++) {
         await t
           .pengguna()
-          .konfirmasi.beri({ jenis: "perubahan", id: perubahan.id, nilai: "benar" });
+          .konfirmasi.beri({ jenis: "exception", id: perubahan.id, nilai: "correct" });
       }
       await putaran();
       expect(terkirim().filter((p) => p.ke === "https://push.test/jamaah")).toHaveLength(2);
@@ -316,7 +316,7 @@ describe("notifikasi push", () => {
       const { perubahan } = await pencatat.perubahan.catat({
         kajianId: kajian.id,
         tanggal: RABU,
-        jenis: "libur",
+        jenis: "cancelled",
       });
       // Baru berlangganan setelah Perubahan dicatat.
       await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
@@ -335,8 +335,8 @@ describe("notifikasi push", () => {
 
   describe("Kajian baru", () => {
     it("dikabarkan saat Kajian Terverifikasi, ke pengikut Pemateri-nya saja, tidak ke pengusulnya", async () => {
-      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-      const ustadz = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
+      const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+      const ustadz = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
       await pengikut([{ jenis: "pemateri", id: ustadz.id }], "ikut-ustadz");
       await pengikut([{ jenis: "tempat", id: tempat.id }], "ikut-tempat");
       const pengusul = await pengikut([{ jenis: "pemateri", id: ustadz.id }], "pengusul");
@@ -344,8 +344,8 @@ describe("notifikasi push", () => {
       const hasil = await pengusul.kajian.usulkan({
         tempatId: tempat.id,
         judul: "Fiqih Muamalah",
-        pola: { jenis: "mingguan", hari: ["sabtu"] },
-        waktu: { jenis: "jam", jam: "08:00" },
+        pola: { kind: "weekly", days: ["saturday"] },
+        waktu: { kind: "fixed", time: "08:00" },
         pemateri: [{ id: ustadz.id }],
         bukanDuplikat: true,
       });
@@ -376,8 +376,8 @@ describe("notifikasi push", () => {
       const hasil = await t.pengguna().kajian.usulkan({
         tempatId: tempat.id,
         judul: "Fiqih Muamalah",
-        pola: { jenis: "mingguan", hari: ["sabtu"] },
-        waktu: { jenis: "jam", jam: "08:00" },
+        pola: { kind: "weekly", days: ["saturday"] },
+        waktu: { kind: "fixed", time: "08:00" },
         pemateri: [{ id: ustadz.id }],
         bukanDuplikat: true,
       });
@@ -396,8 +396,8 @@ describe("notifikasi push", () => {
       await t.pengguna({ ditahan: true }).kajian.usulkan({
         tempatId: tempat.id,
         judul: "Fiqih Muamalah",
-        pola: { jenis: "mingguan", hari: ["sabtu"] },
-        waktu: { jenis: "jam", jam: "08:00" },
+        pola: { kind: "weekly", days: ["saturday"] },
+        waktu: { kind: "fixed", time: "08:00" },
         pemateri: [{ id: ustadz.id }],
         bukanDuplikat: true,
       });
@@ -436,10 +436,10 @@ describe("notifikasi push", () => {
       const { tempat, kajian } = await kajianRabu();
       await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
       await tanamPerubahan(t.db, {
-        kajianId: kajian.id,
-        tanggal: RABU,
-        jenis: "libur",
-        status: "terverifikasi",
+        lectureId: kajian.id,
+        occurrenceDate: RABU,
+        kind: "cancelled",
+        status: "verified",
       });
       t.clock.set(`${RABU}T18:30:00+07:00`);
       await putaran();
@@ -448,21 +448,21 @@ describe("notifikasi push", () => {
 
     it("ikut ganti jam dan Pemateri pengganti yang diikuti", async () => {
       const { kajian } = await kajianRabu();
-      const pengganti = await tanamPemateri(t.db, { nama: "Budi Santoso", gelar: "Ustadz" });
+      const pengganti = await tanamPemateri(t.db, { name: "Budi Santoso", honorific: "Ustadz" });
       await pengikut([{ jenis: "pemateri", id: pengganti.id }], "ikut-pengganti");
       await tanamPerubahan(t.db, {
-        kajianId: kajian.id,
-        tanggal: RABU,
-        jenis: "ganti_pemateri",
-        pemateri: [pengganti.id],
-        status: "terverifikasi",
+        lectureId: kajian.id,
+        occurrenceDate: RABU,
+        kind: "speaker_changed",
+        speakerIds: [pengganti.id],
+        status: "verified",
       });
       await tanamPerubahan(t.db, {
-        kajianId: kajian.id,
-        tanggal: RABU,
-        jenis: "ganti_jam",
-        jam: "20:15",
-        status: "terverifikasi",
+        lectureId: kajian.id,
+        occurrenceDate: RABU,
+        kind: "time_changed",
+        time: "20:15",
+        status: "verified",
       });
 
       t.clock.set(`${RABU}T18:30:00+07:00`);
@@ -481,7 +481,7 @@ describe("notifikasi push", () => {
     it("Pengguna yang mematikan pengingat tidak menerimanya", async () => {
       const { tempat } = await kajianRabu();
       const jamaah = await pengikut([{ jenis: "tempat", id: tempat.id }], "jamaah");
-      await jamaah.notifikasi.ubahPreferensi({ jenis: "pengingat", nyala: false });
+      await jamaah.notifikasi.ubahPreferensi({ jenis: "reminder", nyala: false });
       t.clock.set(`${RABU}T18:30:00+07:00`);
       await putaran();
       expect(terkirim()).toEqual([]);
@@ -493,8 +493,8 @@ describe("notifikasi push", () => {
     const hasil = await t.pengguna().kajian.usulkan({
       tempatId,
       judul,
-      pola: { jenis: "mingguan", hari: ["sabtu"] },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pola: { kind: "weekly", days: ["saturday"] },
+      waktu: { kind: "fixed", time: "08:00" },
       pemateri: [{ id: pemateriId }],
       bukanDuplikat: true,
     });
@@ -535,7 +535,7 @@ describe("notifikasi push", () => {
       await pencatat.perubahan.catat({
         kajianId: kajian.id,
         tanggal: "2026-12-23",
-        jenis: "libur",
+        jenis: "cancelled",
       });
       await putaran();
       expect(terkirim().map((p) => p.title)).toEqual([
@@ -565,7 +565,7 @@ describe("notifikasi push", () => {
       await pencatat.perubahan.catat({
         kajianId: kajian.id,
         tanggal: "2026-12-23",
-        jenis: "libur",
+        jenis: "cancelled",
       });
 
       // Pengingat Sesi 19:30 ikut masuk antrean di putaran yang sama.

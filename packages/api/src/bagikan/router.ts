@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
-import { kajian, tempat } from "@workspace/db";
+import { lectures, places } from "@workspace/db";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { tambahHari, tanggalLokal } from "@workspace/jadwal";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -17,7 +18,7 @@ import {
   latLng,
 } from "../tampil.ts";
 import { TempatSchema } from "../tempat/router.ts";
-import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "./teks.ts";
+import { namaPemateri, teksJadwal } from "./teks.ts";
 
 /** Isi gambar preview share (digambar oleh API server, lihat apps/api/src/og). */
 export const KartuOgSchema = z.object({
@@ -69,60 +70,62 @@ const kajianProcedure = publik
   )
   .handler(async ({ input, context }) => {
     const [baris] = await context.db
-      .select({ kajian, tempat })
-      .from(kajian)
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-      .where(and(eq(kajian.id, input.id), KAJIAN_DAN_TEMPAT_TAMPIL));
+      .select({ kajian: lectures, tempat: places })
+      .from(lectures)
+      .innerJoin(places, eq(lectures.placeId, places.id))
+      .where(and(eq(lectures.id, input.id), KAJIAN_DAN_TEMPAT_TAMPIL));
     if (!baris) throw kajianTidakAda();
     const { kajian: k, tempat: t } = baris;
 
-    const lokasi = latLng(t.lokasi);
-    const hariIni = tanggalLokal(context.clock.now(), t.zonaWaktu);
+    const lokasi = latLng(t.location);
+    const hariIni = tanggalLokal(context.clock.now(), t.timeZone);
     const muat = (dari: string, sampai: string) =>
-      kajianDenganSesi(context.db, [{ kajian: k, tempat: { ...lokasi, zonaWaktu: t.zonaWaktu } }], {
+      kajianDenganSesi(context.db, [{ kajian: k, tempat: { ...lokasi, zonaWaktu: t.timeZone } }], {
         dari,
         sampai,
       });
 
     let [detail] =
-      k.pola.jenis === "sekali"
-        ? await muat(k.pola.tanggal, k.pola.tanggal)
+      k.pattern.kind === "one_off"
+        ? await muat(k.pattern.date, k.pattern.date)
         : await muat(hariIni, tambahHari(hariIni, HARI_KE_DEPAN - 1));
-    if (!detail && k.pola.jenis !== "sekali") {
+    if (!detail && k.pattern.kind !== "one_off") {
       // Pekan ke-5 bisa jarang: tampilkan Sesi berikutnya saja.
       const [jauh] = await muat(hariIni, tambahHari(hariIni, 400));
       detail = jauh && { ...jauh, sesi: jauh.sesi.slice(0, 1) };
     }
     if (!detail) throw kajianTidakAda();
 
-    const pemateri = detail.pemateri.map(namaPemateri).join(", ");
-    const jadwal = teksJadwal(k.pola, k.waktu, t.zonaWaktu);
+    const pemateri = detail.pemateri
+      .map((p) => namaPemateri({ honorific: p.gelar, name: p.nama }))
+      .join(", ");
+    const jadwal = teksJadwal(k.pattern, k.timing, t.timeZone);
     const kartu: KartuOg = {
-      label: k.jenis === "rutin" ? "Kajian Rutin" : "Kajian",
-      judul: k.judul,
-      subjudul: pemateri || k.tema,
+      label: k.kind === "recurring" ? "Kajian Rutin" : "Kajian",
+      judul: k.title,
+      subjudul: pemateri || k.topic,
       baris: [jadwal],
-      tempat: t.nama,
-      alamat: t.alamat,
-      terverifikasi: k.status === "terverifikasi",
+      tempat: t.name,
+      alamat: t.address,
+      terverifikasi: k.status === "verified",
     };
 
     return {
       kajian: detail,
       tempat: {
         id: t.id,
-        jenis: t.jenis,
-        nama: t.nama,
-        alamat: t.alamat,
+        jenis: t.kind,
+        nama: t.name,
+        alamat: t.address,
         lokasi,
-        zonaWaktu: t.zonaWaktu,
+        zonaWaktu: t.timeZone,
         status: statusTampil(t.status),
       },
       hariIni,
       og: og(
         kartu,
-        pemateri ? `${k.judul} · ${pemateri}` : k.judul,
-        [jadwal, [t.nama, t.alamat].filter(Boolean).join(", ")].join(" · "),
+        pemateri ? `${k.title} · ${pemateri}` : k.title,
+        [jadwal, [t.name, t.address].filter(Boolean).join(", ")].join(" · "),
       ),
     };
   });
@@ -136,41 +139,39 @@ const tempatProcedure = publik
   .handler(async ({ input, context }) => {
     const [t] = await context.db
       .select()
-      .from(tempat)
-      .where(and(eq(tempat.id, input.id), TEMPAT_TAMPIL));
+      .from(places)
+      .where(and(eq(places.id, input.id), TEMPAT_TAMPIL));
     if (!t) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
-    const hariIni = tanggalLokal(context.clock.now(), t.zonaWaktu);
+    const hariIni = tanggalLokal(context.clock.now(), t.timeZone);
     const daftar = (
       await context.db
         .select()
-        .from(kajian)
-        .where(and(eq(kajian.tempatId, t.id), KAJIAN_TAMPIL))
-        .orderBy(asc(kajian.judul), asc(kajian.id))
+        .from(lectures)
+        .where(and(eq(lectures.placeId, t.id), KAJIAN_TAMPIL))
+        .orderBy(asc(lectures.title), asc(lectures.id))
     )
       // Kajian Sekali yang sudah lewat tidak ikut.
-      .filter((k) => k.pola.jenis !== "sekali" || k.pola.tanggal >= hariIni)
-      .toSorted(
-        (a, b) => Number(b.status === "terverifikasi") - Number(a.status === "terverifikasi"),
-      );
+      .filter((k) => k.pattern.kind !== "one_off" || k.pattern.date >= hariIni)
+      .toSorted((a, b) => Number(b.status === "verified") - Number(a.status === "verified"));
 
-    const baris = daftar.map((k) => `${k.judul} · ${teksJadwal(k.pola, k.waktu, t.zonaWaktu)}`);
+    const baris = daftar.map((k) => `${k.title} · ${teksJadwal(k.pattern, k.timing, t.timeZone)}`);
     const kartu: KartuOg = {
-      label: NAMA_JENIS_TEMPAT[t.jenis],
-      judul: t.nama,
-      subjudul: t.alamat,
+      label: PLACE_KIND_LABEL[t.kind],
+      judul: t.name,
+      subjudul: t.address,
       baris:
         baris.length > BARIS_TEMPAT
           ? [...baris.slice(0, BARIS_TEMPAT - 1), `+${baris.length - BARIS_TEMPAT + 1} kajian lain`]
           : baris,
-      tempat: t.nama,
-      alamat: t.alamat,
-      terverifikasi: t.status === "terverifikasi",
+      tempat: t.name,
+      alamat: t.address,
+      terverifikasi: t.status === "verified",
     };
     const deskripsi = daftar.length
-      ? [`${daftar.length} kajian`, t.alamat].filter(Boolean).join(" · ")
+      ? [`${daftar.length} kajian`, t.address].filter(Boolean).join(" · ")
       : "Jadwal sholat dan kajian";
-    return { og: og(kartu, `${t.nama} · Jadwal kajian`, deskripsi) };
+    return { og: og(kartu, `${t.name} · Jadwal kajian`, deskripsi) };
   });
 
 export const bagikanRouter = { kajian: kajianProcedure, tempat: tempatProcedure };

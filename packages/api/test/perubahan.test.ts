@@ -14,12 +14,12 @@ describe("perubahan.catat", () => {
   const t = useSeam1();
 
   async function siapkan() {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-    const ustadz = await tanamPemateri(t.db, { nama: "Ahmad Fauzan" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+    const ustadz = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["wednesday"] },
       pemateri: [ustadz.id],
     });
     return { tempat, ustadz, kajian };
@@ -34,8 +34,8 @@ describe("perubahan.catat", () => {
     const hasil = await klien.kajian.usulkan({
       tempatId,
       judul: "Kajian Lain",
-      pola: { jenis: "mingguan", hari: ["sabtu"] },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pola: { kind: "weekly", days: ["saturday"] },
+      waktu: { kind: "fixed", time: "08:00" },
       pemateri: [],
       bukanDuplikat: true,
     });
@@ -54,13 +54,13 @@ describe("perubahan.catat", () => {
   it("menolak Pengguna yang belum punya Usulan Terverifikasi", async () => {
     const { kajian } = await siapkan();
     await expect(
-      t.pengguna().perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "libur" }),
+      t.pengguna().perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "cancelled" }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Perubahan bisa dicatat setelah minimal satu Usulanmu Terverifikasi",
     });
     await expect(
-      t.anonim().perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "libur" }),
+      t.anonim().perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "cancelled" }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
@@ -70,13 +70,13 @@ describe("perubahan.catat", () => {
     await klien.kajian.usulkan({
       tempatId: tempat.id,
       judul: "Kajian Lain",
-      pola: { jenis: "mingguan", hari: ["sabtu"] },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pola: { kind: "weekly", days: ["saturday"] },
+      waktu: { kind: "fixed", time: "08:00" },
       pemateri: [],
       bukanDuplikat: true,
     });
     await expect(
-      klien.perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "libur" }),
+      klien.perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "cancelled" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
@@ -86,13 +86,13 @@ describe("perubahan.catat", () => {
     const hasil = await klien.perubahan.catat({
       kajianId: kajian.id,
       tanggal: RABU,
-      jenis: "libur",
+      jenis: "cancelled",
     });
     expect(hasil).toMatchObject({ hasil: "dicatat" });
     expect(await sesiDi(tempat.id, kajian.id)).toMatchObject({
       libur: true,
       berubah: true,
-      perubahan: [{ id: hasil.perubahan.id, jenis: "libur", status: "usulan" }],
+      perubahan: [{ id: hasil.perubahan.id, jenis: "cancelled", status: "proposed" }],
     });
   });
 
@@ -100,7 +100,7 @@ describe("perubahan.catat", () => {
     const { tempat, kajian } = await siapkan();
     const klien = await penggunaTepercaya(tempat.id);
     const catat = (tanggal: string) =>
-      klien.perubahan.catat({ kajianId: kajian.id, tanggal, jenis: "libur" });
+      klien.perubahan.catat({ kajianId: kajian.id, tanggal, jenis: "cancelled" });
 
     await expect(catat("2026-12-09")).rejects.toMatchObject({
       code: "BAD_REQUEST",
@@ -126,21 +126,21 @@ describe("perubahan.catat", () => {
 
   it("ganti Pemateri menampilkan pengganti (termasuk Pemateri baru) dan Pemateri semula", async () => {
     const { tempat, kajian, ustadz } = await siapkan();
-    const pengganti = await tanamPemateri(t.db, { nama: "Budi Santoso", status: "terverifikasi" });
+    const pengganti = await tanamPemateri(t.db, { name: "Budi Santoso", status: "verified" });
     const klien = await penggunaTepercaya(tempat.id);
     await klien.perubahan.catat({
       kajianId: kajian.id,
       tanggal: RABU,
-      jenis: "ganti_pemateri",
+      jenis: "speaker_changed",
       pemateri: [{ id: pengganti.id }, { baru: { nama: "Hasan", gelar: "Ustadz" } }],
     });
     const sesi = await sesiDi(tempat.id, kajian.id);
     expect(sesi?.pemateri.map((p) => [p.nama, p.status])).toEqual([
-      ["Budi Santoso", "terverifikasi"],
-      ["Hasan", "usulan"],
+      ["Budi Santoso", "verified"],
+      ["Hasan", "proposed"],
     ]);
     expect(sesi?.pemateriSemula?.map((p) => p.id)).toEqual([ustadz.id]);
-    expect(sesi?.perubahan).toMatchObject([{ jenis: "ganti_pemateri", status: "usulan" }]);
+    expect(sesi?.perubahan).toMatchObject([{ jenis: "speaker_changed", status: "proposed" }]);
   });
 
   it("ganti jam menggeser Sesi ke jam baru", async () => {
@@ -150,29 +150,29 @@ describe("perubahan.catat", () => {
       klien.perubahan.catat({
         kajianId: kajian.id,
         tanggal: RABU,
-        jenis: "ganti_jam",
+        jenis: "time_changed",
         jam: "19:30",
       }),
     ).rejects.toMatchObject({ message: "Jam baru sama dengan jadwal biasanya" });
     await klien.perubahan.catat({
       kajianId: kajian.id,
       tanggal: RABU,
-      jenis: "ganti_jam",
+      jenis: "time_changed",
       jam: "20:15",
     });
     expect(await sesiDi(tempat.id, kajian.id)).toMatchObject({
       jamMulai: "20:15",
       mulai: "2026-12-16T13:15:00.000Z",
-      perubahan: [{ jenis: "ganti_jam", status: "usulan" }],
+      perubahan: [{ jenis: "time_changed", status: "proposed" }],
     });
   });
 
   it("Kajian yang tidak tampil tidak bisa diberi Perubahan", async () => {
     const { tempat } = await siapkan();
-    const ditolak = await tanamKajian(t.db, { tempatId: tempat.id, status: "ditolak" });
+    const ditolak = await tanamKajian(t.db, { tempatId: tempat.id, status: "rejected" });
     const klien = await penggunaTepercaya(tempat.id);
     await expect(
-      klien.perubahan.catat({ kajianId: ditolak.id, tanggal: "2026-12-22", jenis: "libur" }),
+      klien.perubahan.catat({ kajianId: ditolak.id, tanggal: "2026-12-22", jenis: "cancelled" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
@@ -180,7 +180,7 @@ describe("perubahan.catat", () => {
     const { tempat, kajian } = await siapkan();
     const a = await penggunaTepercaya(tempat.id);
     const b = await penggunaTepercaya(tempat.id);
-    const isian = { kajianId: kajian.id, tanggal: RABU, jenis: "libur" } as const;
+    const isian = { kajianId: kajian.id, tanggal: RABU, jenis: "cancelled" } as const;
     const pertama = await a.perubahan.catat(isian);
     expect(await b.perubahan.catat(isian)).toEqual({
       hasil: "sudah_ada",
@@ -197,7 +197,7 @@ describe("perubahan.catat", () => {
       dibuatPada: new Date("2026-12-15T18:00:00+07:00"),
     });
     expect((await klien.usulan.jatah()).terpakai).toBe(1);
-    await klien.perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "libur" });
+    await klien.perubahan.catat({ kajianId: kajian.id, tanggal: RABU, jenis: "cancelled" });
     expect((await klien.usulan.jatah()).terpakai).toBe(2);
 
     // Kajian + libur + tiga ganti jam = 5; yang keenam ditolak.
@@ -206,7 +206,7 @@ describe("perubahan.catat", () => {
       await klien.perubahan.catat({
         kajianId: kajian.id,
         tanggal,
-        jenis: "ganti_jam",
+        jenis: "time_changed",
         jam: "20:00",
       });
     }
@@ -214,7 +214,7 @@ describe("perubahan.catat", () => {
       klien.perubahan.catat({
         kajianId: kajian.id,
         tanggal: "2027-01-13",
-        jenis: "ganti_jam",
+        jenis: "time_changed",
         jam: "20:00",
       }),
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
@@ -235,18 +235,18 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
   const t = useSeam1();
 
   async function siapkanLibur() {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["wednesday"] },
     });
     const pengusul = t.pengguna({ namaTampilan: "Abu Hasan" });
     const usul = await pengusul.kajian.usulkan({
       tempatId: tempat.id,
       judul: "Kajian Lain",
-      pola: { jenis: "mingguan", hari: ["sabtu"] },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pola: { kind: "weekly", days: ["saturday"] },
+      waktu: { kind: "fixed", time: "08:00" },
       pemateri: [],
       bukanDuplikat: true,
     });
@@ -257,7 +257,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
     const { perubahan } = await pengusul.perubahan.catat({
       kajianId: kajian.id,
       tanggal: RABU,
-      jenis: "libur",
+      jenis: "cancelled",
     });
     return { tempat, kajian, perubahan, pengusul };
   }
@@ -270,11 +270,13 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
   it("Konfirmasi benar menjadikannya Terverifikasi", async () => {
     const { tempat, perubahan } = await siapkanLibur();
     for (let i = 0; i < 3; i++) {
-      await t.pengguna().konfirmasi.beri({ jenis: "perubahan", id: perubahan.id, nilai: "benar" });
+      await t
+        .pengguna()
+        .konfirmasi.beri({ jenis: "exception", id: perubahan.id, nilai: "correct" });
     }
     expect(await sesiRabu(tempat.id)).toMatchObject({
       libur: true,
-      perubahan: [{ id: perubahan.id, status: "terverifikasi" }],
+      perubahan: [{ id: perubahan.id, status: "verified" }],
     });
   });
 
@@ -283,7 +285,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
     for (let i = 0; i < 3; i++) {
       await t
         .pengguna()
-        .konfirmasi.beri({ jenis: "perubahan", id: perubahan.id, nilai: "tidak_sesuai" });
+        .konfirmasi.beri({ jenis: "exception", id: perubahan.id, nilai: "incorrect" });
     }
     expect(await sesiRabu(tempat.id)).toMatchObject({
       libur: false,
@@ -325,7 +327,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
     expect(await admin.admin.antrean.daftar({ jenis: "perubahan" })).toEqual([]);
     expect(await sesiRabu(tempat.id)).toMatchObject({
       libur: true,
-      perubahan: [{ status: "terverifikasi" }],
+      perubahan: [{ status: "verified" }],
     });
     await expect(
       admin.admin.antrean.putuskan({ jenis: "perubahan", id: perubahan.id, keputusan: "tolak" }),
@@ -343,22 +345,22 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
   it("ganti Pemateri dan ganti jam dirinci di antrean", async () => {
     const { kajian, pengusul } = await siapkanLibur();
     const pengganti = await tanamPemateri(t.db, {
-      nama: "Budi Santoso",
-      gelar: "Ustadz",
-      status: "terverifikasi",
+      name: "Budi Santoso",
+      honorific: "Ustadz",
+      status: "verified",
     });
     t.clock.advance(60_000);
     await pengusul.perubahan.catat({
       kajianId: kajian.id,
       tanggal: "2026-12-23",
-      jenis: "ganti_pemateri",
+      jenis: "speaker_changed",
       pemateri: [{ id: pengganti.id }],
     });
     t.clock.advance(60_000);
     await pengusul.perubahan.catat({
       kajianId: kajian.id,
       tanggal: "2026-12-30",
-      jenis: "ganti_jam",
+      jenis: "time_changed",
       jam: "20:00",
     });
     const daftar = await t.admin().admin.antrean.daftar({ jenis: "perubahan" });

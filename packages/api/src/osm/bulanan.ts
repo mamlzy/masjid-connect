@@ -1,4 +1,4 @@
-import { imporOsm, type Db } from "@workspace/db";
+import { osmImports, type Db } from "@workspace/db";
 import { desc, eq, like, or } from "drizzle-orm";
 
 /** Ekstrak Indonesia penuh dari Geofabrik, sumber impor bulanan. */
@@ -26,15 +26,15 @@ function slotTerakhir(sekarang: Date): Date {
 /** Waktu impor Indonesia penuh terakhir (unduhan Geofabrik atau berkas ekstrak yang sama). */
 async function imporPenuhTerakhir(db: Db): Promise<Date | null> {
   const [baris] = await db
-    .select({ waktu: imporOsm.waktu })
-    .from(imporOsm)
+    .select({ waktu: osmImports.ranAt })
+    .from(osmImports)
     .where(
       or(
-        like(imporOsm.sumber, `%/${BERKAS_EKSTRAK_INDONESIA}`),
-        eq(imporOsm.sumber, BERKAS_EKSTRAK_INDONESIA),
+        like(osmImports.source, `%/${BERKAS_EKSTRAK_INDONESIA}`),
+        eq(osmImports.source, BERKAS_EKSTRAK_INDONESIA),
       ),
     )
-    .orderBy(desc(imporOsm.waktu))
+    .orderBy(desc(osmImports.ranAt))
     .limit(1);
   return baris?.waktu ?? null;
 }

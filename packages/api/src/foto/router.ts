@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { ORPCError } from "@orpc/server";
 import {
-  alasanLaporan,
-  fotoJamaah,
-  kajian,
-  laporan,
-  pengguna,
-  tempat,
+  reportReason,
+  communityPhotos,
+  lectures,
+  reports,
+  users,
+  places,
   type Db,
 } from "@workspace/db";
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
@@ -67,9 +67,9 @@ export async function bacaBerkasFoto(berkas: File): Promise<BerkasFoto> {
 
 async function pastikanTempatTampil(db: Db, tempatId: string): Promise<void> {
   const [row] = await db
-    .select({ id: tempat.id })
-    .from(tempat)
-    .where(and(eq(tempat.id, tempatId), TEMPAT_TAMPIL));
+    .select({ id: places.id })
+    .from(places)
+    .where(and(eq(places.id, tempatId), TEMPAT_TAMPIL));
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 }
 
@@ -84,27 +84,27 @@ async function muatFotoJamaah(
   penggunaId: string | null,
 ): Promise<FotoJamaah[]> {
   const dilaporkanSaya = penggunaId
-    ? sql<boolean>`EXISTS (SELECT 1 FROM ${laporan} WHERE ${laporan.fotoId} = ${fotoJamaah.id} AND ${laporan.pelaporId} = ${penggunaId})`
+    ? sql<boolean>`EXISTS (SELECT 1 FROM ${reports} WHERE ${reports.photoId} = ${communityPhotos.id} AND ${reports.reporterId} = ${penggunaId})`
     : sql<boolean>`false`;
   const rows = await db
     .select({
-      id: fotoJamaah.id,
-      kunci: fotoJamaah.kunci,
-      lebar: fotoJamaah.lebar,
-      tinggi: fotoJamaah.tinggi,
-      dibuatPada: fotoJamaah.dibuatPada,
-      pengunggahId: pengguna.id,
-      namaTampilan: pengguna.namaTampilan,
-      kajianId: kajian.id,
-      kajianJudul: kajian.judul,
+      id: communityPhotos.id,
+      kunci: communityPhotos.storageKey,
+      lebar: communityPhotos.width,
+      tinggi: communityPhotos.height,
+      dibuatPada: communityPhotos.createdAt,
+      pengunggahId: users.id,
+      namaTampilan: users.displayName,
+      kajianId: lectures.id,
+      kajianJudul: lectures.title,
       dilaporkanSaya,
     })
-    .from(fotoJamaah)
-    .innerJoin(pengguna, eq(pengguna.id, fotoJamaah.pengunggahId))
+    .from(communityPhotos)
+    .innerJoin(users, eq(users.id, communityPhotos.uploaderId))
     // Kajian yang tidak lagi tampil (Ditolak, Berhenti) tidak disebut.
-    .leftJoin(kajian, and(eq(kajian.id, fotoJamaah.kajianId), KAJIAN_TAMPIL))
+    .leftJoin(lectures, and(eq(lectures.id, communityPhotos.lectureId), KAJIAN_TAMPIL))
     .where(where)
-    .orderBy(desc(fotoJamaah.dibuatPada), desc(fotoJamaah.id));
+    .orderBy(desc(communityPhotos.createdAt), desc(communityPhotos.id));
   return rows.map((r) => ({
     id: r.id,
     url: storage.publicUrl(r.kunci),
@@ -119,9 +119,9 @@ async function muatFotoJamaah(
 
 async function pastikanKajianDiTempat(db: Db, kajianId: string, tempatId: string) {
   const [row] = await db
-    .select({ id: kajian.id })
-    .from(kajian)
-    .where(and(eq(kajian.id, kajianId), eq(kajian.tempatId, tempatId), KAJIAN_TAMPIL));
+    .select({ id: lectures.id })
+    .from(lectures)
+    .where(and(eq(lectures.id, kajianId), eq(lectures.placeId, tempatId), KAJIAN_TAMPIL));
   if (!row) throw new ORPCError("BAD_REQUEST", { message: "Kajian ini tidak ada di Tempat ini" });
 }
 
@@ -147,16 +147,16 @@ const unggah = butuhLogin
     const sekarang = clock.now();
     await db.transaction(async (tx) => {
       await pakaiJatahFoto(tx, context.pengguna.id, sekarang);
-      await tx.insert(fotoJamaah).values({
+      await tx.insert(communityPhotos).values({
         id,
-        tempatId: input.tempatId,
-        kajianId: input.kajianId,
-        pengunggahId: context.pengguna.id,
-        kunci,
-        lebar: info.lebar,
-        tinggi: info.tinggi,
-        ukuran: info.isi.length,
-        dibuatPada: sekarang,
+        placeId: input.tempatId,
+        lectureId: input.kajianId,
+        uploaderId: context.pengguna.id,
+        storageKey: kunci,
+        width: info.lebar,
+        height: info.tinggi,
+        sizeBytes: info.isi.length,
+        createdAt: sekarang,
       });
       await periksaLencana(tx, [context.pengguna.id], sekarang);
       await photoStorage.put(kunci, info.isi, "image/webp");
@@ -164,7 +164,7 @@ const unggah = butuhLogin
     const [foto] = await muatFotoJamaah(
       db,
       photoStorage,
-      eq(fotoJamaah.id, id),
+      eq(communityPhotos.id, id),
       context.pengguna.id,
     );
     return foto!;
@@ -180,7 +180,7 @@ const tempatFoto = publik
       jamaah: await muatFotoJamaah(
         context.db,
         context.photoStorage,
-        and(eq(fotoJamaah.tempatId, input.tempatId), FOTO_JAMAAH_TAMPIL)!,
+        and(eq(communityPhotos.placeId, input.tempatId), FOTO_JAMAAH_TAMPIL)!,
         context.pengguna?.id ?? null,
       ),
       arsip: await muatFotoArsip(context.db, input.tempatId),
@@ -203,32 +203,32 @@ const laporkan = butuhLogin
   .input(
     z.object({
       fotoId: z.uuid(),
-      alasan: z.enum(alasanLaporan.enumValues),
+      alasan: z.enum(reportReason.enumValues),
       catatan: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
     }),
   )
   .output(z.object({ dilaporkan: z.literal(true) }))
   .handler(async ({ input, context }) => {
     const [foto] = await context.db
-      .select({ pengunggahId: fotoJamaah.pengunggahId })
-      .from(fotoJamaah)
-      .innerJoin(tempat, eq(tempat.id, fotoJamaah.tempatId))
-      .where(and(eq(fotoJamaah.id, input.fotoId), FOTO_JAMAAH_TAMPIL, TEMPAT_TAMPIL));
+      .select({ pengunggahId: communityPhotos.uploaderId })
+      .from(communityPhotos)
+      .innerJoin(places, eq(places.id, communityPhotos.placeId))
+      .where(and(eq(communityPhotos.id, input.fotoId), FOTO_JAMAAH_TAMPIL, TEMPAT_TAMPIL));
     if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
     if (foto.pengunggahId === context.pengguna.id) {
       throw new ORPCError("BAD_REQUEST", { message: "Kamu tidak bisa melaporkan fotomu sendiri" });
     }
     const baru = await context.db
-      .insert(laporan)
+      .insert(reports)
       .values({
-        fotoId: input.fotoId,
-        pelaporId: context.pengguna.id,
-        alasan: input.alasan,
-        catatan: input.catatan || null,
-        dibuatPada: context.clock.now(),
+        photoId: input.fotoId,
+        reporterId: context.pengguna.id,
+        reason: input.alasan,
+        note: input.catatan || null,
+        createdAt: context.clock.now(),
       })
       .onConflictDoNothing()
-      .returning({ id: laporan.id });
+      .returning({ id: reports.id });
     if (!baru.length) {
       throw new ORPCError("CONFLICT", { message: "Kamu sudah melaporkan foto ini" });
     }
@@ -241,7 +241,7 @@ const laporkan = butuhLogin
  */
 const usulkanPemateri = butuhLogin
   .input(z.object({ pemateriId: z.uuid(), berkas: z.file() }))
-  .output(z.object({ id: z.uuid(), status: z.literal("menunggu") }))
+  .output(z.object({ id: z.uuid(), status: z.literal("pending") }))
   .handler(async ({ input, context }) => {
     const berkas = await bacaBerkasFoto(input.berkas);
     const { id } = await usulkanFotoPemateri(context.db, context.photoStorage, {
@@ -250,7 +250,7 @@ const usulkanPemateri = butuhLogin
       berkas,
       sekarang: context.clock.now(),
     });
-    return { id, status: "menunggu" as const };
+    return { id, status: "pending" as const };
   });
 
 export const fotoRouter = { unggah, jatah, tempat: tempatFoto, laporkan, usulkanPemateri };

@@ -4,36 +4,40 @@ import { z } from "zod";
 export const TanggalSchema = z.iso.date();
 export const ZonaWaktuSchema = z.enum(["WIB", "WITA", "WIT"]);
 /** Status data yang tampil ke publik (Ditolak dan Berhenti tidak pernah tampil). */
-export const StatusTampilSchema = z.enum(["usulan", "terverifikasi"]);
+export const StatusTampilSchema = z.enum(["proposed", "verified"]);
 export const JamSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const HariSchema = z.enum([
-  "senin",
-  "selasa",
-  "rabu",
-  "kamis",
-  "jumat",
-  "sabtu",
-  "ahad",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
 ] as const satisfies readonly Hari[]);
 export const NamaSholatSchema = z.enum([
-  "subuh",
-  "dzuhur",
-  "ashar",
+  "fajr",
+  "dhuhr",
+  "asr",
   "maghrib",
-  "isya",
+  "isha",
 ] as const satisfies readonly NamaSholat[]);
 
 /** Bentuk `Pola` dari @workspace/jadwal. */
-export const PolaSchema = z.discriminatedUnion("jenis", [
-  z.object({ jenis: z.literal("mingguan"), hari: z.array(HariSchema) }),
-  z.object({ jenis: z.literal("bulanan"), hari: HariSchema, pekanKe: z.array(z.number().int()) }),
-  z.object({ jenis: z.literal("sekali"), tanggal: TanggalSchema }),
+export const PolaSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("weekly"), days: z.array(HariSchema) }),
+  z.object({
+    kind: z.literal("monthly"),
+    day: HariSchema,
+    weeksOfMonth: z.array(z.number().int()),
+  }),
+  z.object({ kind: z.literal("one_off"), date: TanggalSchema }),
 ]);
 
 /** Bentuk `WaktuKajian` dari @workspace/jadwal. */
-export const WaktuKajianSchema = z.discriminatedUnion("jenis", [
-  z.object({ jenis: z.literal("jam"), jam: JamSchema }),
-  z.object({ jenis: z.literal("bada"), sholat: NamaSholatSchema }),
+export const WaktuKajianSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("fixed"), time: JamSchema }),
+  z.object({ kind: z.literal("after_prayer"), prayer: NamaSholatSchema }),
 ]);
 
 /** Pemateri secukupnya untuk kartu Sesi dan daftar avatar. */
@@ -41,7 +45,7 @@ export const PemateriRingkasSchema = z.object({
   id: z.uuid(),
   nama: z.string(),
   gelar: z.string().nullable(),
-  gender: z.enum(["pria", "wanita"]),
+  gender: z.enum(["male", "female"]),
   status: StatusTampilSchema,
 });
 export type PemateriRingkas = z.infer<typeof PemateriRingkasSchema>;
@@ -65,7 +69,7 @@ export const SesiSchema = z.object({
   perubahan: z.array(
     z.object({
       id: z.uuid(),
-      jenis: z.enum(["libur", "ganti_pemateri", "ganti_jam"]),
+      jenis: z.enum(["cancelled", "speaker_changed", "time_changed"]),
       status: StatusTampilSchema,
     }),
   ),
@@ -74,10 +78,10 @@ export type SesiKeluaran = z.infer<typeof SesiSchema>;
 
 export const KajianDenganSesiSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["rutin", "sekali"]),
+  jenis: z.enum(["recurring", "one_off"]),
   judul: z.string(),
   tema: z.string().nullable(),
-  audiens: z.enum(["umum", "muslimah", "ikhwan"]),
+  audiens: z.enum(["general", "women", "men"]),
   linkLive: z.string().nullable(),
   catatan: z.string().nullable(),
   status: StatusTampilSchema,

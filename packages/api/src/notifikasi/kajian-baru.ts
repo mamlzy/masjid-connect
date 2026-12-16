@@ -1,4 +1,11 @@
-import { ikutiPemateri, kajian, kajianPemateri, pemateri, tempat, type Tx } from "@workspace/db";
+import {
+  speakerFollows,
+  lectures,
+  lectureSpeakers,
+  speakers,
+  places,
+  type Tx,
+} from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
 
 import { namaPemateri, teksJadwal } from "../bagikan/teks.ts";
@@ -13,26 +20,26 @@ import { antrekan } from "./antrean.ts";
 export async function kabarkanKajianBaru(tx: Tx, kajianId: string): Promise<void> {
   const [k] = await tx
     .select({
-      judul: kajian.judul,
-      pola: kajian.pola,
-      waktu: kajian.waktu,
-      pengusulId: kajian.pengusulId,
-      tempat: tempat.nama,
-      zona: tempat.zonaWaktu,
+      judul: lectures.title,
+      pola: lectures.pattern,
+      waktu: lectures.timing,
+      pengusulId: lectures.proposerId,
+      tempat: places.name,
+      zona: places.timeZone,
     })
-    .from(kajian)
-    .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-    .where(and(eq(kajian.id, kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
+    .from(lectures)
+    .innerJoin(places, eq(lectures.placeId, places.id))
+    .where(and(eq(lectures.id, kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
   if (!k) return;
 
   // Per pengikut: Pemateri pertama (urutan Kajian) yang dia ikuti.
   const baris = await tx
-    .select({ penggunaId: ikutiPemateri.penggunaId, pemateri })
-    .from(kajianPemateri)
-    .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
-    .innerJoin(ikutiPemateri, eq(ikutiPemateri.pemateriId, pemateri.id))
-    .where(and(eq(kajianPemateri.kajianId, kajianId), PEMATERI_TAMPIL))
-    .orderBy(asc(kajianPemateri.urutan));
+    .select({ penggunaId: speakerFollows.userId, pemateri: speakers })
+    .from(lectureSpeakers)
+    .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
+    .innerJoin(speakerFollows, eq(speakerFollows.speakerId, speakers.id))
+    .where(and(eq(lectureSpeakers.lectureId, kajianId), PEMATERI_TAMPIL))
+    .orderBy(asc(lectureSpeakers.position));
   const diikuti = new Map<string, string>();
   for (const b of baris) {
     if (b.penggunaId === k.pengusulId || diikuti.has(b.penggunaId)) continue;
@@ -44,7 +51,7 @@ export async function kabarkanKajianBaru(tx: Tx, kajianId: string): Promise<void
     tx,
     [...diikuti].map(([penggunaId, nama]) => ({
       penggunaId,
-      jenis: "kajian_baru" as const,
+      jenis: "new_lecture" as const,
       kunci: `kajian_baru:${kajianId}`,
       judul: `Kajian baru: ${nama}`,
       isi,

@@ -1,4 +1,4 @@
-import { kajian as tabelKajian, tempat as tabelTempat } from "@workspace/db";
+import { lectures as tabelKajian, places as tabelTempat } from "@workspace/db";
 import type { Pola, WaktuKajian } from "@workspace/jadwal";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -15,18 +15,18 @@ describe("bagikan.kajian", () => {
 
   it("mengembalikan Kajian, Tempat, Sesi mendatang, dan isi kartu preview", async () => {
     const tempat = await tanamTempat(t.db, {
-      nama: "Masjid Raya Makassar",
-      alamat: "Jl. Masjid Raya, Makassar",
-      lokasi: { x: 119.4221, y: -5.1365 },
-      zonaWaktu: "WITA",
+      name: "Masjid Raya Makassar",
+      address: "Jl. Masjid Raya, Makassar",
+      location: { x: 119.4221, y: -5.1365 },
+      timeZone: "WITA",
     });
-    const fauzan = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
-    const hasan = await tanamPemateri(t.db, { nama: "Hasan Basri", gelar: null });
+    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
+    const hasan = await tanamPemateri(t.db, { name: "Hasan Basri", honorific: null });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["kamis", "senin"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["thursday", "monday"] },
+      timing: { kind: "fixed", time: "19:30" },
       pemateri: [fauzan.id, hasan.id],
     });
 
@@ -69,42 +69,46 @@ describe("bagikan.kajian", () => {
   });
 
   it("versi kartu tetap selama datanya sama, dan berganti saat Kajian atau Tempat berubah", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al-Ikhlas" });
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Fiqih Shalat" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al-Ikhlas" });
+    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Fiqih Shalat" });
     const versi = async () => (await t.anonim().bagikan.kajian({ id: kajian.id })).og.versi;
 
     const awal = await versi();
     // Hari berganti dan ada Perubahan per Sesi: kartu tetap sama.
     t.clock.advance(3 * 24 * 60 * 60_000);
-    await tanamPerubahan(t.db, { kajianId: kajian.id, tanggal: "2026-12-22", jenis: "libur" });
+    await tanamPerubahan(t.db, {
+      lectureId: kajian.id,
+      occurrenceDate: "2026-12-22",
+      kind: "cancelled",
+    });
     expect(await versi()).toBe(awal);
 
     // Usulan Edit belum ada: ubah langsung lewat tabel (seperti setelah Terverifikasi).
     await t.db
       .update(tabelKajian)
-      .set({ judul: "Fiqih Thaharah" })
+      .set({ title: "Fiqih Thaharah" })
       .where(eq(tabelKajian.id, kajian.id));
     const setelahJudul = await versi();
     expect(setelahJudul).not.toBe(awal);
 
     await t.db
       .update(tabelKajian)
-      .set({ waktu: { jenis: "bada", sholat: "isya" } })
+      .set({ timing: { kind: "after_prayer", prayer: "isha" } })
       .where(eq(tabelKajian.id, kajian.id));
     const setelahJam = await versi();
     expect(setelahJam).not.toBe(setelahJudul);
 
     await t.db
       .update(tabelTempat)
-      .set({ nama: "Masjid Jami' Al-Ikhlas" })
+      .set({ name: "Masjid Jami' Al-Ikhlas" })
       .where(eq(tabelTempat.id, tempat.id));
     expect(await versi()).not.toBe(setelahJam);
   });
 
   it("versi berganti saat Pemateri Kajian berganti", async () => {
     const tempat = await tanamTempat(t.db);
-    const a = await tanamPemateri(t.db, { nama: "Ahmad Fauzan" });
-    const b = await tanamPemateri(t.db, { nama: "Budi Santoso" });
+    const a = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
+    const b = await tanamPemateri(t.db, { name: "Budi Santoso" });
     const satu = await tanamKajian(t.db, { tempatId: tempat.id, pemateri: [a.id] });
     const dua = await tanamKajian(t.db, { tempatId: tempat.id, pemateri: [b.id] });
 
@@ -115,38 +119,43 @@ describe("bagikan.kajian", () => {
 
   it.each<{ pola: Pola; waktu: WaktuKajian; label: string; jadwal: string; sesi: string[] }>([
     {
-      pola: { jenis: "bulanan", hari: "jumat", pekanKe: [3, 1] },
-      waktu: { jenis: "jam", jam: "20:00" },
+      pola: { kind: "monthly", day: "friday", weeksOfMonth: [3, 1] },
+      waktu: { kind: "fixed", time: "20:00" },
       label: "Kajian Rutin",
       jadwal: "Jumat pekan ke-1 & ke-3 · 20:00 WIB",
       sesi: ["2026-12-18", "2027-01-01"],
     },
     {
-      pola: { jenis: "mingguan", hari: ["ahad", "rabu", "senin"] },
-      waktu: { jenis: "bada", sholat: "maghrib" },
+      pola: { kind: "weekly", days: ["sunday", "wednesday", "monday"] },
+      waktu: { kind: "after_prayer", prayer: "maghrib" },
       label: "Kajian Rutin",
       jadwal: "Setiap Senin, Rabu & Ahad · Ba'da Maghrib",
       sesi: ["2026-12-16", "2026-12-20", "2026-12-21"],
     },
     {
       // Sudah lewat: halaman tetap bisa dibuka dan menampilkan Sesi-nya.
-      pola: { jenis: "sekali", tanggal: "2026-12-05" },
-      waktu: { jenis: "jam", jam: "09:00" },
+      pola: { kind: "one_off", date: "2026-12-05" },
+      waktu: { kind: "fixed", time: "09:00" },
       label: "Kajian",
       jadwal: "Sabtu, 5 Desember 2026 · 09:00 WIB",
       sesi: ["2026-12-05"],
     },
     {
       // Pekan ke-5 Ahad pertama setelah hari ini: 31 Januari.
-      pola: { jenis: "bulanan", hari: "ahad", pekanKe: [5] },
-      waktu: { jenis: "jam", jam: "08:00" },
+      pola: { kind: "monthly", day: "sunday", weeksOfMonth: [5] },
+      waktu: { kind: "fixed", time: "08:00" },
       label: "Kajian Rutin",
       jadwal: "Ahad pekan ke-5 · 08:00 WIB",
       sesi: ["2027-01-31"],
     },
   ])("kartu dan Sesi untuk $jadwal", async ({ pola, waktu, label, jadwal, sesi }) => {
-    const tempat = await tanamTempat(t.db, { nama: "Aula Contoh", alamat: null });
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Kajian", pola, waktu });
+    const tempat = await tanamTempat(t.db, { name: "Aula Contoh", address: null });
+    const kajian = await tanamKajian(t.db, {
+      tempatId: tempat.id,
+      title: "Kajian",
+      pattern: pola,
+      timing: waktu,
+    });
 
     const hasil = await t.anonim().bagikan.kajian({ id: kajian.id });
 
@@ -156,9 +165,9 @@ describe("bagikan.kajian", () => {
   });
 
   it.each([
-    { kasus: "Kajian Ditolak", kajian: { status: "ditolak" }, tempat: {} },
-    { kasus: "Kajian Berhenti", kajian: { status: "berhenti" }, tempat: {} },
-    { kasus: "Tempat Ditolak", kajian: {}, tempat: { status: "ditolak" } },
+    { kasus: "Kajian Ditolak", kajian: { status: "rejected" }, tempat: {} },
+    { kasus: "Kajian Berhenti", kajian: { status: "discontinued" }, tempat: {} },
+    { kasus: "Tempat Ditolak", kajian: {}, tempat: { status: "rejected" } },
   ] as const)("$kasus tidak bisa dibagikan", async (k) => {
     const tempat = await tanamTempat(t.db, k.tempat);
     const kajian = await tanamKajian(t.db, { tempatId: tempat.id, ...k.kajian });
@@ -180,23 +189,23 @@ describe("bagikan.tempat", () => {
 
   it("kartu Tempat memuat jadwal Kajian yang tampil, paling banyak tiga baris", async () => {
     const tempat = await tanamTempat(t.db, {
-      nama: "Masjid Istiqlal",
-      alamat: "Jl. Taman Wijaya Kusuma, Jakarta",
+      name: "Masjid Istiqlal",
+      address: "Jl. Taman Wijaya Kusuma, Jakarta",
     });
     const kajian = (judul: string, data: Omit<Parameters<typeof tanamKajian>[1], "tempatId">) =>
-      tanamKajian(t.db, { tempatId: tempat.id, judul, ...data });
-    await kajian("Tafsir Juz 'Amma", { pola: { jenis: "mingguan", hari: ["selasa"] } });
+      tanamKajian(t.db, { tempatId: tempat.id, title: judul, ...data });
+    await kajian("Tafsir Juz 'Amma", { pattern: { kind: "weekly", days: ["tuesday"] } });
     await kajian("Bulughul Maram", {
-      pola: { jenis: "bulanan", hari: "sabtu", pekanKe: [2] },
-      waktu: { jenis: "bada", sholat: "subuh" },
-      status: "usulan",
+      pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [2] },
+      timing: { kind: "after_prayer", prayer: "fajr" },
+      status: "proposed",
     });
-    await kajian("Sirah Nabawiyah", { pola: { jenis: "mingguan", hari: ["kamis"] } });
-    await kajian("Ditolak", { status: "ditolak" });
-    await kajian("Berhenti", { status: "berhenti" });
+    await kajian("Sirah Nabawiyah", { pattern: { kind: "weekly", days: ["thursday"] } });
+    await kajian("Ditolak", { status: "rejected" });
+    await kajian("Berhenti", { status: "discontinued" });
     await kajian("Sudah lewat", {
-      pola: { jenis: "sekali", tanggal: "2026-12-01" },
-      waktu: { jenis: "jam", jam: "09:00" },
+      pattern: { kind: "one_off", date: "2026-12-01" },
+      timing: { kind: "fixed", time: "09:00" },
     });
 
     const { og } = await t.anonim().bagikan.tempat({ id: tempat.id });
@@ -230,9 +239,9 @@ describe("bagikan.tempat", () => {
 
   it("Tempat tanpa Kajian tetap punya kartu", async () => {
     const tempat = await tanamTempat(t.db, {
-      jenis: "musholla",
-      nama: "Musholla Al-Huda",
-      status: "usulan",
+      kind: "musalla",
+      name: "Musholla Al-Huda",
+      status: "proposed",
     });
 
     const { og } = await t.anonim().bagikan.tempat({ id: tempat.id });
@@ -242,7 +251,7 @@ describe("bagikan.tempat", () => {
   });
 
   it("Tempat Ditolak: NOT_FOUND", async () => {
-    const tempat = await tanamTempat(t.db, { status: "ditolak" });
+    const tempat = await tanamTempat(t.db, { status: "rejected" });
     await expect(t.anonim().bagikan.tempat({ id: tempat.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
@@ -255,17 +264,17 @@ describe("bagikan: Usulan akun Ditahan", () => {
   it("Usulan Kajian atau Tempat milik akun Ditahan tidak bisa dibagikan dan tidak ada di kartu Tempat", async () => {
     const ditahan = fakePengguna({ ditahan: true });
     await createTestUser(t.db, ditahan);
-    const usulanDitahan = { status: "usulan", pengusulId: ditahan.id } as const;
+    const usulanDitahan = { status: "proposed", proposerId: ditahan.id } as const;
 
     const tempatDitahan = await tanamTempat(t.db, usulanDitahan);
     const tempatBiasa = await tanamTempat(t.db);
     const kajianDiTempatDitahan = await tanamKajian(t.db, { tempatId: tempatDitahan.id });
     const kajianDitahan = await tanamKajian(t.db, {
       tempatId: tempatBiasa.id,
-      judul: "Kajian Ditahan",
+      title: "Kajian Ditahan",
       ...usulanDitahan,
     });
-    await tanamKajian(t.db, { tempatId: tempatBiasa.id, judul: "Kajian Biasa" });
+    await tanamKajian(t.db, { tempatId: tempatBiasa.id, title: "Kajian Biasa" });
 
     for (const id of [kajianDiTempatDitahan.id, kajianDitahan.id]) {
       await expect(t.anonim().bagikan.kajian({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });

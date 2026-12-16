@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, kajianPemateri, pemateri, tempat, type Db, type Tx } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, places, type Db, type Tx } from "@workspace/db";
 import { genderDariGelar } from "@workspace/db/gelar";
 import { tanggalLokal, type TempatJadwal } from "@workspace/jadwal";
 import { and, eq, inArray } from "drizzle-orm";
@@ -21,27 +21,27 @@ const PekanKeSchema = z
   .max(5, "Pekan ke-N hanya 1 sampai 5");
 
 /** `Pola` dari isian form, dengan pesan berbahasa Indonesia. */
-const PolaIsianSchema = z.discriminatedUnion("jenis", [
+const PolaIsianSchema = z.discriminatedUnion("kind", [
   z.object({
-    jenis: z.literal("mingguan"),
-    hari: z.array(HariSchemaIsian).min(1, "Pilih minimal satu hari").transform(unik),
+    kind: z.literal("weekly"),
+    days: z.array(HariSchemaIsian).min(1, "Pilih minimal satu hari").transform(unik),
   }),
   z.object({
-    jenis: z.literal("bulanan"),
-    hari: HariSchemaIsian,
-    pekanKe: z.array(PekanKeSchema).min(1, "Pilih minimal satu pekan").transform(unik),
+    kind: z.literal("monthly"),
+    day: HariSchemaIsian,
+    weeksOfMonth: z.array(PekanKeSchema).min(1, "Pilih minimal satu pekan").transform(unik),
   }),
-  z.object({ jenis: z.literal("sekali"), tanggal: z.iso.date({ error: "Tanggal tidak valid" }) }),
+  z.object({ kind: z.literal("one_off"), date: z.iso.date({ error: "Tanggal tidak valid" }) }),
 ]);
 
-const WaktuIsianSchema = z.discriminatedUnion("jenis", [
+const WaktuIsianSchema = z.discriminatedUnion("kind", [
   z.object({
-    jenis: z.literal("jam"),
-    jam: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam tidak valid"),
+    kind: z.literal("fixed"),
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam tidak valid"),
   }),
   z.object({
-    jenis: z.literal("bada"),
-    sholat: z.enum(NamaSholatSchema.options, { error: "Sholat tidak valid" }),
+    kind: z.literal("after_prayer"),
+    prayer: z.enum(NamaSholatSchema.options, { error: "Sholat tidak valid" }),
   }),
 ]);
 
@@ -53,7 +53,7 @@ export const PemateriBaruSchema = z.object({
     .max(100, "Nama Pemateri terlalu panjang"),
   gelar: z.string().trim().max(40, "Gelar terlalu panjang").optional(),
   /** Hanya dipakai bila gelarnya netral; selain itu gender diturunkan dari gelar. */
-  gender: z.enum(["pria", "wanita"]).optional(),
+  gender: z.enum(["male", "female"]).optional(),
   alias: z
     .array(z.string().trim().min(1, "Alias tidak boleh kosong").max(100))
     .max(10, "Maksimal 10 alias")
@@ -70,7 +70,7 @@ export const UsulanKajianSchema = z.object({
     .array(z.union([z.object({ id: z.uuid() }), z.object({ baru: PemateriBaruSchema })]))
     .max(10, "Maksimal 10 Pemateri"),
   tema: z.string().trim().max(200, "Tema terlalu panjang").optional(),
-  audiens: z.enum(["umum", "muslimah", "ikhwan"]).optional(),
+  audiens: z.enum(["general", "women", "men"]).optional(),
   linkLive: z.url({ protocol: /^https?$/, error: "Link live harus berupa URL" }).optional(),
   catatan: z.string().trim().max(500, "Catatan terlalu panjang").optional(),
   /** Pengguna sudah melihat Kajian yang mirip dan menyatakan ini Kajian lain. */
@@ -109,8 +109,8 @@ const usulkan = butuhLogin
     return context.db.transaction(async (tx) => {
       const lokasi = await muatTempat(tx, input.tempatId);
       if (
-        input.pola.jenis === "sekali" &&
-        input.pola.tanggal < tanggalLokal(sekarang, lokasi.zonaWaktu)
+        input.pola.kind === "one_off" &&
+        input.pola.date < tanggalLokal(sekarang, lokasi.zonaWaktu)
       ) {
         throw new ORPCError("BAD_REQUEST", { message: "Tanggal sudah lewat" });
       }
@@ -124,28 +124,32 @@ const usulkan = butuhLogin
       const pemateriIds = await siapkanPemateri(tx, input.pemateri, { pengusulId, sekarang });
 
       const [row] = await tx
-        .insert(kajian)
+        .insert(lectures)
         .values({
-          tempatId: input.tempatId,
-          jenis: input.pola.jenis === "sekali" ? "sekali" : "rutin",
-          pola: input.pola,
-          waktu: input.waktu,
-          judul: input.judul,
-          tema: input.tema || null,
-          audiens: input.audiens ?? "umum",
-          linkLive: input.linkLive || null,
-          catatan: input.catatan || null,
-          status: "usulan",
-          pengusulId,
-          dibuatPada: sekarang,
+          placeId: input.tempatId,
+          kind: input.pola.kind === "one_off" ? "one_off" : "recurring",
+          pattern: input.pola,
+          timing: input.waktu,
+          title: input.judul,
+          topic: input.tema || null,
+          audience: input.audiens ?? "general",
+          livestreamUrl: input.linkLive || null,
+          notes: input.catatan || null,
+          status: "proposed",
+          proposerId: pengusulId,
+          createdAt: sekarang,
         })
-        .returning({ id: kajian.id });
+        .returning({ id: lectures.id });
       const kajianId = row!.id;
 
       if (pemateriIds.length) {
-        await tx
-          .insert(kajianPemateri)
-          .values(pemateriIds.map((pemateriId, urutan) => ({ kajianId, pemateriId, urutan })));
+        await tx.insert(lectureSpeakers).values(
+          pemateriIds.map((pemateriId, urutan) => ({
+            lectureId: kajianId,
+            speakerId: pemateriId,
+            position: urutan,
+          })),
+        );
       }
       return { hasil: "dibuat" as const, kajian: { id: kajianId } };
     });
@@ -154,9 +158,9 @@ const usulkan = butuhLogin
 /** Lokasi Tempat tujuan Usulan; Tempat yang tidak tampil ke publik dianggap tidak ada. */
 async function muatTempat(db: Db | Tx, id: string): Promise<TempatJadwal> {
   const [row] = await db
-    .select({ lokasi: tempat.lokasi, zonaWaktu: tempat.zonaWaktu })
-    .from(tempat)
-    .where(and(eq(tempat.id, id), TEMPAT_TAMPIL));
+    .select({ lokasi: places.location, zonaWaktu: places.timeZone })
+    .from(places)
+    .where(and(eq(places.id, id), TEMPAT_TAMPIL));
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
   return { ...latLng(row.lokasi), zonaWaktu: row.zonaWaktu };
 }
@@ -170,9 +174,9 @@ export async function siapkanPemateri(
   const idAda = daftar.flatMap((p) => ("id" in p ? [p.id] : []));
   const ada = idAda.length
     ? await tx
-        .select({ id: pemateri.id, digabungKe: pemateri.digabungKe })
-        .from(pemateri)
-        .where(and(inArray(pemateri.id, idAda), PEMATERI_TAMPIL_ATAU_DIGABUNG))
+        .select({ id: speakers.id, digabungKe: speakers.mergedIntoId })
+        .from(speakers)
+        .where(and(inArray(speakers.id, idAda), PEMATERI_TAMPIL_ATAU_DIGABUNG))
     : [];
   const tujuan = new Map(ada.map((p) => [p.id, p.digabungKe ?? p.id]));
 
@@ -186,17 +190,17 @@ export async function siapkanPemateri(
     }
     const { nama, gelar, gender, alias } = p.baru;
     const [baru] = await tx
-      .insert(pemateri)
+      .insert(speakers)
       .values({
-        nama,
-        gelar: gelar || null,
+        name: nama,
+        honorific: gelar || null,
         gender: genderDariGelar(gelar) ?? gender!,
-        alias: alias ?? [],
-        status: "usulan",
-        pengusulId,
-        dibuatPada: sekarang,
+        aliases: alias ?? [],
+        status: "proposed",
+        proposerId: pengusulId,
+        createdAt: sekarang,
       })
-      .returning({ id: pemateri.id });
+      .returning({ id: speakers.id });
     hasil.push(baru!.id);
   }
   return [...new Set(hasil)];

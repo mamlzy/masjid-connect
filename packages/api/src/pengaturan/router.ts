@@ -1,4 +1,4 @@
-import { pengaturan } from "@workspace/db";
+import { settings } from "@workspace/db";
 import { z } from "zod";
 
 import { bacaAmbang, evaluasiUlangSemua } from "../konfirmasi/verifikasi.ts";
@@ -24,11 +24,15 @@ const ubahAmbang = khususAdmin
   .output(AmbangSchema)
   .handler(({ input, context }) =>
     context.db.transaction(async (tx) => {
-      const nilai = { ...input, diubahPada: context.clock.now() };
+      const nilai = {
+        confirmationThreshold: input.ambangKonfirmasi,
+        scoreThreshold: input.ambangSkor,
+        updatedAt: context.clock.now(),
+      };
       await tx
-        .insert(pengaturan)
+        .insert(settings)
         .values({ id: true, ...nilai })
-        .onConflictDoUpdate({ target: pengaturan.id, set: nilai });
+        .onConflictDoUpdate({ target: settings.id, set: nilai });
       await evaluasiUlangSemua(tx, input);
       return input;
     }),

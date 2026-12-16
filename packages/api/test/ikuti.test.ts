@@ -1,4 +1,4 @@
-import { ikutiPemateri } from "@workspace/db";
+import { speakerFollows } from "@workspace/db";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
@@ -8,7 +8,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
   const t = useSeam1();
 
   it("jumlah pengikut Tempat tampil di detail Tempat dan turun saat berhenti Ikuti", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Nurul Iman" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
     const aisyah = t.pengguna();
     const budi = t.pengguna();
 
@@ -33,9 +33,9 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
   });
 
   it("daftar Ikuti berisi Tempat dan Pemateri yang diikuti Pengguna itu saja", async () => {
-    const istiqlal = await tanamTempat(t.db, { nama: "Masjid Istiqlal" });
-    const cutMeutia = await tanamTempat(t.db, { nama: "Masjid Cut Meutia" });
-    const fauzan = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
+    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
+    const cutMeutia = await tanamTempat(t.db, { name: "Masjid Cut Meutia" });
+    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const aisyah = t.pengguna();
     const budi = t.pengguna();
 
@@ -46,7 +46,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
     const daftar = await aisyah.ikuti.daftar();
     expect(daftar.tempat.map((x) => x.nama)).toEqual(["Masjid Istiqlal"]);
     expect(daftar.pemateri).toEqual([
-      { id: fauzan.id, nama: "Ahmad Fauzan", gelar: "Ustadz", gender: "pria", status: "usulan" },
+      { id: fauzan.id, nama: "Ahmad Fauzan", gelar: "Ustadz", gender: "male", status: "proposed" },
     ]);
 
     await aisyah.ikuti.hapus({ jenis: "pemateri", id: fauzan.id });
@@ -62,7 +62,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
   });
 
   it("Tempat atau Pemateri yang tidak ada (atau Tempat Ditolak) tidak bisa diikuti", async () => {
-    const ditolak = await tanamTempat(t.db, { status: "ditolak" });
+    const ditolak = await tanamTempat(t.db, { status: "rejected" });
     const aisyah = t.pengguna();
 
     await expect(aisyah.ikuti.tambah({ jenis: "tempat", id: ditolak.id })).rejects.toMatchObject({
@@ -78,13 +78,13 @@ describe("ikuti: Pemateri yang sudah digabung", () => {
   const t = useSeam1();
 
   it("tidak muncul di daftar Ikuti, meski baris Ikuti-nya tertinggal", async () => {
-    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat" });
-    const sumber = await tanamPemateri(t.db, { nama: "UAH", digabungKe: tujuan.id });
+    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat" });
+    const sumber = await tanamPemateri(t.db, { name: "UAH", mergedIntoId: tujuan.id });
     const aisyah = t.pengguna({ id: "aisyah" });
     await aisyah.ikuti.daftar(); // membuat baris Pengguna
     await t.db
-      .insert(ikutiPemateri)
-      .values({ penggunaId: "aisyah", pemateriId: sumber.id, dibuatPada: t.clock.now() });
+      .insert(speakerFollows)
+      .values({ userId: "aisyah", speakerId: sumber.id, createdAt: t.clock.now() });
 
     expect((await aisyah.ikuti.daftar()).pemateri).toEqual([]);
   });

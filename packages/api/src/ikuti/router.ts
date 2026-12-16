@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { ikutiPemateri, ikutiTempat, pemateri, tempat, type Db } from "@workspace/db";
+import { speakerFollows, placeFollows, speakers, places, type Db } from "@workspace/db";
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -16,7 +16,7 @@ const StatusIkutiSchema = z.object({ diikuti: z.boolean(), jumlahPengikut: z.num
 
 export const TempatRingkasSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
   nama: z.string(),
   alamat: z.string().nullable(),
   zonaWaktu: ZonaWaktuSchema,
@@ -27,8 +27,8 @@ export const TempatRingkasSchema = z.object({
 export async function jumlahPengikutTempat(db: Db, tempatId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
-    .from(ikutiTempat)
-    .where(eq(ikutiTempat.tempatId, tempatId));
+    .from(placeFollows)
+    .where(eq(placeFollows.placeId, tempatId));
   return row?.n ?? 0;
 }
 
@@ -36,8 +36,8 @@ async function jumlahPengikut(db: Db, target: Target): Promise<number> {
   if (target.jenis === "tempat") return jumlahPengikutTempat(db, target.id);
   const [row] = await db
     .select({ n: count() })
-    .from(ikutiPemateri)
-    .where(eq(ikutiPemateri.pemateriId, target.id));
+    .from(speakerFollows)
+    .where(eq(speakerFollows.speakerId, target.id));
   return row?.n ?? 0;
 }
 
@@ -51,9 +51,9 @@ async function targetTampil(db: Db, target: Target): Promise<Target | null> {
     return id ? { jenis: "pemateri", id } : null;
   }
   const [row] = await db
-    .select({ id: tempat.id })
-    .from(tempat)
-    .where(and(eq(tempat.id, target.id), TEMPAT_TAMPIL));
+    .select({ id: places.id })
+    .from(places)
+    .where(and(eq(places.id, target.id), TEMPAT_TAMPIL));
   return row ? target : null;
 }
 
@@ -72,13 +72,13 @@ const tambah = butuhLogin
     const dibuatPada = context.clock.now();
     if (input.jenis === "tempat") {
       await context.db
-        .insert(ikutiTempat)
-        .values({ penggunaId, tempatId: input.id, dibuatPada })
+        .insert(placeFollows)
+        .values({ userId: penggunaId, placeId: input.id, createdAt: dibuatPada })
         .onConflictDoNothing();
     } else {
       await context.db
-        .insert(ikutiPemateri)
-        .values({ penggunaId, pemateriId: input.id, dibuatPada })
+        .insert(speakerFollows)
+        .values({ userId: penggunaId, speakerId: input.id, createdAt: dibuatPada })
         .onConflictDoNothing();
     }
     return { diikuti: true, jumlahPengikut: await jumlahPengikut(context.db, input) };
@@ -93,14 +93,12 @@ const hapus = butuhLogin
     const penggunaId = context.pengguna.id;
     if (input.jenis === "tempat") {
       await context.db
-        .delete(ikutiTempat)
-        .where(and(eq(ikutiTempat.penggunaId, penggunaId), eq(ikutiTempat.tempatId, input.id)));
+        .delete(placeFollows)
+        .where(and(eq(placeFollows.userId, penggunaId), eq(placeFollows.placeId, input.id)));
     } else {
       await context.db
-        .delete(ikutiPemateri)
-        .where(
-          and(eq(ikutiPemateri.penggunaId, penggunaId), eq(ikutiPemateri.pemateriId, input.id)),
-        );
+        .delete(speakerFollows)
+        .where(and(eq(speakerFollows.userId, penggunaId), eq(speakerFollows.speakerId, input.id)));
     }
     return { diikuti: false, jumlahPengikut: await jumlahPengikut(context.db, input) };
   });
@@ -113,25 +111,25 @@ const daftar = butuhLogin
   .handler(async ({ context }) => {
     const penggunaId = context.pengguna.id;
     const barisPemateri = await context.db
-      .select({ pemateri })
-      .from(ikutiPemateri)
-      .innerJoin(pemateri, eq(ikutiPemateri.pemateriId, pemateri.id))
-      .where(and(eq(ikutiPemateri.penggunaId, penggunaId), PEMATERI_TAMPIL))
-      .orderBy(asc(pemateri.nama), asc(pemateri.id));
+      .select({ pemateri: speakers })
+      .from(speakerFollows)
+      .innerJoin(speakers, eq(speakerFollows.speakerId, speakers.id))
+      .where(and(eq(speakerFollows.userId, penggunaId), PEMATERI_TAMPIL))
+      .orderBy(asc(speakers.name), asc(speakers.id));
     const barisTempat = await context.db
-      .select({ tempat })
-      .from(ikutiTempat)
-      .innerJoin(tempat, eq(ikutiTempat.tempatId, tempat.id))
-      .where(and(eq(ikutiTempat.penggunaId, penggunaId), TEMPAT_TAMPIL))
-      .orderBy(asc(tempat.nama), asc(tempat.id));
+      .select({ tempat: places })
+      .from(placeFollows)
+      .innerJoin(places, eq(placeFollows.placeId, places.id))
+      .where(and(eq(placeFollows.userId, penggunaId), TEMPAT_TAMPIL))
+      .orderBy(asc(places.name), asc(places.id));
     return {
       pemateri: barisPemateri.map((r) => ringkasPemateri(r.pemateri)),
       tempat: barisTempat.map(({ tempat: x }) => ({
         id: x.id,
-        jenis: x.jenis,
-        nama: x.nama,
-        alamat: x.alamat,
-        zonaWaktu: x.zonaWaktu,
+        jenis: x.kind,
+        nama: x.name,
+        alamat: x.address,
+        zonaWaktu: x.timeZone,
         status: statusTampil(x.status),
       })),
     };

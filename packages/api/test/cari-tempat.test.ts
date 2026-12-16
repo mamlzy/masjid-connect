@@ -16,24 +16,24 @@ describe("cari.tempat: kotak pencarian peta", () => {
 
   it("menemukan Tempat walau namanya salah ketik, lengkap dengan jarak dari tengah peta", async () => {
     const istiqlal = await tanamTempat(t.db, {
-      nama: "Masjid Istiqlal",
-      alamat: "Jl. Taman Wijaya Kusuma",
-      lokasi: { x: 106.8313, y: -6.1702 },
-      osmTipe: "way",
+      name: "Masjid Istiqlal",
+      address: "Jl. Taman Wijaya Kusuma",
+      location: { x: 106.8313, y: -6.1702 },
+      osmType: "way",
       osmId: 32_581_917,
     });
-    await tanamTempat(t.db, { nama: "Masjid Cut Meutia" });
+    await tanamTempat(t.db, { name: "Masjid Cut Meutia" });
 
     const hasil = await t.anonim().cari.tempat({ q: "istiklal", tengah: JAKARTA });
 
     expect(hasil).toEqual([
       {
         id: istiqlal.id,
-        jenis: "masjid",
+        jenis: "mosque",
         nama: "Masjid Istiqlal",
         alamat: "Jl. Taman Wijaya Kusuma",
         lokasi: { lng: 106.8313, lat: -6.1702 },
-        status: "terverifikasi",
+        status: "verified",
         jarakMeter: 0,
         osm: { tipe: "way", id: 32_581_917 },
       },
@@ -41,8 +41,8 @@ describe("cari.tempat: kotak pencarian peta", () => {
   });
 
   it("tetap menemukan Tempat walau teksnya ditambah nama kota", async () => {
-    const nurulIkhwan = await tanamTempat(t.db, { nama: "Masjid Jami Nurul Ikhwan" });
-    await tanamTempat(t.db, { nama: "Masjid Raya Depok" });
+    const nurulIkhwan = await tanamTempat(t.db, { name: "Masjid Jami Nurul Ikhwan" });
+    await tanamTempat(t.db, { name: "Masjid Raya Depok" });
 
     const hasil = await t
       .anonim()
@@ -58,8 +58,10 @@ describe("cari.tempat: kotak pencarian peta", () => {
     "dari dua Tempat yang sama cocoknya, yang dekat tengah peta di %s didahulukan",
     async (_, tengah, dekat, jauh) => {
       const id = {
-        jakarta: (await tanamTempat(t.db, { nama: "Masjid Al-Ikhlas", lokasi: titik(JAKARTA) })).id,
-        bandung: (await tanamTempat(t.db, { nama: "Masjid Al-Ikhlas", lokasi: titik(BANDUNG) })).id,
+        jakarta: (await tanamTempat(t.db, { name: "Masjid Al-Ikhlas", location: titik(JAKARTA) }))
+          .id,
+        bandung: (await tanamTempat(t.db, { name: "Masjid Al-Ikhlas", location: titik(BANDUNG) }))
+          .id,
       };
 
       const hasil = await t.anonim().cari.tempat({ q: "al ikhlas", tengah });
@@ -72,7 +74,7 @@ describe("cari.tempat: kotak pencarian peta", () => {
 
   it("paling banyak 3 hasil", async () => {
     for (const lokasi of [JAKARTA, DEPOK, BANDUNG, { lng: 110.4, lat: -7 }]) {
-      await tanamTempat(t.db, { nama: "Masjid Al-Ikhlas", lokasi: titik(lokasi) });
+      await tanamTempat(t.db, { name: "Masjid Al-Ikhlas", location: titik(lokasi) });
     }
 
     const hasil = await t.anonim().cari.tempat({ q: "al ikhlas", tengah: JAKARTA });
@@ -96,26 +98,26 @@ describe("cari.tempat: aturan tampil dan referensi OSM", () => {
     await createTestUser(t.db, ditahan);
     await createTestUser(t.db, biasa);
 
-    const terverifikasi = await tanamTempat(t.db, { nama: "Masjid Nurul Iman" });
+    const terverifikasi = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
     const usulan = await tanamTempat(t.db, {
-      nama: "Masjid Nurul Fikri",
-      status: "usulan",
-      pengusulId: biasa.id,
+      name: "Masjid Nurul Fikri",
+      status: "proposed",
+      proposerId: biasa.id,
     });
-    await tanamTempat(t.db, { nama: "Masjid Nurul Huda", status: "ditolak" });
-    await tanamTempat(t.db, { nama: "Masjid Nurul Hikmah", tersembunyi: true });
+    await tanamTempat(t.db, { name: "Masjid Nurul Huda", status: "rejected" });
+    await tanamTempat(t.db, { name: "Masjid Nurul Hikmah", hidden: true });
     await tanamTempat(t.db, {
-      nama: "Masjid Nurul Falah",
-      status: "usulan",
-      pengusulId: ditahan.id,
+      name: "Masjid Nurul Falah",
+      status: "proposed",
+      proposerId: ditahan.id,
     });
 
     const hasil = await t.anonim().cari.tempat({ q: "nurul", tengah: JAKARTA });
 
     expect(hasil.map((x) => ({ id: x.id, status: x.status }))).toEqual(
       expect.arrayContaining([
-        { id: terverifikasi.id, status: "terverifikasi" },
-        { id: usulan.id, status: "usulan" },
+        { id: terverifikasi.id, status: "verified" },
+        { id: usulan.id, status: "proposed" },
       ]),
     );
     expect(hasil).toHaveLength(2);
@@ -125,16 +127,16 @@ describe("cari.tempat: aturan tampil dan referensi OSM", () => {
     const pengusul = fakePengguna();
     await createTestUser(t.db, pengusul);
     const impor = await tanamTempat(t.db, {
-      nama: "Masjid Baitul Makmur",
-      osmTipe: "node",
+      name: "Masjid Baitul Makmur",
+      osmType: "node",
       osmId: 4_201_337_001,
     });
     const jamaah = await tanamTempat(t.db, {
-      nama: "Musholla Baitul Makmur",
-      jenis: "musholla",
-      status: "usulan",
-      pengusulId: pengusul.id,
-      lokasi: titik(DEPOK),
+      name: "Musholla Baitul Makmur",
+      kind: "musalla",
+      status: "proposed",
+      proposerId: pengusul.id,
+      location: titik(DEPOK),
     });
 
     const hasil = await t.anonim().cari.tempat({ q: "baitul makmur", tengah: JAKARTA });

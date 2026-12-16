@@ -10,59 +10,63 @@ describe("kajianku.offline: data untuk menyusun Kajianku di klien saat offline",
   const t = useSeam1();
 
   async function tanamContoh() {
-    const istiqlal = await tanamTempat(t.db, { nama: "Istiqlal" });
+    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
     const cutMeutia = await tanamTempat(t.db, {
-      nama: "Cut Meutia",
-      lokasi: { x: 106.8335, y: -6.1867 },
+      name: "Cut Meutia",
+      location: { x: 106.8335, y: -6.1867 },
     });
-    const fauzan = await tanamPemateri(t.db, { nama: "Ahmad Fauzan" });
-    const rizal = await tanamPemateri(t.db, { nama: "Rizal Maulana" });
+    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
+    const rizal = await tanamPemateri(t.db, { name: "Rizal Maulana" });
     const subuh = await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Riyadhus Shalihin",
-      pola: { jenis: "mingguan", hari: ["selasa", "jumat"] },
-      waktu: { jenis: "bada", sholat: "subuh" },
+      title: "Riyadhus Shalihin",
+      pattern: { kind: "weekly", days: ["tuesday", "friday"] },
+      timing: { kind: "after_prayer", prayer: "fajr" },
       pemateri: [rizal.id],
     });
     const tafsir = await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["kamis"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["thursday"] },
+      timing: { kind: "fixed", time: "19:30" },
     });
     await tanamKajian(t.db, {
       tempatId: cutMeutia.id,
-      judul: "Sirah Nabawiyah",
-      pola: { jenis: "bulanan", hari: "rabu", pekanKe: [3, 4] },
-      waktu: { jenis: "bada", sholat: "maghrib" },
+      title: "Sirah Nabawiyah",
+      pattern: { kind: "monthly", day: "wednesday", weeksOfMonth: [3, 4] },
+      timing: { kind: "after_prayer", prayer: "maghrib" },
       pemateri: [fauzan.id],
     });
     const kahfi = await tanamKajian(t.db, {
       tempatId: cutMeutia.id,
-      judul: "Tadabbur Al-Kahfi",
-      pola: { jenis: "mingguan", hari: ["sabtu"] },
-      waktu: { jenis: "jam", jam: "09:00" },
+      title: "Tadabbur Al-Kahfi",
+      pattern: { kind: "weekly", days: ["saturday"] },
+      timing: { kind: "fixed", time: "09:00" },
       pemateri: [rizal.id],
     });
-    await tanamPerubahan(t.db, { kajianId: tafsir.id, tanggal: "2026-12-17", jenis: "libur" });
     await tanamPerubahan(t.db, {
-      kajianId: tafsir.id,
-      tanggal: "2026-12-24",
-      jenis: "ganti_jam",
-      jam: "20:00",
-      status: "terverifikasi",
+      lectureId: tafsir.id,
+      occurrenceDate: "2026-12-17",
+      kind: "cancelled",
     });
     await tanamPerubahan(t.db, {
-      kajianId: kahfi.id,
-      tanggal: "2026-12-26",
-      jenis: "ganti_pemateri",
-      pemateri: [fauzan.id],
+      lectureId: tafsir.id,
+      occurrenceDate: "2026-12-24",
+      kind: "time_changed",
+      time: "20:00",
+      status: "verified",
     });
     await tanamPerubahan(t.db, {
-      kajianId: kahfi.id,
-      tanggal: "2026-12-19",
-      jenis: "libur",
-      status: "ditolak",
+      lectureId: kahfi.id,
+      occurrenceDate: "2026-12-26",
+      kind: "speaker_changed",
+      speakerIds: [fauzan.id],
+    });
+    await tanamPerubahan(t.db, {
+      lectureId: kahfi.id,
+      occurrenceDate: "2026-12-19",
+      kind: "cancelled",
+      status: "rejected",
     });
     return { istiqlal, fauzan, subuh };
   }

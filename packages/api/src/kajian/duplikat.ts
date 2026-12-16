@@ -1,4 +1,4 @@
-import { kajian, kajianPemateri, pemateri, type Db } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, type Db } from "@workspace/db";
 import {
   hariDari,
   jadwalSholat,
@@ -27,7 +27,7 @@ export const MENIT_DUPLIKAT = 30;
 /** Kajian yang mirip dengan isian Pengguna, untuk ditawari Konfirmasi. */
 export const KajianMiripSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["rutin", "sekali"]),
+  jenis: z.enum(["recurring", "one_off"]),
   judul: z.string(),
   status: StatusTampilSchema,
   pola: PolaSchema,
@@ -49,42 +49,42 @@ export async function cariKajianMirip(
 ): Promise<KajianMirip[]> {
   const calon = await db
     .select()
-    .from(kajian)
-    .where(and(eq(kajian.tempatId, isian.tempatId), KAJIAN_TAMPIL))
-    .orderBy(asc(kajian.dibuatPada), asc(kajian.id));
+    .from(lectures)
+    .where(and(eq(lectures.placeId, isian.tempatId), KAJIAN_TAMPIL))
+    .orderBy(asc(lectures.createdAt), asc(lectures.id));
 
   const hariIni = tanggalLokal(sekarang, tempat.zonaWaktu);
   const mirip = calon.filter((k) => {
-    if (!polaBeririsan(k.pola, isian.pola)) return false;
-    const acuan = [k.pola, isian.pola].find((p) => p.jenis === "sekali")?.tanggal ?? hariIni;
+    if (!polaBeririsan(k.pattern, isian.pola)) return false;
+    const acuan = [k.pattern, isian.pola].find((p) => p.kind === "one_off")?.date ?? hariIni;
     const menitBada = (sholat: keyof ReturnType<typeof jadwalSholat>) =>
       keMenit(jadwalSholat(tempat, acuan)[sholat].jam) + MENIT_BADA;
-    return waktuBerdekatan(k.waktu, isian.waktu, menitBada);
+    return waktuBerdekatan(k.timing, isian.waktu, menitBada);
   });
   if (!mirip.length) return [];
 
   const relasi = await db
-    .select({ kajianId: kajianPemateri.kajianId, pemateri })
-    .from(kajianPemateri)
-    .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
+    .select({ kajianId: lectureSpeakers.lectureId, pemateri: speakers })
+    .from(lectureSpeakers)
+    .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
     .where(
       and(
         inArray(
-          kajianPemateri.kajianId,
+          lectureSpeakers.lectureId,
           mirip.map((k) => k.id),
         ),
         PEMATERI_TAMPIL,
       ),
     )
-    .orderBy(asc(kajianPemateri.urutan));
+    .orderBy(asc(lectureSpeakers.position));
 
   return mirip.map((k) => ({
     id: k.id,
-    jenis: k.jenis,
-    judul: k.judul,
+    jenis: k.kind,
+    judul: k.title,
     status: statusTampil(k.status),
-    pola: k.pola,
-    waktu: k.waktu,
+    pola: k.pattern,
+    waktu: k.timing,
     pemateri: relasi.filter((r) => r.kajianId === k.id).map((r) => ringkasPemateri(r.pemateri)),
   }));
 }
@@ -95,19 +95,19 @@ const SEMUA_PEKAN = [1, 2, 3, 4, 5];
 const pekanKe = (tanggal: string) => Math.ceil(Number(tanggal.slice(8, 10)) / 7);
 
 /** Hari pola dan pekan ke-N tempat Sesi bisa jatuh. */
-function slot(pola: Exclude<Pola, { jenis: "sekali" }>): Map<Hari, number[]> {
-  return pola.jenis === "mingguan"
-    ? new Map(pola.hari.map((h) => [h, SEMUA_PEKAN]))
-    : new Map([[pola.hari, pola.pekanKe]]);
+function slot(pola: Exclude<Pola, { kind: "one_off" }>): Map<Hari, number[]> {
+  return pola.kind === "weekly"
+    ? new Map(pola.days.map((h) => [h, SEMUA_PEKAN]))
+    : new Map([[pola.day, pola.weeksOfMonth]]);
 }
 
 /** Apakah dua pola bisa menghasilkan Sesi pada tanggal yang sama. */
 export function polaBeririsan(a: Pola, b: Pola): boolean {
-  if (a.jenis === "sekali" && b.jenis === "sekali") return a.tanggal === b.tanggal;
-  if (a.jenis === "sekali" || b.jenis === "sekali") {
-    const [sekali, rutin] = a.jenis === "sekali" ? [a, b] : [b, a];
-    if (sekali.jenis !== "sekali" || rutin.jenis === "sekali") return false;
-    return slot(rutin).get(hariDari(sekali.tanggal))?.includes(pekanKe(sekali.tanggal)) ?? false;
+  if (a.kind === "one_off" && b.kind === "one_off") return a.date === b.date;
+  if (a.kind === "one_off" || b.kind === "one_off") {
+    const [sekali, rutin] = a.kind === "one_off" ? [a, b] : [b, a];
+    if (sekali.kind !== "one_off" || rutin.kind === "one_off") return false;
+    return slot(rutin).get(hariDari(sekali.date))?.includes(pekanKe(sekali.date)) ?? false;
   }
   const sb = slot(b);
   return [...slot(a)].some(([hari, pekan]) => pekan.some((n) => sb.get(hari)?.includes(n)));
@@ -116,10 +116,10 @@ export function polaBeririsan(a: Pola, b: Pola): boolean {
 function waktuBerdekatan(
   a: WaktuKajian,
   b: WaktuKajian,
-  menitBada: (sholat: Extract<WaktuKajian, { jenis: "bada" }>["sholat"]) => number,
+  menitBada: (sholat: Extract<WaktuKajian, { kind: "after_prayer" }>["prayer"]) => number,
 ): boolean {
-  if (a.jenis === "bada" && b.jenis === "bada") return a.sholat === b.sholat;
-  const menit = (w: WaktuKajian) => (w.jenis === "jam" ? keMenit(w.jam) : menitBada(w.sholat));
+  if (a.kind === "after_prayer" && b.kind === "after_prayer") return a.prayer === b.prayer;
+  const menit = (w: WaktuKajian) => (w.kind === "fixed" ? keMenit(w.time) : menitBada(w.prayer));
   return Math.abs(menit(a) - menit(b)) <= MENIT_DUPLIKAT;
 }
 

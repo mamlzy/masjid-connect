@@ -12,12 +12,12 @@ describe("Usulan Edit Kajian", () => {
   const t = useSeam1();
 
   async function siapkan() {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-    const ustadz = await tanamPemateri(t.db, { nama: "Ahmad Fauzan" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+    const ustadz = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["wednesday"] },
       pemateri: [ustadz.id],
     });
     return { tempat, ustadz, kajian };
@@ -33,13 +33,13 @@ describe("Usulan Edit Kajian", () => {
 
     const hasil = await t.pengguna().usulanEdit.usulkanKajian({
       kajianId: kajian.id,
-      pola: { jenis: "mingguan", hari: ["kamis"] },
-      waktu: { jenis: "jam", jam: "20:00" },
+      pola: { kind: "weekly", days: ["thursday"] },
+      waktu: { kind: "fixed", time: "20:00" },
     });
     expect(hasil.hasil).toBe("dibuat");
 
     const lama = await kajianDi(tempat.id, kajian.id);
-    expect(lama?.pola).toEqual({ jenis: "mingguan", hari: ["rabu"] });
+    expect(lama?.pola).toEqual({ kind: "weekly", days: ["wednesday"] });
     expect(lama?.sesi.map((s) => [s.tanggal, s.jamMulai])).toEqual([[RABU, "19:30"]]);
 
     const usulan = await t.anonim().usulanEdit.daftar({ tempatId: tempat.id });
@@ -62,29 +62,29 @@ describe("Usulan Edit Kajian", () => {
 
   async function konfirmasiBenar(id: string, jumlah = 3) {
     for (let i = 0; i < jumlah; i++) {
-      await t.pengguna().konfirmasi.beri({ jenis: "usulan_edit", id, nilai: "benar" });
+      await t.pengguna().konfirmasi.beri({ jenis: "edit_proposal", id, nilai: "correct" });
     }
   }
 
   it("menerapkan perubahan setelah Terverifikasi lewat Konfirmasi", async () => {
     const { tempat, kajian } = await siapkan();
-    const pengganti = await tanamPemateri(t.db, { nama: "Budi Santoso" });
+    const pengganti = await tanamPemateri(t.db, { name: "Budi Santoso" });
     const { usulanEdit } = await t.pengguna().usulanEdit.usulkanKajian({
       kajianId: kajian.id,
-      pola: { jenis: "mingguan", hari: ["kamis"] },
-      waktu: { jenis: "jam", jam: "20:00" },
+      pola: { kind: "weekly", days: ["thursday"] },
+      waktu: { kind: "fixed", time: "20:00" },
       pemateri: [{ id: pengganti.id }],
       tema: "Kitab Riyadhus Shalihin",
-      audiens: "ikhwan",
+      audiens: "men",
     });
 
     await konfirmasiBenar(usulanEdit.id);
 
     const baru = await kajianDi(tempat.id, kajian.id);
     expect(baru).toMatchObject({
-      pola: { jenis: "mingguan", hari: ["kamis"] },
+      pola: { kind: "weekly", days: ["thursday"] },
       tema: "Kitab Riyadhus Shalihin",
-      audiens: "ikhwan",
+      audiens: "men",
       pemateri: [expect.objectContaining({ id: pengganti.id })],
     });
     expect(baru?.sesi.map((s) => [s.tanggal, s.jamMulai])).toEqual([[KAMIS, "20:00"]]);
@@ -227,10 +227,10 @@ describe("Usulan Edit Tempat", () => {
   });
 
   it("fasilitas bisa diusulkan dan tampil di detail Tempat setelah Terverifikasi", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const { usulanEdit } = await t.pengguna().usulanEdit.usulkanTempat({
       tempatId: tempat.id,
-      fasilitas: ["tempat_wudhu", "parkir_motor", "area_akhwat"],
+      fasilitas: ["ablution_area", "motorcycle_parking", "womens_area"],
     });
     expect((await t.anonim().tempat.detail({ id: tempat.id })).fasilitas).toEqual([]);
     expect(await t.anonim().usulanEdit.daftar({ tempatId: tempat.id })).toEqual([
@@ -244,14 +244,14 @@ describe("Usulan Edit Tempat", () => {
     await setujui(usulanEdit.id);
 
     expect((await t.anonim().tempat.detail({ id: tempat.id })).fasilitas.toSorted()).toEqual([
-      "area_akhwat",
-      "parkir_motor",
-      "tempat_wudhu",
+      "ablution_area",
+      "motorcycle_parking",
+      "womens_area",
     ]);
   });
 
   it("menolak posisi di luar Indonesia dan usulan tanpa perubahan", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const p = t.pengguna();
     await expect(
       p.usulanEdit.usulkanTempat({ tempatId: tempat.id, lokasi: { lat: 1.29, lng: 103.85 } }),
@@ -272,8 +272,8 @@ describe("Usulan Edit: aturan Usulan", () => {
   const t = useSeam1();
 
   async function kajianTerverifikasi() {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Tafsir Juz 'Amma" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Tafsir Juz 'Amma" });
     return { tempat, kajian };
   }
 
@@ -291,7 +291,7 @@ describe("Usulan Edit: aturan Usulan", () => {
 
   it("hanya untuk Kajian yang sudah Terverifikasi", async () => {
     const tempat = await tanamTempat(t.db);
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, status: "usulan" });
+    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, status: "proposed" });
     await expect(
       t.pengguna().usulanEdit.usulkanKajian({ kajianId: kajian.id, judul: "Lain" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -299,7 +299,7 @@ describe("Usulan Edit: aturan Usulan", () => {
 
   it("usulan yang sama dari akun lain tidak disimpan dua kali", async () => {
     const { kajian } = await kajianTerverifikasi();
-    const isian = { kajianId: kajian.id, waktu: { jenis: "jam" as const, jam: "20:00" } };
+    const isian = { kajianId: kajian.id, waktu: { kind: "fixed" as const, time: "20:00" } };
     const pertama = await t.pengguna().usulanEdit.usulkanKajian(isian);
     const kedua = await t.pengguna().usulanEdit.usulkanKajian(isian);
     expect(kedua).toEqual({ hasil: "sudah_ada", usulanEdit: pertama.usulanEdit });
@@ -313,7 +313,7 @@ describe("Usulan Edit: aturan Usulan", () => {
       judul: "Lain",
     });
     await expect(
-      pengusul.konfirmasi.beri({ jenis: "usulan_edit", id: usulanEdit.id, nilai: "benar" }),
+      pengusul.konfirmasi.beri({ jenis: "edit_proposal", id: usulanEdit.id, nilai: "correct" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
@@ -330,7 +330,7 @@ describe("Usulan Edit: aturan Usulan", () => {
       for (let i = 0; i < 3; i++) {
         await t
           .pengguna()
-          .konfirmasi.beri({ jenis: "usulan_edit", id: usulanEdit.id, nilai: "tidak_sesuai" });
+          .konfirmasi.beri({ jenis: "edit_proposal", id: usulanEdit.id, nilai: "incorrect" });
       }
     }
     const detail = await t.anonim().tempat.detail({ id: tempat.id });

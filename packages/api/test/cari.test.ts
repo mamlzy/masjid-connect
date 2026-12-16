@@ -9,8 +9,8 @@ describe("cari.gabungan: Pemateri", () => {
   const t = useSeam1();
 
   it("menemukan Pemateri walau namanya salah ketik", async () => {
-    const uah = await tanamPemateri(t.db, { nama: "Adi Hidayat", gelar: "Ustadz" });
-    await tanamPemateri(t.db, { nama: "Khalid Basalamah", gelar: "Ustadz" });
+    const uah = await tanamPemateri(t.db, { name: "Adi Hidayat", honorific: "Ustadz" });
+    await tanamPemateri(t.db, { name: "Khalid Basalamah", honorific: "Ustadz" });
 
     const hasil = await t.anonim().cari.gabungan({ q: "adi hidayt" });
 
@@ -18,7 +18,7 @@ describe("cari.gabungan: Pemateri", () => {
   });
 
   it("menerima kueri dua huruf, seperti yang dikirim tab Cari dan admin", async () => {
-    const aa = await tanamPemateri(t.db, { nama: "Abdullah Gymnastiar", alias: ["AA"] });
+    const aa = await tanamPemateri(t.db, { name: "Abdullah Gymnastiar", aliases: ["AA"] });
 
     const hasil = await t.anonim().cari.gabungan({ q: "aa" });
 
@@ -29,11 +29,11 @@ describe("cari.gabungan: Pemateri", () => {
     "menemukan Pemateri lewat alias atau nama lengkap: %s",
     async (q) => {
       const uah = await tanamPemateri(t.db, {
-        nama: "Adi Hidayat",
-        gelar: "Ustadz",
-        alias: ["UAH", "Ustadz Adi Hidayat"],
+        name: "Adi Hidayat",
+        honorific: "Ustadz",
+        aliases: ["UAH", "Ustadz Adi Hidayat"],
       });
-      await tanamPemateri(t.db, { nama: "Abdul Somad", gelar: "Ustadz", alias: ["UAS"] });
+      await tanamPemateri(t.db, { name: "Abdul Somad", honorific: "Ustadz", aliases: ["UAS"] });
 
       const hasil = await t.anonim().cari.gabungan({ q });
 
@@ -53,22 +53,22 @@ describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
 
   it("mengembalikan Tempat yang namanya cocok", async () => {
     const istiqlal = await tanamTempat(t.db, {
-      nama: "Masjid Istiqlal",
-      alamat: "Jl. Taman Wijaya Kusuma",
-      lokasi: { x: 106.8313, y: -6.1702 },
+      name: "Masjid Istiqlal",
+      address: "Jl. Taman Wijaya Kusuma",
+      location: { x: 106.8313, y: -6.1702 },
     });
-    await tanamTempat(t.db, { nama: "Masjid Cut Meutia" });
+    await tanamTempat(t.db, { name: "Masjid Cut Meutia" });
 
     const hasil = await t.anonim().cari.gabungan({ q: "istiklal" });
 
     expect(hasil.tempat).toEqual([
       {
         id: istiqlal.id,
-        jenis: "masjid",
+        jenis: "mosque",
         nama: "Masjid Istiqlal",
         alamat: "Jl. Taman Wijaya Kusuma",
         lokasi: { lng: 106.8313, lat: -6.1702 },
-        status: "terverifikasi",
+        status: "verified",
         jarakMeter: null,
       },
     ]);
@@ -77,16 +77,16 @@ describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
   });
 
   it("mengembalikan Kajian yang judul, tema, atau kitabnya cocok", async () => {
-    const istiqlal = await tanamTempat(t.db, { nama: "Masjid Istiqlal" });
-    const fauzan = await tanamPemateri(t.db, { nama: "Ahmad Fauzan", gelar: "Ustadz" });
+    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
+    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const riyadhus = await tanamKajian(t.db, {
       tempatId: istiqlal.id,
-      judul: "Kajian Kitab Ba'da Maghrib",
-      tema: "Riyadhus Shalihin",
+      title: "Kajian Kitab Ba'da Maghrib",
+      topic: "Riyadhus Shalihin",
       pemateri: [fauzan.id],
     });
-    const tafsir = await tanamKajian(t.db, { tempatId: istiqlal.id, judul: "Tafsir Juz 'Amma" });
-    await tanamKajian(t.db, { tempatId: istiqlal.id, judul: "Fiqih Shalat" });
+    const tafsir = await tanamKajian(t.db, { tempatId: istiqlal.id, title: "Tafsir Juz 'Amma" });
+    await tanamKajian(t.db, { tempatId: istiqlal.id, title: "Fiqih Shalat" });
 
     const hasil = await t.anonim().cari.gabungan({ q: "riyadus shalihin" });
 
@@ -95,15 +95,15 @@ describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
         id: riyadhus.id,
         judul: "Kajian Kitab Ba'da Maghrib",
         tema: "Riyadhus Shalihin",
-        status: "terverifikasi",
+        status: "verified",
         tempat: { id: istiqlal.id, nama: "Masjid Istiqlal" },
         pemateri: [
           {
             id: fauzan.id,
             nama: "Ahmad Fauzan",
             gelar: "Ustadz",
-            gender: "pria",
-            status: "usulan",
+            gender: "male",
+            status: "proposed",
           },
         ],
         jarakMeter: null,
@@ -123,13 +123,13 @@ describe("cari.gabungan: jarak", () => {
   /** Tempat, Pemateri, dan Kajian yang namanya sama persis, di satu kota. */
   async function tanamKembar(lokasi: { lng: number; lat: number }) {
     const tempat = await tanamTempat(t.db, {
-      nama: "Masjid Al-Ikhlas",
-      lokasi: { x: lokasi.lng, y: lokasi.lat },
+      name: "Masjid Al-Ikhlas",
+      location: { x: lokasi.lng, y: lokasi.lat },
     });
-    const pemateri = await tanamPemateri(t.db, { nama: "Abdullah Hakim" });
+    const pemateri = await tanamPemateri(t.db, { name: "Abdullah Hakim" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Kajian Ikhlas",
+      title: "Kajian Ikhlas",
       pemateri: [pemateri.id],
     });
     return { tempat: tempat.id, pemateri: pemateri.id, kajian: kajian.id };
@@ -173,15 +173,15 @@ describe("cari.gabungan: data yang disembunyikan", () => {
   const t = useSeam1();
 
   it("tidak menampilkan Tempat Ditolak, Kajian Ditolak atau Berhenti, dan Kajian di Tempat Ditolak", async () => {
-    const ditolak = await tanamTempat(t.db, { nama: "Masjid Nurul Huda", status: "ditolak" });
-    const tampil = await tanamTempat(t.db, { nama: "Masjid Nurul Iman" });
-    await tanamKajian(t.db, { tempatId: ditolak.id, judul: "Kajian Nurul" });
-    await tanamKajian(t.db, { tempatId: tampil.id, judul: "Kajian Nurul", status: "ditolak" });
-    await tanamKajian(t.db, { tempatId: tampil.id, judul: "Kajian Nurul", status: "berhenti" });
+    const ditolak = await tanamTempat(t.db, { name: "Masjid Nurul Huda", status: "rejected" });
+    const tampil = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
+    await tanamKajian(t.db, { tempatId: ditolak.id, title: "Kajian Nurul" });
+    await tanamKajian(t.db, { tempatId: tampil.id, title: "Kajian Nurul", status: "rejected" });
+    await tanamKajian(t.db, { tempatId: tampil.id, title: "Kajian Nurul", status: "discontinued" });
     const usulan = await tanamKajian(t.db, {
       tempatId: tampil.id,
-      judul: "Kajian Nurul",
-      status: "usulan",
+      title: "Kajian Nurul",
+      status: "proposed",
     });
 
     const hasil = await t.anonim().cari.gabungan({ q: "nurul" });
@@ -195,25 +195,25 @@ describe("cari.gabungan: data yang disembunyikan", () => {
     const biasa = fakePengguna();
     await createTestUser(t.db, ditahan);
     await createTestUser(t.db, biasa);
-    const usulanDitahan = { status: "usulan", pengusulId: ditahan.id } as const;
+    const usulanDitahan = { status: "proposed", proposerId: ditahan.id } as const;
 
-    const tempatDitahan = await tanamTempat(t.db, { nama: "Masjid Nurul Falah", ...usulanDitahan });
+    const tempatDitahan = await tanamTempat(t.db, { name: "Masjid Nurul Falah", ...usulanDitahan });
     const tempatBiasa = await tanamTempat(t.db, {
-      nama: "Masjid Nurul Fikri",
-      status: "usulan",
-      pengusulId: biasa.id,
+      name: "Masjid Nurul Fikri",
+      status: "proposed",
+      proposerId: biasa.id,
     });
-    await tanamKajian(t.db, { tempatId: tempatDitahan.id, judul: "Kajian Nurul" });
-    await tanamKajian(t.db, { tempatId: tempatBiasa.id, judul: "Kajian Nurul", ...usulanDitahan });
+    await tanamKajian(t.db, { tempatId: tempatDitahan.id, title: "Kajian Nurul" });
+    await tanamKajian(t.db, { tempatId: tempatBiasa.id, title: "Kajian Nurul", ...usulanDitahan });
     // Sudah Terverifikasi lewat Konfirmasi akun lain: tetap tampil.
     const kajianTerverifikasi = await tanamKajian(t.db, {
       tempatId: tempatBiasa.id,
-      judul: "Kajian Nurul",
-      status: "terverifikasi",
-      pengusulId: ditahan.id,
+      title: "Kajian Nurul",
+      status: "verified",
+      proposerId: ditahan.id,
     });
-    await tanamPemateri(t.db, { nama: "Nurul Hakim", ...usulanDitahan });
-    const pemateriBiasa = await tanamPemateri(t.db, { nama: "Nurul Hakimah", gender: "wanita" });
+    await tanamPemateri(t.db, { name: "Nurul Hakim", ...usulanDitahan });
+    const pemateriBiasa = await tanamPemateri(t.db, { name: "Nurul Hakimah", gender: "female" });
 
     const hasil = await t.anonim().cari.gabungan({ q: "nurul" });
 

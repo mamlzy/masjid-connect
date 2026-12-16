@@ -18,8 +18,8 @@ async function usulkanKajian(
   const hasil = await pengusul.kajian.usulkan({
     tempatId,
     judul,
-    pola: { jenis: "mingguan", hari: ["rabu"] },
-    waktu: { jenis: "jam", jam: "19:30" },
+    pola: { kind: "weekly", days: ["wednesday"] },
+    waktu: { kind: "fixed", time: "19:30" },
     pemateri,
     bukanDuplikat: true,
   });
@@ -32,7 +32,7 @@ describe("panel Admin", () => {
 
   /** Pengusul dengan tiga Usulan Kajian yang ditolak Admin (jadi Ditahan) dan satu sisa. */
   async function akunDitahan(namaTampilan = "Spammer") {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const klien = t.pengguna({ namaTampilan });
     const sisa = await usulkanKajian(klien, tempat.id, "Kajian Sisa");
     const admin = t.admin();
@@ -77,14 +77,14 @@ describe("panel Admin", () => {
 
   describe("antrean", () => {
     it("menampilkan Usulan Kajian dengan konteks, skor Konfirmasi dan pengusul", async () => {
-      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+      const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
       const pengusul = t.pengguna({ namaTampilan: "Fulan" });
       const kajianId = await usulkanKajian(pengusul, tempat.id, "Tafsir Juz 'Amma", [
         { baru: { nama: "Abdul Somad", gelar: "Ustadz" } },
       ]);
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "tidak_sesuai" });
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "incorrect" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
       const saya = (await pengusul.profil.saya())!;
 
       const [item, ...lain] = await t.admin().admin.antrean.daftar({ jenis: "kajian" });
@@ -136,11 +136,11 @@ describe("panel Admin", () => {
 
       expect(
         await admin.admin.antrean.putuskan({ jenis: "kajian", id: kajianId, keputusan: "setujui" }),
-      ).toEqual({ status: "terverifikasi" });
+      ).toEqual({ status: "verified" });
 
       const detail = await t.anonim().tempat.detail({ id: tempat.id });
-      expect(detail.kajian.map((k) => k.status)).toEqual(["terverifikasi"]);
-      expect(detail.pemateri.map((p) => p.status)).toEqual(["terverifikasi"]);
+      expect(detail.kajian.map((k) => k.status)).toEqual(["verified"]);
+      expect(detail.pemateri.map((p) => p.status)).toEqual(["verified"]);
       expect(await admin.admin.antrean.ringkasan()).toEqual([
         { jenis: "kajian", label: "Kajian", jumlah: 0 },
         { jenis: "tempat", label: "Tempat", jumlah: 0 },
@@ -180,7 +180,7 @@ describe("panel Admin", () => {
     });
 
     it("antrean Pemateri menampilkan Kajian-nya dan bisa disetujui", async () => {
-      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+      const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
       const pengusul = t.pengguna();
       await usulkanKajian(pengusul, tempat.id, "Kajian Fiqih", [
         { baru: { nama: "Abdul Somad", gelar: "Ustadz", alias: ["UAS"] } },
@@ -201,7 +201,7 @@ describe("panel Admin", () => {
 
       await admin.admin.antrean.putuskan({ jenis: "pemateri", id: item!.id, keputusan: "setujui" });
       expect(await t.anonim().pemateri.profil({ id: item!.id })).toMatchObject({
-        status: "terverifikasi",
+        status: "verified",
       });
       expect(await admin.admin.antrean.daftar({ jenis: "pemateri" })).toEqual([]);
     });
@@ -247,17 +247,17 @@ describe("panel Admin", () => {
     const BATAS = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
 
     it("Kajian yang ditetapkan Berhenti hilang dari peta dan daftar", async () => {
-      const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+      const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
       const kajian = await tanamKajian(t.db, {
         tempatId: tempat.id,
-        judul: "Kajian Tafsir",
-        pola: { jenis: "mingguan", hari: ["rabu"] },
+        title: "Kajian Tafsir",
+        pattern: { kind: "weekly", days: ["wednesday"] },
       });
       const anonim = t.anonim();
       expect((await anonim.tempat.detail({ id: tempat.id })).kajian).toHaveLength(1);
 
       expect(await t.admin().admin.kajian.berhenti({ id: kajian.id })).toEqual({
-        status: "berhenti",
+        status: "discontinued",
       });
 
       expect((await anonim.tempat.detail({ id: tempat.id })).kajian).toEqual([]);
@@ -284,8 +284,8 @@ describe("panel Admin", () => {
 
     it("Kajian yang tidak tampil (Ditolak, sudah Berhenti, tidak ada): NOT_FOUND", async () => {
       const tempat = await tanamTempat(t.db);
-      const ditolak = await tanamKajian(t.db, { tempatId: tempat.id, status: "ditolak" });
-      const berhenti = await tanamKajian(t.db, { tempatId: tempat.id, status: "berhenti" });
+      const ditolak = await tanamKajian(t.db, { tempatId: tempat.id, status: "rejected" });
+      const berhenti = await tanamKajian(t.db, { tempatId: tempat.id, status: "discontinued" });
       const admin = t.admin();
       for (const id of [ditolak.id, berhenti.id, "00000000-0000-4000-8000-000000000000"]) {
         await expect(admin.admin.kajian.berhenti({ id })).rejects.toMatchObject({
@@ -307,10 +307,10 @@ describe("panel Admin", () => {
           usulan: { menunggu: 1, terverifikasi: 0, ditolak: 3 },
           fotoDihapus: 0,
           usulanTerbaru: [
-            { jenis: "kajian", judul: "Spam 3", status: "ditolak" },
-            { jenis: "kajian", judul: "Spam 2", status: "ditolak" },
-            { jenis: "kajian", judul: "Spam 1", status: "ditolak" },
-            { jenis: "kajian", judul: "Kajian Sisa", status: "usulan" },
+            { jenis: "kajian", judul: "Spam 3", status: "rejected" },
+            { jenis: "kajian", judul: "Spam 2", status: "rejected" },
+            { jenis: "kajian", judul: "Spam 1", status: "rejected" },
+            { jenis: "kajian", judul: "Kajian Sisa", status: "proposed" },
           ],
         },
       ]);
@@ -351,15 +351,15 @@ describe("panel Admin", () => {
       const pengusul = t.pengguna();
       const kajianId = await usulkanKajian(pengusul, tempat.id);
       const penilai = t.pengguna({ ditahan: true });
-      await penilai.konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
-      expect((await judulDetail(tempat.id))[0]).toMatchObject({ status: "usulan" });
+      await penilai.konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+      expect((await judulDetail(tempat.id))[0]).toMatchObject({ status: "proposed" });
 
       const { id } = (await penilai.profil.saya())!;
       await t.admin().admin.ditahan.pulihkan({ penggunaId: id });
 
-      expect((await judulDetail(tempat.id))[0]).toMatchObject({ status: "terverifikasi" });
+      expect((await judulDetail(tempat.id))[0]).toMatchObject({ status: "verified" });
     });
 
     it("mempertahankan status Ditahan menandai akun sudah ditinjau", async () => {

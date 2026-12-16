@@ -29,11 +29,11 @@ describe("tempat.usulkan", () => {
   const t = useSeam1();
 
   const tanamDiAula = (nama: string) =>
-    tanamTempat(t.db, { nama, lokasi: { x: AULA.lng, y: AULA.lat } });
+    tanamTempat(t.db, { name: nama, location: { x: AULA.lng, y: AULA.lat } });
 
   it("Usulan Tempat tersimpan dengan koordinat, jenis, patokan, dan zona waktu, lalu tampil sebagai Usulan di peta", async () => {
     const hasil = await t.pengguna().tempat.usulkan({
-      jenis: "gedung",
+      jenis: "building",
       nama: "Aula Serbaguna RW 05",
       patokan: "Belakang pos ronda, sebelah lapangan voli",
       lokasi: AULA,
@@ -43,23 +43,23 @@ describe("tempat.usulkan", () => {
     const id = hasil.hasil === "dibuat" ? hasil.tempat.id : "";
     const detail = await t.anonim().tempat.detail({ id });
     expect(detail).toMatchObject({
-      jenis: "gedung",
+      jenis: "building",
       nama: "Aula Serbaguna RW 05",
       alamat: "Belakang pos ronda, sebelah lapangan voli",
       lokasi: AULA,
       zonaWaktu: "WIB",
-      status: "usulan",
+      status: "proposed",
     });
 
     const peta = await t.anonim().peta.tempat(sekitar(AULA));
-    expect(peta.tempat.map((p) => [p.id, p.status])).toEqual([[id, "usulan"]]);
+    expect(peta.tempat.map((p) => [p.id, p.status])).toEqual([[id, "proposed"]]);
   });
 
   it("zona waktu diturunkan dari koordinat pin", async () => {
     const klien = t.pengguna();
     const zona = async (lokasi: { lat: number; lng: number }) => {
       const hasil = await klien.tempat.usulkan({
-        jenis: "musholla",
+        jenis: "musalla",
         nama: "Musholla Baru",
         lokasi,
       });
@@ -75,7 +75,7 @@ describe("tempat.usulkan", () => {
   it("pin di luar Indonesia ditolak", async () => {
     await expect(
       t.pengguna().tempat.usulkan({
-        jenis: "masjid",
+        jenis: "mosque",
         nama: "Masjid Sultan",
         lokasi: { lat: 1.3022, lng: 103.8591 }, // Singapura
       }),
@@ -87,7 +87,7 @@ describe("tempat.usulkan", () => {
 
   it("anonim harus masuk dulu", async () => {
     await expect(
-      t.anonim().tempat.usulkan({ jenis: "gedung", nama: "Aula", lokasi: AULA }),
+      t.anonim().tempat.usulkan({ jenis: "building", nama: "Aula", lokasi: AULA }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
@@ -96,16 +96,14 @@ describe("tempat.usulkan", () => {
       const ada = await tanamDiAula("Masjid Al-Ikhlas");
 
       const hasil = await t.pengguna().tempat.usulkan({
-        jenis: "masjid",
+        jenis: "mosque",
         nama: "masjid al ikhlas",
         lokasi: utara(AULA, 30),
       });
 
       expect(hasil).toMatchObject({
         hasil: "duplikat",
-        duplikat: [
-          { id: ada.id, nama: "Masjid Al-Ikhlas", jenis: "masjid", status: "terverifikasi" },
-        ],
+        duplikat: [{ id: ada.id, nama: "Masjid Al-Ikhlas", jenis: "mosque", status: "verified" }],
       });
       if (hasil.hasil !== "duplikat") return;
       expect(hasil.duplikat[0]!.jarakMeter).toBeCloseTo(30, 0);
@@ -149,9 +147,9 @@ describe("tempat.usulkan", () => {
 
     it("Tempat Ditolak tidak ditawarkan", async () => {
       await tanamTempat(t.db, {
-        nama: "Aula Serbaguna",
-        status: "ditolak",
-        lokasi: { x: AULA.lng, y: AULA.lat },
+        name: "Aula Serbaguna",
+        status: "rejected",
+        location: { x: AULA.lng, y: AULA.lat },
       });
 
       const cek = await t.pengguna().tempat.cekDuplikat({ nama: "Aula Serbaguna", lokasi: AULA });
@@ -163,7 +161,7 @@ describe("tempat.usulkan", () => {
       const ada = await tanamDiAula("Gedung Dakwah");
 
       const hasil = await t.pengguna().tempat.usulkan({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Gedung Dakwah Lantai 2",
         lokasi: utara(AULA, 5),
         bukanDuplikat: true,
@@ -178,7 +176,7 @@ describe("tempat.usulkan", () => {
 
   /** Usulan Tempat baru milik `pengusul`, di titik `lokasi`. */
   async function usulanTempat(pengusul = t.pengguna(), lokasi = AULA, nama = "Aula Serbaguna") {
-    const hasil = await pengusul.tempat.usulkan({ jenis: "gedung", nama, lokasi });
+    const hasil = await pengusul.tempat.usulkan({ jenis: "building", nama, lokasi });
     if (hasil.hasil !== "dibuat") throw new Error("duplikat");
     return hasil.tempat.id;
   }
@@ -186,25 +184,24 @@ describe("tempat.usulkan", () => {
   describe("Konfirmasi", () => {
     it("Tempat Usulan menjadi Terverifikasi pada Konfirmasi benar ketiga", async () => {
       const id = await usulanTempat();
-      const beri = () => t.pengguna().konfirmasi.beri({ jenis: "tempat", id, nilai: "benar" });
+      const beri = () => t.pengguna().konfirmasi.beri({ jenis: "place", id, nilai: "correct" });
 
       await beri();
-      expect(await beri()).toMatchObject({ status: "usulan", benar: 2 });
-      expect(await beri()).toMatchObject({ status: "terverifikasi", benar: 3 });
+      expect(await beri()).toMatchObject({ status: "proposed", benar: 2 });
+      expect(await beri()).toMatchObject({ status: "verified", benar: 3 });
 
-      expect((await t.anonim().tempat.detail({ id })).status).toBe("terverifikasi");
+      expect((await t.anonim().tempat.detail({ id })).status).toBe("verified");
       const peta = await t.anonim().peta.tempat(sekitar(AULA));
-      expect(peta.tempat.map((p) => p.status)).toEqual(["terverifikasi"]);
+      expect(peta.tempat.map((p) => p.status)).toEqual(["verified"]);
     });
 
     it("Tempat Usulan Ditolak pada skor −3 dan hilang dari peta", async () => {
       const id = await usulanTempat();
-      const beri = () =>
-        t.pengguna().konfirmasi.beri({ jenis: "tempat", id, nilai: "tidak_sesuai" });
+      const beri = () => t.pengguna().konfirmasi.beri({ jenis: "place", id, nilai: "incorrect" });
 
       await beri();
       await beri();
-      expect(await beri()).toMatchObject({ status: "ditolak" });
+      expect(await beri()).toMatchObject({ status: "rejected" });
 
       await expect(t.anonim().tempat.detail({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
       expect((await t.anonim().peta.tempat(sekitar(AULA))).tempat).toEqual([]);
@@ -215,7 +212,7 @@ describe("tempat.usulkan", () => {
       const id = await usulanTempat(pengusul);
 
       await expect(
-        pengusul.konfirmasi.beri({ jenis: "tempat", id, nilai: "benar" }),
+        pengusul.konfirmasi.beri({ jenis: "place", id, nilai: "correct" }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
@@ -239,7 +236,7 @@ describe("tempat.usulkan", () => {
       const pengguna = t.pengguna();
 
       const hasil = await pengguna.tempat.usulkan({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Aula Serbaguna",
         lokasi: AULA,
       });
@@ -256,27 +253,27 @@ describe("tempat.usulkan", () => {
     const hasil = await pengusul.kajian.usulkan({
       tempatId,
       judul: "Kajian Remaja",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      pola: { kind: "weekly", days: ["wednesday"] },
+      waktu: { kind: "fixed", time: "19:30" },
       pemateri: [],
     });
 
     expect(hasil.hasil).toBe("dibuat");
     const detail = await t.anonim().tempat.detail({ id: tempatId });
-    expect(detail.kajian.map((k) => [k.judul, k.status])).toEqual([["Kajian Remaja", "usulan"]]);
+    expect(detail.kajian.map((k) => [k.judul, k.status])).toEqual([["Kajian Remaja", "proposed"]]);
   });
 
   describe("antrean Admin", () => {
     it("Usulan Tempat muncul di antrean dengan patokan, koordinat, skor Konfirmasi dan pengusul", async () => {
       const pengusul = t.pengguna({ namaTampilan: "Fulan" });
       const hasil = await pengusul.tempat.usulkan({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Aula Serbaguna RW 05",
         patokan: "Belakang pos ronda",
         lokasi: AULA,
       });
       const id = hasil.hasil === "dibuat" ? hasil.tempat.id : "";
-      await t.pengguna().konfirmasi.beri({ jenis: "tempat", id, nilai: "benar" });
+      await t.pengguna().konfirmasi.beri({ jenis: "place", id, nilai: "correct" });
       const saya = (await pengusul.profil.saya())!;
       const admin = t.admin();
 
@@ -315,9 +312,9 @@ describe("tempat.usulkan", () => {
 
       expect(
         await admin.admin.antrean.putuskan({ jenis: "tempat", id, keputusan: "setujui" }),
-      ).toEqual({ status: "terverifikasi" });
+      ).toEqual({ status: "verified" });
 
-      expect((await t.anonim().tempat.detail({ id })).status).toBe("terverifikasi");
+      expect((await t.anonim().tempat.detail({ id })).status).toBe("verified");
       expect(await admin.admin.antrean.daftar({ jenis: "tempat" })).toEqual([]);
       await expect(
         admin.admin.antrean.putuskan({ jenis: "tempat", id, keputusan: "tolak" }),

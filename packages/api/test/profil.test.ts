@@ -24,7 +24,7 @@ describe("profil.saya", () => {
       email: "ahmad@contoh.test",
       namaTampilan: "Ahmad",
       peran: "pengguna",
-      tema: "sistem",
+      tema: "system",
       kota: null,
       dibuatPada: "2026-12-14T01:00:00.000Z",
     });
@@ -63,11 +63,11 @@ describe("profil.ubah", () => {
   it("menyimpan preferensi tema, termasuk kembali mengikuti sistem", async () => {
     const saya = t.pengguna();
 
-    await saya.profil.ubah({ tema: "gelap" });
-    expect(await saya.profil.saya()).toMatchObject({ tema: "gelap" });
+    await saya.profil.ubah({ tema: "dark" });
+    expect(await saya.profil.saya()).toMatchObject({ tema: "dark" });
 
-    await saya.profil.ubah({ tema: "sistem" });
-    expect(await saya.profil.saya()).toMatchObject({ tema: "sistem" });
+    await saya.profil.ubah({ tema: "system" });
+    expect(await saya.profil.saya()).toMatchObject({ tema: "system" });
   });
 
   it("menyimpan kota pilihan dan bisa mengosongkannya", async () => {
@@ -98,11 +98,11 @@ describe("profil.ubah", () => {
     const budi = t.pengguna({ namaTampilan: "Budi" });
     await ahmad.profil.saya();
 
-    await budi.profil.ubah({ namaTampilan: "Budi S", tema: "terang", kota: "depok" });
+    await budi.profil.ubah({ namaTampilan: "Budi S", tema: "light", kota: "depok" });
 
     expect(await ahmad.profil.saya()).toMatchObject({
       namaTampilan: "Ahmad",
-      tema: "sistem",
+      tema: "system",
       kota: null,
     });
   });

@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { tempat } from "@workspace/db";
+import { places } from "@workspace/db";
 import { z } from "zod";
 
 import { butuhLogin } from "../procedures.ts";
@@ -13,7 +13,7 @@ const LokasiSchema = z.object({
 });
 
 export const UsulanTempatSchema = z.object({
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"], { error: "Pilih jenis Tempat" }),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"], { error: "Pilih jenis Tempat" }),
   nama: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang"),
   /** Alamat atau patokan ("belakang pos ronda"); disimpan sebagai `alamat`. */
   patokan: z.string().trim().max(200, "Patokan terlalu panjang").optional(),
@@ -51,18 +51,18 @@ const usulkan = butuhLogin
       }
       await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1);
       const [row] = await tx
-        .insert(tempat)
+        .insert(places)
         .values({
-          jenis: input.jenis,
-          nama: input.nama,
-          alamat: input.patokan || null,
-          lokasi: { x: input.lokasi.lng, y: input.lokasi.lat },
-          zonaWaktu,
-          status: "usulan",
-          pengusulId: context.pengguna.id,
-          dibuatPada: sekarang,
+          kind: input.jenis,
+          name: input.nama,
+          address: input.patokan || null,
+          location: { x: input.lokasi.lng, y: input.lokasi.lat },
+          timeZone: zonaWaktu,
+          status: "proposed",
+          proposerId: context.pengguna.id,
+          createdAt: sekarang,
         })
-        .returning({ id: tempat.id });
+        .returning({ id: places.id });
       return { hasil: "dibuat" as const, tempat: { id: row!.id } };
     });
   });

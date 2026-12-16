@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 import type { RouterClient } from "@orpc/server";
-import { fotoJamaah, konfirmasi } from "@workspace/db";
+import { communityPhotos, confirmations } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -18,7 +18,7 @@ const lencanaDiraih = async (klien: Klien) =>
 
 async function usulTempat(pengusul: Klien, nama: string, lng: number) {
   const hasil = await pengusul.tempat.usulkan({
-    jenis: "gedung",
+    jenis: "building",
     nama,
     lokasi: { lat: -6.3, lng },
   });
@@ -27,7 +27,7 @@ async function usulTempat(pengusul: Klien, nama: string, lng: number) {
 }
 
 const mataJamaah = async (klien: Klien) =>
-  (await klien.kontribusi.saya()).lencana.find((l) => l.jenis === "mata_jamaah")!;
+  (await klien.kontribusi.saya()).lencana.find((l) => l.jenis === "watchful_eye")!;
 
 const berkas = () =>
   new File([readFileSync(new URL("./fixtures/foto/kecil.webp", import.meta.url))], "f.webp", {
@@ -42,8 +42,8 @@ describe("Lencana & Kontribusiku", () => {
   const tempatBaru = () => {
     urutanTempat += 1;
     return tanamTempat(t.db, {
-      nama: `Masjid ${urutanTempat}`,
-      lokasi: { x: 106.8 + urutanTempat * 0.01, y: -6.2 },
+      name: `Masjid ${urutanTempat}`,
+      location: { x: 106.8 + urutanTempat * 0.01, y: -6.2 },
     });
   };
 
@@ -53,8 +53,8 @@ describe("Lencana & Kontribusiku", () => {
     const hasil = await pengusul.kajian.usulkan({
       tempatId: tempat.id,
       judul: "Tafsir Juz 'Amma",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      waktu: { jenis: "jam", jam: "19:30" },
+      pola: { kind: "weekly", days: ["wednesday"] },
+      waktu: { kind: "fixed", time: "19:30" },
       pemateri: [],
     });
     if (hasil.hasil !== "dibuat") throw new Error("duplikat");
@@ -79,12 +79,12 @@ describe("Lencana & Kontribusiku", () => {
       foto: 0,
     });
     expect(saya.lencana.map((l) => [l.jenis, l.nama, l.ambang, l.progres, l.diraih])).toEqual([
-      ["langkah_pertama", "Langkah Pertama", 1, 0, false],
-      ["penunjuk_jalan", "Penunjuk Jalan", 1, 0, false],
-      ["mata_jamaah", "Mata Jamaah", 10, 0, false],
-      ["pencatat_majelis", "Pencatat Majelis", 10, 0, false],
-      ["juru_foto", "Juru Foto", 10, 0, false],
-      ["penjaga_kabar", "Penjaga Kabar", 5, 0, false],
+      ["first_step", "Langkah Pertama", 1, 0, false],
+      ["pathfinder", "Penunjuk Jalan", 1, 0, false],
+      ["watchful_eye", "Mata Jamaah", 10, 0, false],
+      ["scribe", "Pencatat Majelis", 10, 0, false],
+      ["photographer", "Juru Foto", 10, 0, false],
+      ["news_keeper", "Penjaga Kabar", 5, 0, false],
     ]);
     expect(saya.lencana.every((l) => l.diraihPada === null)).toBe(true);
   });
@@ -100,12 +100,12 @@ describe("Lencana & Kontribusiku", () => {
       expect(await lencanaDiraih(saya)).toEqual([]);
 
       for (let i = 0; i < 3; i++) {
-        await t.pengguna().konfirmasi.beri({ jenis: "kajian", id: kajianId, nilai: "benar" });
+        await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
       }
 
       const kontribusi = await saya.kontribusi.saya();
       expect(kontribusi.jumlah.kajian).toBe(1);
-      expect(await lencanaDiraih(saya)).toEqual(["langkah_pertama"]);
+      expect(await lencanaDiraih(saya)).toEqual(["first_step"]);
       expect(kontribusi.lencana[0]!.diraihPada).not.toBeNull();
     });
 
@@ -113,7 +113,7 @@ describe("Lencana & Kontribusiku", () => {
       const saya = t.pengguna();
       await setujui("kajian", await usulKajian(saya));
 
-      expect(await lencanaDiraih(saya)).toEqual(["langkah_pertama"]);
+      expect(await lencanaDiraih(saya)).toEqual(["first_step"]);
     });
 
     it("Usulan yang belum terverifikasi atau Ditolak tidak dihitung", async () => {
@@ -136,7 +136,7 @@ describe("Lencana & Kontribusiku", () => {
       await setujui("tempat", tempatId);
 
       expect((await saya.kontribusi.saya()).jumlah.tempat).toBe(1);
-      expect(await lencanaDiraih(saya)).toEqual(["penunjuk_jalan"]);
+      expect(await lencanaDiraih(saya)).toEqual(["pathfinder"]);
     });
 
     it("Tempat yang Ditolak tidak dihitung", async () => {
@@ -157,18 +157,18 @@ describe("Lencana & Kontribusiku", () => {
 
       let kontribusi = await saya.kontribusi.saya();
       expect(kontribusi.jumlah.kajian).toBe(9);
-      expect(kontribusi.lencana.find((l) => l.jenis === "pencatat_majelis")).toMatchObject({
+      expect(kontribusi.lencana.find((l) => l.jenis === "scribe")).toMatchObject({
         progres: 9,
         diraih: false,
       });
 
       await setujui("kajian", ids[9]!);
-      expect(await lencanaDiraih(saya)).toEqual(["langkah_pertama", "pencatat_majelis"]);
+      expect(await lencanaDiraih(saya)).toEqual(["first_step", "scribe"]);
 
       await t.admin().admin.kajian.berhenti({ id: ids[0]! });
       kontribusi = await saya.kontribusi.saya();
       expect(kontribusi.jumlah.kajian).toBe(9);
-      expect(await lencanaDiraih(saya)).toEqual(["langkah_pertama", "pencatat_majelis"]);
+      expect(await lencanaDiraih(saya)).toEqual(["first_step", "scribe"]);
     });
   });
 
@@ -176,9 +176,10 @@ describe("Lencana & Kontribusiku", () => {
     it("dihitung dari Konfirmasi yang sejalan dengan hasil akhir", async () => {
       const pengusul = t.pengguna();
       const saya = t.pengguna();
-      const benar = (id: string) => saya.konfirmasi.beri({ jenis: "kajian", id, nilai: "benar" });
+      const benar = (id: string) =>
+        saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "correct" });
       const tidakSesuai = (id: string) =>
-        saya.konfirmasi.beri({ jenis: "kajian", id, nilai: "tidak_sesuai" });
+        saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "incorrect" });
 
       // Sejalan: benar → Terverifikasi (8x), tidak sesuai → Ditolak (1x).
       for (let i = 0; i < 8; i++) {
@@ -203,16 +204,16 @@ describe("Lencana & Kontribusiku", () => {
 
       // Konfirmasi ke-10 yang sejalan, pada Usulan Tempat yang lalu Terverifikasi.
       const tempat = await pengusul.tempat.usulkan({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Aula Pemuda",
         lokasi: { lat: -6.3, lng: 106.81 },
       });
       if (tempat.hasil !== "dibuat") throw new Error("duplikat");
-      await saya.konfirmasi.beri({ jenis: "tempat", id: tempat.tempat.id, nilai: "benar" });
+      await saya.konfirmasi.beri({ jenis: "place", id: tempat.tempat.id, nilai: "correct" });
       await setujui("tempat", tempat.tempat.id);
 
       expect(await mataJamaah(saya)).toMatchObject({ progres: 10, diraih: true });
-      expect(await lencanaDiraih(saya)).toEqual(["mata_jamaah"]);
+      expect(await lencanaDiraih(saya)).toEqual(["watchful_eye"]);
     });
 
     it("Konfirmasi atas data yang sudah Terverifikasi ditolak, jadi tidak bisa dikumpulkan", async () => {
@@ -222,13 +223,13 @@ describe("Lencana & Kontribusiku", () => {
         const id = await usulKajian(pengusul);
         await setujui("kajian", id);
         await expect(
-          saya.konfirmasi.beri({ jenis: "kajian", id, nilai: "benar" }),
+          saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "correct" }),
         ).rejects.toMatchObject({ code: "CONFLICT" });
       }
       // Tempat dari OpenStreetMap langsung Terverifikasi.
       const osm = await tempatBaru();
       await expect(
-        saya.konfirmasi.beri({ jenis: "tempat", id: osm.id, nilai: "benar" }),
+        saya.konfirmasi.beri({ jenis: "place", id: osm.id, nilai: "correct" }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
 
       expect(await mataJamaah(saya)).toMatchObject({ progres: 0, diraih: false });
@@ -240,19 +241,19 @@ describe("Lencana & Kontribusiku", () => {
       const ids: string[] = [];
       for (let i = 0; i < 10; i++) {
         const id = await usulKajian(pengusul);
-        await saya.konfirmasi.beri({ jenis: "kajian", id, nilai: "benar" });
+        await saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "correct" });
         await setujui("kajian", id);
         ids.push(id);
       }
       // Setelah keputusan, Konfirmasi tidak bisa diubah lewat aplikasi.
       await expect(
-        saya.konfirmasi.beri({ jenis: "kajian", id: ids[0]!, nilai: "tidak_sesuai" }),
+        saya.konfirmasi.beri({ jenis: "lecture", id: ids[0]!, nilai: "incorrect" }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
       // Misal data lama yang tidak lagi sejalan: progres turun, Lencana tetap.
       await t.db
-        .update(konfirmasi)
-        .set({ nilai: "tidak_sesuai" })
-        .where(eq(konfirmasi.targetId, ids[0]!));
+        .update(confirmations)
+        .set({ verdict: "incorrect" })
+        .where(eq(confirmations.targetId, ids[0]!));
 
       expect(await mataJamaah(saya)).toMatchObject({ progres: 9, diraih: true });
     });
@@ -275,15 +276,15 @@ describe("Lencana & Kontribusiku", () => {
       await unggahLima();
 
       expect((await saya.kontribusi.saya()).jumlah.foto).toBe(10);
-      expect(await lencanaDiraih(saya)).toEqual(["juru_foto"]);
+      expect(await lencanaDiraih(saya)).toEqual(["photographer"]);
 
       // Admin menghapus foto (#19 belum punya prosedurnya): langsung ke tabel.
       await t.db
-        .update(fotoJamaah)
-        .set({ status: "dihapus" })
-        .where(eq(fotoJamaah.id, fotoIds[0]!));
+        .update(communityPhotos)
+        .set({ status: "removed" })
+        .where(eq(communityPhotos.id, fotoIds[0]!));
       expect((await saya.kontribusi.saya()).jumlah.foto).toBe(9);
-      expect(await lencanaDiraih(saya)).toEqual(["juru_foto"]);
+      expect(await lencanaDiraih(saya)).toEqual(["photographer"]);
     });
   });
 
@@ -292,17 +293,17 @@ describe("Lencana & Kontribusiku", () => {
       const tempat = await tempatBaru();
       const rabu = await tanamKajian(t.db, {
         tempatId: tempat.id,
-        pola: { jenis: "mingguan", hari: ["rabu"] },
+        pattern: { kind: "weekly", days: ["wednesday"] },
       });
       const kamis = await tanamKajian(t.db, {
         tempatId: tempat.id,
-        pola: { jenis: "mingguan", hari: ["kamis"] },
+        pattern: { kind: "weekly", days: ["thursday"] },
       });
       // Syarat mencatat Perubahan: punya satu Usulan Terverifikasi.
       const saya = t.pengguna();
       await setujui("kajian", await usulKajian(saya));
       const libur = async (kajianId: string, tanggal: string) => {
-        const hasil = await saya.perubahan.catat({ kajianId, tanggal, jenis: "libur" });
+        const hasil = await saya.perubahan.catat({ kajianId, tanggal, jenis: "cancelled" });
         return hasil.perubahan.id;
       };
 
@@ -321,18 +322,18 @@ describe("Lencana & Kontribusiku", () => {
       for (const id of rabuIds.slice(0, 4)) await setujui("perubahan", id);
 
       expect((await saya.kontribusi.saya()).jumlah.perubahan).toBe(4);
-      expect(await lencanaDiraih(saya)).toEqual(["langkah_pertama"]);
+      expect(await lencanaDiraih(saya)).toEqual(["first_step"]);
 
       await setujui("perubahan", rabuIds[4]!);
 
       expect((await saya.kontribusi.saya()).jumlah.perubahan).toBe(5);
-      expect(await lencanaDiraih(saya)).toEqual(["langkah_pertama", "penjaga_kabar"]);
+      expect(await lencanaDiraih(saya)).toEqual(["first_step", "news_keeper"]);
     });
   });
 
   it("Usulan Edit Terverifikasi ikut dihitung sebagai kontribusi", async () => {
     const tempat = await tempatBaru();
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, judul: "Kajian Lama" });
+    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Kajian Lama" });
     const saya = t.pengguna();
     const edit = await saya.usulanEdit.usulkanKajian({ kajianId: kajian.id, judul: "Kajian Baru" });
     if (edit.hasil !== "dibuat") throw new Error("sudah ada");
@@ -347,7 +348,7 @@ describe("Lencana & Kontribusiku", () => {
     it("menampilkan Lencana yang sudah diraih, urut tampil", async () => {
       const saya = t.pengguna({ namaTampilan: "Fulan" });
       const tempat = await saya.tempat.usulkan({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Aula Pemuda",
         lokasi: { lat: -6.3, lng: 106.81 },
       });
@@ -362,8 +363,8 @@ describe("Lencana & Kontribusiku", () => {
         id,
         namaTampilan: "Fulan",
         lencana: [
-          { jenis: "langkah_pertama", nama: "Langkah Pertama", diraihPada: expect.any(String) },
-          { jenis: "penunjuk_jalan", nama: "Penunjuk Jalan", diraihPada: expect.any(String) },
+          { jenis: "first_step", nama: "Langkah Pertama", diraihPada: expect.any(String) },
+          { jenis: "pathfinder", nama: "Penunjuk Jalan", diraihPada: expect.any(String) },
         ],
       });
     });

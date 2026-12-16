@@ -1,4 +1,4 @@
-import { tempat } from "@workspace/db";
+import { places } from "@workspace/db";
 import { KOTA, KOTA_IDS } from "@workspace/db/kota";
 import { sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
 import { sql } from "drizzle-orm";
@@ -41,7 +41,7 @@ export const SesiSekitarSchema = z.object({
   kajian: KajianRingkasSchema,
   tempat: z.object({
     id: z.uuid(),
-    jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+    jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
     nama: z.string(),
     alamat: z.string().nullable(),
     lokasi: LokasiSchema,
@@ -91,7 +91,7 @@ const sekitar = publik
     const tanggal = input.tanggal ?? tanggalLokal(sekarang, zona);
     const sholat = sholatBerikutnya({ ...pusat, zonaWaktu: zona }, sekarang);
     const urut = await cariSesi(context.db, {
-      diTempat: sql`ST_DWithin(${tempat.lokasi}::geography, ${titik}, ${RADIUS_SEKITAR_METER})`,
+      diTempat: sql`ST_DWithin(${places.location}::geography, ${titik}, ${RADIUS_SEKITAR_METER})`,
       rentang: { dari: tanggal, sampai: tanggal },
       filter: input.filter,
       titik,

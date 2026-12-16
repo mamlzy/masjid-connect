@@ -1,56 +1,56 @@
-import { tempat } from "@workspace/db";
+import { places } from "@workspace/db";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { and, asc, count, eq } from "drizzle-orm";
 
-import { NAMA_JENIS_TEMPAT } from "../bagikan/teks.ts";
 import { hitungKonfirmasi, ubahStatus } from "../konfirmasi/verifikasi.ts";
 import { TEMPAT_TAMPIL } from "../tampil.ts";
 import { kunciUsulan, muatPengusul, type JenisAntrean } from "./item.ts";
 
 /** Usulan Tempat (drop pin) yang tampil ke publik, jadi bukan milik akun Ditahan. */
-const MENUNGGU = and(eq(tempat.status, "usulan"), TEMPAT_TAMPIL);
+const MENUNGGU = and(eq(places.status, "proposed"), TEMPAT_TAMPIL);
 
 export const antreanTempat: JenisAntrean = {
   label: "Tempat",
 
   async hitung(db) {
-    const [r] = await db.select({ n: count() }).from(tempat).where(MENUNGGU);
+    const [r] = await db.select({ n: count() }).from(places).where(MENUNGGU);
     return r?.n ?? 0;
   },
 
   async daftar(db, batas) {
     const rows = await db
       .select()
-      .from(tempat)
+      .from(places)
       .where(MENUNGGU)
-      .orderBy(asc(tempat.dibuatPada), asc(tempat.id))
+      .orderBy(asc(places.createdAt), asc(places.id))
       .limit(batas);
     if (!rows.length) return [];
     const ids = rows.map((r) => r.id);
-    const konfirmasi = await hitungKonfirmasi(db, "tempat", ids);
+    const konfirmasi = await hitungKonfirmasi(db, "place", ids);
     const pengusul = await muatPengusul(
       db,
-      rows.map((r) => r.pengusulId),
+      rows.map((r) => r.proposerId),
     );
 
     return rows.map((t) => ({
       id: t.id,
-      judul: t.nama,
-      subjudul: NAMA_JENIS_TEMPAT[t.jenis],
+      judul: t.name,
+      subjudul: PLACE_KIND_LABEL[t.kind],
       rincian: [
-        ...(t.alamat ? [{ label: "Patokan", nilai: t.alamat }] : []),
-        { label: "Koordinat", nilai: `${t.lokasi.y.toFixed(6)}, ${t.lokasi.x.toFixed(6)}` },
-        { label: "Zona waktu", nilai: t.zonaWaktu },
+        ...(t.address ? [{ label: "Patokan", nilai: t.address }] : []),
+        { label: "Koordinat", nilai: `${t.location.y.toFixed(6)}, ${t.location.x.toFixed(6)}` },
+        { label: "Zona waktu", nilai: t.timeZone },
       ],
       tautan: { label: "Lihat Tempat", href: `/tempat/${t.id}` },
-      pengusul: (t.pengusulId && pengusul.get(t.pengusulId)) || null,
+      pengusul: (t.proposerId && pengusul.get(t.proposerId)) || null,
       konfirmasi: konfirmasi.get(t.id)!,
-      dibuatPada: t.dibuatPada.toISOString(),
+      dibuatPada: t.createdAt.toISOString(),
     }));
   },
 
   /** Lewat `ubahStatus`, jadi Ditolak ikut dihitung untuk Ditahan. */
   async putuskan(tx, id, keputusan) {
-    const target = await kunciUsulan(tx, tempat, id);
-    await ubahStatus(tx, "tempat", target, keputusan === "setujui" ? "terverifikasi" : "ditolak");
+    const target = await kunciUsulan(tx, places, id);
+    await ubahStatus(tx, "place", target, keputusan === "setujui" ? "verified" : "rejected");
   },
 };

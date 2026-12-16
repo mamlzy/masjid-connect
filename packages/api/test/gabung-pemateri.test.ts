@@ -17,22 +17,22 @@ describe("admin.pemateri.gabung", () => {
 
   async function dobel() {
     const tujuan = await tanamPemateri(t.db, {
-      nama: "Adi Hidayat",
-      gelar: "Ustadz",
-      alias: ["Adi Hidayat Lc"],
-      status: "terverifikasi",
+      name: "Adi Hidayat",
+      honorific: "Ustadz",
+      aliases: ["Adi Hidayat Lc"],
+      status: "verified",
     });
     const sumber = await tanamPemateri(t.db, {
-      nama: "UAH",
-      gelar: "Ustadz",
-      alias: ["Ustadz Adi"],
-      link: ["https://www.youtube.com/@AdiHidayatOfficial"],
+      name: "UAH",
+      honorific: "Ustadz",
+      aliases: ["Ustadz Adi"],
+      links: ["https://www.youtube.com/@AdiHidayatOfficial"],
     });
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Istiqlal" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tafsir Al-Qur'an",
-      pola: { jenis: "mingguan", hari: ["kamis"] },
+      title: "Tafsir Al-Qur'an",
+      pattern: { kind: "weekly", days: ["thursday"] },
       pemateri: [sumber.id],
     });
     return { tujuan, sumber, tempat, kajian };
@@ -111,23 +111,23 @@ describe("admin.pemateri.gabung", () => {
     const { tujuan, sumber, tempat } = await dobel();
     const bersama = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Tabligh Akbar",
-      pola: { jenis: "sekali", tanggal: "2026-12-19" },
+      title: "Tabligh Akbar",
+      pattern: { kind: "one_off", date: "2026-12-19" },
       pemateri: [tujuan.id, sumber.id],
     });
-    const lain = await tanamPemateri(t.db, { nama: "Budi" });
+    const lain = await tanamPemateri(t.db, { name: "Budi" });
     const rutin = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Fiqih",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Fiqih",
+      pattern: { kind: "weekly", days: ["wednesday"] },
       pemateri: [lain.id],
     });
     await tanamPerubahan(t.db, {
-      kajianId: rutin.id,
-      tanggal: "2026-12-16",
-      jenis: "ganti_pemateri",
-      pemateri: [sumber.id],
-      status: "terverifikasi",
+      lectureId: rutin.id,
+      occurrenceDate: "2026-12-16",
+      kind: "speaker_changed",
+      speakerIds: [sumber.id],
+      status: "verified",
     });
 
     await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
@@ -141,17 +141,17 @@ describe("admin.pemateri.gabung", () => {
   });
 
   it("tujuan ikut Terverifikasi bila sumbernya Terverifikasi", async () => {
-    const tujuan = await tanamPemateri(t.db, { nama: "Adi Hidayat", status: "usulan" });
-    const sumber = await tanamPemateri(t.db, { nama: "UAH", status: "terverifikasi" });
+    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat", status: "proposed" });
+    const sumber = await tanamPemateri(t.db, { name: "UAH", status: "verified" });
 
     await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
 
-    expect((await t.anonim().pemateri.profil({ id: tujuan.id })).status).toBe("terverifikasi");
+    expect((await t.anonim().pemateri.profil({ id: tujuan.id })).status).toBe("verified");
   });
 
   it("Pemateri yang dulu digabung ke sumber kini menunjuk tujuan", async () => {
     const { tujuan, sumber, tempat } = await dobel();
-    const lama = await tanamPemateri(t.db, { nama: "Ust Adi", digabungKe: sumber.id });
+    const lama = await tanamPemateri(t.db, { name: "Ust Adi", mergedIntoId: sumber.id });
 
     await t.admin().admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
 
@@ -159,8 +159,8 @@ describe("admin.pemateri.gabung", () => {
     const hasil = await t.pengguna().kajian.usulkan({
       tempatId: tempat.id,
       judul: "Kajian Subuh",
-      pola: { jenis: "mingguan", hari: ["senin"] },
-      waktu: { jenis: "bada", sholat: "subuh" },
+      pola: { kind: "weekly", days: ["monday"] },
+      waktu: { kind: "after_prayer", prayer: "fajr" },
       pemateri: [{ id: lama.id }],
     });
     expect(hasil.hasil).toBe("dibuat");
@@ -206,7 +206,7 @@ describe("admin.pemateri.gabung", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri sumber tidak ditemukan" });
 
     await admin.admin.pemateri.gabung({ sumberId: sumber.id, tujuanId: tujuan.id });
-    const lain = await tanamPemateri(t.db, { nama: "Budi" });
+    const lain = await tanamPemateri(t.db, { name: "Budi" });
     await expect(
       admin.admin.pemateri.gabung({ sumberId: lain.id, tujuanId: sumber.id }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri tujuan tidak ditemukan" });

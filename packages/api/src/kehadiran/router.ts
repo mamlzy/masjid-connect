@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { kajian, kehadiran, tempat } from "@workspace/db";
+import { lectures, attendances, places } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -25,10 +25,10 @@ const catat = butuhLogin
   .output(StatusHadirSchema)
   .handler(async ({ input, context }) => {
     const [baris] = await context.db
-      .select({ kajian, tempat })
-      .from(kajian)
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-      .where(and(eq(kajian.id, input.kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
+      .select({ kajian: lectures, tempat: places })
+      .from(lectures)
+      .innerJoin(places, eq(lectures.placeId, places.id))
+      .where(and(eq(lectures.id, input.kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
     if (!baris) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
 
     const [lengkap] = await kajianDenganSesi(
@@ -37,9 +37,9 @@ const catat = butuhLogin
         {
           kajian: baris.kajian,
           tempat: {
-            lng: baris.tempat.lokasi.x,
-            lat: baris.tempat.lokasi.y,
-            zonaWaktu: baris.tempat.zonaWaktu,
+            lng: baris.tempat.location.x,
+            lat: baris.tempat.location.y,
+            zonaWaktu: baris.tempat.timeZone,
           },
         },
       ],
@@ -55,12 +55,12 @@ const catat = butuhLogin
     }
 
     await context.db
-      .insert(kehadiran)
+      .insert(attendances)
       .values({
-        penggunaId: context.pengguna.id,
-        kajianId: input.kajianId,
-        tanggal: input.tanggal,
-        dibuatPada: sekarang,
+        userId: context.pengguna.id,
+        lectureId: input.kajianId,
+        occurrenceDate: input.tanggal,
+        createdAt: sekarang,
       })
       .onConflictDoNothing();
     return { hadir: true };
@@ -72,12 +72,12 @@ const batal = butuhLogin
   .output(StatusHadirSchema)
   .handler(async ({ input, context }) => {
     await context.db
-      .delete(kehadiran)
+      .delete(attendances)
       .where(
         and(
-          eq(kehadiran.penggunaId, context.pengguna.id),
-          eq(kehadiran.kajianId, input.kajianId),
-          eq(kehadiran.tanggal, input.tanggal),
+          eq(attendances.userId, context.pengguna.id),
+          eq(attendances.lectureId, input.kajianId),
+          eq(attendances.occurrenceDate, input.tanggal),
         ),
       );
     return { hadir: false };
@@ -98,18 +98,18 @@ const riwayat = butuhLogin
   .handler(async ({ context }) => {
     const baris = await context.db
       .select({
-        tanggal: kehadiran.tanggal,
-        dicatatPada: kehadiran.dibuatPada,
-        kajianId: kajian.id,
-        judul: kajian.judul,
-        tempatId: tempat.id,
-        nama: tempat.nama,
+        tanggal: attendances.occurrenceDate,
+        dicatatPada: attendances.createdAt,
+        kajianId: lectures.id,
+        judul: lectures.title,
+        tempatId: places.id,
+        nama: places.name,
       })
-      .from(kehadiran)
-      .innerJoin(kajian, eq(kehadiran.kajianId, kajian.id))
-      .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-      .where(eq(kehadiran.penggunaId, context.pengguna.id))
-      .orderBy(desc(kehadiran.tanggal), desc(kehadiran.dibuatPada));
+      .from(attendances)
+      .innerJoin(lectures, eq(attendances.lectureId, lectures.id))
+      .innerJoin(places, eq(lectures.placeId, places.id))
+      .where(eq(attendances.userId, context.pengguna.id))
+      .orderBy(desc(attendances.occurrenceDate), desc(attendances.createdAt));
     return baris.map((b) => ({
       tanggal: b.tanggal,
       kajian: { id: b.kajianId, judul: b.judul },

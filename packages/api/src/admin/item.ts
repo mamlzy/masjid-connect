@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { pengguna, type Db, type Tx } from "@workspace/db";
+import { users, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -61,21 +61,21 @@ export async function muatPengusul(
   const hasil = new Map<string, PengusulAntrean>();
   if (!unik.length) return hasil;
   for (const p of await db
-    .select({ id: pengguna.id, namaTampilan: pengguna.namaTampilan })
-    .from(pengguna)
-    .where(inArray(pengguna.id, unik))) {
+    .select({ id: users.id, namaTampilan: users.displayName })
+    .from(users)
+    .where(inArray(users.id, unik))) {
     hasil.set(p.id, { ...p, terverifikasi: 0, ditolak: 0 });
   }
   for (const t of SUMBER_DITOLAK) {
     const rows = await db
-      .select({ id: t.pengusulId, status: t.status, n: count() })
+      .select({ id: t.proposerId, status: t.status, n: count() })
       .from(t)
-      .where(and(inArray(t.pengusulId, unik), inArray(t.status, ["terverifikasi", "ditolak"])))
-      .groupBy(t.pengusulId, t.status);
+      .where(and(inArray(t.proposerId, unik), inArray(t.status, ["verified", "rejected"])))
+      .groupBy(t.proposerId, t.status);
     for (const r of rows) {
       const p = hasil.get(r.id!);
       if (!p) continue;
-      if (r.status === "terverifikasi") p.terverifikasi += r.n;
+      if (r.status === "verified") p.terverifikasi += r.n;
       else p.ditolak += r.n;
     }
   }
@@ -92,12 +92,12 @@ export async function kunciUsulan<T extends SumberUsulan>(
   id: string,
 ): Promise<{ id: string; pengusulId: string | null }> {
   const [row] = await tx
-    .select({ id: tabel.id, status: tabel.status, pengusulId: tabel.pengusulId })
+    .select({ id: tabel.id, status: tabel.status, pengusulId: tabel.proposerId })
     .from(tabel as SumberUsulan)
     .where(eq(tabel.id, id))
     .for("update");
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Usulan tidak ditemukan" });
-  if (row.status !== "usulan") {
+  if (row.status !== "proposed") {
     throw new ORPCError("CONFLICT", { message: "Usulan ini sudah diputuskan" });
   }
   return row;

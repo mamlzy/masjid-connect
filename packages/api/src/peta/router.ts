@@ -1,4 +1,4 @@
-import { tempat, type Db } from "@workspace/db";
+import { places, type Db } from "@workspace/db";
 import { tambahHari, tanggalLokal } from "@workspace/jadwal";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +16,7 @@ const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
 /** Yang dibutuhkan pin dan ringkasan Tempat di bottom sheet Peta. */
 export const PinTempatSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
   nama: z.string(),
   alamat: z.string().nullable(),
   lokasi: LokasiSchema,
@@ -48,7 +48,7 @@ export type BatasPeta = z.infer<typeof BatasPetaSchema>;
 
 /** Syarat SQL: Tempat di dalam bounding box. */
 export function dalamBatas({ barat, selatan, timur, utara }: BatasPeta): SQL {
-  return sql`${tempat.lokasi} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`;
+  return sql`${places.location} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`;
 }
 
 /**
@@ -103,7 +103,7 @@ const tempatPeta = publik
     const tampil = and(
       dalamBatas(input.batas),
       TEMPAT_TAMPIL,
-      input.filter?.hanyaTerverifikasi ? eq(tempat.status, "terverifikasi") : undefined,
+      input.filter?.hanyaTerverifikasi ? eq(places.status, "verified") : undefined,
     )!;
     const opsi = { filter: input.filter, batas: input.batas };
 
@@ -115,7 +115,7 @@ const tempatPeta = publik
     const sendiri = kelompok.filter((k) => k.jumlah === 1).map((k) => k.id);
     return {
       tempat: sendiri.length
-        ? await ambilPin(context.db, inArray(tempat.id, sendiri), sekarang, opsi)
+        ? await ambilPin(context.db, inArray(places.id, sendiri), sekarang, opsi)
         : [],
       cluster: kelompok
         .filter((k) => k.jumlah > 1)
@@ -131,21 +131,21 @@ async function ambilPin(
 ): Promise<PinTempat[]> {
   const rows = await db
     .select({
-      id: tempat.id,
-      jenis: tempat.jenis,
-      nama: tempat.nama,
-      alamat: tempat.alamat,
-      lokasi: tempat.lokasi,
-      status: tempat.status,
+      id: places.id,
+      jenis: places.kind,
+      nama: places.name,
+      alamat: places.address,
+      lokasi: places.location,
+      status: places.status,
       adaKajian: adaKajianAktif(sekarang, { hanyaTerverifikasi: filter?.hanyaTerverifikasi }),
     })
-    .from(tempat)
+    .from(places)
     .where(where)
     .limit(MAKS_PIN);
   if (adaChipKajian(filter) && rows.length) {
     const cocok = await cariSesi(db, {
       diTempat: inArray(
-        tempat.id,
+        places.id,
         rows.map((r) => r.id),
       ),
       rentang: rentangPeta(batas, Boolean(filter?.hariIni), sekarang),
@@ -176,11 +176,11 @@ async function kelompokkan(db: Db, where: SQL, zoom: number) {
   const { rows } = await db.execute<{ jumlah: number; lng: number; lat: number; id: string }>(sql`
     WITH sel AS (
       SELECT count(*)::int AS jumlah,
-             ST_Centroid(ST_Collect(${tempat.lokasi})) AS pusat,
-             min(${tempat.id}::text) AS id
-      FROM ${tempat}
+             ST_Centroid(ST_Collect(${places.location})) AS pusat,
+             min(${places.id}::text) AS id
+      FROM ${places}
       WHERE ${where}
-      GROUP BY ST_SnapToGrid(${tempat.lokasi}, ${sel})
+      GROUP BY ST_SnapToGrid(${places.location}, ${sel})
     ), kelompok AS (
       SELECT *, ST_ClusterDBSCAN(pusat, eps := ${radius}, minpoints := 1) OVER () AS cid FROM sel
     )

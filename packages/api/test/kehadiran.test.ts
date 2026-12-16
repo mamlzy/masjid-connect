@@ -6,12 +6,12 @@ import { tanamKajian, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
 // Jam test default: Selasa 2026-12-15 19:00 WIB.
 
 async function kajianSelasaKamis(t: ReturnType<typeof useSeam1>) {
-  const tempat = await tanamTempat(t.db, { nama: "Istiqlal" });
+  const tempat = await tanamTempat(t.db, { name: "Istiqlal" });
   return tanamKajian(t.db, {
     tempatId: tempat.id,
-    judul: "Tafsir Juz 'Amma",
-    pola: { jenis: "mingguan", hari: ["senin", "selasa", "kamis"] },
-    waktu: { jenis: "jam", jam: "19:30" },
+    title: "Tafsir Juz 'Amma",
+    pattern: { kind: "weekly", days: ["monday", "tuesday", "thursday"] },
+    timing: { kind: "fixed", time: "19:30" },
   });
 }
 
@@ -39,7 +39,7 @@ describe("kehadiran: catat dan batal", () => {
   it("bisa dicatat untuk Sesi yang sudah lewat, tampil di Kajianku, lalu dibatalkan", async () => {
     const kajian = await kajianSelasaKamis(t);
     const aisyah = t.pengguna();
-    await aisyah.ikuti.tambah({ jenis: "tempat", id: kajian.tempatId });
+    await aisyah.ikuti.tambah({ jenis: "tempat", id: kajian.placeId });
 
     await aisyah.kehadiran.catat({ kajianId: kajian.id, tanggal: "2026-12-14" });
     await aisyah.kehadiran.catat({ kajianId: kajian.id, tanggal: "2026-12-14" }); // dua kali: tetap satu
@@ -48,7 +48,7 @@ describe("kehadiran: catat dan batal", () => {
       {
         tanggal: "2026-12-14",
         kajian: { id: kajian.id, judul: "Tafsir Juz 'Amma" },
-        tempat: { id: kajian.tempatId, nama: "Istiqlal" },
+        tempat: { id: kajian.placeId, nama: "Istiqlal" },
         dicatatPada: "2026-12-15T12:00:00.000Z",
       },
     ]);
@@ -81,7 +81,11 @@ describe("kehadiran: catat dan batal", () => {
 
   it("ditolak untuk tanggal tanpa Sesi atau Sesi yang libur", async () => {
     const kajian = await kajianSelasaKamis(t);
-    await tanamPerubahan(t.db, { kajianId: kajian.id, tanggal: "2026-12-14", jenis: "libur" });
+    await tanamPerubahan(t.db, {
+      lectureId: kajian.id,
+      occurrenceDate: "2026-12-14",
+      kind: "cancelled",
+    });
     const aisyah = t.pengguna();
 
     await expect(

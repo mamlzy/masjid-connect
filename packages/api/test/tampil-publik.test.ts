@@ -23,8 +23,8 @@ async function usulkanKajian(
   const hasil = await klien.kajian.usulkan({
     tempatId,
     judul,
-    pola: { jenis: "mingguan", hari: ["rabu"] },
-    waktu: { jenis: "jam", jam: "19:30" },
+    pola: { kind: "weekly", days: ["wednesday"] },
+    waktu: { kind: "fixed", time: "19:30" },
     pemateri,
     bukanDuplikat: true,
   });
@@ -43,9 +43,9 @@ const judulKajianku = async (klien: Klien) =>
 describe("tampilan publik", () => {
   const t = useSeam1();
 
-  async function tolak(jenis: "kajian" | "tempat" | "perubahan", id: string) {
+  async function tolak(jenis: "lecture" | "place" | "exception", id: string) {
     for (let i = 0; i < 3; i++) {
-      await t.pengguna().konfirmasi.beri({ jenis, id, nilai: "tidak_sesuai" });
+      await t.pengguna().konfirmasi.beri({ jenis, id, nilai: "incorrect" });
     }
   }
 
@@ -67,8 +67,8 @@ describe("tampilan publik", () => {
     ]);
 
   it("Kajian Ditolak hilang dari semua hasil publik", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
-    const ustadz = await tanamPemateri(t.db, { nama: "Abdullah Hakim", status: "terverifikasi" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
+    const ustadz = await tanamPemateri(t.db, { name: "Abdullah Hakim", status: "verified" });
     const pengusul = t.pengguna();
     const kajianId = await usulkanKajian(pengusul, tempat.id, "Kajian Riyadhus Shalihin", [
       { id: ustadz.id },
@@ -81,7 +81,7 @@ describe("tampilan publik", () => {
     expect(await judulKajianku(pengikut)).toEqual(["Kajian Riyadhus Shalihin"]);
     expect(await pinPeta()).toEqual([["Masjid Al Ikhlas", true]]);
 
-    await tolak("kajian", kajianId);
+    await tolak("lecture", kajianId);
 
     const detail = await t.anonim().tempat.detail({ id: tempat.id });
     expect(detail.kajian).toEqual([]);
@@ -100,13 +100,13 @@ describe("tampilan publik", () => {
   it("Tempat Usulan yang Ditolak hilang dari peta, detail, dan cari", async () => {
     const pengusul = await akun();
     const tempat = await tanamTempat(t.db, {
-      nama: "Aula Serbaguna Cempaka",
-      status: "usulan",
-      pengusulId: pengusul.id,
+      name: "Aula Serbaguna Cempaka",
+      status: "proposed",
+      proposerId: pengusul.id,
     });
     expect(await pinPeta()).toEqual([["Aula Serbaguna Cempaka", false]]);
 
-    await tolak("tempat", tempat.id);
+    await tolak("place", tempat.id);
 
     expect(await pinPeta()).toEqual([]);
     await expect(t.anonim().tempat.detail({ id: tempat.id })).rejects.toMatchObject({
@@ -120,40 +120,40 @@ describe("tampilan publik", () => {
     const tempat = await tanamTempat(t.db);
     const kajian = await tanamKajian(t.db, {
       tempatId: tempat.id,
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      pattern: { kind: "weekly", days: ["wednesday"] },
     });
     const libur = await tanamPerubahan(t.db, {
-      kajianId: kajian.id,
-      tanggal: RABU,
-      jenis: "libur",
-      pengusulId: pengusul.id,
+      lectureId: kajian.id,
+      occurrenceDate: RABU,
+      kind: "cancelled",
+      proposerId: pengusul.id,
     });
     const sesiRabu = async () =>
       (await t.anonim().tempat.detail({ id: tempat.id })).kajian[0]!.sesi[0]!;
     expect((await sesiRabu()).libur).toBe(true);
 
-    await tolak("perubahan", libur.id);
+    await tolak("exception", libur.id);
 
     expect(await sesiRabu()).toMatchObject({ libur: false, perubahan: [] });
   });
 
   it("Usulan dan unggahan akun Ditahan tidak tampil, data Terverifikasinya tetap", async () => {
     const spam = await akun(true);
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const tempatLain = await tanamTempat(t.db, {
-      nama: "Musholla Al Falah",
-      lokasi: { x: 106.84, y: -6.18 },
+      name: "Musholla Al Falah",
+      location: { x: 106.84, y: -6.18 },
     });
     const aula = await tanamTempat(t.db, {
-      nama: "Aula Spam Cempaka",
-      status: "usulan",
-      pengusulId: spam.id,
+      name: "Aula Spam Cempaka",
+      status: "proposed",
+      proposerId: spam.id,
     });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Kajian Tafsir Terverifikasi",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
-      pengusulId: spam.id,
+      title: "Kajian Tafsir Terverifikasi",
+      pattern: { kind: "weekly", days: ["wednesday"] },
+      proposerId: spam.id,
     });
     await usulkanKajian(spam.klien, tempat.id, "Kajian Spam Pertama", [
       { baru: { nama: "Pemateri Palsu Sekali", gelar: "Ustadz" } },
@@ -194,14 +194,14 @@ describe("tampilan publik", () => {
   });
 
   it("Usulan Pemateri akun Ditahan tidak tampil di Kajian milik orang lain", async () => {
-    const tempat = await tanamTempat(t.db, { nama: "Masjid Al Ikhlas" });
+    const tempat = await tanamTempat(t.db, { name: "Masjid Al Ikhlas" });
     const spam = await akun(true);
-    const palsu = await tanamPemateri(t.db, { nama: "Pemateri Palsu", pengusulId: spam.id });
-    const asli = await tanamPemateri(t.db, { nama: "Abdullah Hakim", status: "terverifikasi" });
+    const palsu = await tanamPemateri(t.db, { name: "Pemateri Palsu", proposerId: spam.id });
+    const asli = await tanamPemateri(t.db, { name: "Abdullah Hakim", status: "verified" });
     await tanamKajian(t.db, {
       tempatId: tempat.id,
-      judul: "Kajian Jujur",
-      pola: { jenis: "mingguan", hari: ["rabu"] },
+      title: "Kajian Jujur",
+      pattern: { kind: "weekly", days: ["wednesday"] },
       pemateri: [palsu.id, asli.id],
     });
 

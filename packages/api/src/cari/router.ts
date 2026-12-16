@@ -1,4 +1,4 @@
-import { kajian, kajianPemateri, pemateri, tempat, type Db } from "@workspace/db";
+import { lectures, lectureSpeakers, speakers, places, type Db } from "@workspace/db";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -26,7 +26,7 @@ const HasilPemateriSchema = PemateriRingkasSchema.extend({
 
 const HasilTempatSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["masjid", "musholla", "gedung", "ruang_terbuka"]),
+  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
   nama: z.string(),
   alamat: z.string().nullable(),
   lokasi: LokasiSchema,
@@ -61,7 +61,7 @@ type Lokasi = z.infer<typeof LokasiSchema>;
 type Kueri = Pick<Db, "select">;
 
 /** Jarak (meter) dari kolom geometri Tempat ke lokasi pencari. */
-function jarakDari(kolom: SQL | typeof tempat.lokasi, lokasi: Lokasi) {
+function jarakDari(kolom: SQL | typeof places.location, lokasi: Lokasi) {
   return sql`ST_Distance((${kolom})::geography, ST_SetSRID(ST_MakePoint(${lokasi.lng}, ${lokasi.lat}), 4326)::geography)`;
 }
 
@@ -97,7 +97,7 @@ export function tanpaGelar(q: string): string {
 export function skorPemateri(q: string) {
   return sql<number>`(
     SELECT max(CASE WHEN length(x) <= 4 THEN similarity(${q}, x) ELSE word_similarity(${q}, x) END)
-    FROM unnest(ARRAY[${pemateri.nama}] || ${pemateri.alias}) AS x
+    FROM unnest(ARRAY[${speakers.name}] || ${speakers.aliases}) AS x
   )`;
 }
 
@@ -106,80 +106,84 @@ async function cariPemateri(db: Kueri, q: string, lokasi: Lokasi | undefined) {
   // Jarak Pemateri = Tempat terdekat tempat ia mengisi Kajian yang tampil.
   const jarak = lokasi
     ? sql`(
-        SELECT min(${jarakDari(tempat.lokasi, lokasi)})
-        FROM ${kajianPemateri}
-        JOIN ${kajian} ON ${kajian.id} = ${kajianPemateri.kajianId}
-        JOIN ${tempat} ON ${tempat.id} = ${kajian.tempatId}
-        WHERE ${kajianPemateri.pemateriId} = ${pemateri.id} AND ${KAJIAN_DAN_TEMPAT_TAMPIL}
+        SELECT min(${jarakDari(places.location, lokasi)})
+        FROM ${lectureSpeakers}
+        JOIN ${lectures} ON ${lectures.id} = ${lectureSpeakers.lectureId}
+        JOIN ${places} ON ${places.id} = ${lectures.placeId}
+        WHERE ${lectureSpeakers.speakerId} = ${speakers.id} AND ${KAJIAN_DAN_TEMPAT_TAMPIL}
       )`
     : null;
   const rows = await db
-    .select({ pemateri, jarak: jarak ?? sql`NULL` })
-    .from(pemateri)
+    .select({ pemateri: speakers, jarak: jarak ?? sql`NULL` })
+    .from(speakers)
     .where(and(PEMATERI_TAMPIL, sql`${skor} >= ${AMBANG}`))
-    .orderBy(...urutan(skor, jarak), asc(pemateri.id))
+    .orderBy(...urutan(skor, jarak), asc(speakers.id))
     .limit(BATAS);
   return rows.map((r) => ({
     ...ringkasPemateri(r.pemateri),
-    alias: r.pemateri.alias,
+    alias: r.pemateri.aliases,
     jarakMeter: angkaAtauNull(r.jarak),
   }));
 }
 
 async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined, batas = BATAS) {
-  const skor = sql<number>`word_similarity(${q}, ${tempat.nama})`;
-  const jarak = lokasi ? jarakDari(tempat.lokasi, lokasi) : null;
+  const skor = sql<number>`word_similarity(${q}, ${places.name})`;
+  const jarak = lokasi ? jarakDari(places.location, lokasi) : null;
   const rows = await db
-    .select({ tempat, jarak: jarak ?? sql`NULL` })
-    .from(tempat)
+    .select({ tempat: places, jarak: jarak ?? sql`NULL` })
+    .from(places)
     // `<%` memakai indeks trigram nama (ribuan Tempat hasil impor OSM); ambangnya
     // di-set per transaksi oleh `gabungan`.
-    .where(and(TEMPAT_TAMPIL, sql`${q} <% ${tempat.nama}`))
-    .orderBy(...urutan(skor, jarak), asc(tempat.id))
+    .where(and(TEMPAT_TAMPIL, sql`${q} <% ${places.name}`))
+    .orderBy(...urutan(skor, jarak), asc(places.id))
     .limit(batas);
   return rows.map(({ tempat: t, jarak: j }) => ({
     id: t.id,
-    jenis: t.jenis,
-    nama: t.nama,
-    alamat: t.alamat,
-    lokasi: latLng(t.lokasi),
+    jenis: t.kind,
+    nama: t.name,
+    alamat: t.address,
+    lokasi: latLng(t.location),
     status: statusTampil(t.status),
     jarakMeter: angkaAtauNull(j),
-    osm: t.osmTipe && t.osmId != null ? { tipe: t.osmTipe, id: t.osmId } : null,
+    osm: t.osmType && t.osmId != null ? { tipe: t.osmType, id: t.osmId } : null,
   }));
 }
 
 async function cariKajian(db: Kueri, q: string, lokasi: Lokasi | undefined) {
-  const skor = sql<number>`greatest(word_similarity(${q}, ${kajian.judul}), word_similarity(${q}, coalesce(${kajian.tema}, '')))`;
-  const jarak = lokasi ? jarakDari(tempat.lokasi, lokasi) : null;
+  const skor = sql<number>`greatest(word_similarity(${q}, ${lectures.title}), word_similarity(${q}, coalesce(${lectures.topic}, '')))`;
+  const jarak = lokasi ? jarakDari(places.location, lokasi) : null;
   const rows = await db
-    .select({ kajian, tempat: { id: tempat.id, nama: tempat.nama }, jarak: jarak ?? sql`NULL` })
-    .from(kajian)
-    .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
+    .select({
+      kajian: lectures,
+      tempat: { id: places.id, nama: places.name },
+      jarak: jarak ?? sql`NULL`,
+    })
+    .from(lectures)
+    .innerJoin(places, eq(lectures.placeId, places.id))
     .where(and(KAJIAN_DAN_TEMPAT_TAMPIL, sql`${skor} >= ${AMBANG}`))
-    .orderBy(...urutan(skor, jarak), asc(kajian.id))
+    .orderBy(...urutan(skor, jarak), asc(lectures.id))
     .limit(BATAS);
   if (!rows.length) return [];
 
   const relasi = await db
-    .select({ kajianId: kajianPemateri.kajianId, pemateri })
-    .from(kajianPemateri)
-    .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
+    .select({ kajianId: lectureSpeakers.lectureId, pemateri: speakers })
+    .from(lectureSpeakers)
+    .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
     .where(
       and(
         inArray(
-          kajianPemateri.kajianId,
+          lectureSpeakers.lectureId,
           rows.map((r) => r.kajian.id),
         ),
         PEMATERI_TAMPIL,
       ),
     )
-    .orderBy(asc(kajianPemateri.urutan));
+    .orderBy(asc(lectureSpeakers.position));
 
   return rows.map(({ kajian: k, tempat: t, jarak: j }) => ({
     id: k.id,
-    judul: k.judul,
-    tema: k.tema,
+    judul: k.title,
+    tema: k.topic,
     status: statusTampil(k.status),
     tempat: t,
     pemateri: relasi.filter((r) => r.kajianId === k.id).map((r) => ringkasPemateri(r.pemateri)),

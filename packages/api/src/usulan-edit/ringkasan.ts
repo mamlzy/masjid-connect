@@ -1,29 +1,20 @@
 import {
-  kajian,
-  kajianPemateri,
-  pemateri,
-  tempat,
-  usulanEdit,
+  lectures,
+  lectureSpeakers,
+  speakers,
+  places,
+  editProposals,
   type Db,
-  type NilaiBaruKajian,
-  type NilaiBaruTempat,
+  type LectureChanges,
+  type PlaceChanges,
   type Tx,
 } from "@workspace/db";
+import { AUDIENCE_LABEL, FACILITY_LABEL, PLACE_KIND_LABEL } from "@workspace/db/label";
 import { asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { NAMA_JENIS_TEMPAT, namaPemateri, teksJadwal } from "../bagikan/teks.ts";
+import { namaPemateri, teksJadwal } from "../bagikan/teks.ts";
 import { latLng } from "../tampil.ts";
-
-export const NAMA_FASILITAS = {
-  parkir_motor: "Parkir motor",
-  parkir_mobil: "Parkir mobil",
-  area_akhwat: "Area akhwat",
-  ac: "AC",
-  tempat_wudhu: "Tempat wudhu",
-} as const;
-
-const NAMA_AUDIENS = { umum: "Umum", muslimah: "Khusus muslimah", ikhwan: "Khusus ikhwan" };
 
 /** Satu kolom yang diusulkan berubah, sebagai teks siap tampil. null = kosong. */
 export const RincianUsulanEditSchema = z.object({
@@ -43,7 +34,7 @@ export interface RingkasanUsulanEdit {
   rincian: RincianUsulanEdit[];
 }
 
-type BarisUsulanEdit = typeof usulanEdit.$inferSelect;
+type BarisUsulanEdit = typeof editProposals.$inferSelect;
 
 const koordinat = (l: { lat: number; lng: number }) => `${l.lat.toFixed(6)}, ${l.lng.toFixed(6)}`;
 
@@ -55,8 +46,13 @@ function jarakMeter(a: { lat: number; lng: number }, b: { lat: number; lng: numb
   return Math.sqrt(x * x + y * y) * 6_371_000;
 }
 
-const daftarFasilitas = (f: (keyof typeof NAMA_FASILITAS)[]) =>
-  f.length ? f.map((x) => NAMA_FASILITAS[x]).join(", ") : null;
+const daftarFasilitas = (f: (keyof typeof FACILITY_LABEL)[]) =>
+  f.length
+    ? f
+        .map((x) => FACILITY_LABEL[x])
+        .toSorted((a, b) => a.localeCompare(b, "id"))
+        .join(", ")
+    : null;
 
 /**
  * Ringkasan Usulan Edit: kolom yang diusulkan berubah, dengan nilai saat ini dan nilai
@@ -70,21 +66,24 @@ export async function ringkasUsulanEdit(
   const hasil = new Map<string, RingkasanUsulanEdit>();
   if (!rows.length) return hasil;
 
-  const idKajian = [...new Set(rows.flatMap((r) => (r.kajianId ? [r.kajianId] : [])))];
-  const idTempat = [...new Set(rows.flatMap((r) => (r.tempatId ? [r.tempatId] : [])))];
+  const idKajian = [...new Set(rows.flatMap((r) => (r.lectureId ? [r.lectureId] : [])))];
+  const idTempat = [...new Set(rows.flatMap((r) => (r.placeId ? [r.placeId] : [])))];
 
   const daftarKajian = new Map(
     (idKajian.length
       ? await db
-          .select({ kajian, tempat: { id: tempat.id, nama: tempat.nama, zona: tempat.zonaWaktu } })
-          .from(kajian)
-          .innerJoin(tempat, eq(kajian.tempatId, tempat.id))
-          .where(inArray(kajian.id, idKajian))
+          .select({
+            kajian: lectures,
+            tempat: { id: places.id, nama: places.name, zona: places.timeZone },
+          })
+          .from(lectures)
+          .innerJoin(places, eq(lectures.placeId, places.id))
+          .where(inArray(lectures.id, idKajian))
       : []
     ).map((r) => [r.kajian.id, r]),
   );
   const daftarTempat = new Map(
-    (idTempat.length ? await db.select().from(tempat).where(inArray(tempat.id, idTempat)) : []).map(
+    (idTempat.length ? await db.select().from(places).where(inArray(places.id, idTempat)) : []).map(
       (t) => [t.id, t],
     ),
   );
@@ -93,11 +92,11 @@ export async function ringkasUsulanEdit(
   const pemateriSekarang = new Map<string, string[]>();
   if (idKajian.length) {
     for (const r of await db
-      .select({ kajianId: kajianPemateri.kajianId, pemateri })
-      .from(kajianPemateri)
-      .innerJoin(pemateri, eq(kajianPemateri.pemateriId, pemateri.id))
-      .where(inArray(kajianPemateri.kajianId, idKajian))
-      .orderBy(asc(kajianPemateri.urutan))) {
+      .select({ kajianId: lectureSpeakers.lectureId, pemateri: speakers })
+      .from(lectureSpeakers)
+      .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
+      .where(inArray(lectureSpeakers.lectureId, idKajian))
+      .orderBy(asc(lectureSpeakers.position))) {
       const list = pemateriSekarang.get(r.kajianId) ?? [];
       list.push(namaPemateri(r.pemateri));
       pemateriSekarang.set(r.kajianId, list);
@@ -105,102 +104,102 @@ export async function ringkasUsulanEdit(
   }
   const idPemateri = [
     ...new Set(
-      rows.flatMap((r) => (r.kajianId && "pemateri" in r.nilaiBaru && r.nilaiBaru.pemateri) || []),
+      rows.flatMap((r) => (r.lectureId && "speakerIds" in r.changes && r.changes.speakerIds) || []),
     ),
   ];
   const namaPemateriUsulan = new Map(
     (idPemateri.length
-      ? await db.select().from(pemateri).where(inArray(pemateri.id, idPemateri))
+      ? await db.select().from(speakers).where(inArray(speakers.id, idPemateri))
       : []
-    ).map((p) => [p.id, namaPemateri(p) + (p.status === "usulan" ? " (baru)" : "")]),
+    ).map((p) => [p.id, namaPemateri(p) + (p.status === "proposed" ? " (baru)" : "")]),
   );
 
   for (const r of rows) {
-    if (r.kajianId) {
-      const k = daftarKajian.get(r.kajianId);
+    if (r.lectureId) {
+      const k = daftarKajian.get(r.lectureId);
       if (!k) continue;
-      const nilai = r.nilaiBaru as NilaiBaruKajian;
+      const nilai = r.changes as LectureChanges;
       const dasar = {
         target: { jenis: "kajian" as const, id: k.kajian.id },
-        namaTarget: k.kajian.judul,
+        namaTarget: k.kajian.title,
         tempat: { id: k.tempat.id, nama: k.tempat.nama },
       };
-      if (nilai.berhenti) {
+      if (nilai.discontinue) {
         hasil.set(r.id, { ...dasar, berhenti: true, rincian: [] });
         continue;
       }
       const rincian: RincianUsulanEdit[] = [];
-      if (nilai.judul !== undefined) {
-        rincian.push({ label: "Judul", lama: k.kajian.judul, baru: nilai.judul });
+      if (nilai.title !== undefined) {
+        rincian.push({ label: "Judul", lama: k.kajian.title, baru: nilai.title });
       }
-      if (nilai.pola || nilai.waktu) {
+      if (nilai.pattern || nilai.timing) {
         rincian.push({
           label: "Jadwal",
-          lama: teksJadwal(k.kajian.pola, k.kajian.waktu, k.tempat.zona),
+          lama: teksJadwal(k.kajian.pattern, k.kajian.timing, k.tempat.zona),
           baru: teksJadwal(
-            nilai.pola ?? k.kajian.pola,
-            nilai.waktu ?? k.kajian.waktu,
+            nilai.pattern ?? k.kajian.pattern,
+            nilai.timing ?? k.kajian.timing,
             k.tempat.zona,
           ),
         });
       }
-      if (nilai.pemateri) {
+      if (nilai.speakerIds) {
         const lama = pemateriSekarang.get(k.kajian.id) ?? [];
-        const baru = nilai.pemateri.map((id) => namaPemateriUsulan.get(id) ?? "?");
+        const baru = nilai.speakerIds.map((id) => namaPemateriUsulan.get(id) ?? "?");
         rincian.push({
           label: "Pemateri",
           lama: lama.length ? lama.join(", ") : null,
           baru: baru.length ? baru.join(", ") : null,
         });
       }
-      if (nilai.tema !== undefined) {
-        rincian.push({ label: "Tema", lama: k.kajian.tema, baru: nilai.tema });
+      if (nilai.topic !== undefined) {
+        rincian.push({ label: "Tema", lama: k.kajian.topic, baru: nilai.topic });
       }
-      if (nilai.audiens) {
+      if (nilai.audience) {
         rincian.push({
           label: "Audiens",
-          lama: NAMA_AUDIENS[k.kajian.audiens],
-          baru: NAMA_AUDIENS[nilai.audiens],
+          lama: AUDIENCE_LABEL[k.kajian.audience],
+          baru: AUDIENCE_LABEL[nilai.audience],
         });
       }
       hasil.set(r.id, { ...dasar, berhenti: false, rincian });
       continue;
     }
 
-    const t = r.tempatId ? daftarTempat.get(r.tempatId) : undefined;
+    const t = r.placeId ? daftarTempat.get(r.placeId) : undefined;
     if (!t) continue;
-    const nilai = r.nilaiBaru as NilaiBaruTempat;
+    const nilai = r.changes as PlaceChanges;
     const rincian: RincianUsulanEdit[] = [];
-    if (nilai.nama !== undefined) rincian.push({ label: "Nama", lama: t.nama, baru: nilai.nama });
-    if (nilai.jenis) {
+    if (nilai.name !== undefined) rincian.push({ label: "Nama", lama: t.name, baru: nilai.name });
+    if (nilai.kind) {
       rincian.push({
         label: "Jenis",
-        lama: NAMA_JENIS_TEMPAT[t.jenis],
-        baru: NAMA_JENIS_TEMPAT[nilai.jenis],
+        lama: PLACE_KIND_LABEL[t.kind],
+        baru: PLACE_KIND_LABEL[nilai.kind],
       });
     }
-    if (nilai.lokasi) {
-      const lama = latLng(t.lokasi);
+    if (nilai.location) {
+      const lama = latLng(t.location);
       rincian.push({
         label: "Posisi",
         lama: koordinat(lama),
-        baru: `${koordinat(nilai.lokasi)} (±${Math.round(jarakMeter(lama, nilai.lokasi))} m)`,
+        baru: `${koordinat(nilai.location)} (±${Math.round(jarakMeter(lama, nilai.location))} m)`,
       });
     }
-    if (nilai.alamat !== undefined) {
-      rincian.push({ label: "Patokan", lama: t.alamat, baru: nilai.alamat });
+    if (nilai.address !== undefined) {
+      rincian.push({ label: "Patokan", lama: t.address, baru: nilai.address });
     }
-    if (nilai.fasilitas) {
+    if (nilai.facilities) {
       rincian.push({
         label: "Fasilitas",
-        lama: daftarFasilitas(t.fasilitas),
-        baru: daftarFasilitas(nilai.fasilitas),
+        lama: daftarFasilitas(t.facilities),
+        baru: daftarFasilitas(nilai.facilities),
       });
     }
     hasil.set(r.id, {
       target: { jenis: "tempat", id: t.id },
-      namaTarget: t.nama,
-      tempat: { id: t.id, nama: t.nama },
+      namaTarget: t.name,
+      tempat: { id: t.id, nama: t.name },
       berhenti: false,
       rincian,
     });
