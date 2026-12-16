@@ -8,26 +8,26 @@ const baca = (teks: string) => bacaPoster(teks, { hariIni: "2026-12-15" });
 
 describe("bacaPoster: Kajian Rutin mingguan", () => {
   it.each<{ teks: string; hari: Hari[] }>([
-    { teks: "Setiap Ahad pagi", hari: ["ahad"] },
-    { teks: "Tiap hari Minggu", hari: ["ahad"] },
-    { teks: "Rutin setiap Senin & Kamis", hari: ["senin", "kamis"] },
-    { teks: "SETIAP SELASA DAN JUM'AT", hari: ["selasa", "jumat"] },
-    { teks: "Kajian pekanan, tiap Rabu ba'da Isya", hari: ["rabu"] },
-    { teks: "setiap Kamis, Sabtu", hari: ["kamis", "sabtu"] },
+    { teks: "Setiap Ahad pagi", hari: ["sunday"] },
+    { teks: "Tiap hari Minggu", hari: ["sunday"] },
+    { teks: "Rutin setiap Senin & Kamis", hari: ["monday", "thursday"] },
+    { teks: "SETIAP SELASA DAN JUM'AT", hari: ["tuesday", "friday"] },
+    { teks: "Kajian pekanan, tiap Rabu ba'da Isya", hari: ["wednesday"] },
+    { teks: "setiap Kamis, Sabtu", hari: ["thursday", "saturday"] },
   ])("$teks → $hari", ({ teks, hari }) => {
-    expect(baca(teks).pola).toEqual({ nilai: { jenis: "mingguan", hari }, yakin: true });
+    expect(baca(teks).pola).toEqual({ nilai: { kind: "weekly", days: hari }, yakin: true });
   });
 
   it("malam Jum'at berarti Kamis malam, ditandai kurang yakin", () => {
     expect(baca("Setiap malam Jum'at ba'da Isya").pola).toEqual({
-      nilai: { jenis: "mingguan", hari: ["kamis"] },
+      nilai: { kind: "weekly", days: ["thursday"] },
       yakin: false,
     });
   });
 
   it("nama hari tanpa 'setiap' dan tanpa tanggal dianggap mingguan, kurang yakin", () => {
     expect(baca("AHAD\nBa'da Subuh\nMasjid Raya").pola).toEqual({
-      nilai: { jenis: "mingguan", hari: ["ahad"] },
+      nilai: { kind: "weekly", days: ["sunday"] },
       yakin: false,
     });
   });
@@ -35,17 +35,20 @@ describe("bacaPoster: Kajian Rutin mingguan", () => {
 
 describe("bacaPoster: Kajian Rutin bulanan", () => {
   it.each([
-    { teks: "Setiap Sabtu pekan ke-2", hari: "sabtu", pekanKe: [2] },
-    { teks: "Ahad pekan pertama & ketiga", hari: "ahad", pekanKe: [1, 3] },
-    { teks: "Setiap Ahad ke-2 dan ke-4 tiap bulan", hari: "ahad", pekanKe: [2, 4] },
-    { teks: "Sabtu minggu ke 1", hari: "sabtu", pekanKe: [1] },
+    { teks: "Setiap Sabtu pekan ke-2", hari: "saturday", pekanKe: [2] },
+    { teks: "Ahad pekan pertama & ketiga", hari: "sunday", pekanKe: [1, 3] },
+    { teks: "Setiap Ahad ke-2 dan ke-4 tiap bulan", hari: "sunday", pekanKe: [2, 4] },
+    { teks: "Sabtu minggu ke 1", hari: "saturday", pekanKe: [1] },
   ])("$teks → $hari pekan $pekanKe", ({ teks, hari, pekanKe }) => {
-    expect(baca(teks).pola).toEqual({ nilai: { jenis: "bulanan", hari, pekanKe }, yakin: true });
+    expect(baca(teks).pola).toEqual({
+      nilai: { kind: "monthly", day: hari, weeksOfMonth: pekanKe },
+      yakin: true,
+    });
   });
 
   it("pekan terakhir tidak sama dengan pekan ke-5: pekannya dikosongkan", () => {
     expect(baca("Tiap Jum'at pekan terakhir").pola).toEqual({
-      nilai: { jenis: "bulanan", hari: "jumat", pekanKe: [] },
+      nilai: { kind: "monthly", day: "friday", weeksOfMonth: [] },
       yakin: false,
     });
   });
@@ -65,20 +68,20 @@ describe("bacaPoster: Kajian Sekali dari tanggal Indonesia", () => {
     { teks: "Ahad, 27 Desember 2026 M / 7 Rajab 1448 H", tanggal: "2026-12-27" },
     { teks: "Tabligh Akbar\n31 Desember 2026", tanggal: "2026-12-31" },
   ])("$teks → $tanggal", ({ teks, tanggal }) => {
-    expect(baca(teks).pola).toEqual({ nilai: { jenis: "sekali", tanggal }, yakin: true });
+    expect(baca(teks).pola).toEqual({ nilai: { kind: "one_off", date: tanggal }, yakin: true });
   });
 
   it("nama hari yang tidak cocok dengan tanggalnya ditandai kurang yakin", () => {
     // 20 Desember 2026 jatuh pada Ahad.
     expect(baca("Sabtu, 20 Desember 2026").pola).toEqual({
-      nilai: { jenis: "sekali", tanggal: "2026-12-20" },
+      nilai: { kind: "one_off", date: "2026-12-20" },
       yakin: false,
     });
   });
 
   it("beberapa tanggal berbeda: ambil yang pertama, kurang yakin", () => {
     expect(baca("Sabtu-Ahad, 26 Desember 2026 & 27 Desember 2026").pola).toEqual({
-      nilai: { jenis: "sekali", tanggal: "2026-12-26" },
+      nilai: { kind: "one_off", date: "2026-12-26" },
       yakin: false,
     });
   });

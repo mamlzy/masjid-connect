@@ -44,7 +44,7 @@ export function bacaJudulTema(asli: string): {
   return { judul, tema };
 }
 
-export type AudiensPoster = "muslimah" | "ikhwan";
+export type AudiensPoster = "women" | "men";
 
 const POLA_AUDIENS = new RegExp(
   `${AWAL}khusus\\s+(?:(muslimah|akhwat|wanita|perempuan|ibu-ibu|ibu|putri)|(ikhwan|pria|laki-laki|bapak-bapak|bapak|putra))${AKHIR}`,
@@ -55,7 +55,7 @@ const POLA_AUDIENS = new RegExp(
 export function bacaAudiens(t: string): Kolom<AudiensPoster> | null {
   const m = POLA_AUDIENS.exec(t);
   if (!m) return null;
-  return { nilai: m[1] ? "muslimah" : "ikhwan", yakin: true };
+  return { nilai: m[1] ? "women" : "men", yakin: true };
 }
 
 const POLA_LINK =

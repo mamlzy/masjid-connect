@@ -5,11 +5,11 @@ import { AKHIR, AWAL } from "./teks.ts";
 
 /** Ejaan nama sholat yang biasa muncul di poster (setelah `rapikan`). */
 const EJAAN_SHOLAT: [NamaSholat, string][] = [
-  ["subuh", String.raw`s[hy]?ubuh|shubuh|fajr|fajar`],
-  ["dzuhur", String.raw`dz?uh(?:u|ü)?r|zh?uhur|dhuhur|dhuhr|zuhur|lohor|luhur`],
-  ["ashar", String.raw`'?ash?a?r|'?ashr|asar`],
+  ["fajr", String.raw`s[hy]?ubuh|shubuh|fajr|fajar`],
+  ["dhuhr", String.raw`dz?uh(?:u|ü)?r|zh?uhur|dhuhur|dhuhr|zuhur|lohor|luhur`],
+  ["asr", String.raw`'?ash?a?r|'?ashr|asar`],
   ["maghrib", String.raw`magh?rib|maghreb`],
-  ["isya", String.raw`'?isya'?k?|isyak|isha'?`],
+  ["isha", String.raw`'?isya'?k?|isyak|isha'?`],
 ];
 
 const BADA = String.raw`(?:ba'?d(?:h)?a|bakda|ba'?da'?|selepas|setelah|bakdal)`;
@@ -26,9 +26,9 @@ export function bacaBada(teks: string): Kolom<WaktuKajian> | null {
   if (!m) return null;
   const i = m.slice(1).findIndex(Boolean);
   if (i === EJAAN_SHOLAT.length) {
-    return { nilai: { jenis: "bada", sholat: "dzuhur" }, yakin: false };
+    return { nilai: { kind: "after_prayer", prayer: "dhuhr" }, yakin: false };
   }
-  return { nilai: { jenis: "bada", sholat: EJAAN_SHOLAT[i]![0] }, yakin: true };
+  return { nilai: { kind: "after_prayer", prayer: EJAAN_SHOLAT[i]![0] }, yakin: true };
 }
 
 const JAM = String.raw`(\d{1,2})(?:[.:](\d{2}))?`;
@@ -67,7 +67,7 @@ export function bacaJam(teks: string): Kolom<WaktuKajian> | null {
   const [pertama] = temuan;
   if (!pertama) return null;
   const beda = new Set(temuan.map((t) => t.jam)).size > 1;
-  return { nilai: { jenis: "jam", jam: pertama.jam }, yakin: pertama.yakin && !beda };
+  return { nilai: { kind: "fixed", time: pertama.jam }, yakin: pertama.yakin && !beda };
 }
 
 /** Waktu Kajian: ba'da sholat bila disebut (jam di sampingnya dianggap perkiraan), atau jam. */

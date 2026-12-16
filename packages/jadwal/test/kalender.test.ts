@@ -119,8 +119,8 @@ describe("icsBerulang", () => {
     const ics = icsBerulang(
       {
         ...acara,
-        pola: { jenis: "mingguan", hari: ["senin", "kamis"] },
-        waktu: { jenis: "jam", jam: "19:30" },
+        pola: { kind: "weekly", days: ["monday", "thursday"] },
+        waktu: { kind: "fixed", time: "19:30" },
         zonaWaktu: "WITA",
         // Selasa: kemunculan pertama Kamis 17 Desember.
         mulaiDari: "2026-12-15",
@@ -146,8 +146,8 @@ describe("icsBerulang", () => {
     const ics = icsBerulang(
       {
         ...acara,
-        pola: { jenis: "bulanan", hari: "jumat", pekanKe: [3, 1] },
-        waktu: { jenis: "jam", jam: "20:00" },
+        pola: { kind: "monthly", day: "friday", weeksOfMonth: [3, 1] },
+        waktu: { kind: "fixed", time: "20:00" },
         zonaWaktu: "WIB",
         mulaiDari: "2026-12-15",
       },
@@ -169,8 +169,8 @@ describe("icsBerulang", () => {
     const ics = icsBerulang(
       {
         ...acara,
-        pola: { jenis: "bulanan", hari: "ahad", pekanKe: [5] },
-        waktu: { jenis: "jam", jam: "08:00" },
+        pola: { kind: "monthly", day: "sunday", weeksOfMonth: [5] },
+        waktu: { kind: "fixed", time: "08:00" },
         zonaWaktu: "WIT",
         mulaiDari: "2026-12-15",
       },
@@ -189,13 +189,13 @@ describe("icsBerulang", () => {
   it.each<{ kasus: string; pola: Pola; waktu: WaktuKajian }>([
     {
       kasus: "ba'da sholat (jamnya bergeser)",
-      pola: { jenis: "mingguan", hari: ["kamis"] },
-      waktu: { jenis: "bada", sholat: "maghrib" },
+      pola: { kind: "weekly", days: ["thursday"] },
+      waktu: { kind: "after_prayer", prayer: "maghrib" },
     },
     {
       kasus: "Kajian Sekali",
-      pola: { jenis: "sekali", tanggal: "2026-12-20" },
-      waktu: { jenis: "jam", jam: "09:00" },
+      pola: { kind: "one_off", date: "2026-12-20" },
+      waktu: { kind: "fixed", time: "09:00" },
     },
   ])("tidak berulang untuk $kasus", ({ pola, waktu }) => {
     expect(

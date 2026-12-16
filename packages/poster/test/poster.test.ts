@@ -32,8 +32,8 @@ Info: 0812-3456-7890`;
     expect(baca(teks)).toEqual({
       ...KOSONG,
       judul: { nilai: "Kajian Rutin Ahad Pagi", yakin: false },
-      pola: { nilai: { jenis: "mingguan", hari: ["ahad"] }, yakin: true },
-      waktu: { nilai: { jenis: "jam", jam: "08:00" }, yakin: true },
+      pola: { nilai: { kind: "weekly", days: ["sunday"] }, yakin: true },
+      waktu: { nilai: { kind: "fixed", time: "08:00" }, yakin: true },
       pemateri: [{ nilai: { jenis: "ada", pemateri: UAH }, yakin: true }],
       tema: { nilai: "Riyadhus Shalihin", yakin: true },
     });
@@ -51,8 +51,8 @@ Live: youtube.com/@masjidalfalah`;
     expect(baca(teks)).toEqual({
       ...KOSONG,
       judul: { nilai: "Tabligh Akbar", yakin: false },
-      pola: { nilai: { jenis: "sekali", tanggal: "2026-12-26" }, yakin: true },
-      waktu: { nilai: { jenis: "bada", sholat: "maghrib" }, yakin: true },
+      pola: { nilai: { kind: "one_off", date: "2026-12-26" }, yakin: true },
+      waktu: { nilai: { kind: "after_prayer", prayer: "maghrib" }, yakin: true },
       pemateri: [{ nilai: { jenis: "ada", pemateri: UAS }, yakin: true }],
       tema: { nilai: "Menjemput Hidayah", yakin: false },
       linkLive: { nilai: "https://youtube.com/@masjidalfalah", yakin: false },
@@ -69,13 +69,13 @@ Khusus Muslimah`;
     expect(baca(teks)).toEqual({
       ...KOSONG,
       judul: { nilai: "Kajian Muslimah", yakin: false },
-      pola: { nilai: { jenis: "bulanan", hari: "sabtu", pekanKe: [2, 4] }, yakin: true },
-      waktu: { nilai: { jenis: "jam", jam: "09:30" }, yakin: true },
+      pola: { nilai: { kind: "monthly", day: "saturday", weeksOfMonth: [2, 4] }, yakin: true },
+      waktu: { nilai: { kind: "fixed", time: "09:30" }, yakin: true },
       pemateri: [
         { nilai: { jenis: "baru", nama: "Halimah Alaydrus", gelar: "Ustadzah" }, yakin: false },
       ],
       tema: { nilai: "Fiqih Wanita Sehari-hari", yakin: true },
-      audiens: { nilai: "muslimah", yakin: true },
+      audiens: { nilai: "women", yakin: true },
     });
   });
 
@@ -90,11 +90,11 @@ Khusus Muslimah`;
 
 describe("bacaPoster: audiens", () => {
   it.each([
-    { teks: "Khusus Muslimah", audiens: "muslimah" },
-    { teks: "KHUSUS AKHWAT", audiens: "muslimah" },
-    { teks: "Khusus ibu-ibu", audiens: "muslimah" },
-    { teks: "Khusus Ikhwan", audiens: "ikhwan" },
-    { teks: "khusus laki-laki", audiens: "ikhwan" },
+    { teks: "Khusus Muslimah", audiens: "women" },
+    { teks: "KHUSUS AKHWAT", audiens: "women" },
+    { teks: "Khusus ibu-ibu", audiens: "women" },
+    { teks: "Khusus Ikhwan", audiens: "men" },
+    { teks: "khusus laki-laki", audiens: "men" },
   ])("$teks → $audiens", ({ teks, audiens }) => {
     expect(baca(teks).audiens).toEqual({ nilai: audiens, yakin: true });
   });

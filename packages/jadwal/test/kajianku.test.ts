@@ -34,20 +34,20 @@ const data: DataKajianku<
       kajian: {
         id: "k-tafsir",
         judul: "Tafsir Juz 'Amma",
-        pola: { jenis: "mingguan", hari: ["selasa", "kamis"] },
-        waktu: { jenis: "jam", jam: "19:30" },
+        pola: { kind: "weekly", days: ["tuesday", "thursday"] },
+        waktu: { kind: "fixed", time: "19:30" },
         pemateri: [rizal],
       },
       tempat: istiqlal,
-      perubahan: [{ id: "u-libur", tanggal: "2026-12-17", jenis: "libur", status: "usulan" }],
+      perubahan: [{ id: "u-libur", tanggal: "2026-12-17", kind: "cancelled", status: "proposed" }],
     },
     {
       // Pemateri tetap diikuti.
       kajian: {
         id: "k-sirah",
         judul: "Sirah Nabawiyah",
-        pola: { jenis: "mingguan", hari: ["rabu"] },
-        waktu: { jenis: "jam", jam: "16:00" },
+        pola: { kind: "weekly", days: ["wednesday"] },
+        waktu: { kind: "fixed", time: "16:00" },
         pemateri: [fauzan],
       },
       tempat: cutMeutia,
@@ -58,8 +58,8 @@ const data: DataKajianku<
       kajian: {
         id: "k-kahfi",
         judul: "Tadabbur Al-Kahfi",
-        pola: { jenis: "mingguan", hari: ["jumat", "sabtu"] },
-        waktu: { jenis: "jam", jam: "09:00" },
+        pola: { kind: "weekly", days: ["friday", "saturday"] },
+        waktu: { kind: "fixed", time: "09:00" },
         pemateri: [rizal],
       },
       tempat: cutMeutia,
@@ -67,9 +67,9 @@ const data: DataKajianku<
         {
           id: "u-ganti",
           tanggal: "2026-12-19",
-          jenis: "ganti_pemateri",
+          kind: "speaker_changed",
           pemateri: [fauzan],
-          status: "terverifikasi",
+          status: "verified",
         },
       ],
     },
@@ -103,13 +103,13 @@ describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
     expect(hasil.hariIni).toBe("2026-12-15");
     expect(hasil.sekarang).toBe("2026-12-15T12:00:00.000Z");
     expect(hasil.hari.map((h) => `${h.hari} ${h.tanggal}`)).toEqual([
-      "senin 2026-12-14",
-      "selasa 2026-12-15",
-      "rabu 2026-12-16",
-      "kamis 2026-12-17",
-      "jumat 2026-12-18",
-      "sabtu 2026-12-19",
-      "ahad 2026-12-20",
+      "monday 2026-12-14",
+      "tuesday 2026-12-15",
+      "wednesday 2026-12-16",
+      "thursday 2026-12-17",
+      "friday 2026-12-18",
+      "saturday 2026-12-19",
+      "sunday 2026-12-20",
     ]);
     expect(ringkas(hasil)).toEqual({
       "2026-12-15": [["isya", "Tafsir Juz 'Amma", "19:30"]],
@@ -131,7 +131,7 @@ describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
     });
     expect(sesi("2026-12-17")).toMatchObject({
       hadir: false,
-      sesi: { libur: true, perubahan: [{ id: "u-libur", jenis: "libur", status: "usulan" }] },
+      sesi: { libur: true, perubahan: [{ id: "u-libur", jenis: "cancelled", status: "proposed" }] },
     });
     expect(sesi("2026-12-19").sesi).toMatchObject({
       pemateri: [fauzan],

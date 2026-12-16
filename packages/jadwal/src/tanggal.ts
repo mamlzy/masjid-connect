@@ -2,19 +2,34 @@
 export type Tanggal = string;
 
 /** Hari dalam pekan. Pekan dimulai Senin; hari ketujuh adalah Ahad (GLOSSARY.md). */
-export type Hari = "senin" | "selasa" | "rabu" | "kamis" | "jumat" | "sabtu" | "ahad";
+export type Hari =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
 
 /** Urutan hari dalam pekan, Senin sampai Ahad. */
-export const HARI: readonly Hari[] = ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "ahad"];
+export const HARI: readonly Hari[] = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+];
 
 const NAMA_HARI: Record<Hari, string> = {
-  senin: "Senin",
-  selasa: "Selasa",
-  rabu: "Rabu",
-  kamis: "Kamis",
-  jumat: "Jumat",
-  sabtu: "Sabtu",
-  ahad: "Ahad",
+  monday: "Senin",
+  tuesday: "Selasa",
+  wednesday: "Rabu",
+  thursday: "Kamis",
+  friday: "Jumat",
+  saturday: "Sabtu",
+  sunday: "Ahad",
 };
 
 /** Nama hari untuk tampilan. Hari ketujuh ditulis "Ahad", bukan "Minggu". */

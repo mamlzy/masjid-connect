@@ -3,10 +3,10 @@ import { CalculationParameters, Coordinates, Madhab, PrayerTimes, Rounding } fro
 import { tambahHari, type Tanggal } from "./tanggal.ts";
 import { instanKeJamLokal, tanggalLokal, type Jam, type ZonaWaktu } from "./zona.ts";
 
-export type NamaSholat = "subuh" | "dzuhur" | "ashar" | "maghrib" | "isya";
+export type NamaSholat = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
 /** Urutan sholat wajib dalam sehari. */
-export const SHOLAT: readonly NamaSholat[] = ["subuh", "dzuhur", "ashar", "maghrib", "isya"];
+export const SHOLAT: readonly NamaSholat[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
 export type WaktuSholat = {
   /** Jam lokal Tempat. */
@@ -43,11 +43,11 @@ export function jadwalSholat(lokasi: LokasiSholat, tanggal: Tanggal): JadwalShol
     waktu: w,
   });
   return {
-    subuh: waktu(pt.fajr),
-    dzuhur: waktu(pt.dhuhr),
-    ashar: waktu(pt.asr),
+    fajr: waktu(pt.fajr),
+    dhuhr: waktu(pt.dhuhr),
+    asr: waktu(pt.asr),
     maghrib: waktu(pt.maghrib),
-    isya: waktu(pt.isha),
+    isha: waktu(pt.isha),
   };
 }
 

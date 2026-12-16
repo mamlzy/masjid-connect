@@ -7,17 +7,17 @@ export const MENIT_BADA = 15;
 
 export type Pola =
   /** Kajian Rutin mingguan: satu atau beberapa hari. */
-  | { jenis: "mingguan"; hari: Hari[] }
+  | { kind: "weekly"; days: Hari[] }
   /** Kajian Rutin bulanan: kemunculan ke-N hari itu dalam bulan kalender (1-5). */
-  | { jenis: "bulanan"; hari: Hari; pekanKe: number[] }
+  | { kind: "monthly"; day: Hari; weeksOfMonth: number[] }
   /** Kajian Sekali. */
-  | { jenis: "sekali"; tanggal: Tanggal };
+  | { kind: "one_off"; date: Tanggal };
 
 export type WaktuKajian =
   /** Jam pasti dalam waktu lokal Tempat. */
-  | { jenis: "jam"; jam: Jam }
+  | { kind: "fixed"; time: Jam }
   /** "Ba'da sholat X": diperkirakan waktu sholat X + 15 menit. */
-  | { jenis: "bada"; sholat: NamaSholat };
+  | { kind: "after_prayer"; prayer: NamaSholat };
 
 /** Bagian Kajian yang dibutuhkan untuk menghitung Sesi. `P` adalah bentuk Pemateri milik pemanggil. */
 export type Kajian<P> = {
@@ -31,9 +31,9 @@ export type Kajian<P> = {
  * dikembalikan apa adanya di `Sesi.perubahan`.
  */
 export type Perubahan<P> =
-  | { tanggal: Tanggal; jenis: "libur" }
-  | { tanggal: Tanggal; jenis: "ganti_pemateri"; pemateri: P[] }
-  | { tanggal: Tanggal; jenis: "ganti_jam"; jam: Jam };
+  | { tanggal: Tanggal; kind: "cancelled" }
+  | { tanggal: Tanggal; kind: "speaker_changed"; pemateri: P[] }
+  | { tanggal: Tanggal; kind: "time_changed"; jam: Jam };
 
 export type TempatJadwal = { lat: number; lng: number; zonaWaktu: ZonaWaktu };
 
@@ -85,15 +85,15 @@ export function hitungSesi<P, C extends Perubahan<P> = Perubahan<P>>({
         perubahan: berlaku,
       };
       for (const p of berlaku) {
-        switch (p.jenis) {
-          case "libur":
+        switch (p.kind) {
+          case "cancelled":
             sesi.libur = true;
             break;
-          case "ganti_pemateri":
+          case "speaker_changed":
             sesi.pemateriSemula = kajian.pemateri;
             sesi.pemateri = p.pemateri;
             break;
-          case "ganti_jam":
+          case "time_changed":
             sesi.jamMulai = p.jam;
             sesi.mulai = waktuLokalKeInstan(tanggal, p.jam, tempat.zonaWaktu);
             sesi.perkiraan = false;
@@ -105,16 +105,16 @@ export function hitungSesi<P, C extends Perubahan<P> = Perubahan<P>>({
 }
 
 function cocokPola(pola: Pola, tanggal: Tanggal): boolean {
-  switch (pola.jenis) {
-    case "mingguan":
-      return pola.hari.includes(hariDari(tanggal));
-    case "bulanan": {
+  switch (pola.kind) {
+    case "weekly":
+      return pola.days.includes(hariDari(tanggal));
+    case "monthly": {
       // Hari ke-1..7 dalam bulan adalah kemunculan pertama, 8..14 kedua, dst.
       const kemunculanKe = Math.ceil(Number(tanggal.slice(8, 10)) / 7);
-      return hariDari(tanggal) === pola.hari && pola.pekanKe.includes(kemunculanKe);
+      return hariDari(tanggal) === pola.day && pola.weeksOfMonth.includes(kemunculanKe);
     }
-    case "sekali":
-      return tanggal === pola.tanggal;
+    case "one_off":
+      return tanggal === pola.date;
   }
 }
 
@@ -123,14 +123,14 @@ function mulaiMenurutPola(
   tempat: TempatJadwal,
   tanggal: Tanggal,
 ): { jamMulai: Jam; mulai: Date; perkiraan: boolean } {
-  if (waktu.jenis === "jam") {
+  if (waktu.kind === "fixed") {
     return {
-      jamMulai: waktu.jam,
-      mulai: waktuLokalKeInstan(tanggal, waktu.jam, tempat.zonaWaktu),
+      jamMulai: waktu.time,
+      mulai: waktuLokalKeInstan(tanggal, waktu.time, tempat.zonaWaktu),
       perkiraan: false,
     };
   }
-  const sholat = jadwalSholat(tempat, tanggal)[waktu.sholat].waktu;
+  const sholat = jadwalSholat(tempat, tanggal)[waktu.prayer].waktu;
   const mulai = new Date(sholat.getTime() + MENIT_BADA * 60_000);
   return { jamMulai: instanKeJamLokal(mulai, tempat.zonaWaktu), mulai, perkiraan: true };
 }

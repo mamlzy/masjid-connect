@@ -12,8 +12,8 @@ const JAYAPURA: TempatJadwal = { lat: -2.5337, lng: 140.7181, zonaWaktu: "WIT" }
 
 /** Tiap Rabu 19:30. 2026-12-16 adalah Rabu. */
 const RABU_MALAM: Kajian<string> = {
-  pola: { jenis: "mingguan", hari: ["rabu"] },
-  waktu: { jenis: "jam", jam: "19:30" },
+  pola: { kind: "weekly", days: ["wednesday"] },
+  waktu: { kind: "fixed", time: "19:30" },
   pemateri: [],
 };
 
@@ -41,10 +41,10 @@ describe("sesiBisaDiubah: Perubahan hanya untuk Sesi dalam 30 hari ke depan", ()
   it("hari ke-30 masih boleh, hari ke-31 tidak", () => {
     const harian: Kajian<string> = {
       pola: {
-        jenis: "mingguan",
-        hari: ["senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "ahad"],
+        kind: "weekly",
+        days: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
       },
-      waktu: { jenis: "jam", jam: "19:30" },
+      waktu: { kind: "fixed", time: "19:30" },
       pemateri: [],
     };
     const sekarang = new Date("2026-12-16T08:00:00+07:00");

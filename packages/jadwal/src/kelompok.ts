@@ -36,9 +36,9 @@ export function namaKelompokWaktu(kelompok: KelompokWaktu): string {
  */
 export function kelompokWaktu(lokasi: LokasiSholat, tanggal: Tanggal, jam: Jam): KelompokWaktu {
   const sholat = jadwalSholat(lokasi, tanggal);
-  if (jam >= sholat.isya.jam) return "isya";
+  if (jam >= sholat.isha.jam) return "isya";
   if (jam >= sholat.maghrib.jam) return "maghrib";
-  if (jam >= sholat.ashar.jam) return "ashar";
+  if (jam >= sholat.asr.jam) return "ashar";
   if (jam >= terbit(lokasi, tanggal)) return "pagi_siang";
   return "subuh";
 }

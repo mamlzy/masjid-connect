@@ -62,8 +62,8 @@ describe("hari dan pekan", () => {
   ])("pekanDari: $kasus", ({ tanggal, senin, ahad }) => {
     const pekan = pekanDari(tanggal);
     expect(pekan).toHaveLength(7);
-    expect(pekan[0]).toEqual({ tanggal: senin, hari: "senin" });
-    expect(pekan[6]).toEqual({ tanggal: ahad, hari: "ahad" });
+    expect(pekan[0]).toEqual({ tanggal: senin, hari: "monday" });
+    expect(pekan[6]).toEqual({ tanggal: ahad, hari: "sunday" });
   });
 });
 

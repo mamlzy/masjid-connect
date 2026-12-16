@@ -21,42 +21,42 @@ const ACUAN_KEMENAG: { kota: keyof typeof KOTA; tanggal: string; jadwal: Acuan }
   {
     kota: "Jakarta",
     tanggal: "2026-12-15",
-    jadwal: { subuh: "04:10", dzuhur: "11:51", ashar: "15:17", maghrib: "18:05", isya: "19:21" },
+    jadwal: { fajr: "04:10", dhuhr: "11:51", asr: "15:17", maghrib: "18:05", isha: "19:21" },
   },
   {
     kota: "Jakarta",
     tanggal: "2026-06-15",
-    jadwal: { subuh: "04:39", dzuhur: "11:57", ashar: "15:18", maghrib: "17:49", isya: "19:04" },
+    jadwal: { fajr: "04:39", dhuhr: "11:57", asr: "15:18", maghrib: "17:49", isha: "19:04" },
   },
   {
     kota: "Bandung",
     tanggal: "2026-12-15",
-    jadwal: { subuh: "04:06", dzuhur: "11:48", ashar: "15:14", maghrib: "18:08", isya: "19:19" },
+    jadwal: { fajr: "04:06", dhuhr: "11:48", asr: "15:14", maghrib: "18:08", isha: "19:19" },
   },
   {
     kota: "Bandung",
     tanggal: "2026-06-15",
-    jadwal: { subuh: "04:37", dzuhur: "11:54", ashar: "15:14", maghrib: "17:49", isya: "18:59" },
+    jadwal: { fajr: "04:37", dhuhr: "11:54", asr: "15:14", maghrib: "17:49", isha: "18:59" },
   },
   {
     kota: "Makassar",
     tanggal: "2026-12-15",
-    jadwal: { subuh: "04:22", dzuhur: "12:01", ashar: "15:27", maghrib: "18:13", isya: "19:28" },
+    jadwal: { fajr: "04:22", dhuhr: "12:01", asr: "15:27", maghrib: "18:13", isha: "19:28" },
   },
   {
     kota: "Makassar",
     tanggal: "2026-06-15",
-    jadwal: { subuh: "04:47", dzuhur: "12:06", ashar: "15:28", maghrib: "18:01", isya: "19:15" },
+    jadwal: { fajr: "04:47", dhuhr: "12:06", asr: "15:28", maghrib: "18:01", isha: "19:15" },
   },
   {
     kota: "Jayapura",
     tanggal: "2026-12-15",
-    jadwal: { subuh: "04:02", dzuhur: "11:36", ashar: "15:01", maghrib: "17:43", isya: "18:58" },
+    jadwal: { fajr: "04:02", dhuhr: "11:36", asr: "15:01", maghrib: "17:43", isha: "18:58" },
   },
   {
     kota: "Jayapura",
     tanggal: "2026-06-15",
-    jadwal: { subuh: "04:17", dzuhur: "11:41", ashar: "15:05", maghrib: "17:40", isya: "18:54" },
+    jadwal: { fajr: "04:17", dhuhr: "11:41", asr: "15:05", maghrib: "17:40", isha: "18:54" },
   },
 ];
 
@@ -96,10 +96,10 @@ describe("jadwalSholat", () => {
 describe("sholatBerikutnya", () => {
   // Acuan Kemenag Jakarta 2026-12-15: Isya 19:21, Subuh 16 Des sekitar 04:10.
   it.each([
-    { sekarang: "2026-12-15T03:00:00+07:00", sholat: "subuh", tanggal: "2026-12-15" },
-    { sekarang: "2026-12-15T12:30:00+07:00", sholat: "ashar", tanggal: "2026-12-15" },
-    { sekarang: "2026-12-15T19:00:00+07:00", sholat: "isya", tanggal: "2026-12-15" },
-    { sekarang: "2026-12-15T20:00:00+07:00", sholat: "subuh", tanggal: "2026-12-16" },
+    { sekarang: "2026-12-15T03:00:00+07:00", sholat: "fajr", tanggal: "2026-12-15" },
+    { sekarang: "2026-12-15T12:30:00+07:00", sholat: "asr", tanggal: "2026-12-15" },
+    { sekarang: "2026-12-15T19:00:00+07:00", sholat: "isha", tanggal: "2026-12-15" },
+    { sekarang: "2026-12-15T20:00:00+07:00", sholat: "fajr", tanggal: "2026-12-16" },
   ] as const)("Jakarta pukul $sekarang: $sholat $tanggal", ({ sekarang, sholat, tanggal }) => {
     const hasil = sholatBerikutnya(KOTA.Jakarta, new Date(sekarang));
     expect(hasil.sholat).toBe(sholat);
@@ -110,6 +110,6 @@ describe("sholatBerikutnya", () => {
   it("memakai tanggal lokal Tempat, bukan tanggal runtime", () => {
     // 23:30 WIB 15 Des = 00:30 WITA 16 Des: Subuh berikutnya di Makassar jatuh pada 16 Des.
     const hasil = sholatBerikutnya(KOTA.Makassar, new Date("2026-12-15T23:30:00+07:00"));
-    expect(hasil).toMatchObject({ sholat: "subuh", tanggal: "2026-12-16" });
+    expect(hasil).toMatchObject({ sholat: "fajr", tanggal: "2026-12-16" });
   });
 });

@@ -12,8 +12,8 @@ const MASJID_BANDUNG: TempatJadwal = { lat: -6.9218, lng: 107.6071, zonaWaktu: "
 
 function kajian(overrides: Partial<Kajian<string>> = {}): Kajian<string> {
   return {
-    pola: { jenis: "mingguan", hari: ["selasa"] },
-    waktu: { jenis: "jam", jam: "19:30" },
+    pola: { kind: "weekly", days: ["tuesday"] },
+    waktu: { kind: "fixed", time: "19:30" },
     pemateri: ["ust-a"],
     ...overrides,
   };
@@ -23,42 +23,42 @@ describe("hitungSesi: pola mingguan", () => {
   it.each([
     {
       kasus: "satu hari: Selasa di Desember 2026",
-      hari: ["selasa"] as const,
+      hari: ["tuesday"] as const,
       dari: "2026-12-01",
       sampai: "2026-12-31",
       tanggal: ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"],
     },
     {
       kasus: "beberapa hari dalam sepekan, urut tanggal",
-      hari: ["kamis", "senin"] as const,
+      hari: ["thursday", "monday"] as const,
       dari: "2026-12-14",
       sampai: "2026-12-20",
       tanggal: ["2026-12-14", "2026-12-17"],
     },
     {
       kasus: "Ahad di batas rentang ikut dihitung",
-      hari: ["ahad"] as const,
+      hari: ["sunday"] as const,
       dari: "2026-12-13",
       sampai: "2026-12-20",
       tanggal: ["2026-12-13", "2026-12-20"],
     },
     {
       kasus: "rentang yang melewati pergantian tahun",
-      hari: ["jumat"] as const,
+      hari: ["friday"] as const,
       dari: "2026-12-28",
       sampai: "2027-01-10",
       tanggal: ["2027-01-01", "2027-01-08"],
     },
     {
       kasus: "tidak ada hari itu dalam rentang",
-      hari: ["rabu"] as const,
+      hari: ["wednesday"] as const,
       dari: "2026-12-17",
       sampai: "2026-12-22",
       tanggal: [],
     },
   ])("$kasus", ({ hari, dari, sampai, tanggal }) => {
     const sesi = hitungSesi({
-      kajian: kajian({ pola: { jenis: "mingguan", hari: [...hari] } }),
+      kajian: kajian({ pola: { kind: "weekly", days: [...hari] } }),
       tempat: MASJID_BANDUNG,
       rentang: { dari, sampai },
     });
@@ -73,7 +73,7 @@ describe("hitungSesi: pola mingguan", () => {
     });
     expect(sesi).toMatchObject({
       tanggal: "2026-12-15",
-      hari: "selasa",
+      hari: "tuesday",
       jamMulai: "19:30",
       perkiraan: false,
       pemateri: ["ust-a"],
@@ -87,7 +87,7 @@ describe("hitungSesi: pola bulanan pekan ke-N", () => {
   it.each([
     {
       kasus: "Sabtu pekan ke-1 dan ke-3 (Desember 2026)",
-      hari: "sabtu" as const,
+      hari: "saturday" as const,
       pekanKe: [1, 3],
       dari: "2026-12-01",
       sampai: "2026-12-31",
@@ -97,7 +97,7 @@ describe("hitungSesi: pola bulanan pekan ke-N", () => {
       // 1 Desember 2026 jatuh hari Selasa, jadi Senin pertama adalah tanggal 7,
       // bukan Senin di "minggu pertama" kalender.
       kasus: "kemunculan ke-N hari itu, bukan baris ke-N kalender",
-      hari: "senin" as const,
+      hari: "monday" as const,
       pekanKe: [1],
       dari: "2026-12-01",
       sampai: "2026-12-31",
@@ -105,7 +105,7 @@ describe("hitungSesi: pola bulanan pekan ke-N", () => {
     },
     {
       kasus: "pekan ke-5 hanya di bulan yang punya 5 kemunculan",
-      hari: "selasa" as const,
+      hari: "tuesday" as const,
       pekanKe: [5],
       dari: "2026-12-01",
       sampai: "2027-03-31",
@@ -114,7 +114,7 @@ describe("hitungSesi: pola bulanan pekan ke-N", () => {
     },
     {
       kasus: "rentang di tengah bulan tetap menghitung dari awal bulan",
-      hari: "ahad" as const,
+      hari: "sunday" as const,
       pekanKe: [2, 4],
       dari: "2026-12-10",
       sampai: "2027-01-15",
@@ -122,7 +122,7 @@ describe("hitungSesi: pola bulanan pekan ke-N", () => {
     },
   ])("$kasus", ({ hari, pekanKe, dari, sampai, tanggal }) => {
     const sesi = hitungSesi({
-      kajian: kajian({ pola: { jenis: "bulanan", hari, pekanKe } }),
+      kajian: kajian({ pola: { kind: "monthly", day: hari, weeksOfMonth: pekanKe } }),
       tempat: MASJID_BANDUNG,
       rentang: { dari, sampai },
     });
@@ -147,7 +147,7 @@ describe("hitungSesi: Kajian Sekali", () => {
     { kasus: "tanggal di luar rentang", dari: "2026-12-21", sampai: "2027-01-31", tanggal: [] },
   ])("$kasus", ({ dari, sampai, tanggal }) => {
     const sesi = hitungSesi({
-      kajian: kajian({ pola: { jenis: "sekali", tanggal: "2026-12-20" } }),
+      kajian: kajian({ pola: { kind: "one_off", date: "2026-12-20" } }),
       tempat: MASJID_BANDUNG,
       rentang: { dari, sampai },
     });
@@ -158,8 +158,8 @@ describe("hitungSesi: Kajian Sekali", () => {
 describe("hitungSesi: Perubahan", () => {
   const DESEMBER_PEKAN_3 = { dari: "2026-12-14", sampai: "2026-12-31" };
   const SELASA_RUTIN = kajian({
-    pola: { jenis: "mingguan", hari: ["selasa"] },
-    waktu: { jenis: "jam", jam: "19:30" },
+    pola: { kind: "weekly", days: ["tuesday"] },
+    waktu: { kind: "fixed", time: "19:30" },
     pemateri: ["ust-a", "ust-b"],
   });
 
@@ -184,13 +184,13 @@ describe("hitungSesi: Perubahan", () => {
   it.each([
     {
       kasus: "libur hanya menandai Sesi itu",
-      perubahan: [{ tanggal: "2026-12-22", jenis: "libur" }] satisfies Perubahan<string>[],
+      perubahan: [{ tanggal: "2026-12-22", kind: "cancelled" }] satisfies Perubahan<string>[],
       diharapkan: { libur: true, berubah: true, jamMulai: "19:30", pemateri: ["ust-a", "ust-b"] },
     },
     {
       kasus: "ganti Pemateri mengganti Pemateri efektif dan menyimpan Pemateri semula",
       perubahan: [
-        { tanggal: "2026-12-22", jenis: "ganti_pemateri", pemateri: ["ust-c"] },
+        { tanggal: "2026-12-22", kind: "speaker_changed", pemateri: ["ust-c"] },
       ] satisfies Perubahan<string>[],
       diharapkan: {
         libur: false,
@@ -203,15 +203,15 @@ describe("hitungSesi: Perubahan", () => {
     {
       kasus: "ganti jam mengganti jam Sesi itu",
       perubahan: [
-        { tanggal: "2026-12-22", jenis: "ganti_jam", jam: "20:00" },
+        { tanggal: "2026-12-22", kind: "time_changed", jam: "20:00" },
       ] satisfies Perubahan<string>[],
       diharapkan: { libur: false, berubah: true, jamMulai: "20:00", pemateri: ["ust-a", "ust-b"] },
     },
     {
       kasus: "ganti Pemateri dan ganti jam pada Sesi yang sama",
       perubahan: [
-        { tanggal: "2026-12-22", jenis: "ganti_jam", jam: "16:00" },
-        { tanggal: "2026-12-22", jenis: "ganti_pemateri", pemateri: [] },
+        { tanggal: "2026-12-22", kind: "time_changed", jam: "16:00" },
+        { tanggal: "2026-12-22", kind: "speaker_changed", pemateri: [] },
       ] satisfies Perubahan<string>[],
       diharapkan: { libur: false, berubah: true, jamMulai: "16:00", pemateri: [] },
     },
@@ -231,24 +231,24 @@ describe("hitungSesi: Perubahan", () => {
   });
 
   it("ganti jam ikut menggeser waktu mulai absolut", () => {
-    const sesi = sesiDengan([{ tanggal: "2026-12-22", jenis: "ganti_jam", jam: "20:00" }]);
+    const sesi = sesiDengan([{ tanggal: "2026-12-22", kind: "time_changed", jam: "20:00" }]);
     expect(sesi[1]?.mulai.toISOString()).toBe("2026-12-22T13:00:00.000Z");
   });
 
   it("Perubahan pada tanggal yang bukan Sesi diabaikan", () => {
-    const sesi = sesiDengan([{ tanggal: "2026-12-23", jenis: "libur" }]);
+    const sesi = sesiDengan([{ tanggal: "2026-12-23", kind: "cancelled" }]);
     expect(sesi.every((s) => !s.libur && !s.berubah)).toBe(true);
   });
 
   it("kolom tambahan pada Perubahan (misal status) ikut dikembalikan", () => {
-    const perubahan = { tanggal: "2026-12-29", jenis: "libur", status: "usulan" } as const;
+    const perubahan = { tanggal: "2026-12-29", kind: "cancelled", status: "proposed" } as const;
     const sesi = hitungSesi({
       kajian: SELASA_RUTIN,
       perubahan: [perubahan],
       tempat: MASJID_BANDUNG,
       rentang: DESEMBER_PEKAN_3,
     });
-    expect(sesi[2]?.perubahan[0]?.status).toBe("usulan");
+    expect(sesi[2]?.perubahan[0]?.status).toBe("proposed");
   });
 });
 
@@ -263,15 +263,15 @@ describe("hitungSesi: ba'da sholat", () => {
   it.each([
     { kota: "Bandung", sholat: "maghrib", kemenagPlus15: "18:23", toleransi: 6 },
     { kota: "Makassar", sholat: "maghrib", kemenagPlus15: "18:28", toleransi: 3 },
-    { kota: "Makassar", sholat: "isya", kemenagPlus15: "19:43", toleransi: 3 },
-    { kota: "Jayapura", sholat: "subuh", kemenagPlus15: "04:17", toleransi: 3 },
-    { kota: "Jayapura", sholat: "ashar", kemenagPlus15: "15:16", toleransi: 3 },
+    { kota: "Makassar", sholat: "isha", kemenagPlus15: "19:43", toleransi: 3 },
+    { kota: "Jayapura", sholat: "fajr", kemenagPlus15: "04:17", toleransi: 3 },
+    { kota: "Jayapura", sholat: "asr", kemenagPlus15: "15:16", toleransi: 3 },
   ] as const)(
     "ba'da $sholat di $kota = waktu sholat + 15 menit, ditandai perkiraan",
     ({ kota, sholat, kemenagPlus15, toleransi }) => {
       const tempat = KOTA[kota];
       const [sesi] = hitungSesi({
-        kajian: kajian({ waktu: { jenis: "bada", sholat } }),
+        kajian: kajian({ waktu: { kind: "after_prayer", prayer: sholat } }),
         tempat,
         rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
       });
@@ -286,8 +286,8 @@ describe("hitungSesi: ba'da sholat", () => {
   it("perkiraan ba'da ikut bergeser mengikuti tanggal", () => {
     const sesi = hitungSesi({
       kajian: kajian({
-        pola: { jenis: "mingguan", hari: ["senin"] },
-        waktu: { jenis: "bada", sholat: "maghrib" },
+        pola: { kind: "weekly", days: ["monday"] },
+        waktu: { kind: "after_prayer", prayer: "maghrib" },
       }),
       tempat: KOTA.Makassar,
       rentang: { dari: "2026-06-01", sampai: "2026-12-31" },
@@ -298,8 +298,8 @@ describe("hitungSesi: ba'da sholat", () => {
 
   it("ganti jam pada Kajian ba'da menjadi jam pasti, bukan perkiraan", () => {
     const [sesi] = hitungSesi({
-      kajian: kajian({ waktu: { jenis: "bada", sholat: "isya" } }),
-      perubahan: [{ tanggal: "2026-12-15", jenis: "ganti_jam", jam: "20:00" }],
+      kajian: kajian({ waktu: { kind: "after_prayer", prayer: "isha" } }),
+      perubahan: [{ tanggal: "2026-12-15", kind: "time_changed", jam: "20:00" }],
       tempat: KOTA.Makassar,
       rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
     });

@@ -16,7 +16,7 @@ export type TempatKajianku = {
 /** Perubahan yang tercatat (Ditolak sudah dibuang), urut waktu dibuat. */
 export type PerubahanTercatat<P> = Perubahan<P> & {
   id: string;
-  status: "usulan" | "terverifikasi";
+  status: "proposed" | "verified";
 };
 
 /**
@@ -48,7 +48,7 @@ export type SesiKajianku<P> = {
   berubah: boolean;
   pemateri: P[];
   pemateriSemula: P[] | null;
-  perubahan: { id: string; jenis: Perubahan<P>["jenis"]; status: "usulan" | "terverifikasi" }[];
+  perubahan: { id: string; jenis: Perubahan<P>["kind"]; status: "proposed" | "verified" }[];
 };
 
 /** Sesi dari `hitungSesi` ke bentuk JSON keluaran API. */
@@ -63,7 +63,7 @@ export function sesiKeJson<P>(s: Sesi<P, PerubahanTercatat<P>>): SesiKajianku<P>
     berubah: s.berubah,
     pemateri: s.pemateri,
     pemateriSemula: s.pemateriSemula ?? null,
-    perubahan: s.perubahan.map(({ id, jenis, status }) => ({ id, jenis, status })),
+    perubahan: s.perubahan.map(({ id, kind: jenis, status }) => ({ id, jenis, status })),
   };
 }
 

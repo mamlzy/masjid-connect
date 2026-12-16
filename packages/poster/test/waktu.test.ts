@@ -9,25 +9,28 @@ describe("bacaPoster: waktu ba'da sholat", () => {
     { teks: "Ba'da Maghrib", sholat: "maghrib" },
     { teks: "BA'DA MAGHRIB s.d. Isya", sholat: "maghrib" },
     { teks: "bada magrib", sholat: "maghrib" },
-    { teks: "Ba’da Isya", sholat: "isya" },
-    { teks: "Ba`da Isya'", sholat: "isya" },
-    { teks: "Ba'dha Isyak", sholat: "isya" },
-    { teks: "Bakda Subuh", sholat: "subuh" },
-    { teks: "Ba'da Shubuh", sholat: "subuh" },
-    { teks: "ba'da sholat Dzuhur", sholat: "dzuhur" },
-    { teks: "Ba'da Zuhur", sholat: "dzuhur" },
-    { teks: "Ba'da Dhuhur", sholat: "dzuhur" },
-    { teks: "Ba'da Ashar", sholat: "ashar" },
-    { teks: "Ba'da Asar", sholat: "ashar" },
+    { teks: "Ba’da Isya", sholat: "isha" },
+    { teks: "Ba`da Isya'", sholat: "isha" },
+    { teks: "Ba'dha Isyak", sholat: "isha" },
+    { teks: "Bakda Subuh", sholat: "fajr" },
+    { teks: "Ba'da Shubuh", sholat: "fajr" },
+    { teks: "ba'da sholat Dzuhur", sholat: "dhuhr" },
+    { teks: "Ba'da Zuhur", sholat: "dhuhr" },
+    { teks: "Ba'da Dhuhur", sholat: "dhuhr" },
+    { teks: "Ba'da Ashar", sholat: "asr" },
+    { teks: "Ba'da Asar", sholat: "asr" },
     { teks: "Ba'da Sholat Magrib", sholat: "maghrib" },
     { teks: "Selepas Maghrib", sholat: "maghrib" },
   ])("$teks → ba'da $sholat", ({ teks, sholat }) => {
-    expect(baca(teks).waktu).toEqual({ nilai: { jenis: "bada", sholat }, yakin: true });
+    expect(baca(teks).waktu).toEqual({
+      nilai: { kind: "after_prayer", prayer: sholat },
+      yakin: true,
+    });
   });
 
   it("ba'da Jum'at menjadi ba'da Dzuhur yang ditandai kurang yakin", () => {
     expect(baca("Ba'da sholat Jum'at").waktu).toEqual({
-      nilai: { jenis: "bada", sholat: "dzuhur" },
+      nilai: { kind: "after_prayer", prayer: "dhuhr" },
       yakin: false,
     });
   });
@@ -52,26 +55,26 @@ describe("bacaPoster: jam", () => {
     { teks: "08.30 - 11.30 WIB", jam: "08:30" },
     { teks: "Waktu : 20:00 WIB", jam: "20:00" },
   ])("$teks → $jam", ({ teks, jam }) => {
-    expect(baca(teks).waktu).toEqual({ nilai: { jenis: "jam", jam }, yakin: true });
+    expect(baca(teks).waktu).toEqual({ nilai: { kind: "fixed", time: jam }, yakin: true });
   });
 
   it("angka jam tanpa penanda apa pun ditandai kurang yakin", () => {
     expect(baca("Ahad\n19.30\nMasjid Al-Ikhlas").waktu).toEqual({
-      nilai: { jenis: "jam", jam: "19:30" },
+      nilai: { kind: "fixed", time: "19:30" },
       yakin: false,
     });
   });
 
   it("dua jam mulai berbeda: ambil yang pertama, kurang yakin", () => {
     expect(baca("Sesi 1 pukul 08.00\nSesi 2 pukul 13.00").waktu).toEqual({
-      nilai: { jenis: "jam", jam: "08:00" },
+      nilai: { kind: "fixed", time: "08:00" },
       yakin: false,
     });
   });
 
   it("ba'da yang disertai perkiraan jam tetap dibaca ba'da", () => {
     expect(baca("Ba'da Maghrib (± pukul 18.15)").waktu).toEqual({
-      nilai: { jenis: "bada", sholat: "maghrib" },
+      nilai: { kind: "after_prayer", prayer: "maghrib" },
       yakin: false,
     });
   });

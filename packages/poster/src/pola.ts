@@ -7,13 +7,13 @@ import { AKHIR, AWAL } from "./teks.ts";
 const BUKAN_HARI = String.raw`(?!\s*(?:ke|ini|depan|lalu|pertama|kedua|ketiga|keempat|kelima|terakhir)${AKHIR})`;
 
 const EJAAN_HARI: [Hari, string][] = [
-  ["senin", "senin|senen"],
-  ["selasa", "selasa"],
-  ["rabu", "rabu"],
-  ["kamis", "kamis"],
-  ["jumat", String.raw`jum'?u?'?at|jum'?ah|jumu'?ah`],
-  ["sabtu", "sabtu"],
-  ["ahad", String.raw`ahad|minggu${BUKAN_HARI}`],
+  ["monday", "senin|senen"],
+  ["tuesday", "selasa"],
+  ["wednesday", "rabu"],
+  ["thursday", "kamis"],
+  ["friday", String.raw`jum'?u?'?at|jum'?ah|jumu'?ah`],
+  ["saturday", "sabtu"],
+  ["sunday", String.raw`ahad|minggu${BUKAN_HARI}`],
 ];
 
 // Nama jalan ("Jl. Senin Raya") bukan hari Kajian.
@@ -156,7 +156,7 @@ export function bacaPola(teks: string, hariIni: Tanggal): Kolom<Pola> | null {
       (a, b) => a - b,
     );
     return {
-      nilai: { jenis: "bulanan", hari: h.hari, pekanKe },
+      nilai: { kind: "monthly", day: h.hari, weeksOfMonth: pekanKe },
       yakin: !h.malam && pekan.every((n) => n !== null),
     };
   }
@@ -170,7 +170,7 @@ export function bacaPola(teks: string, hariIni: Tanggal): Kolom<Pola> | null {
     );
     const hari = urut((sebaris.length ? sebaris : daftarHari).map((h) => h.hari));
     return {
-      nilai: { jenis: "mingguan", hari },
+      nilai: { kind: "weekly", days: hari },
       yakin: !adaMalam && !daftarTanggal.length,
     };
   }
@@ -181,14 +181,14 @@ export function bacaPola(teks: string, hariIni: Tanggal): Kolom<Pola> | null {
       !daftarHari.length || daftarHari.some((h) => h.hari === hariDari(pertama.tanggal));
     const satuTanggal = daftarTanggal.every((t) => t.tanggal === pertama.tanggal);
     return {
-      nilai: { jenis: "sekali", tanggal: pertama.tanggal },
+      nilai: { kind: "one_off", date: pertama.tanggal },
       yakin: hariCocok && satuTanggal,
     };
   }
 
   if (daftarHari.length) {
     return {
-      nilai: { jenis: "mingguan", hari: urut(daftarHari.map((h) => h.hari)) },
+      nilai: { kind: "weekly", days: urut(daftarHari.map((h) => h.hari)) },
       yakin: false,
     };
   }

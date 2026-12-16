@@ -68,8 +68,8 @@ export type AcaraBerulang = AcaraKalender & {
  */
 export function icsBerulang(acara: AcaraBerulang, dibuat: Date): string | null {
   const rrule = aturanBerulang(acara.pola, acara.waktu);
-  if (!rrule || acara.waktu.jenis !== "jam") return null;
-  const jam = acara.waktu.jam;
+  if (!rrule || acara.waktu.kind !== "fixed") return null;
+  const jam = acara.waktu.time;
 
   // Kemunculan pertama pada/setelah `mulaiDari`. Pekan ke-5 bisa berbulan-bulan lagi.
   const [pertama] = hitungSesi({
@@ -98,33 +98,33 @@ export function icsBerulang(acara: AcaraBerulang, dibuat: Date): string | null {
  * berulang di kalender.
  */
 export function aturanBerulang(pola: Pola, waktu: WaktuKajian): string | null {
-  if (waktu.jenis !== "jam") return null;
-  switch (pola.jenis) {
-    case "mingguan":
-      return pola.hari.length
-        ? `FREQ=WEEKLY;WKST=MO;BYDAY=${urutHari(pola.hari)
+  if (waktu.kind !== "fixed") return null;
+  switch (pola.kind) {
+    case "weekly":
+      return pola.days.length
+        ? `FREQ=WEEKLY;WKST=MO;BYDAY=${urutHari(pola.days)
             .map((h) => HARI_ICS[h])
             .join(",")}`
         : null;
-    case "bulanan": {
-      const pekan = [...new Set(pola.pekanKe)].toSorted((a, b) => a - b);
+    case "monthly": {
+      const pekan = [...new Set(pola.weeksOfMonth)].toSorted((a, b) => a - b);
       return pekan.length
-        ? `FREQ=MONTHLY;BYDAY=${pekan.map((n) => `${n}${HARI_ICS[pola.hari]}`).join(",")}`
+        ? `FREQ=MONTHLY;BYDAY=${pekan.map((n) => `${n}${HARI_ICS[pola.day]}`).join(",")}`
         : null;
     }
-    case "sekali":
+    case "one_off":
       return null;
   }
 }
 
 const HARI_ICS: Record<Hari, string> = {
-  senin: "MO",
-  selasa: "TU",
-  rabu: "WE",
-  kamis: "TH",
-  jumat: "FR",
-  sabtu: "SA",
-  ahad: "SU",
+  monday: "MO",
+  tuesday: "TU",
+  wednesday: "WE",
+  thursday: "TH",
+  friday: "FR",
+  saturday: "SA",
+  sunday: "SU",
 };
 
 const urutHari = (hari: Hari[]) => {
