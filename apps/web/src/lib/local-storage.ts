@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
  * Nilai kecil di localStorage yang bisa dibaca reaktif (antar tab juga). Di server dan saat
  * hydration nilainya null. Gagal baca/tulis (mode privat, diblokir) dianggap kosong.
  */
-const EVENT = "mc:penyimpanan";
+const EVENT = "mc:storage";
 
 function read(key: string): string | null {
   try {

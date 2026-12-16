@@ -16,7 +16,7 @@ export function themeClass(theme: Theme | undefined): string | undefined {
  * shell Kajianku offline disimpan service worker tanpa cookie (versi anonim), jadi
  * server tidak bisa memberi kelas temanya.
  */
-export const THEME_KEY = "mc:tema";
+export const THEME_KEY = "mc:theme";
 
 export function saveTheme(theme: Theme | null) {
   try {

@@ -8,7 +8,7 @@ import { weekOf, type DateOption } from "@workspace/schedule";
  * known, and all of them on logout.
  */
 
-const USER_CACHE_PREFIX = "mc-pengguna-";
+const USER_CACHE_PREFIX = "mc-user-";
 
 export function userCacheName(userId: string): string {
   return `${USER_CACHE_PREFIX}${userId}`;

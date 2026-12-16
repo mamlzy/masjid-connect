@@ -4,7 +4,7 @@ import type { Outputs } from "./orpc";
 /** `kajianku.offline`: everything needed to rebuild Kajianku with `susunKajianku`. */
 export type OfflineMyLecturesData = Outputs["myLectures"]["offline"];
 
-const KEY = "/__offline/kajianku";
+const KEY = "/__offline/my-lectures";
 
 /** Cache Storage exists only in secure contexts (https, localhost). */
 const available = () => typeof caches !== "undefined";

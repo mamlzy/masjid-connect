@@ -22,8 +22,8 @@ export type ActiveLocation =
  */
 export type LocationPermission = "checking" | "prompt" | "granted" | "denied" | "failed";
 
-const CITY_KEY = "mc:kota";
-const BANNER_KEY = "mc:banner-lokasi-ditutup";
+const CITY_KEY = "mc:city";
+const BANNER_KEY = "mc:location-banner-dismissed";
 
 /** Banner panduan lokasi muncul paling sering sekali tiap 14 hari. */
 export const LOCATION_BANNER_PAUSE_MS = 14 * 24 * 60 * 60 * 1000;

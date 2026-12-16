@@ -61,7 +61,7 @@ describe("cachesToDelete: on activate, drop caches of older service worker versi
   it("keeps this version's caches and per-Pengguna data", () => {
     expect(
       cachesToDelete(
-        ["mc-sw-v1-shell", "mc-sw-v1-assets", "mc-sw-v2-shell", "mc-pengguna-u1", "x"],
+        ["mc-sw-v1-shell", "mc-sw-v1-assets", "mc-sw-v2-shell", "mc-user-u1", "x"],
         "v2",
       ),
     ).toEqual(["mc-sw-v1-shell", "mc-sw-v1-assets"]);
