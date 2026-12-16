@@ -1,7 +1,7 @@
 # Deploying to a VPS with Coolify
 
 How to put Masjid Connect on one VPS (Hostinger KVM 2) with Coolify, as decided in
-[ADR 0001](adr/0001-self-host-satu-vps.md) and [ADR 0003](adr/0003-api-terpisah-di-subdomain.md).
+[ADR 0001](adr/0001-self-host-on-one-vps.md) and [ADR 0003](adr/0003-separate-api-on-a-subdomain.md).
 Every step here is done by hand in the Coolify dashboard, the Google Cloud console and
 your DNS provider. Nothing in the repo talks to the server.
 
@@ -16,8 +16,8 @@ Examples use `masjidconnect.id`. Replace it with your domain everywhere.
 | Web application  | this repo, Dockerfile `apps/web/Dockerfile`   | `https://masjidconnect.id`     | 3000 |
 
 - **API** (`apps/api`): Hono + oRPC + better-auth. On every start it applies the database
-  migrations, then serves `/rpc`, `/api/auth`, `/foto` (Foto Jamaah), `/og` (share images)
-  and `/health`. It also runs the background jobs (see [Scheduled jobs](#scheduled-jobs)).
+  migrations, then serves `/rpc`, `/api/auth`, `/photos` (Community Photos), `/og` (share
+  images) and `/health`. It also runs the background jobs (see [Scheduled jobs](#scheduled-jobs)).
   The image includes `osmium-tool` for the OpenStreetMap import.
 - **Web** (`apps/web`): TanStack Start. It renders pages on the server (calling the API)
   and serves the client bundle and the service worker `/sw.js`.
@@ -27,11 +27,11 @@ Examples use `masjidconnect.id`. Replace it with your domain everywhere.
   API to several replicas.
 - Map tiles come from OpenFreeMap, address search in the map search box from public
   Photon (`photon.komoot.io`), poster OCR files (tesseract.js) from the jsDelivr CDN, and
-  Foto Arsip from Wikimedia Commons, all straight to the visitor's browser.
+  Archive Photos from Wikimedia Commons, all straight to the visitor's browser.
 
 > **Backup is not active.** ADR 0001 deliberately defers it. If the VPS or its disk is
-> lost, every contribution (Kajian, Usulan, Foto Jamaah, accounts) is lost with it. See
-> [Backup (later)](#backup-later) for how to turn it on.
+> lost, every contribution (Lectures, Proposed entries, Community Photos, accounts) is lost
+> with it. See [Backup (later)](#backup-later) for how to turn it on.
 
 ## 1. Before you start
 
@@ -132,7 +132,7 @@ redirect URI on the same client (or make a separate dev client).
    | `WEB_ORIGIN`           | `https://masjidconnect.id`                              |
    | `BETTER_AUTH_URL`      | `https://api.masjidconnect.id`                          |
    | `COOKIE_DOMAIN`        | `masjidconnect.id`                                      |
-   | `PHOTO_BASE_URL`       | `https://api.masjidconnect.id/foto`                     |
+   | `PHOTO_BASE_URL`       | `https://api.masjidconnect.id/photos`                   |
    | `BETTER_AUTH_SECRET`   | from step 2                                             |
    | `GOOGLE_CLIENT_ID`     | from step 2                                             |
    | `GOOGLE_CLIENT_SECRET` | from step 2                                             |
@@ -141,18 +141,19 @@ redirect URI on the same client (or make a separate dev client).
    | `VAPID_SUBJECT`        | `mailto:you@masjidconnect.id`                           |
    | `ADMIN_EMAILS`         | your Google email(s), comma-separated                   |
 
-   Optional: `IMPOR_OSM_BULANAN=false` turns the monthly OSM import off, `PENJADWAL_MS`
-   changes the notification tick. `PORT`, `PHOTO_DIR=/data/foto`, `OG_DIR=/data/og` and
-   `NODE_ENV=production` are already set by the image. Every variable is explained in
+   Optional: `OSM_MONTHLY_IMPORT=false` turns the monthly OSM import off,
+   `SCHEDULER_INTERVAL_MS` changes the notification tick. `PORT`, `PHOTO_DIR=/data/photos`,
+   `OG_DIR=/data/og` and `NODE_ENV=production` are already set by the image. Every
+   variable is explained in
    [`apps/api/.env.example`](../apps/api/.env.example).
 
    If anything is missing or wrong, the container stops at start and its log lists every
    problem, e.g. `COOKIE_DOMAIN (masjidconnect.id) must be a parent domain of
-   BETTER_AUTH_URL (api.contoh.id)`.
+   BETTER_AUTH_URL (api.example.id)`.
 
 5. **Persistent Storage** > **+ Add** > **Volume**: name `masjid-connect-data`,
    destination path **`/data`**. It holds:
-   - `/data/foto`: Foto Jamaah. Losing it loses every uploaded photo.
+   - `/data/photos`: Community Photos. Losing it loses every uploaded photo.
    - `/data/og`: share preview images. Safe to delete; they are drawn again on demand.
 
 6. **Healthcheck**: the image has one (`GET /health` on port 3001). Keep Coolify's
@@ -162,19 +163,19 @@ redirect URI on the same client (or make a separate dev client).
    apps/api/**
    packages/api/**
    packages/db/**
-   packages/jadwal/**
+   packages/schedule/**
    pnpm-lock.yaml
    ```
 8. **Deploy**. The log should show:
    ```
    [db] migrations applied in ... ms
    [api] listening on http://localhost:3001
-   [impor-osm] memulai impor OSM bulanan
-   [osm] mengunduh https://download.geofabrik.de/asia/indonesia/indonesia-latest.osm.pbf
+   [osm-import] starting monthly OSM import
+   [osm] downloading https://download.geofabrik.de/asia/indonesia/indonesia-latest.osm.pbf
    ```
    The first OSM import starts by itself because the database is empty. It downloads
    about 1.7 GB and takes a few minutes; the map fills in when it logs
-   `[osm] impor selesai`. Check <https://api.masjidconnect.id/health> answers
+   `[osm] import finished`. Check <https://api.masjidconnect.id/health> answers
    `{"ok":true}`.
 
 ## 5. Web application
@@ -210,15 +211,15 @@ redirect URI on the same client (or make a separate dev client).
 ## 6. First check
 
 1. The home page and the map load; pins appear once the OSM import has finished.
-2. **Profil** > **Masuk dengan Google** brings you back logged in. If Google shows
-   `redirect_uri_mismatch`, the redirect URI in the Google client does not exactly match
+2. **Profile** (Profil) > **Masuk dengan Google** brings you back logged in. If Google
+   shows `redirect_uri_mismatch`, the redirect URI in the Google client does not exactly match
    `BETTER_AUTH_URL` + `/api/auth/callback/google`.
-3. Log in with an `ADMIN_EMAILS` address: Profil shows **Buka Panel Admin**.
-4. Profil > notifications > **Aktifkan** on an Android phone or desktop Chrome. On an
+3. Log in with an `ADMIN_EMAILS` address: Profile shows **Buka Panel Admin**.
+4. Profile > notifications > **Aktifkan** on an Android phone or desktop Chrome. On an
    iPhone, push only works after "Add to Home Screen".
-5. Upload a Foto Jamaah on a Tempat, redeploy the API, and check the photo is still there
+5. Upload a Community Photo on a Place, redeploy the API, and check the photo is still there
    (the `/data` volume works).
-6. Share a Kajian on WhatsApp: the preview image comes from
+6. Share a Lecture on WhatsApp: the preview image comes from
    `https://api.masjidconnect.id/og/...`.
 
 ## Scheduled jobs
@@ -228,27 +229,27 @@ All jobs run inside the API container. There is no cron to configure.
 | Job                      | When                                                                        | By hand (API > Terminal) |
 | ------------------------ | --------------------------------------------------------------------------- | ------------------------ |
 | Database migrations      | every API start, before the server                                          | `mc migrate`             |
-| Notifications            | every minute (`PENJADWAL_MS`): Sesi reminders, then sending queued pushes   | none                     |
-| OpenStreetMap import     | the 1st of every month, 02:00 WIB; right away if the database has never had a full import; retried 6 h after a failure | `mc osm-impor`           |
-| Foto Arsip (Commons)     | after every OSM import                                                      | `mc foto-arsip`          |
+| Notifications            | every minute (`SCHEDULER_INTERVAL_MS`): Occurrence reminders, then sending queued pushes | none        |
+| OpenStreetMap import     | the 1st of every month, 02:00 WIB; right away if the database has never had a full import; retried 6 h after a failure | `mc osm-import`          |
+| Archive Photos (Commons) | after every OSM import                                                      | `mc archive-photos-sync` |
 
-- `mc osm-impor` always downloads a fresh extract. `mc osm-impor --bantuan` lists the
-  options (e.g. `--wilayah java` for one island). A full import needs about 4 GB of free
+- `mc osm-import` always downloads a fresh extract. `mc osm-import --help` lists the
+  options (e.g. `--region java` for one island). A full import needs about 4 GB of free
   disk (the extract stays in the container until the next import or redeploy) and about
   400 MB of RAM for a minute.
 - A missed slot (the API was down on the 1st) is caught up at the next check, within
   15 minutes of the API running again.
 - To run the import from Coolify's **Scheduled Tasks** instead, set
-  `IMPOR_OSM_BULANAN=false` and add a task on the API with command `mc osm-impor` and
+  `OSM_MONTHLY_IMPORT=false` and add a task on the API with command `mc osm-import` and
   frequency `0 19 1 * *` (19:00 UTC = 02:00 WIB on the 2nd).
-- Don't run `mc osm-impor` by hand while the automatic one is running (watch the log for
-  `[impor-osm] memulai`); two imports at once conflict.
+- Don't run `mc osm-import` by hand while the automatic one is running (watch the log for
+  `[osm-import] starting`); two imports at once conflict.
 
 ## Outbound network
 
 The VPS must reach, over HTTPS:
 
-- `download.geofabrik.de` (OSM extract), `commons.wikimedia.org` (Foto Arsip),
+- `download.geofabrik.de` (OSM extract), `commons.wikimedia.org` (Archive Photos),
 - `accounts.google.com`, `oauth2.googleapis.com`, `www.googleapis.com` (login),
 - `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `web.push.apple.com` and
   `*.notify.windows.com` (push).
@@ -273,8 +274,8 @@ Not active (ADR 0001). To turn it on:
 3. PostgreSQL resource > **Backups**: schedule (e.g. `0 20 * * *`, 03:00 WIB), pick the R2
    storage, and test a restore once.
 
-Foto Jamaah in the `/data` volume are not covered by the database backup. Copy
-`/data/foto` separately (e.g. `rclone sync` to the same bucket) if you need it.
+Community Photos in the `/data` volume are not covered by the database backup. Copy
+`/data/photos` separately (e.g. `rclone sync` to the same bucket) if you need it.
 
 ## Try the production images locally
 
@@ -286,22 +287,22 @@ docker build -f apps/api/Dockerfile -t masjid-connect-api .
 docker build -f apps/web/Dockerfile --build-arg VITE_API_URL=http://localhost:3341 \
   -t masjid-connect-web .
 
-docker exec masjid-connect-postgres-1 psql -U mc -d postgres -c "create database mc_coba"
+docker exec masjid-connect-postgres-1 psql -U mc -d postgres -c "create database mc_smoke"
 
 # api.env: every [prod] variable from apps/api/.env.example, with
-#   DATABASE_URL=postgres://mc:mc@postgres:5432/mc_coba
-#   IMPOR_OSM_BULANAN=false   (or it downloads 1.7 GB)
+#   DATABASE_URL=postgres://mc:mc@postgres:5432/mc_smoke
+#   OSM_MONTHLY_IMPORT=false   (or it downloads 1.7 GB)
 # The production checks need https origins; fake ones such as https://masjidconnect.test
 # are fine for a smoke test (login and CORS from a browser won't work with them).
-docker run -d --name mc-coba-api --network masjid-connect_default --env-file api.env \
-  -p 3341:3001 -v mc-coba-data:/data masjid-connect-api
-docker run -d --name mc-coba-web --network masjid-connect_default \
-  -e API_INTERNAL_URL=http://mc-coba-api:3001 -p 3340:3000 masjid-connect-web
+docker run -d --name mc-smoke-api --network masjid-connect_default --env-file api.env \
+  -p 3341:3001 -v mc-smoke-data:/data masjid-connect-api
+docker run -d --name mc-smoke-web --network masjid-connect_default \
+  -e API_INTERNAL_URL=http://mc-smoke-api:3001 -p 3340:3000 masjid-connect-web
 
 curl localhost:3341/health        # {"ok":true}
 open http://localhost:3340        # server-rendered pages
 
-docker rm -f mc-coba-api mc-coba-web && docker volume rm mc-coba-data
+docker rm -f mc-smoke-api mc-smoke-web && docker volume rm mc-smoke-data
 ```
 
 ## Troubleshooting
@@ -312,7 +313,7 @@ docker rm -f mc-coba-api mc-coba-web && docker volume rm mc-coba-data
 | `redirect_uri_mismatch` from Google                      | Google client redirect URI = `BETTER_AUTH_URL/api/auth/callback/google`, exactly.                        |
 | Login returns to the site but you are not logged in      | `COOKIE_DOMAIN` is the parent domain of both hosts; both sites are on https.                             |
 | Browser console: CORS error on `/rpc`                    | `WEB_ORIGIN` equals the address bar origin exactly (no `www` mismatch, no trailing slash).               |
-| Map is empty                                             | API log for `[osm] impor selesai`; run `mc osm-impor` if the automatic import failed.                    |
+| Map is empty                                             | API log for `[osm] import finished`; run `mc osm-import` if the automatic import failed.                 |
 | Photos disappear after a redeploy                        | The `/data` volume is attached to the API (Persistent Storage).                                          |
-| Push toggle disabled in Profil                           | `VAPID_*` set on the API; the site is on https; on iPhone, the app is added to the Home Screen.          |
+| Push toggle disabled in Profile                          | `VAPID_*` set on the API; the site is on https; on iPhone, the app is added to the Home Screen.          |
 | Share previews show an old image                         | WhatsApp caches per URL; the image URL changes when the data does. Deleting `/data/og` is always safe.   |

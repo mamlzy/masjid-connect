@@ -1,6 +1,6 @@
 # Masjid Connect
 
-Peta sukarela jadwal kajian. Desain: [docs/rangkuman-desain.md](docs/rangkuman-desain.md), istilah: [GLOSSARY.md](GLOSSARY.md), keputusan: [docs/adr/](docs/adr/).
+A volunteer-run map of lecture (kajian) schedules. Design: [docs/design-summary.md](docs/design-summary.md), terms: [GLOSSARY.md](GLOSSARY.md), decisions: [docs/adr/](docs/adr/).
 
 ## Requirements
 
