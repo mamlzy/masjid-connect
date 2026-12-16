@@ -1,11 +1,11 @@
 import { lectures, lectureSpeakers, speakers, exceptions, places, type Tx } from "@workspace/db";
 import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
-import { computeOccurrences, localTimeToInstant } from "@workspace/schedule";
+import { computeOccurrences, formatDate, localTimeToInstant } from "@workspace/schedule";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { followersOf } from "../notifications/followers.ts";
 import { enqueue } from "../notifications/queue.ts";
-import { formatLongDate, speakerName } from "../share/text.ts";
+import { speakerName } from "../share/text.ts";
 import {
   VISIBLE_LECTURE_AND_PLACE,
   VISIBLE_SPEAKER,
@@ -61,7 +61,7 @@ export async function announceException(tx: Tx, event: ExceptionEvent): Promise<
         .where(and(inArray(speakers.id, p.speakerIds), VISIBLE_SPEAKER))
     : [];
 
-  const start = `Sesi ${formatLongDate(p.occurrenceDate)}`;
+  const start = `Sesi ${formatDate(p.occurrenceDate)}`;
   let content: string;
   let expiresAt = occurrence.start;
   switch (p.kind) {

@@ -1,10 +1,10 @@
 import { lectures, speakers, exceptions, places } from "@workspace/db";
 import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
-import { computeOccurrences } from "@workspace/schedule";
+import { computeOccurrences, formatDate } from "@workspace/schedule";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import { countConfirmations, setStatus } from "../confirmation/verification.ts";
-import { formatLongDate, speakerName, scheduleText } from "../share/text.ts";
+import { speakerName, scheduleText } from "../share/text.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../visibility.ts";
 import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
@@ -82,7 +82,7 @@ export const exceptionQueue: QueueKind = {
           { label: "Perubahan", value: content },
           {
             label: "Sesi",
-            value: formatLongDate(p.occurrenceDate) + (originalTime ? ` · ${originalTime}` : ""),
+            value: formatDate(p.occurrenceDate) + (originalTime ? ` · ${originalTime}` : ""),
           },
           { label: "Jadwal biasa", value: scheduleText(k.pattern, k.timing, t.zone) },
         ],

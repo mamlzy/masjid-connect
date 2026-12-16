@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { DAYS, formatTime, dayName, weekOf, localDate, zoneFromIana } from "../src/index.ts";
+import {
+  DAYS,
+  formatDate,
+  formatTime,
+  dayName,
+  joinList,
+  weekOf,
+  localDate,
+  zoneFromIana,
+} from "../src/index.ts";
 
 describe("formatTime", () => {
   it.each([
@@ -74,5 +83,27 @@ describe("localDate", () => {
     { timing: "2026-12-15T15:30:00Z", zone: "WIT", date: "2026-12-16" },
   ] as const)("$timing in $zone -> $date", ({ timing, zone, date }) => {
     expect(localDate(new Date(timing), zone)).toBe(date);
+  });
+});
+
+describe("formatDate", () => {
+  it.each([
+    { date: "2026-12-20", month: "long", result: "Ahad, 20 Desember 2026" },
+    { date: "2026-08-01", month: "long", result: "Sabtu, 1 Agustus 2026" },
+    { date: "2026-12-27", month: "short", result: "Ahad, 27 Des 2026" },
+    { date: "2027-01-04", month: "short", result: "Senin, 4 Jan 2027" },
+  ] as const)("$date ($month) -> $result", ({ date, month, result }) => {
+    expect(formatDate(date, month)).toBe(result);
+  });
+});
+
+describe("joinList", () => {
+  it.each([
+    { list: [], result: "" },
+    { list: ["a"], result: "a" },
+    { list: ["a", "b"], result: "a & b" },
+    { list: ["a", "b", "c"], result: "a, b & c" },
+  ])("$list -> $result", ({ list, result }) => {
+    expect(joinList(list)).toBe(result);
   });
 });

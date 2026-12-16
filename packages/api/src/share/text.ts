@@ -1,31 +1,16 @@
 import { PRAYER_LABEL } from "@workspace/db/label";
 import {
-  dayOf,
   DAYS,
   dayName,
+  formatDate,
+  joinList,
   type Day,
   type Pattern,
-  type LocalDate,
   type LectureTiming,
   type TimeZone,
 } from "@workspace/schedule";
 
 /** Text for the preview card and Open Graph meta. All stable: nothing depends on today. */
-
-const MONTH_NAMES = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-];
 
 const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
@@ -35,19 +20,7 @@ export function speakerName(p: { honorific: string | null; name: string }): stri
   return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
 }
 
-/** "a", "a & b", "a, b & c". */
-function merge(list: string[]): string {
-  if (list.length <= 1) return list.join("");
-  return `${list.slice(0, -1).join(", ")} & ${list.at(-1)}`;
-}
-
-const sortDays = (days: Day[]) => DAYS.filter((h) => days.includes(h));
-
-/** "Sabtu, 20 Desember 2026". */
-export function formatLongDate(date: LocalDate): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return `${dayName(dayOf(date))}, ${d} ${MONTH_NAMES[m! - 1]} ${y}`;
-}
+const sortDays = (days: Day[]) => DAYS.filter((day) => days.includes(day));
 
 /**
  * A Lecture's schedule on one line: "Setiap Senin & Kamis · 19:30 WITA",
@@ -58,14 +31,14 @@ export function scheduleText(pattern: Pattern, timing: LectureTiming, zone: Time
     timing.kind === "fixed" ? `${timing.time} ${zone}` : `Ba'da ${PRAYER_LABEL[timing.prayer]}`;
   switch (pattern.kind) {
     case "weekly":
-      return `Setiap ${merge(sortDays(pattern.days).map(dayName))} · ${time}`;
+      return `Setiap ${joinList(sortDays(pattern.days).map(dayName))} · ${time}`;
     case "monthly": {
       const week = [...new Set(pattern.weeksOfMonth)]
         .toSorted((a, b) => a - b)
         .map((n) => `ke-${n}`);
-      return `${dayName(pattern.day)} pekan ${merge(week)} · ${time}`;
+      return `${dayName(pattern.day)} pekan ${joinList(week)} · ${time}`;
     }
     case "one_off":
-      return `${formatLongDate(pattern.date)} · ${time}`;
+      return `${formatDate(pattern.date)} · ${time}`;
   }
 }

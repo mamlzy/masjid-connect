@@ -59,6 +59,37 @@ export function dayOf(date: LocalDate): Day {
   return DAYS[(toUtc(date).getUTCDay() + 6) % 7]!;
 }
 
+const MONTH_NAMES = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+
+/**
+ * Date for display: "Sabtu, 20 Desember 2026", or with `month: "short"` "Sabtu, 20 Des 2026"
+ * (the short month is the first three letters).
+ */
+export function formatDate(date: LocalDate, month: "long" | "short" = "long"): string {
+  const d = toUtc(date);
+  const name = MONTH_NAMES[d.getUTCMonth()]!;
+  return `${dayName(dayOf(date))}, ${d.getUTCDate()} ${month === "short" ? name.slice(0, 3) : name} ${d.getUTCFullYear()}`;
+}
+
+/** "a", "a & b", "a, b & c". */
+export function joinList(list: readonly string[]): string {
+  if (list.length <= 1) return list.join("");
+  return `${list.slice(0, -1).join(", ")} & ${list.at(-1)}`;
+}
+
 /** All dates from `from` to `until`, both inclusive. */
 export function datesWithin(from: LocalDate, until: LocalDate): LocalDate[] {
   const result: LocalDate[] = [];

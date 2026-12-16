@@ -3,6 +3,8 @@ import { AUDIENCE_LABEL, PRAYER_LABEL } from "@workspace/db/label";
 import {
   DAYS,
   dayName,
+  formatDate,
+  joinList,
   type Day,
   type PrayerName,
   type Pattern,
@@ -114,7 +116,7 @@ export function validateFields(fields: LectureFields, today: string): FieldError
 function patternFrom(fields: LectureFields): Pattern {
   switch (fields.patternKind) {
     case "weekly":
-      return { kind: "weekly", days: DAYS.filter((h) => fields.weeklyDays.includes(h)) };
+      return { kind: "weekly", days: DAYS.filter((day) => fields.weeklyDays.includes(day)) };
     case "monthly":
       return {
         kind: "monthly",
@@ -160,23 +162,15 @@ export function toInput(placeId: string, fields: LectureFields): LectureProposal
   };
 }
 
-const list = (xs: string[]) =>
-  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} & ${xs.at(-1)}` : (xs[0] ?? "");
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-
 /** "Tiap Selasa & Kamis", "Sabtu pekan ke-1 & ke-3", "Ahad, 27 Des 2026". */
 export function summarizePattern(pattern: Pattern): string {
   switch (pattern.kind) {
     case "weekly":
-      return `Tiap ${list(pattern.days.map(dayName))}`;
+      return `Tiap ${joinList(pattern.days.map(dayName))}`;
     case "monthly":
-      return `${dayName(pattern.day)} pekan ${list(pattern.weeksOfMonth.map((n) => `ke-${n}`))}`;
-    case "one_off": {
-      const [y, m, d] = pattern.date.split("-").map(Number);
-      const day = DAYS[(new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() + 6) % 7]!;
-      return `${dayName(day)}, ${d} ${MONTHS[m! - 1]} ${y}`;
-    }
+      return `${dayName(pattern.day)} pekan ${joinList(pattern.weeksOfMonth.map((n) => `ke-${n}`))}`;
+    case "one_off":
+      return formatDate(pattern.date, "short");
   }
 }
 
