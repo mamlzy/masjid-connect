@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 
 import type { KartuOg } from "@workspace/api";
-import { kajian, tempat, type Db } from "@workspace/db";
+import { lectures, places, type Db } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
@@ -9,25 +9,25 @@ import { API_URL, useServer } from "./support/server.ts";
 
 async function tanam(db: Db, judul = "Tafsir Juz 'Amma") {
   const [t] = await db
-    .insert(tempat)
+    .insert(places)
     .values({
-      jenis: "masjid",
-      nama: "Masjid Istiqlal",
-      alamat: "Jl. Taman Wijaya Kusuma, Jakarta",
-      lokasi: { x: 106.8313, y: -6.1702 },
-      zonaWaktu: "WIB",
-      status: "terverifikasi",
+      kind: "mosque",
+      name: "Masjid Istiqlal",
+      address: "Jl. Taman Wijaya Kusuma, Jakarta",
+      location: { x: 106.8313, y: -6.1702 },
+      timeZone: "WIB",
+      status: "verified",
     })
     .returning();
   const [k] = await db
-    .insert(kajian)
+    .insert(lectures)
     .values({
-      tempatId: t!.id,
-      jenis: "rutin",
-      pola: { jenis: "mingguan", hari: ["selasa", "kamis"] },
-      waktu: { jenis: "jam", jam: "19:30" },
-      judul,
-      status: "terverifikasi",
+      placeId: t!.id,
+      kind: "recurring",
+      pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
+      timing: { kind: "fixed", time: "19:30" },
+      title: judul,
+      status: "verified",
     })
     .returning();
   return { tempat: t!, kajian: k! };
@@ -76,7 +76,7 @@ describe("cache gambar preview di disk", () => {
     expect(await (await ambil(path)).text()).toBe("Tafsir Juz 'Amma");
     expect(digambar).toHaveLength(1);
 
-    await s.db.update(kajian).set({ judul: "Tafsir Al-Mulk" }).where(eq(kajian.id, k.id));
+    await s.db.update(lectures).set({ title: "Tafsir Al-Mulk" }).where(eq(lectures.id, k.id));
 
     expect(await (await ambil(path)).text()).toBe("Tafsir Al-Mulk");
     expect(await (await ambil(path)).text()).toBe("Tafsir Al-Mulk");

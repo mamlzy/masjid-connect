@@ -1,5 +1,5 @@
 import type { Pengguna } from "@workspace/api";
-import { account, pengguna, session, verification, type Db } from "@workspace/db";
+import { accounts, users, sessions, verifications, type Db } from "@workspace/db";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
@@ -30,7 +30,8 @@ export function authOptions(db: Db, config: AuthConfig) {
     secret: config.secret,
     database: drizzleAdapter(db, {
       provider: "pg",
-      schema: { pengguna, session, account, verification },
+      schema: { users, sessions, accounts, verifications },
+      usePlural: true,
     }),
     socialProviders: {
       google: {
@@ -41,23 +42,16 @@ export function authOptions(db: Db, config: AuthConfig) {
     },
     trustedOrigins: [config.webOrigin],
     user: {
-      modelName: "pengguna",
-      fields: {
-        name: "nama",
-        image: "fotoGoogle",
-        createdAt: "dibuatPada",
-        updatedAt: "diubahPada",
-      },
       additionalFields: {
-        namaTampilan: { type: "string", required: false, input: false },
-        ditahan: { type: "boolean", required: false, defaultValue: false, input: false },
+        displayName: { type: "string", required: false, input: false },
+        onHold: { type: "boolean", required: false, defaultValue: false, input: false },
       },
     },
     databaseHooks: {
       user: {
         create: {
           before: async (user) => ({
-            data: { ...user, namaTampilan: namaDepan(user.name) },
+            data: { ...user, displayName: namaDepan(user.name) },
           }),
         },
       },
@@ -91,8 +85,8 @@ export interface AuthServer {
 interface SesiUser {
   id: string;
   email: string;
-  namaTampilan?: string | null;
-  ditahan?: boolean | null;
+  displayName?: string | null;
+  onHold?: boolean | null;
   createdAt: Date;
 }
 
@@ -101,9 +95,9 @@ export function penggunaDariSesi(user: SesiUser, adminEmails: string[]): Penggun
   return {
     id: user.id,
     email: user.email,
-    namaTampilan: user.namaTampilan ?? null,
+    namaTampilan: user.displayName ?? null,
     peran: adminEmails.includes(user.email.toLowerCase()) ? "admin" : "pengguna",
-    ditahan: user.ditahan ?? false,
+    ditahan: user.onHold ?? false,
     dibuatPada: user.createdAt,
   };
 }

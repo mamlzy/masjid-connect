@@ -45,9 +45,9 @@ describe("denganKunciTunggal", () => {
     const pool = database.db.$client;
     await expect(
       denganKunciTunggal(pool, 4343, async () => {
-        throw new Error("gagal");
+        throw new Error("failed");
       }),
-    ).rejects.toThrow("gagal");
+    ).rejects.toThrow("failed");
     await expect(denganKunciTunggal(pool, 4343, async () => 1)).resolves.toEqual({
       jalan: true,
       hasil: 1,

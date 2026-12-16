@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { tempat } from "@workspace/db";
+import { places } from "@workspace/db";
 import { describe, expect, it } from "vitest";
 
 import { API_URL, useServer } from "./support/server.ts";
@@ -14,13 +14,13 @@ describe("Foto Jamaah lewat HTTP", () => {
 
   async function tanamTempat() {
     const [t] = await s.db
-      .insert(tempat)
+      .insert(places)
       .values({
-        jenis: "masjid",
-        nama: "Masjid Contoh",
-        lokasi: { x: 106.8313, y: -6.1702 },
-        zonaWaktu: "WIB",
-        status: "terverifikasi",
+        kind: "mosque",
+        name: "Masjid Contoh",
+        location: { x: 106.8313, y: -6.1702 },
+        timeZone: "WIB",
+        status: "verified",
       })
       .returning();
     return t!;

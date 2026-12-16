@@ -15,7 +15,7 @@ describe("sesi better-auth di prosedur oRPC", () => {
       email: "ahmad@contoh.test",
       namaTampilan: "Ahmad",
       peran: "pengguna",
-      tema: "sistem",
+      tema: "system",
       kota: null,
       dibuatPada: user.createdAt.toISOString(),
     });
@@ -23,7 +23,7 @@ describe("sesi better-auth di prosedur oRPC", () => {
 
   it("tanpa cookie sesi, pengunjung dianggap anonim", async () => {
     await expect(s.client().profil.saya()).resolves.toBeNull();
-    await expect(s.client().profil.ubah({ tema: "gelap" })).rejects.toMatchObject({
+    await expect(s.client().profil.ubah({ tema: "dark" })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });
   });
