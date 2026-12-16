@@ -8,32 +8,32 @@ import {
 import { TIME_GROUPS, timeGroup, type TimeGroup } from "./time-groups.ts";
 import { localDate, type Time, type TimeZone } from "./time-zones.ts";
 
-/** Kajian dengan id; kolom lain (judul, audiens, ...) dikembalikan apa adanya. */
+/** Lecture with an id; other fields (title, audience, ...) are returned as is. */
 export type MyLecturesLecture<P> = Lecture<P> & { id: string };
 
-/** Tempat dengan id dan lokasi; kolom lain (nama, jenis) dikembalikan apa adanya. */
+/** Place with an id and location; other fields (name, kind) are returned as is. */
 export type MyLecturesPlace = {
   id: string;
   location: { lat: number; lng: number };
   timeZone: TimeZone;
 };
 
-/** Perubahan yang tercatat (Ditolak sudah dibuang), urut waktu dibuat. */
+/** Recorded Exceptions (Rejected ones already removed), ordered by creation time. */
 export type RecordedException<P> = Exception<P> & {
   id: string;
   status: "proposed" | "verified";
 };
 
 /**
- * Semua yang dibutuhkan untuk menyusun Kajianku dalam `rentang`: Kajian kandidat beserta
- * Tempat dan Perubahan-nya, apa yang diikuti, dan Kehadiran Pengguna.
+ * Everything needed to build My Lectures within `range`: candidate Lectures with their
+ * Place and Exceptions, what is followed, and the User's Attendance.
  */
 export type MyLecturesData<
   K extends MyLecturesLecture<P>,
   T extends MyLecturesPlace,
   P extends { id: string },
 > = {
-  /** Tanggal lokal Tempat yang Perubahan dan Kehadirannya termuat, inklusif. */
+  /** Place-local dates whose Exceptions and Attendance are loaded, inclusive. */
   range: { from: DateOption; until: DateOption };
   lectures: { lecture: K; place: T; exceptions: RecordedException<P>[] }[];
   followedSpeakers: string[];
@@ -41,7 +41,7 @@ export type MyLecturesData<
   attended: { lectureId: string; date: DateOption }[];
 };
 
-/** Sesi dalam bentuk JSON (seperti keluaran API). */
+/** Occurrence in JSON form (as the API outputs it). */
 export type MyLecturesOccurrence<P> = {
   date: DateOption;
   day: Day;
@@ -56,7 +56,7 @@ export type MyLecturesOccurrence<P> = {
   exceptions: { id: string; kind: Exception<P>["kind"]; status: "proposed" | "verified" }[];
 };
 
-/** Sesi dari `hitungSesi` ke bentuk JSON keluaran API. */
+/** Occurrence from `computeOccurrences` to the API's JSON output form. */
 export function occurrenceToJson<P>(
   s: Occurrence<P, RecordedException<P>>,
 ): MyLecturesOccurrence<P> {
@@ -93,10 +93,10 @@ export type MyLectures<K, T, P> = {
 };
 
 /**
- * Timeline Kajianku sepekan (Senin..Ahad yang memuat `tanggal`, atau hari ini WIB).
- * Sesi ikut bila Tempat-nya diikuti, Pemateri tetap Kajian-nya diikuti, atau Pemateri
- * efektif Sesi itu (ganti Pemateri) diikuti. Dipakai server (`kajianku.pekan`) dan klien
- * saat offline, supaya hasilnya sama persis.
+ * My Lectures timeline for one week (Monday..Sunday containing `date`, or today in WIB).
+ * An Occurrence is included when its Place is followed, its Lecture's regular Speaker is
+ * followed, or that Occurrence's effective Speaker (speaker change) is followed. Used by the
+ * server (`myLectures.week`) and by the client when offline, so the results match exactly.
  */
 export function buildMyLectures<
   K extends MyLecturesLecture<P>,
@@ -120,7 +120,7 @@ export function buildMyLectures<
       attended: attended.has(`${lecture.id}|${s.date}`),
     },
   }));
-  // Urut waktu mulai; bila sama, menurut id Kajian supaya server dan klien sama.
+  // Sort by start time; on ties, by Lecture id so server and client agree.
   const sorted = all.toSorted(
     (a, b) =>
       a.item.occurrence.start.localeCompare(b.item.occurrence.start) ||
@@ -144,9 +144,10 @@ export function buildMyLectures<
 }
 
 /**
- * Sesi dalam `rentang` yang ikut Kajianku: Tempat-nya diikuti, Pemateri tetap Kajian-nya
- * diikuti, atau Pemateri efektif Sesi itu (ganti Pemateri) diikuti. Termasuk Sesi libur.
- * Dipakai `susunKajianku` dan pengingat push di server.
+ * Occurrences within `range` that belong in My Lectures: their Place is followed, their
+ * Lecture's regular Speaker is followed, or that Occurrence's effective Speaker (speaker
+ * change) is followed. Includes cancelled Occurrences. Used by `buildMyLectures` and by
+ * push reminders on the server.
  */
 export function followedOccurrences<
   K extends MyLecturesLecture<P>,

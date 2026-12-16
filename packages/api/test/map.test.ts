@@ -7,7 +7,7 @@ import { seedLecture } from "./support/seed.ts";
 
 type NewPlace = typeof places.$inferInsert;
 
-/** Belum ada prosedur usulkan Tempat, jadi Tempat ditanam langsung. */
+/** There is no propose procedure for Places yet, so Places are seeded directly. */
 function seedPlace(t: ReturnType<typeof useSeam1>, ...list: Partial<NewPlace>[]) {
   return t.db
     .insert(places)
@@ -26,13 +26,13 @@ function seedPlace(t: ReturnType<typeof useSeam1>, ...list: Partial<NewPlace>[])
 
 const oneOff = (date: string) => ({ kind: "one_off", date }) as const;
 
-// Sekitar Jakarta Pusat.
+// Around Central Jakarta.
 const CENTRAL_JAKARTA = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
 
-describe("peta.tempat", () => {
+describe("map.place", () => {
   const t = useSeam1();
 
-  it("hanya mengembalikan Tempat di dalam bounding box", async () => {
+  it("only returns Places inside the bounding box", async () => {
     await seedPlace(
       t,
       { name: "Masjid Istiqlal", location: { x: 106.8313, y: -6.1702 }, address: "Jakarta Pusat" },
@@ -55,7 +55,7 @@ describe("peta.tempat", () => {
     ]);
   });
 
-  it("menampilkan Usulan dengan statusnya dan menyembunyikan Tempat yang Ditolak", async () => {
+  it("shows Proposed Places with their status and hides Rejected Places", async () => {
     await seedPlace(
       t,
       { name: "Masjid Cut Meutia", location: { x: 106.8317, y: -6.1868 }, status: "verified" },
@@ -74,7 +74,7 @@ describe("peta.tempat", () => {
     expect(result.places).toHaveLength(2);
   });
 
-  it("menandai Tempat yang punya Kajian aktif agar pinnya lebih menonjol", async () => {
+  it("flags Places with an active Lecture so their pin stands out", async () => {
     const [recurring, upcomingOneOff, pastOneOff, rejected, discontinue, empty] = await seedPlace(
       t,
       { name: "Rutin", location: { x: 106.81, y: -6.16 } },
@@ -104,7 +104,7 @@ describe("peta.tempat", () => {
     });
   });
 
-  it("filter hanya terverifikasi menyembunyikan Tempat dan Kajian yang masih Usulan", async () => {
+  it("the verified-only filter hides Places and Lectures that are still Proposed", async () => {
     const [verified, proposedOnly, proposedPlace] = await seedPlace(
       t,
       { name: "Kajian Terverifikasi", location: { x: 106.81, y: -6.16 } },
@@ -133,8 +133,8 @@ describe("peta.tempat", () => {
     expect(cluster.clusters.map((c) => c.count)).toEqual([2]);
   });
 
-  it("chip Hari ini, Khusus muslimah, Malam, Live menentukan pin mana yang menonjol", async () => {
-    // Jam test default: Selasa 2026-12-15 19:00 WIB.
+  it("the Today, Women only, Evening and Live chips decide which pins stand out", async () => {
+    // Default test clock: Tuesday 2026-12-15 19:00 WIB.
     const [tuesdayNight, wednesdayMorning, womenOnly, live, empty] = await seedPlace(
       t,
       { name: "Selasa malam", location: { x: 106.81, y: -6.16 } },
@@ -174,16 +174,16 @@ describe("peta.tempat", () => {
         .map((p) => p.name)
         .toSorted();
 
-    // Tanpa chip: semua Tempat dengan Kajian aktif.
+    // No chip: every Place with an active Lecture.
     expect(await prominent({})).toEqual(["Live", "Muslimah", "Rabu pagi", "Selasa malam"]);
     expect(await prominent({ today: true })).toEqual(["Selasa malam"]);
-    // Tanpa "Hari ini", chip lain berlaku untuk tujuh hari ke depan.
+    // Without "Today", the other chips apply to the next seven days.
     expect(await prominent({ timings: ["evening"] })).toEqual(["Live", "Selasa malam"]);
     expect(await prominent({ timings: ["morning"] })).toEqual(["Muslimah", "Rabu pagi"]);
     expect(await prominent({ womenOnly: true })).toEqual(["Muslimah"]);
     expect(await prominent({ hasLivestream: true })).toEqual(["Live"]);
     expect(await prominent({ today: true, hasLivestream: true })).toEqual([]);
-    // Tempat tanpa Kajian yang cocok tetap tampil, hanya tidak menonjol.
+    // Places without a matching Lecture are still shown, just not prominent.
     expect(
       (
         await t
@@ -193,7 +193,7 @@ describe("peta.tempat", () => {
     ).toHaveLength(5);
   });
 
-  it("menolak batas peta yang terbalik dengan BAD_REQUEST", async () => {
+  it("rejects inverted map bounds with BAD_REQUEST", async () => {
     await expect(
       t.anonymous().map.place({
         bounds: { west: 106.85, south: -6.2, east: 106.8, north: -6.15 },
@@ -202,10 +202,10 @@ describe("peta.tempat", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  describe("clustering di zoom rendah", () => {
+  describe("clustering at low zoom", () => {
     // Jabodetabek
     const JABODETABEK = { west: 106.5, south: -6.7, east: 107.1, north: -6.0 };
-    // Tiga Tempat berjarak ratusan meter di sekitar Istiqlal, satu jauh di Bogor.
+    // Three Places a few hundred metres apart around Istiqlal, one far away in Bogor.
     const NEAR_ISTIQLAL = [
       { name: "Masjid Istiqlal", location: { x: 106.8313, y: -6.1702 } },
       { name: "Musholla Pasar Baru", location: { x: 106.8345, y: -6.1665 } },
@@ -213,7 +213,7 @@ describe("peta.tempat", () => {
     ];
     const BOGOR = { name: "Masjid Raya Bogor", location: { x: 106.7972, y: -6.5944 } };
 
-    it("menggabungkan Tempat yang berdekatan menjadi cluster berangka", async () => {
+    it("merges nearby Places into a numbered cluster", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
 
       const result = await t.anonymous().map.place({ bounds: JABODETABEK, zoom: 10 });
@@ -223,11 +223,11 @@ describe("peta.tempat", () => {
       expect(cluster?.count).toBe(3);
       expect(cluster?.location.lng).toBeCloseTo(106.831, 2);
       expect(cluster?.location.lat).toBeCloseTo(-6.17, 2);
-      // Tempat yang menyendiri tetap tampil sebagai pin.
+      // An isolated Place is still shown as a pin.
       expect(result.places.map((x) => x.name)).toEqual(["Masjid Raya Bogor"]);
     });
 
-    it("memecah cluster menjadi pin saat di-zoom in", async () => {
+    it("splits a cluster into pins when zoomed in", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
 
       const result = await t.anonymous().map.place({ bounds: JABODETABEK, zoom: 16 });
@@ -236,7 +236,7 @@ describe("peta.tempat", () => {
       expect(result.places).toHaveLength(4);
     });
 
-    it("tidak menghitung Tempat yang Ditolak di dalam cluster", async () => {
+    it("does not count Rejected Places in a cluster", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, {
         name: "Masjid Palsu",
         location: { x: 106.832, y: -6.171 },

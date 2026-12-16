@@ -21,10 +21,10 @@ import {
   VisibilityStatusSchema,
 } from "./schema.ts";
 
-/** Selisih jam terbesar agar dua Kajian dianggap sama. */
+/** Largest time difference for two Lectures to count as the same. */
 export const DUPLICATE_MINUTES = 30;
 
-/** Kajian yang mirip dengan isian Pengguna, untuk ditawari Konfirmasi. */
+/** Lectures similar to the User's input, offered for Confirmation. */
 export const SimilarLectureSchema = z.object({
   id: z.uuid(),
   kind: z.enum(["recurring", "one_off"]),
@@ -37,9 +37,9 @@ export const SimilarLectureSchema = z.object({
 export type SimilarLectures = z.infer<typeof SimilarLectureSchema>;
 
 /**
- * Kajian tampil (bukan Usulan akun Ditahan) di Tempat yang sama yang hari polanya beririsan dan waktunya berdekatan
- * (jam berselisih ≤ 30 menit, atau "ba'da" sholat yang sama). Jam pasti dibandingkan
- * dengan perkiraan "ba'da" di lokasi Tempat.
+ * Visible Lectures (not Proposed by an On Hold account) at the same Place whose pattern days
+ * overlap and whose times are close (≤ 30 minutes apart, or "ba'da" the same prayer). A fixed
+ * time is compared with the estimated "ba'da" time at the Place's location.
  */
 export async function findSimilarLectures(
   db: Pick<Db, "select">,
@@ -93,17 +93,17 @@ export async function findSimilarLectures(
 
 const ALL_WEEKS = [1, 2, 3, 4, 5];
 
-/** Pekan ke-N kemunculan hari itu dalam bulannya (tanggal 1-7 = ke-1, ...). */
+/** Which occurrence of its weekday a date is within its month (dates 1-7 = 1st, ...). */
 const weeksOfMonth = (date: string) => Math.ceil(Number(date.slice(8, 10)) / 7);
 
-/** Hari pola dan pekan ke-N tempat Sesi bisa jatuh. */
+/** Pattern days and the Nth weeks an Occurrence can fall on. */
 function slot(pattern: Exclude<Pattern, { kind: "one_off" }>): Map<Day, number[]> {
   return pattern.kind === "weekly"
     ? new Map(pattern.days.map((h) => [h, ALL_WEEKS]))
     : new Map([[pattern.day, pattern.weeksOfMonth]]);
 }
 
-/** Apakah dua pola bisa menghasilkan Sesi pada tanggal yang sama. */
+/** Whether two patterns can produce Occurrences on the same date. */
 export function patternsOverlap(a: Pattern, b: Pattern): boolean {
   if (a.kind === "one_off" && b.kind === "one_off") return a.date === b.date;
   if (a.kind === "one_off" || b.kind === "one_off") {

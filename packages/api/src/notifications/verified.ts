@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import type { TargetKind } from "../confirmation/target.ts";
 import { enqueue } from "./queue.ts";
 
-/** Nama Usulan untuk isi notifikasi dan halaman tujuannya, per jenis target Konfirmasi. */
+/** The proposal's name for the notification body, and its target page, per Confirmation target kind. */
 const PROPOSALS: Record<
   TargetKind,
   (tx: Tx, id: string) => Promise<{ name: string; url: string }>
@@ -50,7 +50,7 @@ const PROPOSALS: Record<
   },
 };
 
-/** Antrekan "Usulanmu Terverifikasi" untuk pengusulnya. Dipanggil dari `ubahStatus`. */
+/** Queues the "Usulanmu Terverifikasi" notification for the proposer. Called from `setStatus`. */
 export async function announceVerified(
   tx: Tx,
   kind: TargetKind,
@@ -62,7 +62,7 @@ export async function announceVerified(
     {
       userId: target.proposerId,
       kind: "verified",
-      key: `terverifikasi:${kind}:${target.id}`,
+      key: `verified:${kind}:${target.id}`,
       title: "Usulanmu Terverifikasi",
       content: `${name} kini Terverifikasi. Terima kasih atas kontribusimu!`,
       url,

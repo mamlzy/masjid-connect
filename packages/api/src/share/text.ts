@@ -10,7 +10,7 @@ import {
   type TimeZone,
 } from "@workspace/schedule";
 
-/** Teks untuk kartu preview dan meta Open Graph. Semua stabil: tidak bergantung hari ini. */
+/** Text for the preview card and Open Graph meta. All stable: nothing depends on today. */
 
 const MONTH_NAMES = [
   "Januari",
@@ -29,7 +29,7 @@ const MONTH_NAMES = [
 
 const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
-/** "Ust. Ahmad Fauzan", sama seperti di web (`namaPemateri` di apps/web/src/lib/tempat.ts). */
+/** "Ust. Ahmad Fauzan", same as on the web (`speakerName` in apps/web/src/lib/place.ts). */
 export function speakerName(p: { honorific: string | null; name: string }): string {
   if (!p.honorific) return p.name;
   return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
@@ -50,7 +50,7 @@ export function formatLongDate(date: DateOption): string {
 }
 
 /**
- * Jadwal sebuah Kajian dalam satu baris: "Setiap Senin & Kamis · 19:30 WITA",
+ * A Lecture's schedule on one line: "Setiap Senin & Kamis · 19:30 WITA",
  * "Jumat pekan ke-1 & ke-3 · Ba'da Maghrib", "Sabtu, 20 Desember 2026 · 09:00 WIB".
  */
 export function scheduleText(pattern: Pattern, timing: LectureTiming, zone: TimeZone): string {

@@ -4,8 +4,9 @@ import { and, ne, sql } from "drizzle-orm";
 import { notOnHoldProposal, VISIBLE_LECTURE_AND_PLACE, VISIBLE_PLACE } from "../visibility.ts";
 
 /**
- * Usulan Edit yang boleh tampil ke publik: bukan Ditolak, bukan Usulan akun Ditahan, dan
- * Kajian/Tempat yang diedit masih tampil (Usulan Edit atas Kajian Berhenti ikut hilang).
+ * Edit Proposals that may be shown publicly: not Rejected, not Proposed by an On Hold account,
+ * and the edited Lecture/Place is still visible (Edit Proposals on a Discontinued Lecture
+ * disappear with it).
  */
 export const VISIBLE_EDIT_PROPOSAL = and(
   ne(editProposals.status, "rejected"),

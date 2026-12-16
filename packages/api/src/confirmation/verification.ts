@@ -11,19 +11,19 @@ import {
   type ProposalStatus,
 } from "./target.ts";
 
-/** Ambang verifikasi (ADR 0005). Default dipakai selama Admin belum mengubahnya. */
+/** Verification thresholds (ADR 0005). The defaults apply until an Admin changes them. */
 export interface Thresholds {
-  /** Terverifikasi: jumlah Konfirmasi benar minimal sekian ... */
+  /** Verified: at least this many correct Confirmations ... */
   confirmationThreshold: number;
-  /** ... dan skor bersih ≥ ambangSkor. Ditolak: skor bersih ≤ −ambangSkor. */
+  /** ... and a net score ≥ scoreThreshold. Rejected: net score ≤ −scoreThreshold. */
   scoreThreshold: number;
 }
 
 export const DEFAULT_THRESHOLD: Thresholds = { confirmationThreshold: 3, scoreThreshold: 3 };
 
-/** Akun dengan Usulan Ditolak sebanyak ini otomatis Ditahan. */
+/** An account with this many Rejected Proposals goes On Hold automatically. */
 export const REJECTED_HOLD_LIMIT = 3;
-/** Akun dengan Foto Jamaah dihapus Admin sebanyak ini otomatis Ditahan. */
+/** An account with this many Community Photos removed by an Admin goes On Hold automatically. */
 export const REMOVED_PHOTO_HOLD_LIMIT = 2;
 
 export async function readThresholds(db: Db | Tx): Promise<Thresholds> {
@@ -42,8 +42,8 @@ export interface ConfirmationCounts {
 }
 
 /**
- * Jumlah Konfirmasi per target. Konfirmasi dari akun Ditahan tidak dihitung (isiannya
- * disembunyikan), tetapi tetap disimpan sehingga berlaku lagi bila Admin memulihkannya.
+ * Confirmation counts per target. Confirmations from On Hold accounts are not counted (their
+ * submissions are hidden), but they are kept so they count again if an Admin restores the account.
  */
 export async function countConfirmations(
   db: Db | Tx,
@@ -72,7 +72,7 @@ export async function countConfirmations(
   return result;
 }
 
-/** Status yang dicapai Usulan dengan hitungan ini, atau null bila belum mencapai ambang. */
+/** The status a Proposal reaches with these counts, or null if no threshold is met yet. */
 export function statusFromCounts(h: ConfirmationCounts, a: Thresholds): ProposalStatus | null {
   const score = h.correct - h.incorrect;
   if (h.correct >= a.confirmationThreshold && score >= a.scoreThreshold) return "verified";
@@ -81,9 +81,9 @@ export function statusFromCounts(h: ConfirmationCounts, a: Thresholds): Proposal
 }
 
 /**
- * Hitung ulang satu Usulan dan pindahkan statusnya bila ambang tercapai. Hanya Usulan
- * yang berpindah; Terverifikasi dan Ditolak bersifat tetap (Admin bisa mengubahnya).
- * Panggil di dalam transaksi, setelah baris target dikunci.
+ * Recounts one Proposal and moves its status once a threshold is met. Only Proposed rows
+ * move; Verified and Rejected are final (an Admin can still change them).
+ * Call inside a transaction, after the target row is locked.
  */
 export async function evaluate(
   tx: Tx,
@@ -100,9 +100,9 @@ export async function evaluate(
 }
 
 /**
- * Tetapkan status Usulan beserta efek ikutannya: Pemateri ikut Terverifikasi bersama
- * Kajian-nya, pengusul diberi notifikasi "Usulanmu Terverifikasi", dan pengusul yang
- * Usulannya Ditolak ≥3 kali menjadi Ditahan. Dipakai alur Konfirmasi dan persetujuan Admin.
+ * Sets a Proposal's status with its side effects: Speakers become Verified along with their
+ * Lecture, the proposer gets a "Usulanmu Terverifikasi" notification, and a proposer with ≥3
+ * Rejected Proposals goes On Hold. Used by the Confirmation flow and Admin approval.
  */
 export async function setStatus(
   tx: Tx,
@@ -122,7 +122,7 @@ export async function setStatus(
   if (status !== "proposed") await checkTargetBadges(tx, kind, target);
 }
 
-/** Jumlah Usulan Ditolak milik Pengguna ini, semua jenis, sepanjang masa. */
+/** Number of this User's Rejected Proposals, all kinds, all time. */
 export async function rejectedCount(db: Db | Tx, userId: string): Promise<number> {
   let total = 0;
   for (const t of REJECTED_SOURCES) {
@@ -135,7 +135,7 @@ export async function rejectedCount(db: Db | Tx, userId: string): Promise<number
   return total;
 }
 
-/** Jumlah Foto Jamaah milik Pengguna ini yang dihapus Admin, sepanjang masa. */
+/** Number of this User's Community Photos removed by an Admin, all time. */
 export async function removedPhotoCount(db: Db | Tx, userId: string): Promise<number> {
   const [r] = await db
     .select({ n: count() })
@@ -145,9 +145,9 @@ export async function removedPhotoCount(db: Db | Tx, userId: string): Promise<nu
 }
 
 /**
- * Jadikan Ditahan bila Usulan Ditolak (≥3) atau Foto Jamaah yang dihapus Admin (≥2) milik
- * Pengguna ini sudah mencapai batas. Yang terjadi sebelum Admin terakhir memulihkan
- * akunnya tidak dihitung.
+ * Puts this User On Hold once their Rejected Proposals (≥3) or Community Photos removed by an
+ * Admin (≥2) reach the limit. Anything before an Admin last restored the account does not
+ * count.
  */
 export async function checkOnHold(tx: Tx, userId: string): Promise<void> {
   const [account] = await tx
@@ -167,8 +167,8 @@ export async function checkOnHold(tx: Tx, userId: string): Promise<void> {
 }
 
 /**
- * Hitung ulang semua Usulan yang sudah punya Konfirmasi, misalnya setelah Admin
- * mengubah ambang, supaya ambang baru langsung berlaku.
+ * Recounts every Proposal that has Confirmations, e.g. after an Admin changes the thresholds,
+ * so the new thresholds apply right away.
  */
 export async function reevaluateAll(tx: Tx, threshold: Thresholds): Promise<void> {
   for (const kind of TARGET_KINDS) {

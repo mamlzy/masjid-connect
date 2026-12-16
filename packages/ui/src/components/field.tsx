@@ -57,7 +57,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-/** Pesan kesalahan sebuah isian. Tidak dirender bila kosong. */
+/** Error message for a field. Not rendered when empty. */
 function FieldError({ className, children, ...props }: React.ComponentProps<"div">) {
   if (!children) return null;
   return (

@@ -5,10 +5,10 @@ import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedPlace } from "./support/seed.ts";
 import { createTestUser } from "./support/test-user.ts";
 
-describe("cari.gabungan: Pemateri", () => {
+describe("search.combined: Speakers", () => {
   const t = useSeam1();
 
-  it("menemukan Pemateri walau namanya salah ketik", async () => {
+  it("finds a Speaker despite a typo in the name", async () => {
     const uah = await seedSpeaker(t.db, { name: "Adi Hidayat", honorific: "Ustadz" });
     await seedSpeaker(t.db, { name: "Khalid Basalamah", honorific: "Ustadz" });
 
@@ -17,7 +17,7 @@ describe("cari.gabungan: Pemateri", () => {
     expect(result.speakers.map((p) => p.id)).toEqual([uah.id]);
   });
 
-  it("menerima kueri dua huruf, seperti yang dikirim tab Cari dan admin", async () => {
+  it("accepts two-letter queries, as sent by the Search tab and admin", async () => {
     const aa = await seedSpeaker(t.db, { name: "Abdullah Gymnastiar", aliases: ["AA"] });
 
     const result = await t.anonymous().search.combined({ q: "aa" });
@@ -26,7 +26,7 @@ describe("cari.gabungan: Pemateri", () => {
   });
 
   it.each(["UAH", "uah", "adi hidayat", "ustadz adi hidayat"])(
-    "menemukan Pemateri lewat alias atau nama lengkap: %s",
+    "finds a Speaker by alias or full name: %s",
     async (q) => {
       const uah = await seedSpeaker(t.db, {
         name: "Adi Hidayat",
@@ -48,10 +48,10 @@ describe("cari.gabungan: Pemateri", () => {
   );
 });
 
-describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
+describe("search.combined: results grouped by kind", () => {
   const t = useSeam1();
 
-  it("mengembalikan Tempat yang namanya cocok", async () => {
+  it("returns Places whose name matches", async () => {
     const istiqlal = await seedPlace(t.db, {
       name: "Masjid Istiqlal",
       address: "Jl. Taman Wijaya Kusuma",
@@ -76,7 +76,7 @@ describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
     expect(result.lectures).toEqual([]);
   });
 
-  it("mengembalikan Kajian yang judul, tema, atau kitabnya cocok", async () => {
+  it("returns Lectures whose title, topic or book matches", async () => {
     const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal" });
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const riyadhus = await seedLecture(t.db, {
@@ -115,12 +115,12 @@ describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
   });
 });
 
-describe("cari.gabungan: jarak", () => {
+describe("search.combined: distance", () => {
   const t = useSeam1();
   const JAKARTA = { lng: 106.8313, lat: -6.1702 };
   const BANDUNG = { lng: 107.6098, lat: -6.9218 };
 
-  /** Tempat, Pemateri, dan Kajian yang namanya sama persis, di satu kota. */
+  /** A Place, Speaker and Lecture with exactly the same names, in one city. */
   async function seedTwins(location: { lng: number; lat: number }) {
     const place = await seedPlace(t.db, {
       name: "Masjid Al-Ikhlas",
@@ -143,36 +143,33 @@ describe("cari.gabungan: jarak", () => {
   it.each([
     ["Bandung", BANDUNG, "bandung", "jakarta"],
     ["Jakarta", JAKARTA, "jakarta", "bandung"],
-  ] as const)(
-    "mendahulukan hasil yang dekat dengan pencari di %s",
-    async (_, location, near, far) => {
-      const id = await seedTwoCities();
-      const client = t.anonymous().search;
+  ] as const)("ranks results near the searcher in %s first", async (_, location, near, far) => {
+    const id = await seedTwoCities();
+    const client = t.anonymous().search;
 
-      const place = await client.combined({ q: "al ikhlas", location });
-      const speakers = await client.combined({ q: "abdullah hakim", location });
-      const lecture = await client.combined({ q: "kajian ikhlas", location });
+    const place = await client.combined({ q: "al ikhlas", location });
+    const speakers = await client.combined({ q: "abdullah hakim", location });
+    const lecture = await client.combined({ q: "kajian ikhlas", location });
 
-      expect(place.places.map((x) => x.id)).toEqual([id[near].place, id[far].place]);
-      expect(speakers.speakers.map((x) => x.id)).toEqual([id[near].speakers, id[far].speakers]);
-      expect(lecture.lectures.map((x) => x.id)).toEqual([id[near].lecture, id[far].lecture]);
-    },
-  );
+    expect(place.places.map((x) => x.id)).toEqual([id[near].place, id[far].place]);
+    expect(speakers.speakers.map((x) => x.id)).toEqual([id[near].speakers, id[far].speakers]);
+    expect(lecture.lectures.map((x) => x.id)).toEqual([id[near].lecture, id[far].lecture]);
+  });
 
-  it("menyertakan jarak ke Tempat bila lokasi pencari diketahui", async () => {
+  it("includes the distance to a Place when the searcher's location is known", async () => {
     await seedTwoCities();
 
     const result = await t.anonymous().search.combined({ q: "al ikhlas", location: JAKARTA });
 
-    // Jakarta–Bandung sekitar 120 km dalam garis lurus.
+    // Jakarta–Bandung is about 120 km as the crow flies.
     expect(result.places.map((x) => Math.round((x.distanceMeters ?? -1) / 1000))).toEqual([0, 120]);
   });
 });
 
-describe("cari.gabungan: data yang disembunyikan", () => {
+describe("search.combined: hidden data", () => {
   const t = useSeam1();
 
-  it("tidak menampilkan Tempat Ditolak, Kajian Ditolak atau Berhenti, dan Kajian di Tempat Ditolak", async () => {
+  it("hides Rejected Places, Rejected or Discontinued Lectures, and Lectures at Rejected Places", async () => {
     const rejected = await seedPlace(t.db, { name: "Masjid Nurul Huda", status: "rejected" });
     const visible = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
     await seedLecture(t.db, { placeId: rejected.id, title: "Kajian Nurul" });
@@ -190,7 +187,7 @@ describe("cari.gabungan: data yang disembunyikan", () => {
     expect(result.lectures.map((x) => x.id)).toEqual([proposal.id]);
   });
 
-  it("tidak menampilkan Usulan milik akun Ditahan", async () => {
+  it("hides Proposals from On Hold accounts", async () => {
     const onHold = fakeUser({ onHold: true });
     const regular = fakeUser();
     await createTestUser(t.db, onHold);
@@ -205,7 +202,7 @@ describe("cari.gabungan: data yang disembunyikan", () => {
     });
     await seedLecture(t.db, { placeId: onHoldPlace.id, title: "Kajian Nurul" });
     await seedLecture(t.db, { placeId: regularPlace.id, title: "Kajian Nurul", ...onHoldProposal });
-    // Sudah Terverifikasi lewat Konfirmasi akun lain: tetap tampil.
+    // Already Verified through other accounts' Confirmations: still shown.
     const verifiedLecture = await seedLecture(t.db, {
       placeId: regularPlace.id,
       title: "Kajian Nurul",

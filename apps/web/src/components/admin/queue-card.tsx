@@ -7,8 +7,8 @@ import { useRefreshAfterAction, timeAgo, type QueueItem, type QueueKind } from "
 import { orpc } from "@/lib/orpc";
 
 /**
- * Satu Usulan di antrean. Hanya membaca bentuk generik `ItemAntrean`, jadi jenis Usulan
- * baru tampil di sini tanpa perubahan.
+ * One Proposal in the queue. Reads only the generic `QueueItem` shape, so new Proposal
+ * kinds show up here without changes.
  */
 export function QueueCard({ kind, item }: { kind: QueueKind; item: QueueItem }) {
   const refresh = useRefreshAfterAction();

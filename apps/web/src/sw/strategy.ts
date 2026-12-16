@@ -2,9 +2,9 @@
  * Pure rules for the service worker (no worker globals here, so they can be tested).
  *
  * Privacy rule: the service worker never caches API responses or documents rendered with
- * the visitor's cookies. It only caches build assets, public files, and the Kajianku shell
- * fetched without credentials (the anonim version). Pengguna data for offline Kajianku is
- * stored by the page itself, per Pengguna (see `lib/offline.ts`).
+ * the Visitor's cookies. It only caches build assets, public files, and the My Lectures shell
+ * fetched without credentials (the anonymous version). User data for offline My Lectures is
+ * stored by the page itself, per User (see `lib/offline.ts`).
  */
 
 /** Prefix of every cache the service worker owns. Data caches use another prefix. */
@@ -12,14 +12,14 @@ export const SW_CACHE_PREFIX = "mc-sw-";
 
 export function cacheNames(version: string) {
   return {
-    /** Offline shell documents (Kajianku anonim shell, offline page). */
+    /** Offline shell documents (anonymous My Lectures shell, offline page). */
     shell: `${SW_CACHE_PREFIX}${version}-shell`,
     /** Hashed build assets and public files. */
     assets: `${SW_CACHE_PREFIX}${version}-assets`,
   };
 }
 
-/** Shell served for an offline navigation to Kajianku; the page fills in cached data. */
+/** Shell served for an offline navigation to My Lectures; the page fills in cached data. */
 export const MY_LECTURES_SHELL = "/kajianku";
 /** Shown for any other offline navigation. */
 export const OFFLINE_PAGE = "/offline.html";
@@ -46,7 +46,7 @@ export type Strategy =
 export function strategyFor(request: RequestLike, origin: string): Strategy {
   if (request.method !== "GET") return { kind: "ignore" };
   const url = new URL(request.url);
-  // Other origins include the API: its responses are Pengguna data and are never cached.
+  // Other origins include the API: its responses are User data and are never cached.
   if (url.origin !== origin) return { kind: "ignore" };
   if (request.mode === "navigate") {
     const path = url.pathname.replace(/\/+$/, "");

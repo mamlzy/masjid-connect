@@ -24,14 +24,14 @@ import {
 } from "../visibility.ts";
 import { speakerName, scheduleText } from "./text.ts";
 
-/** Isi gambar preview share (digambar oleh API server, lihat apps/api/src/og). */
+/** Content of the share preview image (drawn by the API server, see apps/api/src/og). */
 export const OgCardSchema = z.object({
-  /** "Kajian Rutin", "Kajian", atau jenis Tempat. */
+  /** "Kajian Rutin", "Kajian", or the Place kind. */
   label: z.string(),
   title: z.string(),
-  /** Pemateri (kartu Kajian) atau alamat (kartu Tempat). */
+  /** Speakers (Lecture card) or address (Place card). */
   subtitle: z.string().nullable(),
-  /** Baris jadwal. */
+  /** Schedule lines. */
   lines: z.array(z.string()),
   place: z.string(),
   address: z.string().nullable(),
@@ -44,7 +44,7 @@ export const OgSchema = z.object({
   title: z.string(),
   /** og:description. */
   description: z.string(),
-  /** Hash isi kartu: berubah saat datanya berubah, jadi dipakai untuk cache gambar. */
+  /** Hash of the card content: changes when its data changes, so it is used to cache the image. */
   version: z.string(),
   card: OgCardSchema,
 });
@@ -56,7 +56,7 @@ function og(card: OgCard, title: string, description: string) {
 
 const lectureNotFound = () => new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
 
-/** Rentang Sesi yang ditampilkan di halaman Kajian: empat pekan ke depan. */
+/** Range of Occurrences shown on the Lecture page: the next four weeks. */
 const DAYS_AHEAD = 28;
 
 const lectureProcedure = publicProcedure
@@ -67,7 +67,7 @@ const lectureProcedure = publicProcedure
       place: PlaceSchema.omit({ osm: true, commonsRef: true }).extend({
         status: VisibilityStatusSchema,
       }),
-      /** Tanggal hari ini di Tempat (menurut jam konteks). */
+      /** Today's date at the Place (by the context clock). */
       today: DateSchema,
       og: OgSchema,
     }),
@@ -98,7 +98,7 @@ const lectureProcedure = publicProcedure
         ? await load(k.pattern.date, k.pattern.date)
         : await load(today, addDays(today, DAYS_AHEAD - 1));
     if (!detail && k.pattern.kind !== "one_off") {
-      // Pekan ke-5 bisa jarang: tampilkan Sesi berikutnya saja.
+      // A 5th week can be rare: show just the next Occurrence.
       const [far] = await load(today, addDays(today, 400));
       detail = far && { ...far, occurrences: far.occurrences.slice(0, 1) };
     }
@@ -138,7 +138,7 @@ const lectureProcedure = publicProcedure
     };
   });
 
-/** Baris jadwal di kartu Tempat. Lebih dari ini diringkas jadi "+N kajian lain". */
+/** Schedule lines on the Place card. More than this are collapsed into "+N kajian lain". */
 const PLACE_LINE = 3;
 
 const placeProcedure = publicProcedure
@@ -159,7 +159,7 @@ const placeProcedure = publicProcedure
         .where(and(eq(lectures.placeId, t.id), VISIBLE_LECTURE))
         .orderBy(asc(lectures.title), asc(lectures.id))
     )
-      // Kajian Sekali yang sudah lewat tidak ikut.
+      // Past One-off Lectures are left out.
       .filter((k) => k.pattern.kind !== "one_off" || k.pattern.date >= today)
       .toSorted((a, b) => Number(b.status === "verified") - Number(a.status === "verified"));
 

@@ -2,23 +2,23 @@ import { pushSubscriptions, notifications, users, type Db, type Tx } from "@work
 import type { NotificationKind } from "@workspace/db/notifications";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 
-/** Satu notifikasi yang akan dikirim ke satu Pengguna. */
+/** One notification to send to one User. */
 export interface NotificationCandidate {
   userId: string;
   kind: NotificationKind;
-  /** Notifikasi dengan kunci yang sama untuk Pengguna yang sama hanya diantrekan sekali. */
+  /** Notifications with the same key for the same User are queued only once. */
   key: string;
   title: string;
   content: string;
   url: string;
-  /** Lewat dari waktu ini, notifikasi tidak dikirim lagi. */
+  /** Past this time, the notification is no longer sent. */
   expiresAt?: Date | null;
 }
 
 /**
- * Masukkan notifikasi ke antrean kirim. Dipanggil di dalam transaksi peristiwanya, jadi
- * ikut batal bila transaksinya batal; penjadwal mengirimnya setelah commit. Penerima
- * tanpa langganan push, atau yang mematikan jenis ini, dilewati.
+ * Adds notifications to the send queue. Called inside the triggering event's transaction,
+ * so they roll back with it; the scheduler sends them after commit. Recipients without a
+ * push subscription, or who muted this kind, are skipped.
  */
 export async function enqueue(db: Db | Tx, list: NotificationCandidate[]): Promise<void> {
   if (!list.length) return;

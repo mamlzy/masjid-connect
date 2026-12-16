@@ -4,7 +4,7 @@ import type { PlaceSearchResult } from "../src/lib/map-search.ts";
 import { mapSelection } from "../src/lib/map-selection.ts";
 import type { AddressResult } from "../src/lib/photon.ts";
 
-// Tempat Usulan jamaah yang jauh dari pandangan sekarang: belum ada di layer `peta.tempat`.
+// A community-Proposed Place far from the current view: not in the `map.place` layer yet.
 const farProposal: PlaceSearchResult = {
   id: "t-depok",
   kind: "musalla",
@@ -25,8 +25,8 @@ const street: AddressResult = {
   kind: null,
 };
 
-describe("pilihanPeta: memilih hasil pencarian di halaman Peta", () => {
-  it("Tempat: terbang ke sana (zoom 18) dan membuka ringkasannya dari hasil pencarian, walau pin-nya belum dimuat", () => {
+describe("mapSelection: picking a search result on the Map page", () => {
+  it("Place: flies there (zoom 18) and opens its summary from the search result, even if its pin isn't loaded yet", () => {
     expect(mapSelection({ kind: "place", place: farProposal })).toEqual({
       focus: { lat: -6.3712, lng: 106.8601, zoom: 18 },
       summary: {
@@ -40,14 +40,14 @@ describe("pilihanPeta: memilih hasil pencarian di halaman Peta", () => {
     });
   });
 
-  it("alamat: hanya menggerakkan peta ke batasnya dan menutup ringkasan, supaya sheet kembali ke daftar di area ini", () => {
+  it("address: only moves the map to its bounds and closes the summary, so the sheet goes back to the list in this area", () => {
     expect(mapSelection({ kind: "address", address: street })).toEqual({
       focus: { bounds: street.bounds, maxZoom: 18 },
       summary: null,
     });
   });
 
-  it("alamat tanpa extent: terbang ke titiknya dengan zoom 18", () => {
+  it("address without an extent: flies to its point at zoom 18", () => {
     expect(mapSelection({ kind: "address", address: { ...street, bounds: null } })).toEqual({
       focus: { lat: -6.37, lng: 106.83, zoom: 18 },
       summary: null,

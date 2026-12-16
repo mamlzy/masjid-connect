@@ -1,6 +1,6 @@
 const textOr = (v: unknown, fallback: string) => (typeof v === "string" && v ? v : fallback);
 
-/** Isi push dari API (`PushMessage` di packages/api) menjadi argumen `showNotification`. */
+/** Push payload from the API (`PushMessage` in packages/api) as `showNotification` arguments. */
 export function pushMessage(text: string | undefined): {
   title: string;
   options: NotificationOptions & { data: { url: string } };
@@ -10,7 +10,7 @@ export function pushMessage(text: string | undefined): {
     const parsed: unknown = JSON.parse(text ?? "");
     if (parsed && typeof parsed === "object") content = parsed as Record<string, unknown>;
   } catch {
-    // Isi rusak: tetap tampilkan notifikasi umum (push tanpa notifikasi melanggar userVisibleOnly).
+    // Broken payload: still show a generic notification (no notification breaks userVisibleOnly).
   }
   const url = typeof content.url === "string" && /^\/(?!\/)/.test(content.url) ? content.url : "/";
   return {

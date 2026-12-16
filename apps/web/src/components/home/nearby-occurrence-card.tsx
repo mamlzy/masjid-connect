@@ -15,7 +15,7 @@ import { formatDistance, directionsLink, speakerName } from "@/lib/place";
 export type NearbyResult = Outputs["occurrence"]["nearby"];
 export type NearbyOccurrence = NearbyResult["occurrences"][number];
 
-/** Kajian atau Tempat-nya masih Usulan: tampil redup. */
+/** The Lecture or its Place is still Proposed: shown dimmed. */
 const stillProposed = (s: NearbyOccurrence) =>
   s.lecture.status === "proposed" || s.place.status === "proposed";
 
@@ -24,7 +24,7 @@ const timeChanged = (s: NearbyOccurrence) =>
 const afterPrayer = (s: NearbyOccurrence) =>
   s.lecture.timing.kind === "after_prayer" && !timeChanged(s) ? s.lecture.timing.prayer : null;
 
-/** "BA'DA MAGHRIB · ~18:15 WIB" atau "19:30 WITA (18:30 WIB)". */
+/** "BA'DA MAGHRIB · ~18:15 WIB" or "19:30 WITA (18:30 WIB)". */
 function timeLabel(s: NearbyOccurrence, visitorZone: TimeZone | null) {
   const time = `${s.occurrence.estimate ? "~" : ""}${formatTime(s.occurrence.startTime, s.place.timeZone, visitorZone)}`;
   const prayer = afterPrayer(s);
@@ -42,7 +42,7 @@ function StatusBadge({ proposal }: { proposal: boolean }) {
   );
 }
 
-/** Kartu besar "Sebentar lagi di dekatmu". */
+/** The big "Sebentar lagi di dekatmu" card. */
 export function OccurrenceHighlight({
   item,
   visitorZone,
@@ -137,7 +137,7 @@ export function OccurrenceHighlight({
   );
 }
 
-/** Satu baris di daftar "Hari ini di sekitarmu". */
+/** One row in the "Hari ini di sekitarmu" list. */
 export function NearbyOccurrenceCard({
   item,
   inProgress,

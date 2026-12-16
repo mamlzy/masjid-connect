@@ -6,15 +6,15 @@ import { z } from "zod";
 import { REJECTED_SOURCES, type ProposalSource } from "../confirmation/target.ts";
 
 /**
- * Antrean verifikasi Admin, generik per jenis Usulan. Halaman /admin hanya membaca
- * `ItemAntrean` (judul, rincian, tautan, pengusul, skor), jadi jenis Usulan baru cukup
- * menambah satu entri di `ANTREAN` tanpa mengubah halamannya.
+ * The Admin verification queue, generic per Proposal kind. The /admin page only reads
+ * `QueueItem` (title, details, link, proposer, score), so a new Proposal kind only needs
+ * one entry in `QUEUE`, with no change to the page.
  */
 
 export const QueueProposerSchema = z.object({
   id: z.string(),
   displayName: z.string(),
-  /** Riwayat Usulan pengusul (semua jenis), untuk menilai seberapa bisa dipercaya. */
+  /** The proposer's Proposal history (all kinds), to judge how trustworthy they are. */
   verified: z.number().int(),
   rejected: z.number().int(),
 });
@@ -23,14 +23,14 @@ export type QueueProposer = z.infer<typeof QueueProposerSchema>;
 export const QueueItemSchema = z.object({
   id: z.uuid(),
   title: z.string(),
-  /** Baris kedua di bawah judul (misal nama Tempat). */
+  /** Second line under the title (e.g. the Place name). */
   subtitle: z.string().nullable(),
-  /** Konteks untuk memutuskan, ditampilkan apa adanya sebagai daftar label: nilai. */
+  /** Context for the decision, shown as-is as a list of label: value. */
   details: z.array(z.object({ label: z.string(), value: z.string() })),
-  /** Halaman publik tempat data ini bisa dilihat (path web). */
+  /** Public page where this data can be seen (web path). */
   link: z.object({ label: z.string(), href: z.string() }).nullable(),
   proposer: QueueProposerSchema.nullable(),
-  /** Jumlah Konfirmasi; null untuk jenis yang tidak dikonfirmasi langsung (Pemateri). */
+  /** Confirmation counts; null for kinds that are not confirmed directly (Speaker). */
   confirmation: z.object({ correct: z.number().int(), incorrect: z.number().int() }).nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
@@ -39,20 +39,20 @@ export type QueueItem = z.infer<typeof QueueItemSchema>;
 export type Decision = "approve" | "reject";
 
 export interface QueueKind {
-  /** Nama jenis untuk tab, misal "Kajian". */
+  /** Kind name for the tab, e.g. "Kajian". */
   label: string;
-  /** Jumlah Usulan yang menunggu keputusan. */
+  /** Number of Proposals awaiting a decision. */
   count(db: Db): Promise<number>;
-  /** Usulan yang menunggu, terlama dulu. */
+  /** Pending Proposals, oldest first. */
   list(db: Db, limit: number): Promise<QueueItem[]>;
   /**
-   * Setujui (→ Terverifikasi) atau tolak (→ Ditolak) satu Usulan beserta efek ikutannya.
-   * NOT_FOUND bila tidak ada, CONFLICT bila sudah bukan Usulan.
+   * Approve (→ Verified) or reject (→ Rejected) one Proposal, with its side effects.
+   * NOT_FOUND if it does not exist, CONFLICT if it is no longer Proposed.
    */
   decide(tx: Tx, id: string, decision: Decision): Promise<void>;
 }
 
-/** Ringkasan pengusul untuk `ItemAntrean.pengusul`, per id. */
+/** Proposer summaries for `QueueItem.proposer`, by id. */
 export async function loadProposers(
   db: Db,
   ids: (string | null)[],
@@ -83,8 +83,8 @@ export async function loadProposers(
 }
 
 /**
- * Kunci satu baris Usulan untuk diputuskan Admin. Admin boleh memutuskan Usulan apa pun
- * (juga milik akun Ditahan), tetapi hanya yang masih berstatus Usulan.
+ * Locks one Proposed row for an Admin decision. An Admin may decide any Proposal (including
+ * those from On Hold accounts), but only while it is still Proposed.
  */
 export async function proposalKey<T extends ProposalSource>(
   tx: Tx,

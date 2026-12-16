@@ -6,23 +6,23 @@ import type { AppContext } from "../context.ts";
 
 export type NotificationDeps = Pick<AppContext, "db" | "clock" | "pushSender">;
 
-/** Paling banyak sekian notifikasi terkirim per Pengguna per hari (WIB). */
+/** At most this many notifications are sent per User per day (WIB). */
 export const DAILY_NOTIFICATION_LIMIT = 3;
 
-/** Jenis berprioritas rendah: bersama-sama hanya boleh memakai sebagian jatah harian. */
+/** Low-priority kinds: together they may only use part of the daily quota. */
 const LOW_PRIORITY = new Set(["verified", "new_lecture"]);
 /**
- * Jatah harian untuk prioritas rendah. Sisanya (2) dicadangkan untuk Perubahan dan
- * pengingat, supaya Kajian baru di pagi hari tidak membuat Perubahan sore hari dilewati.
+ * Daily quota for low priority. The rest (2) is reserved for Exceptions and Reminders, so
+ * a new Lecture in the morning does not cause an Exception in the afternoon to be skipped.
  */
 export const LOW_PRIORITY_LIMIT = 1;
 
 /**
- * Kirim semua notifikasi yang mengantre. Per Pengguna, urut prioritas (urutan enum
- * `jenis_notifikasi`: Perubahan > pengingat > Usulan Terverifikasi > Kajian baru), lalu
- * waktu masuk antrean. Batas per hari (WIB): 3 notifikasi, dan dari jumlah itu Usulan
- * Terverifikasi dan Kajian baru bersama-sama paling banyak 1. Yang melewati batas
- * dilewati, tidak ditunda ke esok hari. Langganan yang ditolak layanan push dihapus.
+ * Sends every queued notification. Per User, ordered by priority (the order of the
+ * `notification_kind` enum: Exception > Reminder > Proposal Verified > new Lecture), then
+ * by time queued. Daily limit (WIB): 3 notifications, of which Proposal Verified and new
+ * Lecture together take at most 1. Notifications over the limit are skipped, not deferred
+ * to the next day. Subscriptions rejected by the push service are deleted.
  */
 export async function sendQueue({ db, clock, pushSender }: NotificationDeps): Promise<void> {
   const queued = await db

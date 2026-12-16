@@ -7,25 +7,25 @@ import { orpc } from "@/lib/orpc";
 import { distanceMeters } from "@/lib/place";
 
 /**
- * Lokasi aktif Beranda: koordinat browser bila diizinkan, kalau tidak kota pilihan
- * (disimpan di profil untuk Pengguna, localStorage untuk pengunjung).
+ * Home's active location: the browser's coordinates when allowed, otherwise the chosen city
+ * (stored in the profile for a User, in localStorage for a Visitor).
  */
 export type ActiveLocation =
   | { kind: "coordinates"; lat: number; lng: number }
   | { kind: "city"; city: CityId };
 
 /**
- * - `memeriksa`: belum tahu (SSR / sebelum Permissions API menjawab)
- * - `tanya`: browser belum pernah ditanya; minta izin hanya lewat tombol, dengan konteks
- * - `diizinkan` / `ditolak`
- * - `gagal`: diizinkan tetapi posisi tidak didapat, atau browser tanpa geolokasi
+ * - `checking`: not known yet (SSR / before the Permissions API answers)
+ * - `prompt`: the browser has never asked; ask only from a button, with context
+ * - `granted` / `denied`
+ * - `failed`: granted but no position came back, or the browser has no geolocation
  */
 export type LocationPermission = "checking" | "prompt" | "granted" | "denied" | "failed";
 
 const CITY_KEY = "mc:city";
 const BANNER_KEY = "mc:location-banner-dismissed";
 
-/** Banner panduan lokasi muncul paling sering sekali tiap 14 hari. */
+/** The location help banner shows at most once every 14 days. */
 export const LOCATION_BANNER_PAUSE_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function locationBannerVisible(dismissedAt: number | null, now: number): boolean {
@@ -44,7 +44,7 @@ export function useActiveLocation() {
 
   const [permission, setPermission] = useState<LocationPermission>("checking");
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
-  /** Pengguna memilih kota sendiri meski lokasi tersedia (berlaku sampai muat ulang). */
+  /** The User picked a city even though location is available (lasts until reload). */
   const [manualCity, setManualCity] = useState(false);
 
   const getPosition = useCallback(() => {
@@ -70,7 +70,7 @@ export function useActiveLocation() {
       else setPermission(state === "denied" ? "denied" : "prompt");
     };
     if (!navigator.permissions) {
-      // Tanpa Permissions API (browser lama) kita tidak tahu; tawarkan tombol izin.
+      // Without the Permissions API (old browsers) we can't tell; offer the permission button.
       queueMicrotask(() => apply("prompt"));
       return () => {
         active = false;
@@ -115,7 +115,7 @@ export function useActiveLocation() {
     permission,
     location,
     city,
-    /** Memunculkan permintaan izin lokasi browser (hanya dari tombol), atau kembali ke GPS. */
+    /** Shows the browser's location permission prompt (only from a button), or goes back to GPS. */
     requestPermission: () => {
       setManualCity(false);
       getPosition();
@@ -126,7 +126,7 @@ export function useActiveLocation() {
   };
 }
 
-/** "Jakarta" untuk kota pilihan; untuk koordinat, kota pilihan terdekat bila dalam 30 km. */
+/** "Jakarta" for a chosen city; for coordinates, the nearest selectable city within 30 km. */
 export function locationName(location: ActiveLocation): string {
   if (location.kind === "city") return CITIES.find((k) => k.id === location.city)!.name;
   const nearest = CITIES.map((k) => ({

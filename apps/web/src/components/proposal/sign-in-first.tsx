@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { signInWithGoogle } from "@/lib/auth-client";
 
-/** Kartu untuk anonim di form Usulan: masuk dulu, lalu kembali ke `kembaliKe`. */
+/** Card for anonymous Visitors on a proposal form: sign in first, then return to `returnTo`. */
 export function SignInFirst({ message, returnTo }: { message: string; returnTo: string }) {
   const [busy, setBusy] = useState(false);
   return (

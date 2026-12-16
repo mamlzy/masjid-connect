@@ -1,27 +1,27 @@
 /**
- * Klien Photon (geocoder OSM) untuk hasil alamat di kotak pencarian peta. Dipanggil langsung
- * dari browser, tanpa proxy API, supaya batas wajar Photon publik dihitung per IP Pengguna
- * (ADR 0001). Modul ini murni kecuali `cariAlamat`; test memakai fixture, bukan jaringan.
- * Format respons: https://github.com/komoot/photon/blob/master/docs/api-v1.md
+ * Photon (OSM geocoder) client for the address results in the map search box. Called straight
+ * from the browser, without an API proxy, so public Photon's fair-use limit counts per User IP
+ * (ADR 0001). This module is pure except `searchAddresses`; tests use fixtures, not the network.
+ * Response format: https://github.com/komoot/photon/blob/master/docs/api-v1.md
  */
 
 import { islamicWorshipPlaceName, guessOsmKind, type OsmKind } from "@workspace/db/osm";
 
 import type { Bounds, Point } from "./map/focus";
 
-/** Kueri yang sama dengan `cari.tempat` (lihat `kueriCari`), supaya kunci cache-nya sama. */
+/** Same query as `search.place` (see `searchQuery`), so the cache keys match. */
 export interface AddressQuery {
   q: string;
   center: Point;
 }
 
-/** Wilayah Indonesia (minLon,minLat,maxLon,maxLat): hasil di negara lain tidak dicari. */
+/** Indonesia's extent (minLon,minLat,maxLon,maxLat): other countries are not searched. */
 const BBOX_INDONESIA = "94.5,-11.5,141.5,6.5";
 
-/** Lebih dari 5 yang tampil, supaya tetap tersisa 5 setelah duplikat Tempat dibuang. */
+/** More than the 5 shown, so 5 remain after Place duplicates are dropped. */
 const PHOTON_LIMIT = 8;
 
-/** URL `/api` Photon untuk kueri ini, atau null bila base URL kosong (pencarian alamat mati). */
+/** Photon `/api` URL for this query, or null when the base URL is empty (address search off). */
 export function addressSearchUrl(baseUrl: string, query: AddressQuery): string | null {
   const base = baseUrl.trim();
   if (!base) return null;
@@ -31,14 +31,14 @@ export function addressSearchUrl(baseUrl: string, query: AddressQuery): string |
   url.searchParams.set("lon", String(query.center.lng));
   url.searchParams.set("bbox", BBOX_INDONESIA);
   url.searchParams.set("limit", String(PHOTON_LIMIT));
-  // Nama lokal di OSM ("Jalan Raya Margonda"), bukan terjemahan dari Accept-Language browser.
+  // Local OSM names ("Jalan Raya Margonda"), not translations from the browser's Accept-Language.
   url.searchParams.set("lang", "default");
   return url.toString();
 }
 
 /**
- * Cari alamat di Photon. Kosong bila base URL kosong (pencarian alamat mati). Status selain 2xx
- * (misal 429 saat di-throttle) dilempar sebagai error, supaya kotak pencarian menampilkannya.
+ * Search addresses in Photon. Empty when the base URL is empty (address search off). A non-2xx
+ * status (e.g. 429 when throttled) is thrown as an error, so the search box shows it.
  */
 export async function searchAddresses(
   baseUrl: string,
@@ -52,23 +52,23 @@ export async function searchAddresses(
   return readAddressResult(await response.json());
 }
 
-/** Satu hasil alamat dari Photon: jalan, perumahan, kelurahan, gedung, atau patokan. */
+/** One address result from Photon: a street, housing estate, village, building, or landmark. */
 export interface AddressResult {
   name: string;
-  /** Bagian alamat dari yang spesifik ke yang umum, tanpa pengulangan; bisa kosong. */
+  /** Address parts from specific to general, without repeats; may be empty. */
   address: string;
   point: Point;
-  /** `extent` Photon, untuk area seperti jalan, perumahan, atau kelurahan. */
+  /** Photon `extent`, for areas such as streets, housing estates, or villages. */
   bounds: Bounds | null;
-  /** Objek OSM-nya, untuk membuang hasil yang sudah menjadi Tempat (impor OSM). */
+  /** Its OSM object, to drop results that are already a Place (OSM import). */
   osm: { type: "node" | "way" | "relation"; id: number } | null;
-  /** Tebakan Jenis bila objeknya tempat ibadah Islam; null untuk jalan, toko, area, dst. */
+  /** Guessed kind when it is an Islamic place of worship; null for streets, shops, areas, etc. */
   kind: OsmKind | null;
 }
 
 const OSM_TYPES = { N: "node", W: "way", R: "relation" } as const;
 
-/** Properti GeocodeJSON yang dipakai. Semua opsional: respons dari luar tidak dipercaya. */
+/** GeocodeJSON properties in use. All optional: an outside response is not trusted. */
 interface PhotonProperties {
   name?: unknown;
   osm_type?: unknown;
@@ -89,7 +89,7 @@ interface PhotonProperties {
 const text = (x: unknown) => (typeof x === "string" && x.trim() ? x.trim() : null);
 const finiteNumber = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
-/** Fitur GeoJSON Photon menjadi hasil alamat. Fitur yang tidak terbaca dibuang. */
+/** Photon GeoJSON features as address results. Unreadable features are dropped. */
 export function readAddressResult(response: unknown): AddressResult[] {
   const feature = (response as { features?: unknown } | null)?.features;
   if (!Array.isArray(feature)) return [];
@@ -128,17 +128,17 @@ function readFeature(f: unknown): AddressResult | null {
   };
 }
 
-/** "Jalan Raya Bogor No. 12", "Jalan Raya Bogor", atau null. */
+/** "Jalan Raya Bogor No. 12", "Jalan Raya Bogor", or null. */
 function streetLine(p: PhotonProperties): string | null {
   const street = text(p.street);
   const houseNumber = text(p.housenumber);
   return street && houseNumber ? `${street} No. ${houseNumber}` : street;
 }
 
-/** Locality "RW 08" atau "RT 03" tidak membantu membaca alamat. */
+/** A locality like "RW 08" or "RT 03" doesn't help read an address. */
 const rtRw = (x: unknown) => /^r[tw]\.?\s*\d+$/i.test(text(x) ?? "");
 
-/** Bagian alamat digabung koma, tanpa bagian yang berulang atau sama dengan nama. */
+/** Address parts joined by commas, without parts that repeat or equal the name. */
 function addressLine(name: string, sections: (string | null)[]): string {
   const seen = new Set([name.toLowerCase()]);
   const result: string[] = [];
@@ -150,7 +150,7 @@ function addressLine(name: string, sections: (string | null)[]): string {
   return result.join(", ");
 }
 
-/** `extent` Photon: [barat, utara, timur, selatan]. Diurutkan ulang supaya tahan urutan lain. */
+/** Photon `extent`: [west, north, east, south]. Reordered so another order still works. */
 function readBounds(extent: unknown): Bounds | null {
   if (!Array.isArray(extent) || extent.length !== 4) return null;
   const [lng1, lat1, lng2, lat2] = extent.map(finiteNumber);
@@ -170,9 +170,9 @@ function readOsm(p: PhotonProperties): AddressResult["osm"] {
 }
 
 /**
- * Tempat ibadah Islam: `building=mosque`, atau `amenity=place_of_worship` yang `religion`-nya
- * muslim. Photon publik biasanya tidak membawa tag `religion`; bila tidak ada, namanya yang
- * menentukan (gereja dan pura juga `place_of_worship`).
+ * Islamic place of worship: `building=mosque`, or `amenity=place_of_worship` whose `religion`
+ * is muslim. Public Photon usually has no `religion` tag; without it, the name decides
+ * (churches and temples are `place_of_worship` too).
  */
 function islamicWorshipPlace(p: PhotonProperties, name: string): boolean {
   if (p.osm_key === "building" && p.osm_value === "mosque") return true;

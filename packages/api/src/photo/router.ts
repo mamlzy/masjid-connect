@@ -22,9 +22,9 @@ import { countPhotoQuota, usePhotoQuota } from "./quota.ts";
 import { proposeSpeakerPhoto } from "./speaker-photos.ts";
 import { cleanWebp } from "./webp.ts";
 
-/** Batas ukuran berkas. Klien menargetkan ±300 KB; ini batas longgar untuk server. */
+/** File size limit. The client aims for ±300 KB; this is a loose server-side limit. */
 export const PHOTO_SIZE_LIMIT = 1_000_000;
-/** Klien mengecilkan sisi terpanjang ke ±1600 px. */
+/** The client scales the longest side down to ±1600 px. */
 export const PHOTO_SIDE_LIMIT = 2000;
 
 export const CommunityPhotoSchema = z.object({
@@ -35,7 +35,7 @@ export const CommunityPhotoSchema = z.object({
   lecture: z.object({ id: z.uuid(), title: z.string() }).nullable(),
   uploader: z.object({ id: z.string(), displayName: z.string() }),
   createdAt: z.iso.datetime({ offset: true }),
-  /** Pengguna yang melihat sudah melaporkan foto ini (selalu false untuk anonim). */
+  /** The viewing User has already reported this photo (always false for anonymous). */
   reportedByMe: z.boolean(),
 });
 export type CommunityPhoto = z.infer<typeof CommunityPhotoSchema>;
@@ -43,13 +43,13 @@ export type CommunityPhoto = z.infer<typeof CommunityPhotoSchema>;
 export interface PhotoFile {
   width: number;
   height: number;
-  /** Isi WebP yang sudah dibersihkan dari EXIF/XMP. */
+  /** WebP content with EXIF/XMP stripped. */
   content: Uint8Array;
 }
 
 /**
- * Periksa berkas unggahan: ukuran, benar-benar WebP (bukan sekadar mime dari klien), dan
- * sisi terpanjang. EXIF/XMP yang tersisa dibuang.
+ * Checks an uploaded file: size, that it really is WebP (not just the client's mime type),
+ * and the longest side. Any remaining EXIF/XMP is stripped.
  */
 export async function readPhotoFile(file: File): Promise<PhotoFile> {
   if (file.size > PHOTO_SIZE_LIMIT) {
@@ -74,8 +74,8 @@ async function ensurePlaceVisible(db: Db, placeId: string): Promise<void> {
 }
 
 /**
- * Foto Jamaah, terbaru dulu. `where` menyaring (Tempat, id); jalur baca publik wajib
- * menyertakan FOTO_JAMAAH_TAMPIL.
+ * Community Photos, newest first. `where` filters (by Place, id); public read paths must
+ * include VISIBLE_COMMUNITY_PHOTOS.
  */
 async function loadCommunityPhotos(
   db: Db,
@@ -101,7 +101,7 @@ async function loadCommunityPhotos(
     })
     .from(communityPhotos)
     .innerJoin(users, eq(users.id, communityPhotos.uploaderId))
-    // Kajian yang tidak lagi tampil (Ditolak, Berhenti) tidak disebut.
+    // Lectures no longer visible (Rejected, Discontinued) are not mentioned.
     .leftJoin(lectures, and(eq(lectures.id, communityPhotos.lectureId), VISIBLE_LECTURE))
     .where(where)
     .orderBy(desc(communityPhotos.createdAt), desc(communityPhotos.id));
@@ -125,12 +125,12 @@ async function ensureLectureAtPlace(db: Db, lectureId: string, placeId: string) 
   if (!row) throw new ORPCError("BAD_REQUEST", { message: "Kajian ini tidak ada di Tempat ini" });
 }
 
-/** Unggah Foto Jamaah untuk sebuah Tempat. */
+/** Uploads a Community Photo for a Place. */
 const upload = requireLogin
   .input(
     z.object({
       placeId: z.uuid(),
-      /** Kajian di Tempat ini yang tampak di foto (opsional). */
+      /** The Lecture at this Place shown in the photo (optional). */
       lectureId: z.uuid().optional(),
       file: z.file(),
     }),
@@ -170,7 +170,7 @@ const upload = requireLogin
     return photo!;
   });
 
-/** Foto sebuah Tempat untuk tab Foto Jamaah dan Foto Arsip. */
+/** A Place's photos for the Community Photo and Archive Photo tabs. */
 const photoPlace = publicProcedure
   .input(z.object({ placeId: z.uuid() }))
   .output(
@@ -189,7 +189,7 @@ const photoPlace = publicProcedure
     };
   });
 
-/** Jatah unggah hari ini, untuk memberi tahu Pengguna sebelum ditolak. */
+/** Today's upload quota, to tell the User before an upload is rejected. */
 const quota = requireLogin
   .output(
     z.object({
@@ -200,7 +200,7 @@ const quota = requireLogin
   )
   .handler(({ context }) => countPhotoQuota(context.db, context.user.id, context.clock.now()));
 
-/** Laporkan Foto Jamaah yang tidak pantas atau spam. Satu Laporan per Pengguna per foto. */
+/** Reports an inappropriate or spam Community Photo. One Report per User per photo. */
 const report = requireLogin
   .input(
     z.object({
@@ -238,8 +238,8 @@ const report = requireLogin
   });
 
 /**
- * Usulkan foto untuk Pemateri. Foto baru tampil di profilnya setelah disetujui Admin,
- * supaya foto orang tidak disalahgunakan.
+ * Proposes a photo for a Speaker. It only appears on their profile once an Admin approves
+ * it, so people's photos are not misused.
  */
 const proposeSpeaker = requireLogin
   .input(z.object({ speakerId: z.uuid(), file: z.file() }))

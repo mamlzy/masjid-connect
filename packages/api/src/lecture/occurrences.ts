@@ -17,9 +17,9 @@ import {
 import type { LectureWithOccurrences, SpeakerSummary } from "./schema.ts";
 
 /**
- * Untuk query atas tabel `tempat`: Tempat itu punya Kajian aktif, yaitu Kajian tampil
- * yang Rutin, atau Sekali yang tanggalnya belum lewat (hari ini lokal Tempat).
- * `hanyaTerverifikasi`: hanya Kajian Terverifikasi yang dihitung.
+ * For queries on the `places` table: the Place has an active Lecture, i.e. a visible Lecture
+ * that is Recurring, or One-off with a date not yet past (today, local to the Place).
+ * `verifiedOnly`: only Verified Lectures count.
  */
 export function hasActiveLecture(
   now: Date,
@@ -37,9 +37,9 @@ export function hasActiveLecture(
 }
 
 /**
- * Melengkapi baris Kajian dengan Pemateri dan Sesi dalam `rentang` (tanggal lokal
- * Tempat, inklusif). Kajian yang tidak tampil (Ditolak, Berhenti) atau tanpa Sesi di
- * rentang itu tidak dikembalikan. Hasil urut menurut Sesi pertama.
+ * Fills in Lecture rows with Speakers and Occurrences within `range` (dates local to the
+ * Place, inclusive). Lectures that are not visible (Rejected, Discontinued) or have no
+ * Occurrence in the range are not returned. Results are sorted by first Occurrence.
  */
 export async function lectureWithOccurrences(
   db: Db,
@@ -60,8 +60,8 @@ export async function lectureWithOccurrences(
 export type LectureWithoutOccurrences = Omit<LectureWithOccurrences, "occurrences">;
 
 /**
- * Kajian yang tampil (urutan masukan) dengan Pemateri tetapnya dan Perubahan non-Ditolak
- * di `rentang` (urut waktu dibuat), tanpa menghitung Sesi. `tempat` dikembalikan apa adanya.
+ * Visible Lectures (in input order) with their regular Speakers and non-Rejected Exceptions in
+ * `range` (by creation time), without computing Occurrences. `place` is returned as-is.
  */
 export async function loadLecture<T>(
   db: Db,
@@ -90,7 +90,7 @@ export async function loadLecture<T>(
     speakersByLecture.set(r.lectureId, list);
   }
 
-  // Perubahan Ditolak (atau Usulan akun Ditahan) tidak berlaku. Urut waktu dibuat: yang terakhir menang (lihat hitungSesi).
+  // Rejected Exceptions (or Proposed by an On Hold account) do not apply. Sorted by creation time: the last one wins (see computeOccurrences).
   const exceptionRow = await db
     .select()
     .from(exceptions)
@@ -103,7 +103,7 @@ export async function loadLecture<T>(
     )
     .orderBy(asc(exceptions.createdAt), asc(exceptions.id));
 
-  // Pemateri pengganti yang belum termuat lewat relasi Kajian.
+  // Substitute Speakers not already loaded through the Lecture relation.
   const known = new Map(relations.map((r) => [r.speakers.id, summarizeSpeaker(r.speakers)]));
   const notYet = [...new Set(exceptionRow.flatMap((p) => p.speakerIds ?? []))].filter(
     (id) => !known.has(id),
@@ -144,7 +144,7 @@ export async function loadLecture<T>(
 }
 
 export function summarizeSpeaker(p: typeof speakers.$inferSelect): SpeakerSummary {
-  // Pemateri Ditolak tidak pernah dimuat untuk publik (PEMATERI_TAMPIL).
+  // Rejected Speakers are never loaded for the public (VISIBLE_SPEAKER).
   const status = visibilityStatus(p.status);
   return { id: p.id, name: p.name, honorific: p.honorific, gender: p.gender, status };
 }

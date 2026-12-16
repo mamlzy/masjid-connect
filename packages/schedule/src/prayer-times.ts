@@ -5,13 +5,13 @@ import { instantToLocalTime, localDate, type Time, type TimeZone } from "./time-
 
 export type PrayerName = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
-/** Urutan sholat wajib dalam sehari. */
+/** Order of the obligatory prayers in a day. */
 export const PRAYERS: readonly PrayerName[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
 export type PrayerTime = {
-  /** Jam lokal Tempat. */
+  /** Place local time. */
   time: Time;
-  /** Waktu absolut. */
+  /** Absolute time. */
   at: Date;
 };
 
@@ -20,19 +20,19 @@ export type PrayerSchedule = Record<PrayerName, PrayerTime>;
 export type PrayerLocation = { lat: number; lng: number; timeZone: TimeZone };
 
 function parameterKemenag(): CalculationParameters {
-  // adhan tidak punya preset Kemenag: sudut Subuh 20°, Isya 18°, Ashar mazhab Syafi'i.
+  // adhan has no Kemenag preset: Fajr angle 20°, Isha 18°, Asr per the Shafi'i madhab.
   const params = new CalculationParameters("Other", 20, 18);
   params.madhab = Madhab.Shafi;
-  // Ihtiyat (pengaman) ala Kemenag: +2 menit, Dzuhur +3 menit; jam dibulatkan ke atas.
+  // Kemenag-style ihtiyat (safety margin): +2 minutes, Dhuhr +3 minutes; times rounded up.
   params.methodAdjustments = { fajr: 2, sunrise: 0, dhuhr: 3, asr: 2, maghrib: 2, isha: 2 };
   params.rounding = Rounding.Up;
   return params;
 }
 
-/** Jadwal sholat di lokasi Tempat pada tanggal lokal Tempat itu. */
+/** Prayer schedule at the Place's location on that Place-local date. */
 export function prayerSchedule(location: PrayerLocation, date: DateOption): PrayerSchedule {
   const [y, m, d] = date.split("-").map(Number);
-  // adhan membaca tanggal dari kolom kalender lokal runtime dan mengabaikan jamnya.
+  // adhan reads the date from the runtime-local calendar fields and ignores the time.
   const pt = new PrayerTimes(
     new Coordinates(location.lat, location.lng),
     new Date(y!, m! - 1, d!),
@@ -54,8 +54,8 @@ export function prayerSchedule(location: PrayerLocation, date: DateOption): Pray
 export type NextPrayer = PrayerTime & { prayer: PrayerName; date: DateOption };
 
 /**
- * Sholat wajib pertama yang waktunya setelah `sekarang` di lokasi itu. Selepas Isya,
- * hasilnya Subuh esok hari (tanggal lokal Tempat).
+ * The first obligatory prayer whose time is after `now` at that location. After Isha,
+ * the result is the next day's Fajr (Place-local date).
  */
 export function nextPrayer(location: PrayerLocation, now: Date): NextPrayer {
   const today = localDate(now, location.timeZone);
@@ -64,5 +64,5 @@ export function nextPrayer(location: PrayerLocation, now: Date): NextPrayer {
     const prayer = PRAYERS.find((s) => schedule[s].at > now);
     if (prayer) return { prayer, date, ...schedule[prayer] };
   }
-  throw new Error("Tidak ada sholat dalam dua hari ke depan");
+  throw new Error("No prayer in the next two days");
 }

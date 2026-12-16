@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 const file = () =>
   new File([readFileSync(new URL("./fixtures/photos/small.webp", import.meta.url))], "small.webp", {
     type: "image/webp",
   });
 
-describe("admin.pemateri.gabung", () => {
+describe("admin.speakers.merge", () => {
   const t = useSeam1();
 
   async function duplicated() {
@@ -38,7 +38,7 @@ describe("admin.pemateri.gabung", () => {
     return { target, source, place, lecture };
   }
 
-  it("memindahkan Kajian, alias, dan link ke Pemateri tujuan", async () => {
+  it("moves Lectures, aliases and links to the target Speaker", async () => {
     const { target, source, lecture } = await duplicated();
 
     await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
@@ -49,7 +49,7 @@ describe("admin.pemateri.gabung", () => {
     expect(profile.links).toEqual(["https://www.youtube.com/@AdiHidayatOfficial"]);
   });
 
-  it("profil Pemateri lama memberi profil tujuan, supaya link lama tetap berfungsi", async () => {
+  it("the old Speaker's profile returns the target's profile, so old links keep working", async () => {
     const { target, source, lecture } = await duplicated();
 
     await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
@@ -59,7 +59,7 @@ describe("admin.pemateri.gabung", () => {
     expect(profile.lectures.map((k) => k.id)).toEqual([lecture.id]);
   });
 
-  it("mengikuti Pemateri lama setelah digabung berarti mengikuti tujuannya", async () => {
+  it("following the old Speaker after the merge means following the target", async () => {
     const { target, source } = await duplicated();
     const aisyah = t.user();
 
@@ -78,7 +78,7 @@ describe("admin.pemateri.gabung", () => {
     expect((await aisyah.follow.list()).speakers).toEqual([]);
   });
 
-  it("Pemateri sumber hilang dari pencarian, dan namanya tetap menemukan tujuan lewat alias", async () => {
+  it("the source Speaker disappears from search, and its name still finds the target by alias", async () => {
     const { target, source } = await duplicated();
 
     await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
@@ -90,7 +90,7 @@ describe("admin.pemateri.gabung", () => {
     ]);
   });
 
-  it("memindahkan pengikut tanpa menggandakan yang sudah mengikuti keduanya", async () => {
+  it("moves followers without duplicating those who already followed both", async () => {
     const { target, source } = await duplicated();
     const aisyah = t.user();
     const budi = t.user();
@@ -102,14 +102,14 @@ describe("admin.pemateri.gabung", () => {
 
     expect((await aisyah.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
     expect((await budi.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
-    // Status Ikuti tujuan: dua pengikut.
+    // Follow status of the target: two followers.
     expect(await aisyah.follow.add({ kind: "speaker", id: target.id })).toEqual({
       followed: true,
       followerCount: 2,
     });
   });
 
-  it("Kajian yang diisi keduanya menyebut tujuan sekali, dan Perubahan ganti Pemateri ikut pindah", async () => {
+  it("a Lecture given by both lists the target once, and speaker-change Exceptions move too", async () => {
     const { target, source, place } = await duplicated();
     const shared = await seedLecture(t.db, {
       placeId: place.id,
@@ -142,7 +142,7 @@ describe("admin.pemateri.gabung", () => {
     expect(detail.speakers.map((p) => p.name).toSorted()).toEqual(["Adi Hidayat", "Budi"]);
   });
 
-  it("tujuan ikut Terverifikasi bila sumbernya Terverifikasi", async () => {
+  it("the target becomes Verified when the source is Verified", async () => {
     const target = await seedSpeaker(t.db, { name: "Adi Hidayat", status: "proposed" });
     const source = await seedSpeaker(t.db, { name: "UAH", status: "verified" });
 
@@ -151,13 +151,13 @@ describe("admin.pemateri.gabung", () => {
     expect((await t.anonymous().speaker.profile({ id: target.id })).status).toBe("verified");
   });
 
-  it("Pemateri yang dulu digabung ke sumber kini menunjuk tujuan", async () => {
+  it("Speakers previously merged into the source now point at the target", async () => {
     const { target, source, place } = await duplicated();
     const old = await seedSpeaker(t.db, { name: "Ust Adi", mergedIntoId: source.id });
 
     await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
 
-    // Form Usulan yang masih memegang id lama tetap sampai ke tujuan.
+    // A Proposal form still holding the old id still reaches the target.
     const result = await t.user().lecture.propose({
       placeId: place.id,
       title: "Kajian Subuh",
@@ -171,7 +171,7 @@ describe("admin.pemateri.gabung", () => {
     expect(fajr.speakers.map((p) => p.id)).toEqual([target.id]);
   });
 
-  it("foto menunggu dari Pengguna yang sama di kedua Pemateri: yang di sumber ditolak, yang di tujuan tetap menunggu", async () => {
+  it("pending photos from the same User on both Speakers: the source's is rejected, the target's stays pending", async () => {
     const { target, source } = await duplicated();
     const photographer = t.user();
     const other = t.user();
@@ -197,7 +197,7 @@ describe("admin.pemateri.gabung", () => {
     expect(t.photoStorage.files.size).toBe(2);
   });
 
-  it("menolak Pemateri yang sama, sudah digabung, tidak ada, atau tanpa peran Admin", async () => {
+  it("rejects the same Speaker, an already merged one, a missing one, or a non-Admin caller", async () => {
     const { target, source } = await duplicated();
     const admin = t.admin();
     await expect(

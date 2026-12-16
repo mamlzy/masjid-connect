@@ -10,7 +10,7 @@ import { formatShortDate } from "@/lib/place";
 
 const START = 5;
 
-/** Riwayat Kehadiran Pengguna yang login. Hanya pemiliknya yang bisa melihat. */
+/** The signed-in User's Attendance history. Only its owner can see it. */
 export function AttendanceHistory() {
   const { data: history, isPending } = useQuery(orpc.attendance.history.queryOptions());
   const [all, setAll] = useState(false);

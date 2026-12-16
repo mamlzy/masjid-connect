@@ -2,12 +2,13 @@ import { communityPhotos, lectures, speakers, users, exceptions, places } from "
 import { and, eq, inArray, isNull, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
- * Filter tampilan publik. Setiap jalur baca publik (peta, detail, daftar, cari, Kajianku)
- * memakai konstanta di file ini, supaya data Ditolak dan Usulan akun Ditahan hilang di
- * semua tempat sekaligus.
+ * Public visibility filters. Every public read path (map, detail, lists, search, My Lectures)
+ * uses the constants in this file, so Rejected data and Proposed data from On Hold accounts
+ * disappear everywhere at once.
  *
- * `bukanUsulanDitahan`: buang Usulan yang pengusulnya Ditahan. Data yang sudah Terverifikasi
- * tetap tampil, karena sudah dibenarkan akun lain atau Admin. Pakai untuk tabel apa pun yang punya kolom `status` dan `pengusulId`.
+ * `notOnHoldProposal`: drops Proposed rows whose proposer is On Hold. Verified data stays
+ * visible, since other accounts or an Admin have already vouched for it. Use it for any table
+ * with `status` and `proposerId` columns.
  */
 export function notOnHoldProposal(column: { status: AnyColumn; proposerId: AnyColumn }): SQL {
   return sql`NOT (${column.status} = 'proposed' AND EXISTS (
@@ -16,8 +17,8 @@ export function notOnHoldProposal(column: { status: AnyColumn; proposerId: AnyCo
 }
 
 /**
- * Tempat yang boleh tampil ke publik: bukan Ditolak, bukan Usulan akun Ditahan, dan tidak
- * disembunyikan (misal hilang dari OSM saat impor dan tidak punya Kajian).
+ * Places that may be shown publicly: not Rejected, not Proposed by an On Hold account, and not
+ * hidden (e.g. gone from OSM at import time with no Lectures).
  */
 export const VISIBLE_PLACE = and(
   ne(places.status, "rejected"),
@@ -26,21 +27,21 @@ export const VISIBLE_PLACE = and(
 )!;
 
 /**
- * Kajian yang boleh tampil ke publik: Usulan atau Terverifikasi (bukan Ditolak/Berhenti),
- * dan bukan Usulan akun Ditahan. Tidak memeriksa Tempat-nya; lihat KAJIAN_DAN_TEMPAT_TAMPIL.
+ * Lectures that may be shown publicly: Proposed or Verified (not Rejected/Discontinued), and
+ * not Proposed by an On Hold account. Does not check the Place; see VISIBLE_LECTURE_AND_PLACE.
  */
 export const VISIBLE_LECTURE = and(
   inArray(lectures.status, ["proposed", "verified"]),
   notOnHoldProposal(lectures),
 )!;
 
-/** Kajian yang boleh tampil ke publik, di Tempat yang juga tampil (query harus join `tempat`). */
+/** Lectures that may be shown publicly, at a Place that is also visible (the query must join `places`). */
 export const VISIBLE_LECTURE_AND_PLACE = and(VISIBLE_LECTURE, VISIBLE_PLACE)!;
 
 /**
- * Pemateri yang boleh tampil ke publik: bukan Ditolak (oleh Admin), bukan Usulan akun
- * Ditahan, dan belum digabung ke Pemateri lain. Berlaku juga untuk daftar Pemateri sebuah
- * Kajian milik orang lain.
+ * Speakers that may be shown publicly: not Rejected (by an Admin), not Proposed by an On Hold
+ * account, and not merged into another Speaker. Also applies to the Speaker list of someone
+ * else's Lecture.
  */
 export const VISIBLE_SPEAKER = and(
   ne(speakers.status, "rejected"),
@@ -49,8 +50,8 @@ export const VISIBLE_SPEAKER = and(
 )!;
 
 /**
- * Seperti PEMATERI_TAMPIL, tetapi Pemateri yang sudah digabung ikut terbaca. Hanya untuk
- * jalur yang mengganti id lama dengan `digabungKe ?? id` (lihat `tujuanPemateri`).
+ * Like VISIBLE_SPEAKER, but merged Speakers are read too. Only for paths that replace the old
+ * id with `mergedIntoId ?? id` (see `speakerTarget`).
  */
 export const VISIBLE_OR_MERGED_SPEAKER = and(
   ne(speakers.status, "rejected"),
@@ -58,8 +59,8 @@ export const VISIBLE_OR_MERGED_SPEAKER = and(
 )!;
 
 /**
- * Perubahan yang boleh tampil ke publik: bukan Ditolak dan bukan Usulan akun Ditahan.
- * Tidak memeriksa Kajian-nya; gabungkan dengan KAJIAN_DAN_TEMPAT_TAMPIL bila perlu.
+ * Exceptions that may be shown publicly: not Rejected and not Proposed by an On Hold account.
+ * Does not check the Lecture; combine with VISIBLE_LECTURE_AND_PLACE when needed.
  */
 export const VISIBLE_EXCEPTION = and(
   ne(exceptions.status, "rejected"),
@@ -67,9 +68,9 @@ export const VISIBLE_EXCEPTION = and(
 )!;
 
 /**
- * Foto Jamaah yang boleh tampil ke publik: belum dihapus Admin, dan pengunggahnya tidak
- * Ditahan. Berbeda dengan Usulan, foto tidak punya status Terverifikasi, jadi semua foto
- * akun Ditahan disembunyikan sampai Admin memulihkan akunnya.
+ * Community Photos that may be shown publicly: not removed by an Admin, and the uploader is
+ * not On Hold. Unlike Proposed data, photos have no Verified status, so every photo from an
+ * On Hold account is hidden until an Admin restores the account.
  */
 export const VISIBLE_COMMUNITY_PHOTOS = and(
   eq(communityPhotos.status, "visible"),
@@ -78,12 +79,12 @@ export const VISIBLE_COMMUNITY_PHOTOS = and(
   )`,
 )!;
 
-/** Status untuk keluaran publik: semua yang belum Terverifikasi tampil sebagai Usulan. */
+/** Status for public output: anything not yet Verified shows as Proposed. */
 export function visibilityStatus(status: string): "proposed" | "verified" {
   return status === "verified" ? "verified" : "proposed";
 }
 
-/** Kolom geometri PostGIS (`x` = bujur, `y` = lintang) sebagai `{ lat, lng }`. */
+/** A PostGIS geometry column (`x` = longitude, `y` = latitude) as `{ lat, lng }`. */
 export function latLng(location: { x: number; y: number }): { lat: number; lng: number } {
   return { lat: location.y, lng: location.x };
 }

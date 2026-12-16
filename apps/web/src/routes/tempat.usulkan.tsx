@@ -41,7 +41,7 @@ import { useDebounce } from "@/lib/use-debounce";
 
 import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 
-/** Pin baru dianggap cukup tepat mulai zoom ini (kira-kira satu blok bangunan). */
+/** A new pin counts as precise enough from this zoom (roughly one building block). */
 const ZOOM_MINIMAL = 16;
 
 interface SearchToPropose {
@@ -103,7 +103,7 @@ function ProposePlacePage() {
 
 type PlacePin = Outputs["map"]["place"]["places"][number];
 const NO_PLACE: PlacePin[] = [];
-/** Tempat untuk kartu "sudah ada di peta": dari pin `sekitar` atau dari hasil pencarian. */
+/** Place for the "sudah ada di peta" card: from a `nearby` pin or from a search result. */
 type SelectedPlace = Pick<PlacePin, "id" | "name">;
 
 function PlaceProposalForm({ start }: { start: SearchToPropose }) {
@@ -121,7 +121,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
   const [locationFailed, setLocationFailed] = useState(false);
 
   const [fields, setFields] = useState<PlaceFields>(INITIAL_PLACE_FIELDS);
-  // Saran yang terakhir mengisi Nama/Jenis, untuk mengenali isian yang belum diubah Pengguna.
+  // The last suggestion that filled name/kind, to recognize fields the User hasn't changed.
   const lastSuggestion = useRef<PlaceSuggestion | null>(null);
   const [errors, setErrors] = useState<PlaceErrors>({});
   const [alreadyTried, setAlreadyTried] = useState(false);
@@ -130,7 +130,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
 
   const zoomEnough = (view?.zoom ?? 0) >= ZOOM_MINIMAL;
 
-  // Tempat yang sudah ada di sekitar pin, supaya Pengguna melihat tetangganya.
+  // Places already around the pin, so the User sees the neighbours.
   const { data: nearby } = useQuery(
     orpc.map.place.queryOptions({
       input: view ?? { bounds: { west: 0, south: 0, east: 1, north: 1 }, zoom: 0 },
@@ -139,7 +139,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
     }),
   );
 
-  // Cek duplikat sambil mengetik dan menggeser pin.
+  // Check for duplicates while typing and moving the pin.
   const check = useDebounce(
     pin && fields.name.trim().length >= 3 ? { name: fields.name.trim(), location: pin } : null,
     400,
@@ -190,11 +190,11 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
     });
   };
 
-  // Pin selalu di tengah peta, jadi ikut pindah ke hasil yang dipilih. Hasil area luas
-  // (kota, kelurahan) membuat zoom < ZOOM_MINIMAL, dan chip "Perbesar peta" tetap muncul.
-  // Masjid/musholla OSM yang belum menjadi Tempat mengisi Nama + Jenis bila Nama masih
-  // kosong atau masih dari saran sebelumnya; cek duplikat lalu berjalan seperti saat
-  // Nama diketik.
+  // The pin is always at the map center, so it moves to the picked result. A large area
+  // result (city, village) leaves zoom < ZOOM_MINIMAL, and the "Perbesar peta" chip stays.
+  // An OSM mosque/musalla that is not a Place yet fills name + kind when the name is still
+  // empty or still from the previous suggestion; the duplicate check then runs as when
+  // the name is typed.
   const selectResult = (result: MapSearchResult) => {
     const action = selectAction(result);
     setFocus(action.focus);
@@ -247,7 +247,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
               setSelected(id ? (nearby?.places.find((t) => t.id === id) ?? null) : null)
             }
           />
-          {/* Pin di tengah: peta yang digeser, ujung pin menunjuk titik tengah. */}
+          {/* Pin in the middle: the map moves, the pin's tip points at the center. */}
           <div
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-full"
@@ -257,7 +257,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
               strokeWidth={2.2}
             />
           </div>
-          {/* Kotak pencarian melayang di atas; chip petunjuk zoom di bawahnya. */}
+          {/* Search box floating on top; the zoom hint chip below it. */}
           <div className="pointer-events-none absolute inset-x-3 top-3 z-20 grid gap-2">
             <MapSearchBox
               center={pin ?? initialView ?? INITIAL_CENTER}
@@ -388,7 +388,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
   );
 }
 
-/** Setelah terkirim: langsung lanjut mengusulkan Kajian di Tempat baru ini. */
+/** After submitting: go straight on to proposing a Lecture at this new Place. */
 function ProposedPlace({ place }: { place: { id: string; name: string } }) {
   return (
     <Card>

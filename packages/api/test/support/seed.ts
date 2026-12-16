@@ -1,8 +1,8 @@
 import { lectures, lectureSpeakers, speakers, exceptions, places, type Db } from "@workspace/db";
 
 /**
- * Menanam data langsung ke tabel untuk menyiapkan test, selama prosedur usulan
- * (Tempat, Kajian, Pemateri, Perubahan) belum ada. Hasilnya tetap dibaca lewat router.
+ * Seeds data straight into the tables to arrange a test, for as long as there are no
+ * propose procedures (Place, Lecture, Speaker, Exception). Results are still read through the router.
  */
 
 export async function seedPlace(db: Db, data: Partial<typeof places.$inferInsert> = {}) {
@@ -30,7 +30,7 @@ export async function seedSpeaker(db: Db, data: Partial<typeof speakers.$inferIn
 
 type NewLecture = Partial<Omit<typeof lectures.$inferInsert, "placeId">> & {
   placeId: string;
-  /** Id Pemateri tetap, sesuai urutan. */
+  /** Ids of the regular Speakers, in order. */
   speakers?: string[];
 };
 

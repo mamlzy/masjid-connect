@@ -10,7 +10,7 @@ const file = () =>
     type: "image/webp",
   });
 
-describe("foto.laporkan", () => {
+describe("photo.report", () => {
   const t = useSeam1();
 
   async function preparePhoto() {
@@ -20,7 +20,7 @@ describe("foto.laporkan", () => {
     return { place, uploader, photo };
   }
 
-  it("menyimpan Laporan untuk ditinjau Admin", async () => {
+  it("stores a Report for Admin review", async () => {
     const { place, photo } = await preparePhoto();
     const reporter = t.user({ displayName: "Pelapor" });
 
@@ -56,7 +56,7 @@ describe("foto.laporkan", () => {
     ]);
   });
 
-  it("satu Pengguna hanya bisa melaporkan satu foto sekali", async () => {
+  it("a User can report a photo only once", async () => {
     const { place, photo } = await preparePhoto();
     const reporter = t.user();
     await reporter.photo.report({ photoId: photo.id, reason: "spam" });
@@ -67,7 +67,7 @@ describe("foto.laporkan", () => {
 
     const [item] = await t.admin().admin.report.list();
     expect(item!.reports).toHaveLength(1);
-    // Tombol Laporkan bisa menandai foto yang sudah dilaporkan.
+    // The Report button can mark photos already reported.
     const gallery = await reporter.photo.place({ placeId: place.id });
     expect(gallery.community[0]).toMatchObject({ reportedByMe: true });
     expect((await t.anonymous().photo.place({ placeId: place.id })).community[0]).toMatchObject({
@@ -75,7 +75,7 @@ describe("foto.laporkan", () => {
     });
   });
 
-  it("tidak bisa melaporkan foto sendiri, foto yang tidak tampil, atau tanpa login", async () => {
+  it("cannot report your own photo, a hidden photo, or without login", async () => {
     const { uploader, photo } = await preparePhoto();
     const place = await seedPlace(t.db, { name: "Lain", location: { x: 107, y: -6.9 } });
     const onHoldPhoto = await t
@@ -97,12 +97,12 @@ describe("foto.laporkan", () => {
     expect(await t.admin().admin.report.list()).toEqual([]);
   });
 
-  it("antrean Laporan khusus Admin", async () => {
+  it("the Report queue is Admin-only", async () => {
     await expect(t.user().admin.report.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 
-describe("admin.laporan: hapus dan abaikan", () => {
+describe("admin.report: remove and dismiss", () => {
   const t = useSeam1();
 
   async function reportedPhoto(uploader = t.user({ displayName: "Pengunggah" })) {
@@ -112,7 +112,7 @@ describe("admin.laporan: hapus dan abaikan", () => {
     return { place, photo, uploader };
   }
 
-  it("menghapus foto: langsung hilang dari publik, berkasnya dibuang, Laporannya selesai", async () => {
+  it("removing a photo: gone from public right away, file deleted, Reports resolved", async () => {
     const { place, photo } = await reportedPhoto();
     expect(t.photoStorage.files.size).toBe(1);
 
@@ -126,7 +126,7 @@ describe("admin.laporan: hapus dan abaikan", () => {
     });
   });
 
-  it("mengabaikan Laporan: foto tetap tampil dan keluar dari antrean", async () => {
+  it("dismissing Reports: the photo stays visible and leaves the queue", async () => {
     const { place, photo } = await reportedPhoto();
 
     await t.admin().admin.report.dismiss({ photoId: photo.id });
@@ -139,7 +139,7 @@ describe("admin.laporan: hapus dan abaikan", () => {
     });
   });
 
-  it("hapus dan abaikan khusus Admin", async () => {
+  it("remove and dismiss are Admin-only", async () => {
     const { photo } = await reportedPhoto();
     const regular = t.user();
     await expect(regular.admin.report.remove({ photoId: photo.id })).rejects.toMatchObject({
@@ -151,13 +151,13 @@ describe("admin.laporan: hapus dan abaikan", () => {
   });
 });
 
-describe("Ditahan karena foto dihapus Admin", () => {
+describe("On Hold because of photos removed by an Admin", () => {
   const t = useSeam1();
 
-  /** Pengunggah dengan `n` foto yang semuanya sudah dilaporkan. */
+  /** An uploader with `n` photos, all of them reported. */
   async function uploaderWithPhoto(n: number) {
     const place = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
-    const id = "pengunggah-foto";
+    const id = "photo-uploader";
     const uploader = t.user({ id, displayName: "Pengunggah" });
     const reporter = t.user();
     const photos = [];
@@ -172,7 +172,7 @@ describe("Ditahan karena foto dihapus Admin", () => {
     return { id, photos, gallery, onHold };
   }
 
-  it("akun dengan dua foto dihapus Admin menjadi Ditahan dan foto lainnya ikut tersembunyi", async () => {
+  it("an account with two photos removed by an Admin goes On Hold and its other photos are hidden too", async () => {
     const { photos, gallery, onHold } = await uploaderWithPhoto(3);
     const admin = t.admin();
 
@@ -183,13 +183,13 @@ describe("Ditahan karena foto dihapus Admin", () => {
     await admin.admin.report.remove({ photoId: photos[1]!.id });
     expect(await onHold()).toBe(true);
     expect(await gallery()).toEqual([]);
-    // Admin melihat alasannya saat meninjau akun.
+    // The Admin sees the reason when reviewing the account.
     expect(await admin.admin.onHold.list()).toEqual([
       expect.objectContaining({ displayName: "Pengunggah", removedPhotos: 2 }),
     ]);
   });
 
-  it("foto yang dihapus sebelum akun dipulihkan tidak dihitung lagi", async () => {
+  it("photos removed before the account was restored no longer count", async () => {
     const { id, photos, gallery, onHold } = await uploaderWithPhoto(5);
     const admin = t.admin();
     await admin.admin.report.remove({ photoId: photos[0]!.id });
@@ -203,7 +203,7 @@ describe("Ditahan karena foto dihapus Admin", () => {
     expect(await onHold()).toBe(true);
   });
 
-  it("mengabaikan Laporan tidak dihitung", async () => {
+  it("dismissing Reports does not count", async () => {
     const { photos, onHold } = await uploaderWithPhoto(2);
     const admin = t.admin();
     await admin.admin.report.dismiss({ photoId: photos[0]!.id });

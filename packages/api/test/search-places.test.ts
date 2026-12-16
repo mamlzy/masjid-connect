@@ -11,10 +11,10 @@ const DEPOK = { lng: 106.8186, lat: -6.4025 };
 
 const point = (l: { lng: number; lat: number }) => ({ x: l.lng, y: l.lat });
 
-describe("cari.tempat: kotak pencarian peta", () => {
+describe("search.place: map search box", () => {
   const t = useSeam1();
 
-  it("menemukan Tempat walau namanya salah ketik, lengkap dengan jarak dari tengah peta", async () => {
+  it("finds a Place despite a typo in the name, with the distance from the map centre", async () => {
     const istiqlal = await seedPlace(t.db, {
       name: "Masjid Istiqlal",
       address: "Jl. Taman Wijaya Kusuma",
@@ -40,7 +40,7 @@ describe("cari.tempat: kotak pencarian peta", () => {
     ]);
   });
 
-  it("tetap menemukan Tempat walau teksnya ditambah nama kota", async () => {
+  it("still finds a Place when a city name is added to the text", async () => {
     const nurulIkhwan = await seedPlace(t.db, { name: "Masjid Jami Nurul Ikhwan" });
     await seedPlace(t.db, { name: "Masjid Raya Depok" });
 
@@ -55,7 +55,7 @@ describe("cari.tempat: kotak pencarian peta", () => {
     ["Bandung", BANDUNG, "bandung", "jakarta"],
     ["Jakarta", JAKARTA, "jakarta", "bandung"],
   ] as const)(
-    "dari dua Tempat yang sama cocoknya, yang dekat tengah peta di %s didahulukan",
+    "of two equally matching Places, the one near the map centre in %s comes first",
     async (_, center, near, far) => {
       const id = {
         jakarta: (await seedPlace(t.db, { name: "Masjid Al-Ikhlas", location: point(JAKARTA) })).id,
@@ -65,12 +65,12 @@ describe("cari.tempat: kotak pencarian peta", () => {
       const result = await t.anonymous().search.place({ q: "al ikhlas", center });
 
       expect(result.map((x) => x.id)).toEqual([id[near], id[far]]);
-      // Jakarta–Bandung sekitar 120 km dalam garis lurus.
+      // Jakarta–Bandung is about 120 km as the crow flies.
       expect(result.map((x) => Math.round(x.distanceMeters / 1000))).toEqual([0, 120]);
     },
   );
 
-  it("paling banyak 3 hasil", async () => {
+  it("at most 3 results", async () => {
     for (const location of [JAKARTA, DEPOK, BANDUNG, { lng: 110.4, lat: -7 }]) {
       await seedPlace(t.db, { name: "Masjid Al-Ikhlas", location: point(location) });
     }
@@ -80,17 +80,17 @@ describe("cari.tempat: kotak pencarian peta", () => {
     expect(result).toHaveLength(3);
   });
 
-  it.each(["", "  ", "al", " al  "])("menolak teks kurang dari 3 karakter: %j", async (q) => {
+  it.each(["", "  ", "al", " al  "])("rejects text shorter than 3 characters: %j", async (q) => {
     await expect(t.anonymous().search.place({ q, center: JAKARTA })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
   });
 });
 
-describe("cari.tempat: aturan tampil dan referensi OSM", () => {
+describe("search.place: visibility rules and OSM reference", () => {
   const t = useSeam1();
 
-  it("Usulan ikut muncul; Ditolak, tersembunyi, dan Usulan akun Ditahan tidak", async () => {
+  it("Proposed Places appear; Rejected, hidden and On Hold accounts' Proposals do not", async () => {
     const onHold = fakeUser({ onHold: true });
     const regular = fakeUser();
     await createTestUser(t.db, onHold);
@@ -121,7 +121,7 @@ describe("cari.tempat: aturan tampil dan referensi OSM", () => {
     expect(result).toHaveLength(2);
   });
 
-  it("referensi OSM terisi untuk Tempat impor dan null untuk Usulan jamaah", async () => {
+  it("the OSM reference is set for imported Places and null for community Proposals", async () => {
     const proposer = fakeUser();
     await createTestUser(t.db, proposer);
     const runImport = await seedPlace(t.db, {

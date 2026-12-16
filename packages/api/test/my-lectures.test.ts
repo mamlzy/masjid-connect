@@ -5,11 +5,11 @@ import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB, pekan Senin 14 s.d. Ahad 20 Des.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB, week of Monday 14 to Sunday 20 Dec.
 
 type Week = InferRouterOutputs<AppRouter>["myLectures"]["week"];
 
-/** Ringkasan timeline: tanggal -> [kelompok waktu, judul Kajian @ Tempat]. */
+/** Timeline summary: date -> [time group, Lecture title @ Place]. */
 function compact(week: Week) {
   return Object.fromEntries(
     week.days
@@ -23,16 +23,16 @@ function compact(week: Week) {
   );
 }
 
-describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
+describe("myLectures.week: Occurrences from followed Speakers and Places", () => {
   const t = useSeam1();
 
-  it("hanya berisi Sesi dari yang diikuti, per hari dan waktu sholat", async () => {
+  it("only holds Occurrences from what is followed, by day and prayer time", async () => {
     const istiqlal = await seedPlace(t.db, { name: "Istiqlal" });
     const cutMeutia = await seedPlace(t.db, { name: "Cut Meutia" });
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan" });
     const other = await seedSpeaker(t.db, { name: "Rizal Maulana" });
 
-    // Di Tempat yang diikuti: semua Sesi-nya ikut.
+    // At a followed Place: all of its Occurrences are included.
     await seedLecture(t.db, {
       placeId: istiqlal.id,
       title: "Riyadhus Shalihin",
@@ -46,7 +46,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
       pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
       timing: { kind: "fixed", time: "19:30" },
     });
-    // Pemateri yang diikuti di Tempat lain.
+    // A followed Speaker at another Place.
     await seedLecture(t.db, {
       placeId: cutMeutia.id,
       title: "Sirah Nabawiyah",
@@ -54,7 +54,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
       timing: { kind: "after_prayer", prayer: "maghrib" },
       speakers: [fauzan.id],
     });
-    // Tidak diikuti sama sekali.
+    // Not followed at all.
     await seedLecture(t.db, {
       placeId: cutMeutia.id,
       title: "Fiqih Muamalah",
@@ -89,7 +89,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
     });
   });
 
-  it("tanpa Ikuti apa pun, Kajianku kosong; Pengguna lain tidak memengaruhi", async () => {
+  it("with no Follows, My Lectures is empty; other Users do not affect it", async () => {
     const istiqlal = await seedPlace(t.db, { name: "Istiqlal" });
     await seedLecture(t.db, { placeId: istiqlal.id });
     await t.user().follow.add({ kind: "place", id: istiqlal.id });
@@ -99,7 +99,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
     expect(compact(week)).toEqual({});
   });
 
-  it("Sesi pengganti oleh Pemateri yang diikuti ikut muncul", async () => {
+  it("a substitute Occurrence by a followed Speaker also appears", async () => {
     const place = await seedPlace(t.db, { name: "Al-Azhar" });
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan" });
     const other = await seedSpeaker(t.db, { name: "Rizal Maulana" });
@@ -126,7 +126,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
     });
   });
 
-  it("pekan lain bisa diminta lewat tanggal", async () => {
+  it("another week can be requested by date", async () => {
     const istiqlal = await seedPlace(t.db, { name: "Istiqlal" });
     await seedLecture(t.db, {
       placeId: istiqlal.id,
@@ -143,7 +143,7 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
     });
   });
 
-  it("butuh login", async () => {
+  it("requires login", async () => {
     await expect(t.anonymous().myLectures.week({})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });

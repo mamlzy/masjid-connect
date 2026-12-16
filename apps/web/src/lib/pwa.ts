@@ -4,14 +4,14 @@ import { clearUserData } from "./offline-store";
 
 /**
  * Root-level PWA wiring: registers `/sw.js` (production, or dev with VITE_SW_DEV=true)
- * and deletes offline data of anyone other than the signed-in Pengguna.
+ * and deletes offline data of anyone other than the signed-in User.
  */
 export function usePwa(userId: string | undefined) {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     if (import.meta.env.DEV && import.meta.env.VITE_SW_DEV !== "true") return;
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error: unknown) => {
-      console.warn("Service worker gagal didaftarkan", error);
+      console.warn("Service worker registration failed", error);
     });
   }, []);
 

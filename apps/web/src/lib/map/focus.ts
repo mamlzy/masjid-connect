@@ -1,10 +1,10 @@
-/** Satu titik di peta, dalam derajat. */
+/** A point on the map, in degrees. */
 export interface Point {
   lat: number;
   lng: number;
 }
 
-/** Batas area di peta, dalam derajat. Sama bentuknya dengan `Pandangan.batas`. */
+/** Area bounds on the map, in degrees. Same shape as `View.bounds`. */
 export interface Bounds {
   west: number;
   south: number;
@@ -12,11 +12,11 @@ export interface Bounds {
   north: number;
 }
 
-/** Zoom paling dekat saat peta menyesuaikan ke batas area (misal bangunan kecil). */
+/** Closest zoom when the map fits to area bounds (e.g. a small building). */
 export const MAX_BOUNDS_ZOOM = 18;
 
 /**
- * Tujuan kamera `PetaTempat`: terbang ke titik + zoom, atau menyesuaikan ke batas area
- * (`fitBounds`) dengan zoom paling dekat `zoomMaks`.
+ * `PlaceMap` camera target: fly to a point + zoom, or fit to area bounds (`fitBounds`)
+ * with `maxZoom` as the closest zoom.
  */
 export type MapFocus = (Point & { zoom: number }) | { bounds: Bounds; maxZoom: number };

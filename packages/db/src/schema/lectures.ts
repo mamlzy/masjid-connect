@@ -37,7 +37,7 @@ export const exceptionStatus = pgEnum("exception_status", ["proposed", "verified
 
 /**
  * Lecture: its pattern is in the Place's local time (ADR 0004). `pattern` and `timing` store
- * the `Pola`/`WaktuKajian` shapes from @workspace/jadwal as they are; Occurrences are
+ * the `Pattern`/`LectureTiming` shapes from @workspace/schedule as they are; Occurrences are
  * computed, never stored.
  */
 export const lectures = pgTable(

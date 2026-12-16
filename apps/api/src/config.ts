@@ -12,16 +12,16 @@ export interface Config {
   webOrigin: string;
   photoDir: string;
   photoBaseUrl: string;
-  /** Cache gambar preview share (dibuat ulang bila hilang). */
+  /** Share preview image cache (regenerated when missing). */
   ogDir: string;
-  /** Lower-cased emails that get peran Admin (`ADMIN_EMAILS`, comma-separated). */
+  /** Lower-cased emails that get the Admin role (`ADMIN_EMAILS`, comma-separated). */
   adminEmails: string[];
   auth: AuthConfig;
   /** Web Push. null = push off (dev without keys); required in production. */
   vapid: VapidConfig | null;
-  /** Interval penjadwal notifikasi (pengingat + kirim antrean). */
+  /** Notification scheduler interval (reminders + sending the queue). */
   schedulerIntervalMs: number;
-  /** Impor OSM bulanan di dalam proses API (`OSM_MONTHLY_IMPORT`; default nyala di production). */
+  /** Monthly OSM import in the API process (`OSM_MONTHLY_IMPORT`; on by default in production). */
   osmMonthlyImport: boolean;
 }
 
@@ -63,7 +63,7 @@ export function loadConfig(env: Env = process.env): Config {
     clientId: required("GOOGLE_CLIENT_ID", ""),
     clientSecret: required("GOOGLE_CLIENT_SECRET", ""),
   };
-  if (!google.clientId) console.warn("[api] GOOGLE_CLIENT_ID is not set; login Google won't work");
+  if (!google.clientId) console.warn("[api] GOOGLE_CLIENT_ID is not set; Google login won't work");
 
   const vapid = {
     publicKey: required("VAPID_PUBLIC_KEY", ""),

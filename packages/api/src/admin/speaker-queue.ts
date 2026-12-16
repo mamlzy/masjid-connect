@@ -6,8 +6,8 @@ import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_SPEAKER } from "../visibility.ts";
 import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
 /**
- * Usulan Pemateri yang belum digabung dan bukan milik akun Ditahan. Pemateri tidak
- * dikonfirmasi langsung: ia ikut Terverifikasi bersama Kajian-nya, atau lewat Admin.
+ * Proposed Speakers that are not merged and not from an On Hold account. Speakers are not
+ * confirmed directly: they become Verified along with their Lecture, or through an Admin.
  */
 const PENDING = and(eq(speakers.status, "proposed"), VISIBLE_SPEAKER);
 
@@ -76,7 +76,7 @@ export const speakerQueue: QueueKind = {
     });
   },
 
-  /** Ditolak: Pemateri hilang dari publik dan dihitung untuk aturan Ditahan pengusulnya. */
+  /** Rejected: the Speaker disappears from public view and counts toward the proposer's On Hold rule. */
   async decide(tx, id, decision) {
     const target = await proposalKey(tx, speakers, id);
     const status = decision === "approve" ? "verified" : "rejected";

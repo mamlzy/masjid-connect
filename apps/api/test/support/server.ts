@@ -30,7 +30,7 @@ const unused = () => {
 export function useServer(
   overrides: Partial<AuthConfig> = {},
   adminEmails: string[] = ["admin@contoh.test"],
-  /** Renderer gambar preview share; default renderer sungguhan. */
+  /** Share preview image renderer; defaults to the real one. */
   cardImage?: CardImage,
 ) {
   let database: TestDatabase | undefined;

@@ -11,7 +11,7 @@ import { REPORT_REASONS } from "@/lib/photos";
 
 const REASON_LABELS = Object.fromEntries(REPORT_REASONS.map((a) => [a.value, a.label]));
 
-/** Foto Jamaah yang dilaporkan: hapus foto atau abaikan Laporannya. */
+/** Reported Community Photos: delete the photo or dismiss the Report. */
 export function ReportSection() {
   const list = useQuery(orpc.admin.report.list.queryOptions());
 

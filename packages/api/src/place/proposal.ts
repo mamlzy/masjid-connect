@@ -15,14 +15,14 @@ const LocationSchema = z.object({
 export const PlaceProposalSchema = z.object({
   kind: z.enum(["mosque", "musalla", "building", "open_space"], { error: "Pilih jenis Tempat" }),
   name: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang"),
-  /** Alamat atau patokan ("belakang pos ronda"); disimpan sebagai `alamat`. */
+  /** Address or landmark ("belakang pos ronda"); stored as `address`. */
   landmark: z.string().trim().max(200, "Patokan terlalu panjang").optional(),
   location: LocationSchema,
-  /** Pengguna sudah melihat Tempat yang mirip dan menyatakan ini Tempat lain. */
+  /** The User has seen the similar Places and says this is a different Place. */
   notDuplicate: z.boolean().optional(),
 });
 
-/** Cek duplikat sambil mengisi form (sebelum menekan Kirim). */
+/** Checks for duplicates while the form is filled in (before pressing Kirim). */
 const checkDuplicates = requireLogin
   .input(PlaceProposalSchema.pick({ name: true, location: true }))
   .output(z.array(SimilarPlaceSchema))
@@ -33,7 +33,7 @@ const propose = requireLogin
   .output(
     z.discriminatedUnion("result", [
       z.object({ result: z.literal("created"), place: z.object({ id: z.uuid() }) }),
-      /** Tidak ada yang disimpan; tawarkan Tempat ini (dan Konfirmasi atasnya). */
+      /** Nothing was saved; offer these Places (and Confirming them) instead. */
       z.object({ result: z.literal("duplicate"), duplicates: z.array(SimilarPlaceSchema) }),
     ]),
   )
@@ -67,5 +67,5 @@ const propose = requireLogin
     });
   });
 
-/** Prosedur Usulan Tempat baru (drop pin), digabung ke `tempatRouter`. */
+/** Procedures for proposing a new Place (drop pin), merged into `placeRouter`. */
 export const placeProposalRouter = { propose, checkDuplicates };

@@ -7,7 +7,7 @@ import { users } from "./users.ts";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-/** Follow Speaker: their Occurrences show up in Kajianku. */
+/** Follow Speaker: their Occurrences show up in My Lectures. */
 export const speakerFollows = pgTable(
   "speaker_follows",
   {
@@ -25,7 +25,7 @@ export const speakerFollows = pgTable(
   ],
 );
 
-/** Follow Place: Occurrences at that Place show up in Kajianku. */
+/** Follow Place: Occurrences at that Place show up in My Lectures. */
 export const placeFollows = pgTable(
   "place_follows",
   {

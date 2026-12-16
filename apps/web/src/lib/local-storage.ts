@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Nilai kecil di localStorage yang bisa dibaca reaktif (antar tab juga). Di server dan saat
- * hydration nilainya null. Gagal baca/tulis (mode privat, diblokir) dianggap kosong.
+ * Small localStorage values readable reactively (across tabs too). null on the server and
+ * during hydration. A failed read/write (private mode, blocked) counts as empty.
  */
 const EVENT = "mc:storage";
 
@@ -19,7 +19,7 @@ export function saveLocal(key: string, value: string | null) {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   } catch {
-    // Penyimpanan tidak tersedia: pilihan hanya berlaku sampai halaman dimuat ulang.
+    // Storage unavailable: the choice lasts only until the page reloads.
   }
   window.dispatchEvent(new Event(EVENT));
 }

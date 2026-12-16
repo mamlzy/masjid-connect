@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedSpeaker, seedPlace } from "./support/seed.ts";
 
-describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
+describe("follow: Follow and unfollow a Place", () => {
   const t = useSeam1();
 
-  it("jumlah pengikut Tempat tampil di detail Tempat dan turun saat berhenti Ikuti", async () => {
+  it("a Place's follower count shows in the Place detail and drops on unfollow", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
     const aisyah = t.user();
     const budi = t.user();
@@ -22,7 +22,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
     expect((await t.anonymous().place.detail({ id: place.id })).followerCount).toBe(1);
   });
 
-  it("Ikuti dua kali tetap dihitung satu", async () => {
+  it("following twice still counts once", async () => {
     const place = await seedPlace(t.db);
     const aisyah = t.user();
 
@@ -32,7 +32,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
     expect(result).toEqual({ followed: true, followerCount: 1 });
   });
 
-  it("daftar Ikuti berisi Tempat dan Pemateri yang diikuti Pengguna itu saja", async () => {
+  it("the Follow list holds only the Places and Speakers that User follows", async () => {
     const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal" });
     const cutMeutia = await seedPlace(t.db, { name: "Masjid Cut Meutia" });
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
@@ -59,7 +59,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
     expect((await aisyah.follow.list()).speakers).toEqual([]);
   });
 
-  it("butuh login", async () => {
+  it("requires login", async () => {
     const place = await seedPlace(t.db);
     await expect(t.anonymous().follow.add({ kind: "place", id: place.id })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
@@ -67,7 +67,7 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
     await expect(t.anonymous().follow.list()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("Tempat atau Pemateri yang tidak ada (atau Tempat Ditolak) tidak bisa diikuti", async () => {
+  it("a missing Place or Speaker (or a Rejected Place) cannot be followed", async () => {
     const rejected = await seedPlace(t.db, { status: "rejected" });
     const aisyah = t.user();
 
@@ -80,14 +80,14 @@ describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
   });
 });
 
-describe("ikuti: Pemateri yang sudah digabung", () => {
+describe("follow: merged Speakers", () => {
   const t = useSeam1();
 
-  it("tidak muncul di daftar Ikuti, meski baris Ikuti-nya tertinggal", async () => {
+  it("do not appear in the Follow list, even when their Follow row is left behind", async () => {
     const target = await seedSpeaker(t.db, { name: "Adi Hidayat" });
     const source = await seedSpeaker(t.db, { name: "UAH", mergedIntoId: target.id });
     const aisyah = t.user({ id: "aisyah" });
-    await aisyah.follow.list(); // membuat baris Pengguna
+    await aisyah.follow.list(); // creates the User row
     await t.db
       .insert(speakerFollows)
       .values({ userId: "aisyah", speakerId: source.id, createdAt: t.clock.now() });

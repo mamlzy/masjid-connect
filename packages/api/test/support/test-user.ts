@@ -3,7 +3,7 @@ import { users as usersTable, type Db } from "@workspace/db";
 import type { User } from "../../src/context.ts";
 
 /**
- * Make sure a fake session's Pengguna also exists as a row, so FKs to `pengguna.id`
+ * Make sure a fake session's User also exists as a row, so FKs to `users.id`
  * hold and procedures can read the profile. Idempotent; the first call wins.
  */
 export async function createTestUser(db: Db, user: User): Promise<void> {

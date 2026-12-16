@@ -4,7 +4,7 @@ import { importOsmPlaces } from "../src/osm/import.ts";
 import { needsMonthlyImport, INDONESIA_EXTRACT_SOURCE } from "../src/osm/monthly.ts";
 import { useSeam1 } from "./support/seam1.ts";
 
-describe("impor OSM bulanan", () => {
+describe("monthly OSM import", () => {
   const t = useSeam1();
 
   const recordImport = (timing: string, source = INDONESIA_EXTRACT_SOURCE) =>

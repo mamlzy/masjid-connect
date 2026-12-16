@@ -28,7 +28,7 @@ export const BADGE_ICONS: Record<BadgeKind, LucideIcon> = {
   news_keeper: Megaphone,
 };
 
-/** Medali satu Lencana: emas bila diraih (satu-satunya pemakai emas selain Terverifikasi). */
+/** One Badge's medal: gold when earned (the only use of gold besides Verified). */
 export function BadgeMedal({
   kind,
   earned,
@@ -62,7 +62,7 @@ const formatDate = new Intl.DateTimeFormat("id-ID", {
 
 export const earnedDate = (iso: string) => formatDate.format(new Date(iso));
 
-/** Kartu ringkas di Profil: keenam medali dan tautan ke Kontribusiku. */
+/** Compact card on Profile: all six medals and a link to My Contributions. */
 export function ContributionSummary() {
   const { data } = useQuery(orpc.contributions.me.queryOptions());
   const earned = data?.badges.filter((l) => l.earned).length ?? 0;

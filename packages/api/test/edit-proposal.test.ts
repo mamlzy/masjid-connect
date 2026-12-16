@@ -4,11 +4,11 @@ import { importOsmPlaces } from "../src/osm/import.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB. Kajian contoh: tiap Rabu 19:30.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB. Sample Lecture: every Wednesday 19:30.
 const WEDNESDAY = "2026-12-16";
 const THURSDAY = "2026-12-17";
 
-describe("Usulan Edit Kajian", () => {
+describe("Lecture Edit Proposal", () => {
   const t = useSeam1();
 
   async function prepare() {
@@ -28,7 +28,7 @@ describe("Usulan Edit Kajian", () => {
       (k) => k.id === lectureId,
     );
 
-  it("tidak mengubah data sebelum Terverifikasi; data lama tampil dengan ringkasan usulan", async () => {
+  it("does not change data before it is Verified; the old data shows with a summary of the proposal", async () => {
     const { place, lecture } = await prepare();
 
     const result = await t.user().editProposal.proposeLecture({
@@ -66,7 +66,7 @@ describe("Usulan Edit Kajian", () => {
     }
   }
 
-  it("menerapkan perubahan setelah Terverifikasi lewat Konfirmasi", async () => {
+  it("applies the changes once Verified through Confirmations", async () => {
     const { place, lecture } = await prepare();
     const replacement = await seedSpeaker(t.db, { name: "Budi Santoso" });
     const { editProposal } = await t.user().editProposal.proposeLecture({
@@ -91,7 +91,7 @@ describe("Usulan Edit Kajian", () => {
     expect(await t.anonymous().editProposal.list({ placeId: place.id })).toEqual([]);
   });
 
-  it("menerapkan perubahan setelah disetujui Admin", async () => {
+  it("applies the changes once an Admin approves", async () => {
     const { place, lecture } = await prepare();
     const { editProposal } = await t.user().editProposal.proposeLecture({
       lectureId: lecture.id,
@@ -120,7 +120,7 @@ describe("Usulan Edit Kajian", () => {
     expect(await admin.admin.queue.list({ kind: "edit_proposal" })).toEqual([]);
   });
 
-  it("ditolak Admin: data tetap, usulan hilang", async () => {
+  it("rejected by an Admin: data unchanged, proposal gone", async () => {
     const { place, lecture } = await prepare();
     const { editProposal } = await t.user().editProposal.proposeLecture({
       lectureId: lecture.id,
@@ -134,8 +134,8 @@ describe("Usulan Edit Kajian", () => {
     expect(await t.anonymous().editProposal.list({ placeId: place.id })).toEqual([]);
   });
 
-  describe("sudah tidak ada (Berhenti)", () => {
-    it("setelah Terverifikasi, Kajian Berhenti dan hilang dari peta", async () => {
+  describe("no longer held (Discontinued)", () => {
+    it("once Verified, the Lecture is Discontinued and disappears from the map", async () => {
       const { place, lecture } = await prepare();
       const { editProposal } = await t
         .user()
@@ -155,7 +155,7 @@ describe("Usulan Edit Kajian", () => {
       expect(map.places).toEqual([expect.objectContaining({ id: place.id, hasLecture: false })]);
     });
 
-    it("tidak bisa digabung dengan perubahan lain", async () => {
+    it("cannot be combined with other changes", async () => {
       const { lecture } = await prepare();
       await expect(
         t
@@ -167,7 +167,7 @@ describe("Usulan Edit Kajian", () => {
       });
     });
 
-    it("tidak ada kedaluwarsa otomatis: Kajian lama tanpa Konfirmasi tetap tampil", async () => {
+    it("no automatic expiry: an old Lecture without Confirmations is still shown", async () => {
       const { place, lecture } = await prepare();
       t.clock.advance(400 * 24 * 60 * 60_000);
       const detail = await t.anonymous().place.detail({ id: place.id });
@@ -176,7 +176,7 @@ describe("Usulan Edit Kajian", () => {
   });
 });
 
-/** Satu masjid hasil impor OSM (data contoh). */
+/** One mosque from an OSM import (sample data). */
 const feature = (tags: Record<string, string>, location = { lng: 106.8013, lat: -6.2355 }) => ({
   type: "node" as const,
   id: 101,
@@ -184,7 +184,7 @@ const feature = (tags: Record<string, string>, location = { lng: 106.8013, lat: 
   tags: { amenity: "place_of_worship", religion: "muslim", ...tags },
 });
 
-describe("Usulan Edit Tempat", () => {
+describe("Place Edit Proposal", () => {
   const t = useSeam1();
 
   const runImport = (f: ReturnType<typeof feature>) =>
@@ -194,7 +194,7 @@ describe("Usulan Edit Tempat", () => {
     await t.admin().admin.queue.decide({ kind: "edit_proposal", id, decision: "approve" });
   }
 
-  it("koreksi Tempat OSM yang Terverifikasi tidak tertimpa impor ulang", async () => {
+  it("a Verified correction to an OSM Place is not overwritten by a re-import", async () => {
     await runImport(feature({ name: "Masjid Al Azhr", "addr:street": "Jl. Sisingamangaraja" }));
     const start = await t.anonymous().place.fromOsm({ type: "node", id: 101 });
 
@@ -203,7 +203,7 @@ describe("Usulan Edit Tempat", () => {
       name: "Masjid Agung Al-Azhar",
       location: { lng: 106.8015, lat: -6.2358 },
     });
-    // Sebelum Terverifikasi, data lama tetap tampil.
+    // Before it is Verified, the old data is still shown.
     expect((await t.anonymous().place.detail({ id: start.id })).name).toBe("Masjid Al Azhr");
     expect(await t.anonymous().editProposal.list({ placeId: start.id })).toEqual([
       expect.objectContaining({
@@ -225,12 +225,12 @@ describe("Usulan Edit Tempat", () => {
       name: "Masjid Agung Al-Azhar",
       location: { lng: 106.8015, lat: -6.2358 },
       timeZone: "WIB",
-      // Kolom yang tidak dikoreksi tetap mengikuti OSM.
+      // Uncorrected columns keep following OSM.
       address: "Jl. Sisingamangaraja No. 1",
     });
   });
 
-  it("fasilitas bisa diusulkan dan tampil di detail Tempat setelah Terverifikasi", async () => {
+  it("facilities can be proposed and show in the Place detail once Verified", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const { editProposal } = await t.user().editProposal.proposePlace({
       placeId: place.id,
@@ -254,7 +254,7 @@ describe("Usulan Edit Tempat", () => {
     ]);
   });
 
-  it("menolak posisi di luar Indonesia dan usulan tanpa perubahan", async () => {
+  it("rejects a position outside Indonesia and a proposal with no changes", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const p = t.user();
     await expect(
@@ -272,7 +272,7 @@ describe("Usulan Edit Tempat", () => {
   });
 });
 
-describe("Usulan Edit: aturan Usulan", () => {
+describe("Edit Proposal: Proposal rules", () => {
   const t = useSeam1();
 
   async function verifiedLecture() {
@@ -281,7 +281,7 @@ describe("Usulan Edit: aturan Usulan", () => {
     return { place, lecture };
   }
 
-  it("memakai batas harian Usulan", async () => {
+  it("uses the daily Proposal limit", async () => {
     const { lecture } = await verifiedLecture();
     const newAccount = t.user({ createdAt: t.clock.now() });
     for (let i = 1; i <= 5; i++) {
@@ -293,7 +293,7 @@ describe("Usulan Edit: aturan Usulan", () => {
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 
-  it("hanya untuk Kajian yang sudah Terverifikasi", async () => {
+  it("only for Lectures that are already Verified", async () => {
     const place = await seedPlace(t.db);
     const lecture = await seedLecture(t.db, { placeId: place.id, status: "proposed" });
     await expect(
@@ -301,7 +301,7 @@ describe("Usulan Edit: aturan Usulan", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("usulan yang sama dari akun lain tidak disimpan dua kali", async () => {
+  it("the same proposal from another account is not stored twice", async () => {
     const { lecture } = await verifiedLecture();
     const fields = { lectureId: lecture.id, timing: { kind: "fixed" as const, time: "20:00" } };
     const first = await t.user().editProposal.proposeLecture(fields);
@@ -309,7 +309,7 @@ describe("Usulan Edit: aturan Usulan", () => {
     expect(second).toEqual({ result: "already_exists", editProposal: first.editProposal });
   });
 
-  it("pengusul tidak bisa mengonfirmasi Usulan Edit-nya sendiri", async () => {
+  it("the proposer cannot confirm their own Edit Proposal", async () => {
     const { lecture } = await verifiedLecture();
     const proposer = t.user();
     const { editProposal } = await proposer.editProposal.proposeLecture({
@@ -321,7 +321,7 @@ describe("Usulan Edit: aturan Usulan", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("Ditolak lewat Konfirmasi: data tetap dan dihitung untuk Ditahan", async () => {
+  it("Rejected through Confirmations: data unchanged and counted towards On Hold", async () => {
     const { place, lecture } = await verifiedLecture();
     const proposer = t.user();
     const ids: string[] = [];
@@ -340,14 +340,14 @@ describe("Usulan Edit: aturan Usulan", () => {
     const detail = await t.anonymous().place.detail({ id: place.id });
     expect(detail.lectures.map((k) => k.title)).toEqual(["Tafsir Juz 'Amma"]);
 
-    // Ditahan: Usulan Edit berikutnya tidak tampil ke publik maupun di antrean Admin.
+    // On Hold: later Edit Proposals are shown neither publicly nor in the Admin queue.
     await proposer.editProposal.proposeLecture({ lectureId: lecture.id, title: "Spam 4" });
     expect(await t.anonymous().editProposal.list({ placeId: place.id })).toEqual([]);
     expect(await t.admin().admin.queue.list({ kind: "edit_proposal" })).toEqual([]);
     expect((await t.admin().admin.onHold.list()).map((a) => a.proposal.rejected)).toEqual([3]);
   });
 
-  it("Admin bisa menetapkan Berhenti langsung; Usulan Edit-nya ikut hilang", async () => {
+  it("an Admin can mark it Discontinued directly; its Edit Proposals go too", async () => {
     const { place, lecture } = await verifiedLecture();
     await t.user().editProposal.proposeLecture({ lectureId: lecture.id, title: "Lain" });
     const admin = t.admin();

@@ -18,15 +18,15 @@ type State =
 const MAX_CANDIDATES = 5;
 
 /**
- * Isi form Usulan dari foto poster: OCR di browser, lalu pembaca teks poster. Hanya mengisi
- * form; Pengguna tetap meninjau dan menekan kirim sendiri.
+ * Fill the proposal form from a poster photo: OCR in the browser, then the poster text reader.
+ * It only fills the form; the User still reviews it and submits it themselves.
  */
 export function FillFromPoster({
   today,
   onResult,
 }: {
   today: string;
-  /** Mengisi form; mengembalikan jumlah kolom yang terisi dan yang kurang yakin. */
+  /** Fills the form; returns the number of filled and uncertain columns. */
   onResult: (result: PosterResult<SpeakerSearch>) => { filled: number; uncertain: number };
 }) {
   const queryClient = useQueryClient();
@@ -38,7 +38,7 @@ export function FillFromPoster({
       const text = await ocrPoster(file, (ocrProgress) =>
         setState({ kind: "running", ocrProgress }),
       );
-      // Cocokkan nama di poster dengan Pemateri yang sudah ada (nama dan alias).
+      // Match names on the poster with existing Speakers (name and aliases).
       const searchResults = await Promise.all(
         speakerCandidates(text)
           .slice(0, MAX_CANDIDATES)
@@ -113,7 +113,7 @@ function Progress({ ocrProgress }: { ocrProgress: OcrProgress }) {
   const reading = ocrProgress.stage === "reading";
   return (
     <div className="grid gap-1.5">
-      {/* Tanpa `value` saat memuat: bar tak tentu, karena unduhan pustaka tidak berpersen. */}
+      {/* No `value` while loading: an indeterminate bar, the library download has no percentage. */}
       <progress
         aria-label="Membaca poster"
         max={100}
@@ -127,7 +127,7 @@ function Progress({ ocrProgress }: { ocrProgress: OcrProgress }) {
   );
 }
 
-/** Penanda kolom hasil poster yang kurang yakin. */
+/** Marker for an uncertain poster column. */
 export function CheckMark({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (

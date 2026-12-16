@@ -30,11 +30,11 @@ import { VISIBLE_EDIT_PROPOSAL } from "./visibility.ts";
 
 const EditProposalResultSchema = z.discriminatedUnion("result", [
   z.object({ result: z.literal("created"), editProposal: z.object({ id: z.uuid() }) }),
-  /** Usulan Edit yang sama sudah menunggu; tidak ada yang disimpan. Tawarkan Konfirmasi. */
+  /** The same Edit Proposal is already pending; nothing is saved. Offer a Confirmation. */
   z.object({ result: z.literal("already_exists"), editProposal: z.object({ id: z.uuid() }) }),
 ]);
 
-/** Teks opsional; string kosong berarti dikosongkan (null). */
+/** Optional text; an empty string means clear the field (null). */
 const allowedText = (max: number, message: string) =>
   z
     .string()
@@ -44,14 +44,14 @@ const allowedText = (max: number, message: string) =>
 
 export const LectureEditProposalSchema = z.object({
   lectureId: z.uuid(),
-  /** Kajian ini sudah tidak diadakan lagi (→ Berhenti). Tidak bisa digabung dengan kolom lain. */
+  /** This Lecture is no longer held (→ Discontinued). Cannot be combined with other fields. */
   discontinue: z.literal(true).optional(),
   pattern: LectureProposalSchema.shape.pattern.optional(),
   timing: LectureProposalSchema.shape.timing.optional(),
   title: LectureProposalSchema.shape.title.optional(),
   topic: allowedText(200, "Tema terlalu panjang").optional(),
   audience: z.enum(["general", "women", "men"]).optional(),
-  /** Pemateri tetap pengganti (seluruh daftar, urut). */
+  /** Replacement regular Speakers (the full list, in order). */
   speakers: z
     .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
     .max(10, "Maksimal 10 Pemateri")
@@ -62,7 +62,7 @@ export const PlaceEditProposalSchema = z.object({
   placeId: z.uuid(),
   name: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang").optional(),
   kind: z.enum(["mosque", "musalla", "building", "open_space"]).optional(),
-  /** Alamat atau patokan; string kosong = dikosongkan. */
+  /** Address or landmark; an empty string clears it. */
   address: allowedText(200, "Patokan terlalu panjang").optional(),
   location: z
     .object({
@@ -80,7 +80,7 @@ const UNCHANGED = "Tidak ada yang berubah dari data sekarang";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Data yang hanya boleh diedit bila sudah Terverifikasi (GLOSSARY: Usulan Edit). */
+/** Data may only be edited once Verified (GLOSSARY: Edit Proposal). */
 function requireVerified(status: string) {
   if (status !== "verified") {
     throw new ORPCError("BAD_REQUEST", {
@@ -90,9 +90,9 @@ function requireVerified(status: string) {
 }
 
 /**
- * Usulkan perubahan permanen pada Kajian Terverifikasi (pindah hari, ganti jam, ganti
- * Pemateri tetap, ubah tema/audiens), atau nyatakan Kajian sudah tidak ada (`berhenti`).
- * Data lama tetap berlaku sampai Usulan Edit ini Terverifikasi. Memakai jatah Usulan harian.
+ * Proposes a permanent change to a Verified Lecture (new day, new time, new regular Speakers,
+ * new topic/audience), or states that the Lecture no longer exists (`discontinue`).
+ * The old data stays in effect until this Edit Proposal is Verified. Uses the daily Proposal quota.
  */
 const proposeLecture = requireLogin
   .input(LectureEditProposalSchema)
@@ -141,7 +141,7 @@ const proposeLecture = requireLogin
         const existingSpeakers = newSpeaker
           ? null
           : await existingSpeakerIds(tx, (column.speakers ?? []) as { id: string }[]);
-        // Urutan kunci tetap, supaya Usulan Edit yang sama bisa dikenali.
+        // Fixed key order, so identical Edit Proposals can be recognised.
         changes = {
           ...(column.pattern && !same(column.pattern, k.pattern) && { pattern: column.pattern }),
           ...(column.timing && !same(column.timing, k.timing) && { timing: column.timing }),
@@ -177,8 +177,8 @@ const proposeLecture = requireLogin
   });
 
 /**
- * Usulkan koreksi Tempat Terverifikasi: nama, jenis, posisi, patokan, atau fasilitas.
- * Untuk Tempat dari OSM, kolom yang dikoreksi tidak ditimpa impor ulang setelah Terverifikasi.
+ * Proposes a correction to a Verified Place: name, kind, position, landmark, or facilities.
+ * For Places from OSM, corrected fields are not overwritten by later imports once Verified.
  */
 const proposePlace = requireLogin
   .input(PlaceEditProposalSchema)
@@ -228,7 +228,7 @@ const proposePlace = requireLogin
     });
   });
 
-/** Id Pemateri yang sudah ada (hasil penggabungan diikuti), urut; BAD_REQUEST bila tidak ditemukan. */
+/** Ids of existing Speakers (following merges), in order; BAD_REQUEST if one is not found. */
 async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<string[]> {
   if (!list.length) return [];
   const exists = await tx
@@ -255,7 +255,7 @@ async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<strin
   ];
 }
 
-/** Usulan Edit menunggu yang tampil, atas target yang sama, dengan isi yang sama. */
+/** A visible pending Edit Proposal on the same target with the same content. */
 async function findSameProposal(
   tx: Tx,
   target: ReturnType<typeof eq>,
@@ -284,16 +284,16 @@ async function save(tx: Tx, data: typeof editProposals.$inferInsert): Promise<st
 export const EditProposalSummarySchema = z.object({
   id: z.uuid(),
   target: z.object({ kind: z.enum(["lecture", "place"]), id: z.uuid() }),
-  /** Usulan bahwa Kajian sudah tidak ada. */
+  /** Proposes that the Lecture no longer exists. */
   discontinue: z.boolean(),
-  /** Kolom yang diusulkan berubah: nilai sekarang dan nilai usulan. */
+  /** Fields proposed to change: current and proposed values. */
   details: z.array(EditProposalDetailsSchema),
   createdAt: z.iso.datetime({ offset: true }),
 });
 
 /**
- * Usulan Edit yang menunggu Konfirmasi untuk sebuah Tempat (beserta semua Kajian-nya)
- * atau satu Kajian, untuk catatan "ada usulan perubahan: …" di samping data lama.
+ * Edit Proposals awaiting Confirmation for a Place (and all its Lectures) or a single
+ * Lecture, for the "ada usulan perubahan: …" note next to the old data.
  */
 const list = publicProcedure
   .input(z.union([z.object({ placeId: z.uuid() }), z.object({ lectureId: z.uuid() })]))

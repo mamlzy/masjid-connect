@@ -13,7 +13,7 @@ import { VISIBLE_PLACE, visibilityStatus, latLng } from "../visibility.ts";
 
 const LocationSchema = z.object({ lng: z.number(), lat: z.number() });
 
-/** Yang dibutuhkan pin dan ringkasan Tempat di bottom sheet Peta. */
+/** What the pin and the Place summary in the map bottom sheet need. */
 export const PlacePinSchema = z.object({
   id: z.uuid(),
   kind: z.enum(["mosque", "musalla", "building", "open_space"]),
@@ -21,7 +21,7 @@ export const PlacePinSchema = z.object({
   address: z.string().nullable(),
   location: LocationSchema,
   status: VisibilityStatusSchema,
-  /** Punya Kajian aktif (Rutin, atau Sekali yang belum lewat): pin tampil lebih menonjol. */
+  /** Has an active Lecture (Recurring, or One-off not yet past): the pin is more prominent. */
   hasLecture: z.boolean(),
 });
 
@@ -46,14 +46,14 @@ export const ValidMapBoundsSchema = MapBoundsSchema.refine(
 
 export type MapBounds = z.infer<typeof MapBoundsSchema>;
 
-/** Syarat SQL: Tempat di dalam bounding box. */
+/** SQL condition: the Place is inside the bounding box. */
 export function inBounds({ west, south, east, north }: MapBounds): SQL {
   return sql`${places.location} && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)`;
 }
 
 /**
- * Rentang tanggal chip Peta: hari ini, atau tujuh hari ke depan tanpa chip "Hari ini".
- * "Hari ini" menurut zona waktu titik tengah area (WIB di luar Indonesia).
+ * Date range for the map chips: today, or the next seven days without the "Hari ini" chip.
+ * "Today" follows the time zone of the area's center point (WIB outside Indonesia).
  */
 export function mapRange(bounds: MapBounds, today: boolean, now: Date) {
   const zone =
@@ -64,29 +64,29 @@ export function mapRange(bounds: MapBounds, today: boolean, now: Date) {
 }
 
 /**
- * Chip Peta. `hanyaTerverifikasi` menyembunyikan Tempat Usulan. Chip lain (Hari ini,
- * Khusus muslimah, Malam/rentang waktu, Live) menyaring Kajian: pin menonjol (`adaKajian`)
- * hanya bila Tempat punya Sesi yang cocok, hari ini atau tujuh hari ke depan tanpa
- * "Hari ini". Tempat lain tetap tampil sebagai pin redup.
+ * Map chips. `verifiedOnly` hides Proposed Places. The other chips ("Hari ini",
+ * "Khusus muslimah", "Malam"/time ranges, "Live") filter Lectures: a pin is prominent
+ * (`hasLecture`) only when the Place has a matching Occurrence, today or in the next seven
+ * days without "Hari ini". Other Places still show as dimmed pins.
  */
 export const MapFilterSchema = OccurrenceFilterSchema.extend({
-  /** Hanya Sesi hari ini (chip "Hari ini"). */
+  /** Only today's Occurrences (the "Hari ini" chip). */
   today: z.boolean().optional(),
 });
 
 export type MapFilter = z.infer<typeof MapFilterSchema>;
 
-/** Ada chip yang menyaring Kajian (selain hanya terverifikasi). */
+/** Whether any chip filters Lectures (besides verified-only). */
 const hasLectureChip = (f: MapFilter = {}) =>
   Boolean(f.today || f.womenOnly || f.hasLivestream || f.timings?.length);
 
-/** Mulai zoom ini, peta menampilkan setiap Tempat sebagai pin tanpa clustering. */
+/** From this zoom on, the map shows every Place as a pin without clustering. */
 export const NO_CLUSTER_ZOOM = 14;
 
-/** Jarak gabung cluster dalam piksel layar (ubin MapLibre 512 px). */
+/** Cluster merge distance in screen pixels (MapLibre 512 px tiles). */
 const RADIUS_CLUSTER_PX = 50;
 
-/** Batas pin per permintaan, supaya viewport yang sangat padat tetap ringan. */
+/** Pin limit per request, so very dense viewports stay light. */
 const MAX_PINS = 1000;
 
 const mapPlaces = publicProcedure
@@ -164,9 +164,9 @@ async function fetchPins(
 }
 
 /**
- * Clustering di server. Tempat dulu diringkas ke grid halus (seperempat radius)
- * agar jumlah titik dibatasi ukuran layar, bukan jumlah Tempat; lalu sel yang
- * berjarak <= radius digabung dengan DBSCAN. `id` hanya berarti bila jumlah = 1.
+ * Server-side clustering. Places are first snapped to a fine grid (a quarter of the radius)
+ * so the number of points is bounded by screen size, not by the number of Places; then cells
+ * within the radius are merged with DBSCAN. `id` is only meaningful when count = 1.
  */
 async function cluster(db: Db, where: SQL, zoom: number) {
   const radius = (360 / 2 ** zoom) * (RADIUS_CLUSTER_PX / 512);

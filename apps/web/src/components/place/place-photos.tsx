@@ -24,7 +24,7 @@ export const placeGallery = (placeId: string) =>
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 
-/** Hero Detail Tempat: Foto Jamaah pertama, lalu Foto Arsip pertama, lalu ilustrasi. */
+/** Place Detail hero: the first Community Photo, else the first Archive Photo, else a drawing. */
 export function PlaceHero({ place }: { place: PlaceDetail }) {
   const { data } = useQuery(placeGallery(place.id));
   const community = data?.community[0];
@@ -61,7 +61,7 @@ export function PlaceHero({ place }: { place: PlaceDetail }) {
   return <PhotoHeroPlaceholder kind={place.kind} />;
 }
 
-/** Bagian "Foto" di Detail Tempat: tab Foto Jamaah / Foto Arsip, unggah, dan Laporan. */
+/** The "Foto" section on Place Detail: Community / Archive Photo tabs, upload, and Reports. */
 export function PhotoSection({ place }: { place: PlaceDetail }) {
   const { data } = useQuery(placeGallery(place.id));
   const [tab, setTab] = useState<"community" | "archive">("community");
@@ -192,7 +192,7 @@ function useRefreshPhotos(placeId: string) {
     ]);
 }
 
-/** Pilih foto, kompres di perangkat, opsional pilih Kajian, lalu unggah. */
+/** Pick a photo, compress it on the device, optionally pick a Lecture, then upload. */
 function PhotoUpload({ place }: { place: PlaceDetail }) {
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const { data: quota } = useQuery({ ...orpc.photo.quota.queryOptions(), enabled: !!me });
@@ -321,7 +321,7 @@ function PhotoUpload({ place }: { place: PlaceDetail }) {
   );
 }
 
-/** Foto Jamaah ukuran penuh, dengan keterangan dan tombol Laporkan. */
+/** Full-size Community Photo, with its caption and a Report button. */
 function PhotoViewer({
   photo,
   placeId,

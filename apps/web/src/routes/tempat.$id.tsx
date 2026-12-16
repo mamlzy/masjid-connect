@@ -51,12 +51,12 @@ export const Route = createFileRoute("/tempat/$id")({
     try {
       const [place, share] = await Promise.all([
         context.queryClient.ensureQueryData(placeDetail(params.id)),
-        // Tanpa meta Open Graph halaman tetap jalan.
+        // Without Open Graph meta the page still works.
         context.queryClient.ensureQueryData(placeOg(params.id)).catch(() => null),
         context.queryClient.prefetchQuery(
           orpc.editProposal.list.queryOptions({ input: { placeId: params.id } }),
         ),
-        // Hero memakai foto pertama; tanpa foto, ilustrasi yang tampil.
+        // The hero uses the first photo; without photos, the illustration shows.
         context.queryClient.ensureQueryData(placeGallery(params.id)).catch(() => null),
       ]);
       return { name: place.name, og: share?.og ?? null };
@@ -343,7 +343,7 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
   );
 }
 
-/** Usulan Tempat: jamaah yang tahu tempatnya bisa membenarkan atau menolaknya. */
+/** Proposed Place: people who know it can confirm or reject it. */
 function PlaceConfirmation({ id }: { id: string }) {
   const summary = useConfirmationSummary("place", [id]).get(id);
   if (!summary) return null;

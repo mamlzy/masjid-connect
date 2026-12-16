@@ -12,8 +12,8 @@ import musalla from "./fixtures/photon/musalla.json";
 
 const query = { q: "jalan margonda raya", center: { lat: -6.37, lng: 106.83 } };
 
-describe("urlCariAlamat: URL pencarian Photon dari teks dan tengah peta", () => {
-  it("berisi q, prioritas lat/lon ke tengah peta, bbox Indonesia, dan limit 8", () => {
+describe("addressSearchUrl: Photon search URL from the text and map center", () => {
+  it("has q, lat/lon bias to the map center, the Indonesia bbox, and limit 8", () => {
     const url = new URL(addressSearchUrl("https://photon.komoot.io", query)!);
     expect(url.origin + url.pathname).toBe("https://photon.komoot.io/api");
     expect(url.searchParams.get("q")).toBe("jalan margonda raya");
@@ -23,23 +23,23 @@ describe("urlCariAlamat: URL pencarian Photon dari teks dan tengah peta", () => 
     expect(url.searchParams.get("limit")).toBe("8");
   });
 
-  it("meminta nama lokal OSM, bukan terjemahan menurut bahasa browser", () => {
+  it("asks for local OSM names, not translations by browser language", () => {
     const url = new URL(addressSearchUrl("https://photon.komoot.io", query)!);
     expect(url.searchParams.get("lang")).toBe("default");
   });
 
-  it("base URL self-host dengan path dan garis miring di akhir tetap benar", () => {
+  it("a self-hosted base URL with a path and trailing slash still works", () => {
     const url = new URL(addressSearchUrl("https://geo.contoh.id/photon/", query)!);
     expect(url.origin + url.pathname).toBe("https://geo.contoh.id/photon/api");
   });
 
-  it("base URL kosong berarti pencarian alamat mati", () => {
+  it("an empty base URL means address search is off", () => {
     expect(addressSearchUrl("", query)).toBeNull();
     expect(addressSearchUrl("  ", query)).toBeNull();
   });
 });
 
-/** Satu tempat ibadah dengan tag `religion` (Photon publik biasanya tidak membawanya). */
+/** One place of worship with a `religion` tag (public Photon usually doesn't include it). */
 const worshipPlace = (name: string, religion: string) => ({
   type: "FeatureCollection",
   features: [
@@ -56,8 +56,8 @@ const worshipPlace = (name: string, religion: string) => ({
   ],
 });
 
-describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
-  it("masjid OSM: nama, baris alamat, titik, batas area, referensi OSM, dan tebakan Masjid", () => {
+describe("readAddressResult: Photon GeoJSON response to address results", () => {
+  it("OSM mosque: name, address line, point, area bounds, OSM reference, and a mosque guess", () => {
     expect(readAddressResult(istiqlalMosque)[0]).toEqual({
       name: "Masjid Istiqlal",
       address: "Jalan Kyai Haji Hasyim Asyari, Sawah Besar, DKI Jakarta, Jawa",
@@ -68,7 +68,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     });
   });
 
-  it("jalan: batas area (extent) diteruskan, tanpa tebakan Jenis", () => {
+  it("street: area bounds (extent) passed through, no kind guess", () => {
     expect(readAddressResult(margondaStreet)[0]).toEqual({
       name: "Jalan Raya Margonda",
       address: "Pondok Cina, Depok, Jawa Barat",
@@ -79,7 +79,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     });
   });
 
-  it("kelurahan dan kota: area relation dengan batas, alamat hanya wilayah di atasnya", () => {
+  it("village and city: area relations with bounds, the address only the regions above", () => {
     expect(readAddressResult(cimanggisVillage)[0]).toMatchObject({
       name: "Cimanggis",
       address: "Bojong Gede, Kab Bogor, Jawa Barat",
@@ -100,7 +100,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     });
   });
 
-  it("POI non-masjid (minimarket): titik tanpa batas dan tanpa tebakan Jenis", () => {
+  it("non-mosque POI (minimarket): a point without bounds and no kind guess", () => {
     expect(readAddressResult(indomaret)[0]).toEqual({
       name: "Indomaret",
       address: "Jalan Raya Margonda, Pondok Cina, Depok, Jawa Barat",
@@ -111,7 +111,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     });
   });
 
-  it("bangunan masjid tanpa tag religion (building=mosque) tetap ditebak Masjid", () => {
+  it("a mosque building without a religion tag (building=mosque) is still guessed as a mosque", () => {
     const result = readAddressResult(mosqueBuilding);
     expect(result.map((h) => h.kind)).toEqual(Array(8).fill("mosque"));
     expect(result[6]).toMatchObject({
@@ -121,7 +121,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     });
   });
 
-  it("Masjid vs Musholla ditebak dari nama, sama dengan impor OSM", () => {
+  it("mosque vs musalla is guessed from the name, same as the OSM import", () => {
     expect(readAddressResult(musalla)[0]).toMatchObject({
       name: "Mushola",
       address: "Jalan H, Tebet, Jakarta, Jawa",
@@ -129,20 +129,20 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     });
   });
 
-  it("tempat ibadah lain dan objek non-ibadah bernama masjid tidak ditebak", () => {
+  it("other places of worship and non-worship objects named masjid are not guessed", () => {
     expect(readAddressResult(church).map((h) => h.kind)).toEqual(Array(8).fill(null));
     const istiqlal = readAddressResult(istiqlalMosque);
     expect(istiqlal[4]).toMatchObject({ name: "MASJID ISTIQLAL", kind: null }); // building=yes
     expect(istiqlal[7]).toMatchObject({ name: "Perpustakaan Masjid Istiqlal", kind: null });
   });
 
-  it("tag religion menentukan bila ada", () => {
+  it("the religion tag decides when present", () => {
     expect(readAddressResult(worshipPlace("Langgar Al-Ikhlas", "muslim"))[0]?.kind).toBe("musalla");
     expect(readAddressResult(worshipPlace("Al-Hidayah", "muslim"))[0]?.kind).toBe("mosque");
     expect(readAddressResult(worshipPlace("Masjid Tua", "christian"))[0]?.kind).toBeNull();
   });
 
-  it("baris alamat: jalan + nomor dulu, tanpa bagian yang berulang atau sama dengan nama", () => {
+  it("address line: street + number first, without parts that repeat or equal the name", () => {
     const [result] = readAddressResult({
       type: "FeatureCollection",
       features: [
@@ -169,7 +169,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     expect(result?.address).toBe("Jalan Margonda No. 12, Depok, Jawa Barat");
   });
 
-  it("respons yang tidak terbaca menjadi daftar kosong, fitur rusak dibuang", () => {
+  it("an unreadable response becomes an empty list, broken features are dropped", () => {
     expect(readAddressResult(null)).toEqual([]);
     expect(readAddressResult({ message: "rate limited" })).toEqual([]);
     expect(

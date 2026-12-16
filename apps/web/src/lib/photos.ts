@@ -6,9 +6,9 @@ export type PlaceGallery = Outputs["photo"]["place"];
 export type CommunityPhoto = PlaceGallery["community"][number];
 export type ArchivePhoto = PlaceGallery["archive"][number];
 
-/** Sisi terpanjang setelah dikompres. */
+/** Longest side after compression. */
 export const MAX_SIDE = 1600;
-/** Target ukuran berkas; server menolak di atas 1 MB. */
+/** Target file size; the server rejects anything over 1 MB. */
 export const TARGET_BYTE = 300_000;
 const QUALITY = [0.82, 0.72, 0.6, 0.5];
 
@@ -28,8 +28,8 @@ function toBlob(c: Canvas, quality: number): Promise<Blob | null> {
 }
 
 /**
- * Safari tidak bisa membuat WebP dari kanvas (diam-diam menghasilkan PNG). Untuk itu
- * dipakai encoder WebP WASM yang baru dimuat saat dibutuhkan.
+ * Safari can't make WebP from a canvas (it silently produces PNG). For that a WASM WebP
+ * encoder is used, loaded only when needed.
  */
 async function webpWasm(c: Canvas, quality: number): Promise<Blob> {
   const { default: encode } = await import("@jsquash/webp/encode");
@@ -41,9 +41,9 @@ async function webpWasm(c: Canvas, quality: number): Promise<Blob> {
 }
 
 /**
- * Kompres foto di perangkat: putar sesuai EXIF, kecilkan sisi terpanjang ke ±1600 px,
- * lalu simpan sebagai WebP ±300 KB. Menggambar ulang lewat kanvas membuang semua
- * metadata EXIF, termasuk lokasi GPS.
+ * Compress a photo on the device: rotate per EXIF, shrink the longest side to ±1600 px,
+ * then save as ±300 KB WebP. Redrawing through a canvas drops all EXIF metadata,
+ * including the GPS location.
  */
 export async function compressPhoto(file: File): Promise<File> {
   let bmp: ImageBitmap;
@@ -68,7 +68,7 @@ export async function compressPhoto(file: File): Promise<File> {
   return new File([result!], `${name}.webp`, { type: "image/webp" });
 }
 
-/** "© Pembuat · Lisensi" untuk Foto Arsip. */
+/** "© Pembuat · Lisensi" for an Archive Photo. */
 export function archiveAttribution(f: Pick<ArchivePhoto, "author" | "license">): string {
   return (
     [f.author ? `© ${f.author}` : null, f.license].filter(Boolean).join(" · ") ||

@@ -25,18 +25,18 @@ export interface TargetRow {
 }
 
 /**
- * Satu jenis data yang bisa diberi Konfirmasi. Tiket yang menambah jenis Usulan
- * (Usulan Edit, dst.) cukup menambah satu entri di `TARGET_KONFIRMASI`.
+ * One kind of data that can receive Confirmations. A ticket that adds a Proposal kind
+ * (Edit Proposal, etc.) only needs to add one entry to `CONFIRMATION_TARGETS`.
  */
 export interface ConfirmationTarget {
   /**
-   * Baris yang tampil ke publik di antara `ids`. Dengan `kunci`, baris dikunci
-   * (FOR UPDATE) sampai transaksi selesai, supaya hitungan Konfirmasi tidak balapan.
+   * The publicly visible rows among `ids`. With `key`, the rows are locked (FOR UPDATE)
+   * until the transaction ends, so Confirmation counts cannot race.
    */
   load(db: Db | Tx, ids: string[], key?: boolean): Promise<TargetRow[]>;
-  /** Simpan status baru. Efek ikutan (Pemateri, Ditahan) diurus `ubahStatus`. */
+  /** Saves the new status. Side effects (Speakers, On Hold) are handled by `setStatus`. */
   saveStatus(tx: Tx, id: string, status: ProposalStatus): Promise<void>;
-  /** Efek ikutan khusus jenis ini saat menjadi Terverifikasi. */
+  /** Side effects specific to this kind when it becomes Verified. */
   afterVerified?(tx: Tx, id: string): Promise<void>;
 }
 
@@ -53,7 +53,7 @@ const column = <
 const proposalStatus = (rows: { id: string; status: string; proposerId: string | null }[]) =>
   rows.map((r) => ({ ...r, status: r.status as ProposalStatus }));
 
-/** Jenis yang sudah bisa dikonfirmasi. "speaker" ada di enum DB, belum di sini. */
+/** Kinds that can be confirmed so far. "speaker" is in the DB enum but not here yet. */
 export const TARGET_KINDS = ["lecture", "place", "exception", "edit_proposal"] as const;
 export type TargetKind = (typeof TARGET_KINDS)[number];
 
@@ -71,8 +71,8 @@ export const CONFIRMATION_TARGETS: Record<TargetKind, ConfirmationTarget> = {
       await tx.update(lectures).set({ status }).where(eq(lectures.id, id));
     },
     /**
-     * Pemateri menjadi Terverifikasi begitu salah satu Kajian-nya Terverifikasi, dan
-     * pengikut Pemateri-nya baru diberi kabar "Kajian baru" sekarang (bukan saat Usulan).
+     * Speakers become Verified as soon as one of their Lectures is Verified, and their
+     * followers only get the "Kajian baru" notice now (not while it is Proposed).
      */
     async afterVerified(tx, id) {
       await tx
@@ -118,7 +118,7 @@ export const CONFIRMATION_TARGETS: Record<TargetKind, ConfirmationTarget> = {
     async saveStatus(tx, id, status) {
       await tx.update(exceptions).set({ status }).where(eq(exceptions.id, id));
     },
-    /** Titik kait push #22: Perubahan Terverifikasi (lewat Konfirmasi atau Admin). */
+    /** Push hook for #22: an Exception becomes Verified (through Confirmation or an Admin). */
     async afterVerified(tx, id) {
       await announceException(tx, { kind: "verified", exceptionId: id });
     },
@@ -134,14 +134,14 @@ export const CONFIRMATION_TARGETS: Record<TargetKind, ConfirmationTarget> = {
     async saveStatus(tx, id, status) {
       await tx.update(editProposals).set({ status }).where(eq(editProposals.id, id));
     },
-    /** Data lama berlaku sampai di sini: perubahan diterapkan ke Kajian atau Tempat-nya. */
+    /** The old data applies until this point: the edit is applied to its Lecture or Place. */
     async afterVerified(tx, id) {
       await applyEditProposal(tx, id);
     },
   },
 };
 
-/** Tabel berisi Usulan (punya `status` dan `pengusulId`). */
+/** Tables holding Proposals (with `status` and `proposerId`). */
 export type ProposalSource =
   | typeof lectures
   | typeof places
@@ -150,8 +150,8 @@ export type ProposalSource =
   | typeof editProposals;
 
 /**
- * Tabel Usulan yang bisa Ditolak, untuk aturan Ditahan (≥3 Usulan Ditolak) dan riwayat
- * pengusul di antrean Admin.
+ * Proposal tables that can be Rejected, for the On Hold rule (≥3 Rejected Proposals) and the
+ * proposer history in the Admin queue.
  */
 export const REJECTED_SOURCES: ProposalSource[] = [
   lectures,

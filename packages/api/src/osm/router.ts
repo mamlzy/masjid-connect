@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { publicProcedure } from "../procedures.ts";
 
-/** Atribusi wajib ODbL untuk data Tempat hasil impor OpenStreetMap (ADR 0002). */
+/** ODbL-required attribution for Place data imported from OpenStreetMap (ADR 0002). */
 export const OSM_ATTRIBUTION = {
   text: "© OpenStreetMap contributors",
   license: "ODbL 1.0",
@@ -15,11 +15,11 @@ const AttributionSchema = z.object({
   text: z.string(),
   license: z.string(),
   url: z.url(),
-  /** Waktu impor OSM terakhir (ISO), atau null bila belum pernah diimpor. */
+  /** Time of the last OSM import (ISO), or null if never imported. */
   importedAt: z.iso.datetime().nullable(),
 });
 
-/** Untuk layer Tempat di peta, misal sebagai `attribution` pada source GeoJSON MapLibre. */
+/** For the Place layer on the map, e.g. as `attribution` on the MapLibre GeoJSON source. */
 const attribution = publicProcedure.output(AttributionSchema).handler(async ({ context }) => {
   const [last] = await context.db
     .select({ ranAt: osmImports.ranAt })

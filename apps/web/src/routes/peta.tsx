@@ -32,8 +32,8 @@ export const Route = createFileRoute("/peta")({
   component: MapPage,
 });
 
-// Chip menyaring Kajian (pin menonjol dan daftar di sheet); "Terverifikasi" juga
-// menyembunyikan Tempat Usulan.
+// Chips filter Lectures (highlighted pins and the sheet's list); "Terverifikasi" also
+// hides Proposed Places.
 const FILTER: { id: Chip; label: string; icon?: React.ReactNode }[] = [
   { id: "verified", label: "Terverifikasi", icon: <BadgeCheck /> },
   { id: "today", label: "Hari ini" },
@@ -54,7 +54,7 @@ const EMPTY_VIEW: View = {
 function MapPage() {
   const theme = useTheme();
   const [view, setView] = useState<View | null>(null);
-  // Titik tengah yang terlihat (di atas sheet), titik awal pin "Usulkan Tempat".
+  // The visible center (above the sheet), the starting point for the "Usulkan Tempat" pin.
   const [center, setCenter] = useState<{ lng: number; lat: number } | null>(null);
   const [otherFilters, setFilter] = useState<Set<Chip>>(() => new Set(["today"]));
   const [verifiedOnly, setVerifiedOnly] = useVerifiedOnly();
@@ -98,13 +98,13 @@ function MapPage() {
   const places = data?.places ?? NO_PLACE;
   const clusters = data?.clusters ?? NO_CLUSTER;
 
-  // Ringkasan disimpan saat dipilih, jadi tetap ada meski pin keluar dari layar.
+  // The summary is stored on selection, so it stays even when the pin leaves the screen.
   const [selected, setSelected] = useState<SummaryContent | null>(null);
   const select = (id: string | null) =>
     setSelected(id ? (places.find((t) => t.id === id) ?? null) : null);
 
-  // Hasil pencarian: Tempat dibuka seperti pin yang diketuk (walau pin-nya belum dimuat),
-  // alamat hanya menggerakkan peta. Chip filter tidak disentuh.
+  // Search results: a Place opens like a tapped pin (even if its pin isn't loaded yet), an
+  // address only moves the map. Filter chips are left alone.
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const selectResult = (result: MapSearchResult) => {
     const choice = mapSelection(result);
@@ -136,7 +136,7 @@ function MapPage() {
         onSelect={select}
       />
 
-      {/* Di atas sheet (z-20), supaya daftar hasil yang panjang tidak tertutup sheet. */}
+      {/* Above the sheet (z-20), so a long result list isn't covered by it. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <MapSearchBox
           center={center ?? INITIAL_CENTER}
@@ -219,7 +219,7 @@ function MapPage() {
   );
 }
 
-/** Ajakan mengusulkan Tempat baru, mulai dari tengah peta yang sedang dilihat. */
+/** Prompt to propose a new Place, starting from the center of the map in view. */
 function ProposePlace({
   center,
   zoom,
@@ -253,7 +253,7 @@ function StatusBadge({ status }: { status: "proposed" | "verified" }) {
   );
 }
 
-/** Label hasil Tempat di kotak pencarian Peta: status, bukan "Sudah ada di peta". */
+/** Place result label in the Map search box: the status, not "Sudah ada di peta". */
 function labelStatus(place: PlaceSearchResult) {
   return <StatusBadge status={place.status} />;
 }

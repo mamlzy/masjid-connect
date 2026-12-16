@@ -4,8 +4,8 @@ import { cn } from "@workspace/ui/lib/utils";
 const FACE_COLORS = { fill: "light-dark(#e9d6bf, #cdb89f)" };
 
 /**
- * Placeholder foto Pemateri sesuai gender: siluet berpeci (pria) atau berhijab (wanita).
- * Untuk tempat sempit, pakai `AvatarInisial` (components/avatar-inisial).
+ * Speaker photo placeholder by gender: a silhouette with a peci (men) or a hijab (women).
+ * Where space is tight, use `InitialsAvatar` (components/initials-avatar).
  */
 export function SpeakerAvatar({
   gender,
@@ -15,9 +15,9 @@ export function SpeakerAvatar({
 }: {
   gender: Gender;
   className?: string;
-  /** Teks alternatif; kosongkan bila nama sudah tertulis di sebelahnya. */
+  /** Alt text; leave empty when the name is already written next to it. */
   label?: string;
-  /** Foto yang disetujui Admin; tanpa foto, tampil siluet. */
+  /** Admin-approved photo; without one, the silhouette shows. */
   photo?: string | null;
 }) {
   if (photo) {

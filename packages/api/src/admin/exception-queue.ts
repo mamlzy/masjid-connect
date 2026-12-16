@@ -8,7 +8,7 @@ import { formatLongDate, speakerName, scheduleText } from "../share/text.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../visibility.ts";
 import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
-/** Usulan Perubahan yang tampil ke publik: bukan milik akun Ditahan, Kajian dan Tempat-nya tampil. */
+/** Publicly visible Proposed Exceptions: not from an On Hold account, and their Lecture and Place are visible. */
 const PENDING = and(
   eq(exceptions.status, "proposed"),
   VISIBLE_EXCEPTION,
@@ -44,7 +44,7 @@ export const exceptionQueue: QueueKind = {
     if (!rows.length) return [];
     const ids = rows.map((r) => r.exception.id);
 
-    // Pemateri pengganti, termasuk yang baru diusulkan bersama Perubahan ini.
+    // Substitute Speakers, including ones newly proposed with this Exception.
     const speakerId = [...new Set(rows.flatMap((r) => r.exception.speakerIds ?? []))];
     const speakerList = new Map(
       (speakerId.length
@@ -94,7 +94,7 @@ export const exceptionQueue: QueueKind = {
     });
   },
 
-  /** Lewat `ubahStatus`: Ditolak dihitung untuk Ditahan, Terverifikasi dikabarkan (#22). */
+  /** Through `setStatus`: Rejected counts toward On Hold, Verified is announced (#22). */
   async decide(tx, id, decision) {
     const target = await proposalKey(tx, exceptions, id);
     await setStatus(tx, "exception", target, decision === "approve" ? "verified" : "rejected");

@@ -25,12 +25,12 @@ import {
 } from "./on-hold.ts";
 import { QUEUE, QUEUE_KINDS } from "./queue.ts";
 
-/** Batas item per jenis dalam satu daftar antrean. */
+/** Item limit per kind in one queue list. */
 const LIST_LIMIT = 50;
 
 const QueueKindSchema = z.enum(QUEUE_KINDS);
 
-/** Tab antrean: setiap jenis Usulan dengan jumlah yang menunggu keputusan. */
+/** Queue tabs: every Proposal kind with the number awaiting a decision. */
 const summary = adminOnly
   .output(z.array(z.object({ kind: QueueKindSchema, label: z.string(), count: z.number() })))
   .handler(async ({ context }) =>
@@ -43,13 +43,13 @@ const summary = adminOnly
     ),
   );
 
-/** Usulan satu jenis yang menunggu keputusan, terlama dulu. */
+/** Proposals of one kind awaiting a decision, oldest first. */
 const list = adminOnly
   .input(z.object({ kind: QueueKindSchema }))
   .output(z.array(QueueItemSchema))
   .handler(({ input, context }) => QUEUE[input.kind].list(context.db, LIST_LIMIT));
 
-/** Setujui (→ Terverifikasi) atau tolak (→ Ditolak) satu Usulan secara langsung. */
+/** Approve (→ Verified) or reject (→ Rejected) one Proposal directly. */
 const decide = adminOnly
   .input(z.object({ kind: QueueKindSchema, id: z.uuid(), decision: z.enum(["approve", "reject"]) }))
   .output(z.object({ status: z.enum(["verified", "rejected"]) }))
@@ -59,8 +59,8 @@ const decide = adminOnly
   });
 
 /**
- * Tetapkan Kajian (Usulan atau Terverifikasi) menjadi Berhenti secara langsung. Kajian
- * Berhenti hilang dari peta dan semua daftar publik (KAJIAN_TAMPIL).
+ * Marks a Lecture (Proposed or Verified) as Discontinued directly. Discontinued Lectures
+ * disappear from the map and every public list (VISIBLE_LECTURE).
  */
 const discontinue = adminOnly
   .input(z.object({ id: z.uuid() }))
@@ -75,14 +75,14 @@ const discontinue = adminOnly
     return { status: "discontinued" as const };
   });
 
-/** Akun Ditahan untuk ditinjau: yang belum ditinjau dulu. */
+/** On Hold accounts to review: unreviewed first. */
 const listOnHold = adminOnly
   .output(z.array(OnHoldAccountSchema))
   .handler(({ context }) => listOnHoldAccounts(context.db));
 
 const AccountInput = z.object({ userId: z.string().min(1) });
 
-/** Pulihkan akun Ditahan: Usulan dan Konfirmasinya tampil dan dihitung lagi. */
+/** Restores an On Hold account: its Proposals and Confirmations are shown and counted again. */
 const restore = adminOnly
   .input(AccountInput)
   .output(z.object({ onHold: z.literal(false) }))
@@ -91,7 +91,7 @@ const restore = adminOnly
     return { onHold: false as const };
   });
 
-/** Pertahankan status Ditahan setelah ditinjau. */
+/** Upholds On Hold status after review. */
 const uphold = adminOnly
   .input(AccountInput)
   .output(z.object({ onHold: z.literal(true) }))
@@ -100,14 +100,14 @@ const uphold = adminOnly
     return { onHold: true as const };
   });
 
-/** Foto Jamaah yang dilaporkan dan belum ditinjau. */
+/** Reported Community Photos that have not been reviewed. */
 const listReports = adminOnly
   .output(z.array(PhotoReportSchema))
   .handler(({ context }) => listPhotoReports(context.db, context.photoStorage, LIST_LIMIT));
 
 const PhotoInput = z.object({ photoId: z.uuid() });
 
-/** Hapus foto yang dilaporkan. Pengunggah yang fotonya sering dihapus menjadi Ditahan. */
+/** Removes a reported photo. Uploaders whose photos are removed repeatedly go On Hold. */
 const removePhoto = adminOnly
   .input(PhotoInput)
   .output(z.object({ status: z.literal("removed") }))
@@ -119,7 +119,7 @@ const removePhoto = adminOnly
     return { status: "removed" as const };
   });
 
-/** Abaikan Laporan sebuah foto: foto tetap tampil. */
+/** Dismisses a photo's Reports: the photo stays visible. */
 const dismissPhoto = adminOnly
   .input(PhotoInput)
   .output(z.object({ status: z.literal("visible") }))
@@ -128,12 +128,12 @@ const dismissPhoto = adminOnly
     return { status: "visible" as const };
   });
 
-/** Foto Pemateri usulan Pengguna yang menunggu persetujuan, terlama dulu. */
+/** User-submitted Speaker photos awaiting approval, oldest first. */
 const listPendingSpeakerPhotos = adminOnly
   .output(z.array(PendingSpeakerPhotoSchema))
   .handler(({ context }) => listSpeakerPhotos(context.db, context.photoStorage, LIST_LIMIT));
 
-/** Setujui (langsung tampil di profil Pemateri) atau tolak foto Pemateri. */
+/** Approves (shown on the Speaker profile right away) or rejects a Speaker photo. */
 const decidePhoto = adminOnly
   .input(z.object({ id: z.uuid(), decision: z.enum(["approve", "reject"]) }))
   .output(z.object({ status: z.enum(["approved", "rejected"]) }))
@@ -146,8 +146,8 @@ const decidePhoto = adminOnly
   });
 
 /**
- * Gabungkan Pemateri dobel (misal "UAH" ke "Adi Hidayat"): Kajian, alias, dan pengikut
- * pindah ke tujuan, dan sumber tidak tampil lagi.
+ * Merges duplicate Speakers (e.g. "UAH" into "Adi Hidayat"): Lectures, aliases and followers
+ * move to the target, and the source is no longer shown.
  */
 const merge = adminOnly
   .input(z.object({ sourceId: z.uuid(), targetId: z.uuid() }))

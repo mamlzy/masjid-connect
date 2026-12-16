@@ -7,13 +7,13 @@ export type SpeakerSummary = PlaceDetail["speakers"][number];
 
 const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
-/** "Ust. Ahmad Fauzan"; gelar yang dikenal disingkat seperti di poster. */
+/** "Ust. Ahmad Fauzan"; known honorifics are abbreviated as on posters. */
 export function speakerName(p: Pick<SpeakerSummary, "honorific" | "name">): string {
   if (!p.honorific) return p.name;
   return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
 }
 
-/** Deep link rute ke koordinat Tempat. */
+/** Directions deep link to the Place's coordinates. */
 export function directionsLink(location: { lat: number; lng: number }) {
   const { lat, lng } = location;
   return {
@@ -22,7 +22,7 @@ export function directionsLink(location: { lat: number; lng: number }) {
   };
 }
 
-/** Jarak lingkaran besar dalam meter. */
+/** Great-circle distance in meters. */
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
@@ -40,7 +40,7 @@ export function formatDistance(meter: number): string {
   return `${km.toLocaleString("id-ID", { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
 }
 
-/** "15 Des". Tanggal lokal Tempat, tanpa ikut zona runtime. */
+/** "15 Des". The Place's local date, independent of the runtime time zone. */
 export function formatShortDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("id-ID", {

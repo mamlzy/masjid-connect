@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DAYS, formatTime, dayName, weekOf, localDate, zoneFromIana } from "../src/index.ts";
 
-describe("formatJam", () => {
+describe("formatTime", () => {
   it.each([
     { time: "19:30", place: "WITA", visitor: undefined, result: "19:30 WITA" },
     { time: "19:30", place: "WITA", visitor: "WITA", result: "19:30 WITA" },
@@ -12,27 +12,27 @@ describe("formatJam", () => {
     { time: "00:30", place: "WIT", visitor: "WIB", result: "00:30 WIT (22:30 WIB)" },
     { time: "23:15", place: "WIB", visitor: "WIT", result: "23:15 WIB (01:15 WIT)" },
   ] as const)(
-    "$jam $tempat untuk pengunjung $pengunjung -> $hasil",
+    "$time $place for visitor $visitor -> $result",
     ({ time, place, visitor, result }) => {
       expect(formatTime(time, place, visitor)).toBe(result);
     },
   );
 });
 
-describe("zonaDariIana", () => {
+describe("zoneFromIana", () => {
   it.each([
     { iana: "Asia/Jakarta", zone: "WIB" },
     { iana: "Asia/Pontianak", zone: "WIB" },
     { iana: "Asia/Makassar", zone: "WITA" },
     { iana: "Asia/Jayapura", zone: "WIT" },
     { iana: "Europe/London", zone: null },
-  ])("$iana -> $zona", ({ iana, zone }) => {
+  ])("$iana -> $zone", ({ iana, zone }) => {
     expect(zoneFromIana(iana)).toBe(zone);
   });
 });
 
-describe("hari dan pekan", () => {
-  it("pekan dimulai Senin dan hari ketujuh bernama Ahad", () => {
+describe("days and weeks", () => {
+  it("the week starts on Monday and the seventh day is called Ahad", () => {
     expect(DAYS.map(dayName)).toEqual([
       "Senin",
       "Selasa",
@@ -45,21 +45,21 @@ describe("hari dan pekan", () => {
   });
 
   it.each([
-    { testCase: "di tengah pekan", date: "2026-12-17", monday: "2026-12-14", sunday: "2026-12-20" },
-    { testCase: "hari Senin", date: "2026-12-14", monday: "2026-12-14", sunday: "2026-12-20" },
+    { testCase: "mid-week", date: "2026-12-17", monday: "2026-12-14", sunday: "2026-12-20" },
+    { testCase: "on a Monday", date: "2026-12-14", monday: "2026-12-14", sunday: "2026-12-20" },
     {
-      testCase: "hari Ahad masuk pekan yang berakhir hari itu",
+      testCase: "a Sunday belongs to the week ending that day",
       date: "2026-12-20",
       monday: "2026-12-14",
       sunday: "2026-12-20",
     },
     {
-      testCase: "melewati pergantian tahun",
+      testCase: "across the new year",
       date: "2027-01-01",
       monday: "2026-12-28",
       sunday: "2027-01-03",
     },
-  ])("pekanDari: $kasus", ({ date, monday, sunday }) => {
+  ])("weekOf: $testCase", ({ date, monday, sunday }) => {
     const week = weekOf(date);
     expect(week).toHaveLength(7);
     expect(week[0]).toEqual({ date: monday, day: "monday" });
@@ -67,12 +67,12 @@ describe("hari dan pekan", () => {
   });
 });
 
-describe("tanggalLokal", () => {
+describe("localDate", () => {
   it.each([
     { timing: "2026-12-15T16:30:00Z", zone: "WIB", date: "2026-12-15" },
     { timing: "2026-12-15T17:00:00Z", zone: "WIB", date: "2026-12-16" },
     { timing: "2026-12-15T15:30:00Z", zone: "WIT", date: "2026-12-16" },
-  ] as const)("$waktu di $zona -> $tanggal", ({ timing, zone, date }) => {
+  ] as const)("$timing in $zone -> $date", ({ timing, zone, date }) => {
     expect(localDate(new Date(timing), zone)).toBe(date);
   });
 });

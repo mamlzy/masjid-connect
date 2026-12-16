@@ -14,17 +14,17 @@ import {
 } from "../visibility.ts";
 
 /**
- * Peristiwa Perubahan yang perlu dikabarkan ke pengikut Kajian/Pemateri/Tempat-nya.
- * - `dicatat`: Pengguna baru mencatat Perubahan (langsung tampil sebagai info jamaah).
- * - `terverifikasi`: Perubahan menjadi Terverifikasi (lewat Konfirmasi atau Admin).
+ * Exception events to announce to followers of its Lecture/Speakers/Place.
+ * - `recorded`: a User just recorded the Exception (shown right away as "info jamaah").
+ * - `verified`: the Exception became Verified (through Confirmation or an Admin).
  */
 export type ExceptionEvent = { kind: "recorded" | "verified"; exceptionId: string };
 
 /**
- * Antrekan notifikasi Perubahan untuk pengikut Tempat, Pemateri tetap Kajian, dan Pemateri
- * pengganti; pencatatnya sendiri tidak. Dipanggil di dalam transaksi yang menyimpan
- * Perubahan; penjadwal mengirimnya setelah commit. Satu Perubahan dikabarkan sekali saja,
- * jadi saat menjadi Terverifikasi hanya yang belum menerimanya yang dikabari.
+ * Queues Exception notifications for followers of the Place, the Lecture's regular Speakers, and
+ * the substitute Speakers, but not for whoever recorded it. Called inside the transaction that
+ * saves the Exception; the scheduler sends them after commit. Each Exception is announced only
+ * once, so when it becomes Verified only those not yet notified get it.
  */
 export async function announceException(tx: Tx, event: ExceptionEvent): Promise<void> {
   const [line] = await tx
@@ -96,7 +96,7 @@ export async function announceException(tx: Tx, event: ExceptionEvent): Promise<
       .map((userId) => ({
         userId,
         kind: "exception" as const,
-        key: `perubahan:${p.id}`,
+        key: `exception:${p.id}`,
         title: `${EXCEPTION_KIND_LABEL[p.kind]}: ${k.title}`,
         content,
         url: `/kajian/${p.lectureId}`,

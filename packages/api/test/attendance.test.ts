@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedException, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 async function tuesdayThursdayLecture(t: ReturnType<typeof useSeam1>) {
   const place = await seedPlace(t.db, { name: "Istiqlal" });
@@ -15,14 +15,14 @@ async function tuesdayThursdayLecture(t: ReturnType<typeof useSeam1>) {
   });
 }
 
-describe("kehadiran: catat dan batal", () => {
+describe("attendance: record and cancel", () => {
   const t = useSeam1();
 
-  it("ditolak untuk Sesi yang belum dimulai, bisa setelah Sesi dimulai", async () => {
+  it("is rejected for an Occurrence that has not started, allowed once it has", async () => {
     const lecture = await tuesdayThursdayLecture(t);
     const aisyah = t.user();
 
-    // Kamis depan, dan Selasa 19:30 saat jam baru 19:00.
+    // Next Thursday, and Tuesday 19:30 while the clock is only at 19:00.
     await expect(
       aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-17" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -31,18 +31,18 @@ describe("kehadiran: catat dan batal", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(await aisyah.attendance.history()).toEqual([]);
 
-    t.clock.set("2026-12-15T19:45:00+07:00"); // Sesi sedang berlangsung
+    t.clock.set("2026-12-15T19:45:00+07:00"); // Occurrence in progress
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-15" });
     expect((await aisyah.attendance.history()).map((k) => k.date)).toEqual(["2026-12-15"]);
   });
 
-  it("bisa dicatat untuk Sesi yang sudah lewat, tampil di Kajianku, lalu dibatalkan", async () => {
+  it("can be recorded for a past Occurrence, shows in My Lectures, then cancelled", async () => {
     const lecture = await tuesdayThursdayLecture(t);
     const aisyah = t.user();
     await aisyah.follow.add({ kind: "place", id: lecture.placeId });
 
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" });
-    await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" }); // dua kali: tetap satu
+    await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" }); // twice: still one
 
     expect(await aisyah.attendance.history()).toEqual([
       {
@@ -64,7 +64,7 @@ describe("kehadiran: catat dan batal", () => {
     expect(await attendInMyLectures()).toEqual([]);
   });
 
-  it("riwayat urut dari Sesi terbaru", async () => {
+  it("history is ordered from the latest Occurrence", async () => {
     const lecture = await tuesdayThursdayLecture(t);
     const aisyah = t.user();
 
@@ -79,7 +79,7 @@ describe("kehadiran: catat dan batal", () => {
     ]);
   });
 
-  it("ditolak untuk tanggal tanpa Sesi atau Sesi yang libur", async () => {
+  it("is rejected for a date with no Occurrence or a cancelled Occurrence", async () => {
     const lecture = await tuesdayThursdayLecture(t);
     await seedException(t.db, {
       lectureId: lecture.id,
@@ -89,14 +89,14 @@ describe("kehadiran: catat dan batal", () => {
     const aisyah = t.user();
 
     await expect(
-      aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-13" }), // Ahad
+      aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-13" }), // Sunday
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(
       aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("Kajian yang tidak ada ditolak", async () => {
+  it("rejects a Lecture that does not exist", async () => {
     await expect(
       t.user().attendance.record({
         lectureId: "00000000-0000-4000-8000-000000000000",
@@ -106,10 +106,10 @@ describe("kehadiran: catat dan batal", () => {
   });
 });
 
-describe("kehadiran: riwayat hanya untuk pemiliknya", () => {
+describe("attendance: history only for its owner", () => {
   const t = useSeam1();
 
-  it("Pengguna lain dan pengunjung anonim tidak melihat Kehadiran orang lain", async () => {
+  it("other Users and anonymous visitors do not see someone else's Attendance", async () => {
     const lecture = await tuesdayThursdayLecture(t);
     const aisyah = t.user();
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" });
@@ -124,7 +124,7 @@ describe("kehadiran: riwayat hanya untuk pemiliknya", () => {
     expect(await aisyah.attendance.history()).toHaveLength(1);
   });
 
-  it("membatalkan hanya menghapus Kehadiran milik sendiri", async () => {
+  it("cancelling only removes your own Attendance", async () => {
     const lecture = await tuesdayThursdayLecture(t);
     const aisyah = t.user();
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" });

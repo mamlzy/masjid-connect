@@ -7,7 +7,7 @@ import { seedLecture, seedPlace } from "./support/seed.ts";
 
 type Client = RouterClient<AppRouter>;
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 async function proposeLecture(
   proposer: Client,
@@ -27,10 +27,10 @@ async function proposeLecture(
   return result.lecture.id;
 }
 
-describe("panel Admin", () => {
+describe("Admin panel", () => {
   const t = useSeam1();
 
-  /** Pengusul dengan tiga Usulan Kajian yang ditolak Admin (jadi Ditahan) dan satu sisa. */
+  /** A proposer with three Proposed Lectures rejected by an Admin (so On Hold) and one left over. */
   async function onHoldAccount(displayName = "Spammer") {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const client = t.user({ displayName });
@@ -51,8 +51,8 @@ describe("panel Admin", () => {
   const detailTitle = async (placeId: string) =>
     (await t.anonymous().place.detail({ id: placeId })).lectures;
 
-  describe("akses", () => {
-    it("hanya Admin yang bisa memanggil prosedur Admin", async () => {
+  describe("access", () => {
+    it("only an Admin can call Admin procedures", async () => {
       const id = "00000000-0000-4000-8000-000000000000";
       const call = (k: Client) => [
         () => k.admin.queue.summary(),
@@ -76,7 +76,7 @@ describe("panel Admin", () => {
   });
 
   describe("queue", () => {
-    it("menampilkan Usulan Kajian dengan konteks, skor Konfirmasi dan pengusul", async () => {
+    it("shows Proposed Lectures with context, Confirmation score and proposer", async () => {
       const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
       const proposer = t.user({ displayName: "Fulan" });
       const lectureId = await proposeLecture(proposer, place.id, "Tafsir Juz 'Amma", [
@@ -106,7 +106,7 @@ describe("panel Admin", () => {
       });
     });
 
-    it("ringkasan memuat setiap jenis beserta jumlah Usulan yang menunggu", async () => {
+    it("the summary lists every kind with its count of pending Proposals", async () => {
       const place = await seedPlace(t.db);
       const a = t.user();
       const b = t.user();
@@ -125,8 +125,8 @@ describe("panel Admin", () => {
     });
   });
 
-  describe("setujui dan tolak", () => {
-    it("Admin menyetujui Usulan Kajian: Terverifikasi, Pemateri barunya ikut", async () => {
+  describe("approve and reject", () => {
+    it("an Admin approves a Proposed Lecture: Verified, along with its new Speakers", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
       const lectureId = await proposeLecture(proposer, place.id, "Kajian Fiqih", [
@@ -148,13 +148,13 @@ describe("panel Admin", () => {
         { kind: "exception", label: "Perubahan", count: 0 },
         { kind: "edit_proposal", label: "Usulan Edit", count: 0 },
       ]);
-      // Sudah diputuskan: tidak bisa diputuskan lagi.
+      // Already decided: cannot be decided again.
       await expect(
         admin.admin.queue.decide({ kind: "lecture", id: lectureId, decision: "reject" }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
-    it("Admin menolak Usulan Kajian: hilang dari publik dan dihitung untuk Ditahan", async () => {
+    it("an Admin rejects a Proposed Lecture: gone from public and counted towards On Hold", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
       await proposeLecture(proposer, place.id, "Kajian Sisa");
@@ -176,12 +176,12 @@ describe("panel Admin", () => {
 
       await admin.admin.queue.decide({ kind: "lecture", id: rejected[1]!, decision: "reject" });
       await admin.admin.queue.decide({ kind: "lecture", id: rejected[2]!, decision: "reject" });
-      // Tiga Ditolak: akun Ditahan, Usulan sisanya ikut tersembunyi.
+      // Three Rejected: the account goes On Hold, its remaining Proposals are hidden too.
       expect(await title()).toEqual([]);
       expect((await admin.admin.queue.list({ kind: "lecture" })).map((i) => i.id)).toEqual([]);
     });
 
-    it("antrean Pemateri menampilkan Kajian-nya dan bisa disetujui", async () => {
+    it("the Speaker queue shows their Lectures and can be approved", async () => {
       const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
       const proposer = t.user();
       await proposeLecture(proposer, place.id, "Kajian Fiqih", [
@@ -208,7 +208,7 @@ describe("panel Admin", () => {
       expect(await admin.admin.queue.list({ kind: "speaker" })).toEqual([]);
     });
 
-    it("Pemateri yang ditolak Admin hilang dari publik", async () => {
+    it("a Speaker rejected by an Admin disappears from public", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
       const lectureId = await proposeLecture(proposer, place.id, "Kajian Fiqih", [
@@ -227,12 +227,12 @@ describe("panel Admin", () => {
       });
       expect(await t.anonymous().speaker.search({ q: "Abdul Somad" })).toEqual([]);
       expect((await t.anonymous().search.combined({ q: "Abdul Somad" })).speakers).toEqual([]);
-      // Kajian yang disetujui kemudian tidak menghidupkannya lagi.
+      // Approving the Lecture later does not bring them back.
       await admin.admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
       expect((await t.anonymous().place.detail({ id: place.id })).speakers).toEqual([]);
     });
 
-    it("Usulan yang tidak ada: NOT_FOUND", async () => {
+    it("a Proposal that does not exist: NOT_FOUND", async () => {
       await expect(
         t.admin().admin.queue.decide({
           kind: "lecture",
@@ -243,12 +243,12 @@ describe("panel Admin", () => {
     });
   });
 
-  describe("Berhenti", () => {
+  describe("Discontinued", () => {
     const WEDNESDAY = "2026-12-16";
     const NEAR = { kind: "coordinates", lat: -6.17, lng: 106.83 } as const;
     const BOUNDS = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
 
-    it("Kajian yang ditetapkan Berhenti hilang dari peta dan daftar", async () => {
+    it("a Lecture marked Discontinued disappears from the map and lists", async () => {
       const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
       const lecture = await seedLecture(t.db, {
         placeId: place.id,
@@ -275,7 +275,7 @@ describe("panel Admin", () => {
       });
     });
 
-    it("Usulan Kajian juga bisa ditetapkan Berhenti dan keluar dari antrean", async () => {
+    it("a Proposed Lecture can also be marked Discontinued and leaves the queue", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
       const lectureId = await proposeLecture(proposer, place.id);
@@ -286,7 +286,7 @@ describe("panel Admin", () => {
       expect(await admin.admin.queue.list({ kind: "lecture" })).toEqual([]);
     });
 
-    it("Kajian yang tidak tampil (Ditolak, sudah Berhenti, tidak ada): NOT_FOUND", async () => {
+    it("a Lecture that is not visible (Rejected, already Discontinued, missing): NOT_FOUND", async () => {
       const place = await seedPlace(t.db);
       const rejected = await seedLecture(t.db, { placeId: place.id, status: "rejected" });
       const discontinue = await seedLecture(t.db, { placeId: place.id, status: "discontinued" });
@@ -299,8 +299,8 @@ describe("panel Admin", () => {
     });
   });
 
-  describe("akun Ditahan", () => {
-    it("daftar akun Ditahan memuat riwayat Usulannya", async () => {
+  describe("On Hold accounts", () => {
+    it("the On Hold list includes the account's Proposal history", async () => {
       const { id, admin } = await onHoldAccount();
 
       expect(await admin.admin.onHold.list()).toEqual([
@@ -320,7 +320,7 @@ describe("panel Admin", () => {
       ]);
     });
 
-    it("memulihkan akun membuat isiannya tampil kembali", async () => {
+    it("restoring an account makes its submissions visible again", async () => {
       const { id, place, admin } = await onHoldAccount();
       expect(await titleAt(place.id)).toEqual([]);
 
@@ -332,7 +332,7 @@ describe("panel Admin", () => {
       expect(item).toMatchObject({ title: "Kajian Sisa", proposer: { rejected: 3 } });
     });
 
-    it("Ditolak dari sebelum dipulihkan tidak dihitung lagi untuk Ditahan", async () => {
+    it("Rejections from before the restore no longer count towards On Hold", async () => {
       const { id, client, place, remaining, admin } = await onHoldAccount();
       await admin.admin.onHold.restore({ userId: id });
 
@@ -340,7 +340,7 @@ describe("panel Admin", () => {
       await proposeLecture(client, place.id, "Kajian Baru");
       expect(await titleAt(place.id)).toEqual(["Kajian Baru"]);
 
-      // Dua Ditolak lagi setelah dipulihkan: genap tiga, Ditahan lagi.
+      // Two more Rejected after the restore: three in all, On Hold again.
       const again = await proposeLecture(client, place.id, "Spam 4");
       await admin.admin.queue.decide({ kind: "lecture", id: again, decision: "reject" });
       expect(await titleAt(place.id)).toEqual(["Kajian Baru"]);
@@ -350,7 +350,7 @@ describe("panel Admin", () => {
       expect((await admin.admin.onHold.list()).map((a) => a.id)).toEqual([id]);
     });
 
-    it("Konfirmasi akun yang dipulihkan dihitung lagi", async () => {
+    it("a restored account's Confirmations count again", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
       const lectureId = await proposeLecture(proposer, place.id);
@@ -366,7 +366,7 @@ describe("panel Admin", () => {
       expect((await detailTitle(place.id))[0]).toMatchObject({ status: "verified" });
     });
 
-    it("mempertahankan status Ditahan menandai akun sudah ditinjau", async () => {
+    it("upholding On Hold marks the account as reviewed", async () => {
       const { id, place, admin } = await onHoldAccount();
       await onHoldAccount("Spammer Kedua");
 
@@ -379,11 +379,11 @@ describe("panel Admin", () => {
       ]);
     });
 
-    it("akun yang tidak Ditahan atau tidak ada: NOT_FOUND", async () => {
+    it("an account that is not On Hold or does not exist: NOT_FOUND", async () => {
       const regular = t.user();
       const { id } = (await regular.profile.me())!;
       const admin = t.admin();
-      for (const userId of [id, "tidak-ada"]) {
+      for (const userId of [id, "missing"]) {
         await expect(admin.admin.onHold.restore({ userId })).rejects.toMatchObject({
           code: "NOT_FOUND",
         });

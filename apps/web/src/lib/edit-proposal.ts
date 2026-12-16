@@ -4,7 +4,7 @@ import type { Inputs, Outputs } from "@/lib/orpc";
 export type EditProposalSummary = Outputs["editProposal"]["list"][number];
 type CurrentLecture = Outputs["share"]["lecture"]["lecture"];
 
-/** Isian form Kajian yang sudah terisi data Kajian saat ini, untuk Usulan Edit. */
+/** Lecture form fields prefilled with the Lecture's current data, for an Edit Proposal. */
 export function fieldsFromLecture(k: CurrentLecture): LectureFields {
   const { pattern, timing } = k;
   return {
@@ -31,8 +31,8 @@ export function fieldsFromLecture(k: CurrentLecture): LectureFields {
 }
 
 /**
- * Isian yang sudah lolos validasi menjadi input `usulanEdit.usulkanKajian`. Semua kolom
- * dikirim; server hanya menyimpan yang berbeda dari data sekarang. Tema kosong = dihapus.
+ * Validated fields as the `editProposal.proposeLecture` input. Every column is sent; the
+ * server stores only what differs from the current data. An empty topic means removed.
  */
 export function toEditInput(
   lectureId: string,

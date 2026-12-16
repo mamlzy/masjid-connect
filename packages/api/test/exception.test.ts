@@ -7,10 +7,10 @@ import { seedLecture, seedSpeaker, seedPlace } from "./support/seed.ts";
 
 type Client = RouterClient<AppRouter>;
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB. Kajian contoh: tiap Rabu 19:30.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB. Sample Lecture: every Wednesday 19:30.
 const WEDNESDAY = "2026-12-16";
 
-describe("perubahan.catat", () => {
+describe("exception.record", () => {
   const t = useSeam1();
 
   async function prepare() {
@@ -25,7 +25,7 @@ describe("perubahan.catat", () => {
     return { place, ustadz, lecture };
   }
 
-  /** Pengguna dengan satu Usulan Kajian yang disetujui Admin. */
+  /** A User with one Proposed Lecture approved by an Admin. */
   async function trustedUser(
     placeId: string,
     account?: Parameters<typeof t.user>[0],
@@ -53,7 +53,7 @@ describe("perubahan.catat", () => {
       ?.occurrences.find((s) => s.date === date);
   };
 
-  it("menolak Pengguna yang belum punya Usulan Terverifikasi", async () => {
+  it("rejects a User with no Verified Proposal yet", async () => {
     const { lecture } = await prepare();
     await expect(
       t.user().exception.record({ lectureId: lecture.id, date: WEDNESDAY, kind: "cancelled" }),
@@ -66,7 +66,7 @@ describe("perubahan.catat", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("Usulan yang masih menunggu belum cukup", async () => {
+  it("a Proposal that is still pending is not enough", async () => {
     const { place, lecture } = await prepare();
     const client = t.user();
     await client.lecture.propose({
@@ -82,7 +82,7 @@ describe("perubahan.catat", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("libur langsung tampil di Sesi sebagai info jamaah", async () => {
+  it("a cancellation shows on the Occurrence right away as community info", async () => {
     const { place, lecture } = await prepare();
     const client = await trustedUser(place.id);
     const result = await client.exception.record({
@@ -98,7 +98,7 @@ describe("perubahan.catat", () => {
     });
   });
 
-  it("menolak Sesi yang sudah lewat atau lebih dari 30 hari ke depan (jam palsu)", async () => {
+  it("rejects Occurrences in the past or more than 30 days ahead (fake clock)", async () => {
     const { place, lecture } = await prepare();
     const client = await trustedUser(place.id);
     const record = (date: string) =>
@@ -108,7 +108,7 @@ describe("perubahan.catat", () => {
       code: "BAD_REQUEST",
       message: "Sesi ini sudah lewat",
     });
-    // Rabu 2027-01-20 = 36 hari lagi; Rabu 2027-01-13 = 29 hari lagi.
+    // Wednesday 2027-01-20 = 36 days away; Wednesday 2027-01-13 = 29 days away.
     await expect(record("2027-01-20")).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: "Perubahan hanya bisa dicatat untuk Sesi dalam 30 hari ke depan",
@@ -118,15 +118,15 @@ describe("perubahan.catat", () => {
       message: "Tidak ada Sesi pada tanggal ini",
     });
 
-    // Rabu 19:45: Sesi hari ini sudah mulai.
+    // Wednesday 19:45: today's Occurrence has already started.
     t.clock.set("2026-12-16T19:45:00+07:00");
     await expect(record(WEDNESDAY)).rejects.toMatchObject({ message: "Sesi ini sudah lewat" });
-    // Sebulan kemudian, Sesi 2027-01-20 sudah masuk jangkauan.
+    // A month later, the 2027-01-20 Occurrence is within range.
     t.clock.set("2026-12-30T10:00:00+07:00");
     await expect(record("2027-01-20")).resolves.toMatchObject({ result: "recorded" });
   });
 
-  it("ganti Pemateri menampilkan pengganti (termasuk Pemateri baru) dan Pemateri semula", async () => {
+  it("a speaker change shows the substitutes (including new Speakers) and the original Speakers", async () => {
     const { place, lecture, ustadz } = await prepare();
     const replacement = await seedSpeaker(t.db, { name: "Budi Santoso", status: "verified" });
     const client = await trustedUser(place.id);
@@ -145,7 +145,7 @@ describe("perubahan.catat", () => {
     expect(occurrence?.exceptions).toMatchObject([{ kind: "speaker_changed", status: "proposed" }]);
   });
 
-  it("ganti jam menggeser Sesi ke jam baru", async () => {
+  it("a time change moves the Occurrence to the new time", async () => {
     const { place, lecture } = await prepare();
     const client = await trustedUser(place.id);
     await expect(
@@ -169,7 +169,7 @@ describe("perubahan.catat", () => {
     });
   });
 
-  it("Kajian yang tidak tampil tidak bisa diberi Perubahan", async () => {
+  it("a Lecture that is not visible cannot get an Exception", async () => {
     const { place } = await prepare();
     const rejected = await seedLecture(t.db, { placeId: place.id, status: "rejected" });
     const client = await trustedUser(place.id);
@@ -178,7 +178,7 @@ describe("perubahan.catat", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("Perubahan yang sama tidak dicatat dua kali", async () => {
+  it("the same Exception is not recorded twice", async () => {
     const { place, lecture } = await prepare();
     const a = await trustedUser(place.id);
     const b = await trustedUser(place.id);
@@ -189,12 +189,12 @@ describe("perubahan.catat", () => {
       exception: first.exception,
     });
     expect((await occurrenceAt(place.id, lecture.id))?.exceptions).toHaveLength(1);
-    expect((await b.proposal.quota()).used).toBe(1); // hanya Usulan Kajian-nya
+    expect((await b.proposal.quota()).used).toBe(1); // only their Proposed Lecture
   });
 
-  it("memakai batas harian Usulan", async () => {
+  it("uses the daily Proposal limit", async () => {
     const { place, lecture } = await prepare();
-    // Akun berumur 1 jam: batas 5 Usulan per hari.
+    // Account is 1 hour old: limit of 5 Proposals per day.
     const client = await trustedUser(place.id, {
       createdAt: new Date("2026-12-15T18:00:00+07:00"),
     });
@@ -202,7 +202,7 @@ describe("perubahan.catat", () => {
     await client.exception.record({ lectureId: lecture.id, date: WEDNESDAY, kind: "cancelled" });
     expect((await client.proposal.quota()).used).toBe(2);
 
-    // Kajian + libur + tiga ganti jam = 5; yang keenam ditolak.
+    // Lecture + cancellation + three time changes = 5; the sixth is rejected.
     const wednesday = ["2026-12-23", "2026-12-30", "2027-01-06"];
     for (const date of wednesday) {
       await client.exception.record({
@@ -222,7 +222,7 @@ describe("perubahan.catat", () => {
     ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 
-  it("bolehCatat memberi tahu form apakah Pengguna sudah boleh mencatat", async () => {
+  it("mayRecord tells the form whether the User may record yet", async () => {
     const { place } = await prepare();
     expect(await t.user().exception.mayRecord()).toEqual({
       allowed: false,
@@ -233,7 +233,7 @@ describe("perubahan.catat", () => {
   });
 });
 
-describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
+describe("Confirmation and Admin queue for Exceptions", () => {
   const t = useSeam1();
 
   async function prepareCancellation() {
@@ -269,7 +269,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
       await t.anonymous().place.detail({ id: placeId, date: WEDNESDAY })
     ).lectures[0]?.occurrences.find((s) => s.date === WEDNESDAY);
 
-  it("Konfirmasi benar menjadikannya Terverifikasi", async () => {
+  it("correct Confirmations make it Verified", async () => {
     const { place, exception } = await prepareCancellation();
     for (let i = 0; i < 3; i++) {
       await t.user().confirmation.give({ kind: "exception", id: exception.id, value: "correct" });
@@ -280,7 +280,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
     });
   });
 
-  it("Perubahan Ditolak berhenti memengaruhi Sesi", async () => {
+  it("a Rejected Exception stops affecting the Occurrence", async () => {
     const { place, exception } = await prepareCancellation();
     for (let i = 0; i < 3; i++) {
       await t.user().confirmation.give({ kind: "exception", id: exception.id, value: "incorrect" });
@@ -292,7 +292,7 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
     });
   });
 
-  it("muncul di antrean Admin dengan konteks Sesi, lalu bisa disetujui", async () => {
+  it("appears in the Admin queue with the Occurrence context, then can be approved", async () => {
     const { place, lecture, exception } = await prepareCancellation();
     const admin = t.admin();
     expect(await admin.admin.queue.summary()).toContainEqual({
@@ -332,13 +332,13 @@ describe("Konfirmasi dan antrean Admin untuk Perubahan", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
-  it("ditolak Admin: Sesi kembali normal", async () => {
+  it("rejected by an Admin: the Occurrence returns to normal", async () => {
     const { place, exception } = await prepareCancellation();
     await t.admin().admin.queue.decide({ kind: "exception", id: exception.id, decision: "reject" });
     expect(await wednesdayOccurrence(place.id)).toMatchObject({ cancelled: false, exceptions: [] });
   });
 
-  it("ganti Pemateri dan ganti jam dirinci di antrean", async () => {
+  it("speaker changes and time changes are detailed in the queue", async () => {
     const { lecture, proposer } = await prepareCancellation();
     const replacement = await seedSpeaker(t.db, {
       name: "Budi Santoso",

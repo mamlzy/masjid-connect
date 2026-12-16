@@ -2,8 +2,8 @@ import { cn } from "@workspace/ui/lib/utils";
 import { useId } from "react";
 
 /**
- * Ornamen geometri tipis (bintang delapan). Hanya untuk header dan layar kosong.
- * Taruh di dalam elemen `relative`; warnanya mengikuti `currentColor`.
+ * Thin geometric ornament (eight-pointed star). Only for headers and empty screens.
+ * Place it inside a `relative` element; its color follows `currentColor`.
  */
 export function Ornament({ className }: { className?: string }) {
   const id = useId();

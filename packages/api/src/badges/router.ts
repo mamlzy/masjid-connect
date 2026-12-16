@@ -20,13 +20,13 @@ export const MyBadgeSchema = z.object({
   name: z.string(),
   requirement: z.string(),
   threshold: z.number().int(),
-  /** Jumlah kontribusi Terverifikasi saat ini untuk syarat ini (bisa melebihi ambang). */
+  /** Current Verified contribution count for this requirement (may exceed the threshold). */
   progress: z.number().int(),
   earned: z.boolean(),
   earnedAt: z.iso.datetime().nullable(),
 });
 
-/** Kontribusiku: jumlah kontribusi Terverifikasi dan keenam Lencana, urut tampil. */
+/** My Contributions: Verified contribution counts and all six Badges, in display order. */
 const me = requireLogin
   .output(z.object({ count: CountsSchema, badges: z.array(MyBadgeSchema) }))
   .handler(async ({ context }) => {

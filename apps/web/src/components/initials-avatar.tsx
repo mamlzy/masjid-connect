@@ -1,6 +1,6 @@
 import { cn } from "@workspace/ui/lib/utils";
 
-/** Up to two initials from a nama tampilan ("Abu Hasan" → "AH"). */
+/** Up to two initials from a display name ("Abu Hasan" → "AH"). */
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const letters = words.length > 1 ? [words[0], words.at(-1)] : [words[0] ?? "?"];
@@ -11,7 +11,7 @@ function initials(name: string): string {
 }
 
 /**
- * Initials avatar: for Pengguna (the Google photo is never shown), and for Pemateri
+ * Initials avatar: for Users (the Google photo is never shown), and for Speakers
  * where space is tight.
  */
 export function InitialsAvatar({ name, className }: { name: string; className?: string }) {

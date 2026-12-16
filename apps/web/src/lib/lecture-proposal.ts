@@ -16,7 +16,7 @@ export type LectureProposalInput = Inputs["lecture"]["propose"];
 export type PatternKind = Pattern["kind"];
 export type Audience = keyof typeof AUDIENCE_LABEL;
 
-/** Pemateri di form: yang sudah ada (dari pencarian) atau usulan baru. */
+/** Speaker in the form: an existing one (from search) or a newly proposed one. */
 export type SpeakerField =
   | { kind: "existing"; id: string; name: string; honorific: string | null; gender: Gender }
   | {
@@ -71,13 +71,13 @@ export type FormField =
   | `speakers.${string}.gender`;
 export type FieldErrors = Partial<Record<FormField, string>>;
 
-/** Gender Pemateri baru: dari gelar, atau isian Pengguna bila gelarnya netral. */
+/** A new Speaker's gender: from the honorific, or the User's choice when it is neutral. */
 export const newSpeakerGender = (p: Extract<SpeakerField, { kind: "new" }>) =>
   genderFromHonorific(p.honorific) ?? p.gender;
 
 /**
- * Pesan singkat per kolom; sama dengan aturan server (`kajian.usulkan`), supaya Pengguna
- * tahu masalahnya sebelum mengirim. `hariIni` = tanggal hari ini di Tempat.
+ * Short message per field; same rules as the server (`lecture.propose`), so the User sees
+ * the problem before submitting. `today` = today's date at the Place.
  */
 export function validateFields(fields: LectureFields, today: string): FieldErrors {
   const wrong: FieldErrors = {};
@@ -128,7 +128,7 @@ function patternFrom(fields: LectureFields): Pattern {
 
 const optional = (s: string) => s.trim() || undefined;
 
-/** Isian yang sudah lolos `validasiIsian` menjadi input `kajian.usulkan`. */
+/** Fields that passed `validateFields` as the `lecture.propose` input. */
 export function toInput(placeId: string, fields: LectureFields): LectureProposalInput {
   return {
     placeId,
@@ -180,7 +180,7 @@ export function summarizePattern(pattern: Pattern): string {
   }
 }
 
-/** "19:30" atau "ba'da Maghrib". */
+/** "19:30" or "ba'da Maghrib". */
 export function summarizeTiming(timing: LectureProposalInput["timing"]): string {
   return timing.kind === "fixed" ? timing.time : `ba'da ${PRAYER_LABEL[timing.prayer]}`;
 }

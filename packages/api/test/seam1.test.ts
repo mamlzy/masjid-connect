@@ -18,24 +18,24 @@ const probe = {
 describe("seam 1 harness", () => {
   const t = useSeam1();
 
-  it("menolak pengunjung anonim dari prosedur butuh login", async () => {
+  it("rejects anonymous visitors from login-only procedures", async () => {
     await expect(t.anonymous(probe).me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("menyuntikkan sesi Pengguna palsu beserta atributnya", async () => {
+  it("injects a fake User session with its attributes", async () => {
     await expect(t.user({ onHold: true }, probe).me()).resolves.toEqual({
       role: "user",
       onHold: true,
     });
   });
 
-  it("membedakan Pengguna biasa dan Admin untuk prosedur khusus Admin", async () => {
+  it("tells a plain User from an Admin for Admin-only procedures", async () => {
     await expect(t.user({}, probe).panelAdmin()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(t.admin({}, probe).panelAdmin()).resolves.toBe("ok");
     await expect(t.anonymous(probe).panelAdmin()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  it("memberi prosedur jam palsu yang bisa diatur dan dimajukan", async () => {
+  it("gives procedures a fake clock that can be set and advanced", async () => {
     const client = t.anonymous(probe);
     expect(await client.time()).toBe("2026-12-15T12:00:00.000Z");
 
@@ -45,13 +45,13 @@ describe("seam 1 harness", () => {
     expect(await client.time()).toBe("2026-12-19T22:45:00.000Z");
   });
 
-  describe("database bersih per test", () => {
-    it("data dari satu test ...", async () => {
+  describe("clean database per test", () => {
+    it("data from one test ...", async () => {
       await seedSample(t.db);
       await expect(t.anonymous().place.detail({ id: SAMPLE_PLACE.id })).resolves.toBeDefined();
     });
 
-    it("... tidak terlihat di test berikutnya", async () => {
+    it("... is not visible in the next test", async () => {
       await expect(t.anonymous().place.detail({ id: SAMPLE_PLACE.id })).rejects.toMatchObject({
         code: "NOT_FOUND",
       });

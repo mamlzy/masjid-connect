@@ -19,18 +19,18 @@ import { SettingsSection } from "@/components/admin/settings-section";
 import { SpeakerPhotoSection } from "@/components/admin/speaker-photos-section";
 
 export interface AdminSection {
-  /** Nilai `?bagian=` di URL. */
+  /** The `?bagian=` value in the URL. */
   id: string;
   label: string;
   icon: LucideIcon;
-  /** Kalimat pendek di bawah judul bagian. */
+  /** Short sentence under the section heading. */
   description: string;
   Content: ComponentType;
 }
 
 /**
- * Bagian panel Admin, urut seperti di navigasinya. Fitur Admin baru menambah satu entri di sini. Jenis Usulan baru tidak
- * perlu: antreannya otomatis muncul di bagian Antrean.
+ * Admin panel sections, in navigation order. A new Admin feature adds one entry here. A new
+ * Proposal kind doesn't need to: its queue shows up in the queue section automatically.
  */
 export const ADMIN_SECTIONS = [
   {

@@ -33,7 +33,7 @@ export const Route = createFileRoute("/pemateri/$id")({
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
       throw e;
     }
-    // Pemateri yang sudah digabung Admin: link lama pindah ke profil tujuannya.
+    // A Speaker an Admin merged away: the old link redirects to the target's profile.
     if (profile.id !== params.id) {
       throw redirect({
         to: "/pemateri/$id",
@@ -68,7 +68,7 @@ function SpeakerContent({ profile }: { profile: SpeakerProfile }) {
   const visitorLocation = useVisitorLocation();
   const proposal = profile.status === "proposed";
 
-  // Sesi pekan ini dari semua Tempat, dikelompokkan per tanggal (lokal Tempat).
+  // This week's Occurrences across all Places, grouped by date (Place local time).
   const occurrences = profile.lectures
     .flatMap((lecture) => lecture.occurrences.map((s) => ({ lecture, occurrence: s })))
     .toSorted((a, b) => a.occurrence.start.localeCompare(b.occurrence.start));

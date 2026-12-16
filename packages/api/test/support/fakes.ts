@@ -54,7 +54,7 @@ export class FakePushSender implements PushSender {
 
 let seq = 0;
 
-/** A Pengguna session. Defaults: plain Pengguna, account a year old, not Ditahan. */
+/** A User session. Defaults: plain User, account a year old, not On Hold. */
 export function fakeUser(overrides: Partial<User> = {}): User {
   seq += 1;
   return {

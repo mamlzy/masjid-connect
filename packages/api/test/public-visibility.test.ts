@@ -9,7 +9,7 @@ import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/se
 
 type Client = RouterClient<AppRouter>;
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB. Kajian contoh di sini setiap Rabu 19:30.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB. The sample Lectures here are every Wednesday 19:30.
 const WEDNESDAY = "2026-12-16";
 const NEAR_ISTIQLAL = { kind: "coordinates", lat: -6.17, lng: 106.83 } as const;
 const JAKARTA_BOUNDS = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
@@ -37,10 +37,10 @@ const myLecturesTitle = async (client: Client) =>
     h.groups.flatMap((k) => k.occurrences.map((s) => s.lecture.title)),
   );
 /**
- * Semua jalur baca publik harus menyembunyikan data Ditolak dan Usulan akun Ditahan
- * dengan cara yang sama (lihat src/tampil.ts).
+ * Every public read path must hide Rejected data and Proposals from On Hold accounts
+ * in the same way (see src/visibility.ts).
  */
-describe("tampilan publik", () => {
+describe("public visibility", () => {
   const t = useSeam1();
 
   async function reject(kind: "lecture" | "place" | "exception", id: string) {
@@ -49,7 +49,7 @@ describe("tampilan publik", () => {
     }
   }
 
-  /** Pengguna dengan baris di DB, untuk dipakai sebagai pengusul data yang ditanam. */
+  /** A User with a row in the DB, to act as the proposer of seeded data. */
   async function account(onHold = false) {
     const client = t.user({ onHold });
     const { id } = (await client.profile.me())!;
@@ -66,7 +66,7 @@ describe("tampilan publik", () => {
       p.hasLecture,
     ]);
 
-  it("Kajian Ditolak hilang dari semua hasil publik", async () => {
+  it("a Rejected Lecture disappears from every public result", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const ustadz = await seedSpeaker(t.db, { name: "Abdullah Hakim", status: "verified" });
     const proposer = t.user();
@@ -76,7 +76,7 @@ describe("tampilan publik", () => {
     const follower = t.user();
     await follower.follow.add({ kind: "place", id: place.id });
 
-    // Sebelum Ditolak, Usulan tampil di mana-mana.
+    // Before it is Rejected, the Proposal shows everywhere.
     expect(await nearbyTitle()).toEqual(["Kajian Riyadhus Shalihin"]);
     expect(await myLecturesTitle(follower)).toEqual(["Kajian Riyadhus Shalihin"]);
     expect(await mapPins()).toEqual([["Masjid Al Ikhlas", true]]);
@@ -97,7 +97,7 @@ describe("tampilan publik", () => {
     });
   });
 
-  it("Tempat Usulan yang Ditolak hilang dari peta, detail, dan cari", async () => {
+  it("a Rejected Proposed Place disappears from the map, detail and search", async () => {
     const proposer = await account();
     const place = await seedPlace(t.db, {
       name: "Aula Serbaguna Cempaka",
@@ -115,7 +115,7 @@ describe("tampilan publik", () => {
     expect((await t.anonymous().search.combined({ q: "aula cempaka" })).places).toEqual([]);
   });
 
-  it("Perubahan yang Ditolak berhenti memengaruhi Sesi", async () => {
+  it("a Rejected Exception stops affecting the Occurrence", async () => {
     const proposer = await account();
     const place = await seedPlace(t.db);
     const lecture = await seedLecture(t.db, {
@@ -137,7 +137,7 @@ describe("tampilan publik", () => {
     expect(await wednesdayOccurrence()).toMatchObject({ cancelled: false, exceptions: [] });
   });
 
-  it("Usulan dan unggahan akun Ditahan tidak tampil, data Terverifikasinya tetap", async () => {
+  it("Proposals and uploads from On Hold accounts are hidden, their Verified data stays", async () => {
     const spam = await account(true);
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const otherPlace = await seedPlace(t.db, {
@@ -193,7 +193,7 @@ describe("tampilan publik", () => {
     expect((await t.anonymous().photo.place({ placeId: place.id })).community).toEqual([]);
   });
 
-  it("Usulan Pemateri akun Ditahan tidak tampil di Kajian milik orang lain", async () => {
+  it("Speakers proposed by On Hold accounts are hidden on other people's Lectures", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const spam = await account(true);
     const fake = await seedSpeaker(t.db, { name: "Pemateri Palsu", proposerId: spam.id });

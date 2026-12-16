@@ -1,6 +1,6 @@
 /**
- * Jenis notifikasi push, urut prioritas (yang pertama paling penting) saat batas harian
- * tercapai. Hanya konstanta (tanpa import) supaya web boleh memakainya.
+ * Push notification kinds, in priority order (first is most important) for when the daily
+ * limit is reached. Constants only (no imports) so web can use them.
  */
 export const NOTIFICATION_KINDS = ["exception", "reminder", "verified", "new_lecture"] as const;
 

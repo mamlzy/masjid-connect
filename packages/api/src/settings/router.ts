@@ -5,13 +5,13 @@ import { readThresholds, reevaluateAll } from "../confirmation/verification.ts";
 import { adminOnly, publicProcedure } from "../procedures.ts";
 
 const ThresholdSchema = z.object({
-  /** Terverifikasi butuh minimal sekian Konfirmasi benar dari akun berbeda ... */
+  /** Verified needs at least this many correct Confirmations from different accounts ... */
   confirmationThreshold: z
     .number()
     .int()
     .min(1, "Ambang Konfirmasi minimal 1")
     .max(50, "Ambang Konfirmasi maksimal 50"),
-  /** ... dan skor bersih ≥ ambangSkor. Ditolak pada skor ≤ −ambangSkor. */
+  /** ... and a net score ≥ scoreThreshold. Rejected at a score ≤ −scoreThreshold. */
   scoreThreshold: z
     .number()
     .int()
@@ -19,12 +19,12 @@ const ThresholdSchema = z.object({
     .max(50, "Ambang skor maksimal 50"),
 });
 
-/** Ambang verifikasi yang sedang berlaku. */
+/** The verification thresholds currently in effect. */
 const threshold = publicProcedure
   .output(ThresholdSchema)
   .handler(({ context }) => readThresholds(context.db));
 
-/** Ubah ambang verifikasi. Usulan yang sudah memenuhi ambang baru langsung berpindah status. */
+/** Changes the verification thresholds. Proposals that already meet the new thresholds change status at once. */
 const updateThresholds = adminOnly
   .input(ThresholdSchema)
   .output(ThresholdSchema)

@@ -36,7 +36,7 @@ export type LectureScheduleFields = Pick<
   | "prayer"
 >;
 
-/** Fieldset Jadwal (pola) dan Waktu dari form Kajian, dipakai form Usulan dan Usulan Edit. */
+/** Schedule (pattern) and Time fieldsets of the Lecture form, for proposals and Edit Proposals. */
 export function ScheduleFields({
   fields,
   errors,
@@ -46,10 +46,10 @@ export function ScheduleFields({
 }: {
   fields: LectureScheduleFields;
   errors: FieldErrors;
-  /** Tanggal hari ini di Tempat; tanggal Sekali tidak boleh sebelum ini. */
+  /** Today's date at the Place; a One-off date may not be before it. */
   today: string;
   update: (partial: Partial<LectureScheduleFields>) => void;
-  /** Penanda tambahan di judul fieldset (misal "Periksa" dari poster). */
+  /** Extra marker in the fieldset legend (e.g. "Periksa" from the poster). */
   mark?: { pattern?: ReactNode; timing?: ReactNode };
 }) {
   return (
@@ -135,7 +135,7 @@ export function ScheduleFields({
   );
 }
 
-/** Pilih satu dari beberapa chip. */
+/** Pick one of several chips. */
 export function Choice<T extends string>({
   label,
   selected: chosen,
@@ -163,7 +163,7 @@ export function Choice<T extends string>({
   );
 }
 
-/** Pilih nol atau lebih chip. */
+/** Pick zero or more chips. */
 export function MultiChoice<T extends string>({
   label,
   selected,

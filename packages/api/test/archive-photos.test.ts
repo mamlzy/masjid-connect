@@ -9,12 +9,12 @@ import { commonsHttp } from "../src/photo/commons.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedPlace } from "./support/seed.ts";
 
-/** Jawaban asli API Commons (dipangkas) untuk sebuah Category. */
+/** A real Commons API response (trimmed) for a Category. */
 const CATEGORY_RESPONSE = JSON.parse(
   readFileSync(new URL("./fixtures/commons-category.json", import.meta.url), "utf8"),
 );
 
-/** fetch palsu: mencatat permintaan dan menjawab dengan `jawab(url)`. */
+/** Fake fetch: records requests and answers with `respond(url)`. */
 function fakeFetch(respond: (url: URL) => unknown = () => CATEGORY_RESPONSE) {
   const requests: { url: URL; headers: Headers }[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -27,10 +27,10 @@ function fakeFetch(respond: (url: URL) => unknown = () => CATEGORY_RESPONSE) {
   return { fetch: fetch as typeof globalThis.fetch, requests };
 }
 
-describe("Foto Arsip", () => {
+describe("Archive Photos", () => {
   const t = useSeam1();
 
-  it("tampil dengan atribusi dan lisensi untuk Tempat yang punya referensi Commons", async () => {
+  it("are shown with attribution and license for a Place with a Commons reference", async () => {
     const place = await seedPlace(t.db, { commonsRef: "Category:Istiqlal Mosque" });
     const without = await seedPlace(t.db, { name: "Tanpa Commons", location: { x: 107, y: -6.9 } });
     const { fetch, requests } = fakeFetch();
@@ -45,7 +45,7 @@ describe("Foto Arsip", () => {
     expect(headers.get("user-agent")).toMatch(/MasjidConnect/);
 
     const { archive } = await t.anonymous().photo.place({ placeId: place.id });
-    // Berkas non-gambar (audio) dilewati.
+    // Non-image files (audio) are skipped.
     expect(archive).toEqual([
       {
         file: "Barack Obama's limousine at Istiqlal Mosque.jpg",
@@ -73,7 +73,7 @@ describe("Foto Arsip", () => {
     expect((await t.anonymous().photo.place({ placeId: without.id })).archive).toEqual([]);
   });
 
-  it("hanya menelusuri ulang referensi yang baru atau berubah, dan membuang yang hilang", async () => {
+  it("only re-fetches new or changed references, and drops removed ones", async () => {
     const place = await seedPlace(t.db, { commonsRef: "Category:Istiqlal Mosque" });
     const singleFile = {
       query: { pages: [{ ...CATEGORY_RESPONSE.query.pages[1], title: "File:Menara.jpg" }] },
@@ -90,7 +90,7 @@ describe("Foto Arsip", () => {
     expect(await sync()).toEqual({ synced: 0, cleaned: 0, failed: 0 });
     expect(requests).toHaveLength(1);
 
-    // Impor ulang atau Usulan Edit mengganti referensinya.
+    // A re-import or an Edit Proposal replaces the reference.
     const replace = (commonsRef: string | null) =>
       t.db.update(placesTable).set({ commonsRef }).where(eq(placesTable.id, place.id));
     await replace("File:Menara.jpg");
@@ -103,12 +103,10 @@ describe("Foto Arsip", () => {
     expect(await archive()).toEqual([]);
   });
 
-  it("Tempat yang gagal ditelusuri dicoba lagi pada sinkron berikutnya", async () => {
+  it("a Place that failed to fetch is retried on the next sync", async () => {
     const place = await seedPlace(t.db, { commonsRef: "Category:Istiqlal Mosque" });
     let disconnect = true;
-    const { fetch } = fakeFetch(() =>
-      disconnect ? new Error("jaringan putus") : CATEGORY_RESPONSE,
-    );
+    const { fetch } = fakeFetch(() => (disconnect ? new Error("network down") : CATEGORY_RESPONSE));
     const sync = () => syncArchivePhotos(t.db, commonsHttp({ fetch }), { now: t.clock.now() });
 
     expect(await sync()).toEqual({ synced: 0, cleaned: 0, failed: 1 });

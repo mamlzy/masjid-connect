@@ -6,7 +6,7 @@ import { summarizeEditProposal } from "../edit-proposal/summary.ts";
 import { VISIBLE_EDIT_PROPOSAL } from "../edit-proposal/visibility.ts";
 import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
-/** Usulan Edit yang tampil ke publik: bukan milik akun Ditahan, Kajian/Tempat-nya tampil. */
+/** Publicly visible Edit Proposals: not from an On Hold account, and their Lecture/Place is visible. */
 const PENDING = and(eq(editProposals.status, "proposed"), VISIBLE_EDIT_PROPOSAL);
 
 const empty = (s: string | null) => s ?? "(kosong)";
@@ -65,7 +65,7 @@ export const editProposalQueue: QueueKind = {
     });
   },
 
-  /** Lewat `ubahStatus`: Terverifikasi menerapkan editnya, Ditolak dihitung untuk Ditahan. */
+  /** Through `setStatus`: Verified applies the edit, Rejected counts toward On Hold. */
   async decide(tx, id, decision) {
     const target = await proposalKey(tx, editProposals, id);
     await setStatus(tx, "edit_proposal", target, decision === "approve" ? "verified" : "rejected");

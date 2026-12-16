@@ -6,9 +6,9 @@ import type { OgCard } from "@workspace/api";
 import satori, { type Font } from "satori";
 
 /**
- * Kartu preview share 1200x630 bergaya proyek (palet Hijau Daun, krem, sudut besar,
- * ornamen geometri tipis hanya di header, tanpa gradient). Dibuat di server sendiri:
- * satori (layout -> SVG) lalu resvg (SVG -> PNG). Tanpa layanan berbayar (ADR 0001).
+ * 1200x630 share preview card in the project style (Hijau Daun palette, cream, large corners,
+ * a thin geometric ornament in the header only, no gradient). Rendered on our own server:
+ * satori (layout -> SVG) then resvg (SVG -> PNG). No paid service (ADR 0001).
  */
 
 const WIDTH = 1200;
@@ -41,7 +41,7 @@ const FONT: Font[] = (["latin", "latin-ext"] as const).flatMap((subset) =>
   ([500, 700, 800] as const).map((weight) => loadFont(subset, weight)),
 );
 
-/** Ikon garis (bentuk lucide) sebagai data URI, karena satori menggambar <img> SVG. */
+/** Line icons (lucide shapes) as data URIs, since satori draws SVG <img>s. */
 function icon(content: string, color: string, size: number) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${content}</svg>`;
   return el("img", {
@@ -60,7 +60,7 @@ const ICONS = {
     '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
 };
 
-/** Ornamen geometri tipis untuk header (sama dengan prototipe). */
+/** Thin geometric ornament for the header (same as the prototype). */
 const ORNAMENT = `data:image/svg+xml;base64,${Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="120"><defs><pattern id="o" width="44" height="44" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff" stroke-width="1.2" opacity="0.14"><rect x="12" y="12" width="20" height="20"/><rect x="12" y="12" width="20" height="20" transform="rotate(45 22 22)"/><circle cx="22" cy="22" r="4"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#o)"/></svg>`,
 ).toString("base64")}`;
@@ -76,7 +76,7 @@ function el(type: string, props: Record<string, unknown>, ...children: Child[]):
 const div = (style: Style, ...children: Child[]) =>
   el("div", { style: { display: "flex", ...style } }, ...children);
 
-/** Teks satu baris yang dipotong dengan "…" bila terlalu panjang. */
+/** Single-line text cut off with "…" when too long. */
 const singleLine = (style: Style, text: string) =>
   div({ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", ...style }, text);
 
@@ -146,7 +146,7 @@ function layout(card: OgCard): Node {
           border: `2px solid ${COLORS.rule}`,
         },
         ...card.lines.map((line) => {
-          // "+N kajian lain": ringkasan, bukan jadwal.
+          // "+N kajian lain": a summary, not a schedule.
           const summary = line.startsWith("+");
           const size = multiLine ? 28 : 34;
           return div(
@@ -215,9 +215,9 @@ function layout(card: OgCard): Node {
   );
 }
 
-/** Kartu preview share sebagai PNG 1200x630. */
+/** The share preview card as a 1200x630 PNG. */
 export async function cardImage(card: OgCard): Promise<Uint8Array> {
-  // satori menerima pohon elemen berbentuk React tanpa React itu sendiri.
+  // satori takes a React-shaped element tree without React itself.
   const svg = await satori(layout(card) as unknown as Parameters<typeof satori>[0], {
     width: WIDTH,
     height: HEIGHT,

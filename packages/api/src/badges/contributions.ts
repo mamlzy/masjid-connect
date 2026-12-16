@@ -15,23 +15,23 @@ import { and, count, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm"
 
 import type { TargetKind } from "../confirmation/target.ts";
 
-/** Jumlah kontribusi Terverifikasi satu Pengguna. Usulan dan Ditolak tidak dihitung. */
+/** A User's Verified contribution counts. Proposed and Rejected items do not count. */
 export interface ContributionCounts {
-  /** Kajian usulannya yang Terverifikasi. */
+  /** Lectures they proposed that are Verified. */
   lecture: number;
-  /** Tempat baru usulannya yang Terverifikasi. */
+  /** New Places they proposed that are Verified. */
   place: number;
-  /** Perubahan catatannya yang Terverifikasi. */
+  /** Exceptions they recorded that are Verified. */
   exception: number;
-  /** Usulan Edit-nya yang Terverifikasi. */
+  /** Their Edit Proposals that are Verified. */
   editProposal: number;
-  /** Konfirmasi yang sejalan dengan hasil akhir (benar → Terverifikasi, tidak sesuai → Ditolak). */
+  /** Confirmations that agree with the final outcome (correct → Verified, incorrect → Rejected). */
   confirmation: number;
-  /** Foto Jamaah yang tidak dihapus. */
+  /** Community Photos that were not removed. */
   photo: number;
 }
 
-/** Jumlah mana yang menjadi syarat tiap Lencana. */
+/** Which count each Badge's requirement uses. */
 const SIZES: Record<BadgeKind, keyof ContributionCounts> = {
   first_step: "lecture",
   pathfinder: "place",
@@ -43,7 +43,7 @@ const SIZES: Record<BadgeKind, keyof ContributionCounts> = {
 
 export const badgeProgress = (kind: BadgeKind, counts: ContributionCounts) => counts[SIZES[kind]];
 
-/** Tabel target Konfirmasi. Jenis target baru wajib ditambahkan di sini (typecheck). */
+/** Confirmation target tables. A new target kind must be added here (enforced by typecheck). */
 const TARGET_TABLES: Record<
   TargetKind,
   typeof lectures | typeof places | typeof exceptions | typeof editProposals
@@ -56,7 +56,7 @@ const TARGET_TABLES: Record<
 
 const subquery = (q: SQL | { getSQL(): SQL }) => sql<number>`(${q})`.mapWith(Number);
 
-/** Jumlah kontribusi Terverifikasi untuk beberapa Pengguna sekaligus. */
+/** Verified contribution counts for several Users at once. */
 export async function countContributions(
   db: Db | Tx,
   userIds: string[],
@@ -113,13 +113,13 @@ export async function countContributions(
 }
 
 /**
- * Berikan Lencana yang syaratnya kini terpenuhi kepada Pengguna ini. Lencana yang sudah
- * diraih tidak berubah dan tidak pernah dicabut. Dipanggil di dalam transaksi setiap
- * peristiwa yang bisa menambah kontribusi Terverifikasi: perpindahan status Usulan
- * (`ubahStatus`), Konfirmasi, dan unggah Foto Jamaah.
+ * Awards these Users every Badge whose requirement is now met. Earned Badges never change
+ * and are never revoked. Called inside the transaction of every event that can add a Verified
+ * contribution: a Proposal status change (`setStatus`), a Confirmation, and a Community Photo
+ * upload.
  *
- * `sekarang` dari jam konteks bila prosedurnya punya; jalur `ubahStatus` tidak membawa
- * jam, jadi memakai waktu transaksi Postgres (hanya untuk tampilan "diraih pada").
+ * `now` comes from the context clock when the procedure has one; the `setStatus` path carries
+ * no clock, so it uses the Postgres transaction time (only shown as "earned at").
  */
 export async function checkBadges(tx: Tx, userIds: (string | null)[], now?: Date): Promise<void> {
   const ids = [...new Set(userIds.filter((id): id is string => id !== null))];
@@ -135,8 +135,8 @@ export async function checkBadges(tx: Tx, userIds: (string | null)[], now?: Date
 }
 
 /**
- * Setelah sebuah Usulan Terverifikasi atau Ditolak: periksa pengusulnya dan semua
- * Pengguna yang sudah memberi Konfirmasi (Mata Jamaah).
+ * After a Proposal becomes Verified or Rejected: checks its proposer and every User who gave
+ * a Confirmation (`watchful_eye`).
  */
 export async function checkTargetBadges(
   tx: Tx,
@@ -150,7 +150,7 @@ export async function checkTargetBadges(
   await checkBadges(tx, [target.proposerId, ...giver.map((p) => p.id)]);
 }
 
-/** Lencana yang sudah diraih, per Pengguna. */
+/** Earned Badges, per User. */
 export async function loadBadges(
   db: Db | Tx,
   userIds: string[],

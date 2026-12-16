@@ -8,8 +8,8 @@ import { useRefreshAfterAction } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 
 /**
- * Tetapkan Kajian Berhenti (khusus Admin), dengan konfirmasi dua langkah karena Kajian
- * langsung hilang dari peta dan daftar.
+ * Mark a Lecture Discontinued (Admin only), with a two-step confirmation because the Lecture
+ * disappears from the map and lists right away.
  */
 export function DiscontinueButton({
   lectureId,

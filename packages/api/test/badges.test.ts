@@ -11,7 +11,7 @@ import { seedLecture, seedPlace } from "./support/seed.ts";
 
 type Client = RouterClient<AppRouter>;
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 const earnedBadges = async (client: Client) =>
   (await client.contributions.me()).badges.filter((l) => l.earned).map((l) => l.kind);
@@ -34,11 +34,11 @@ const file = () =>
     type: "image/webp",
   });
 
-describe("Lencana & Kontribusiku", () => {
+describe("Badges & My Contributions", () => {
   const t = useSeam1();
 
   let placeOrder = 0;
-  /** Tempat Terverifikasi baru, berjauhan supaya Usulan Kajian tidak dianggap duplikat. */
+  /** A new Verified Place, far enough apart that Proposed Lectures are not treated as duplicates. */
   const newPlace = () => {
     placeOrder += 1;
     return seedPlace(t.db, {
@@ -47,7 +47,7 @@ describe("Lencana & Kontribusiku", () => {
     });
   };
 
-  /** Usulan Kajian milik `pengusul` di Tempat baru. */
+  /** A Proposed Lecture by `proposer` at a new Place. */
   async function proposeLecture(proposer: Client): Promise<string> {
     const place = await newPlace();
     const result = await proposer.lecture.propose({
@@ -67,7 +67,7 @@ describe("Lencana & Kontribusiku", () => {
   const reject = (kind: QueueKind, id: string) =>
     t.admin().admin.queue.decide({ kind, id, decision: "reject" });
 
-  it("Pengguna baru belum punya kontribusi atau Lencana", async () => {
+  it("a new User has no contributions or Badges yet", async () => {
     const me = await t.user().contributions.me();
 
     expect(me.count).toEqual({
@@ -89,12 +89,12 @@ describe("Lencana & Kontribusiku", () => {
     expect(me.badges.every((l) => l.earnedAt === null)).toBe(true);
   });
 
-  it("anonim harus masuk untuk melihat Kontribusiku", async () => {
+  it("anonymous visitors must sign in to see My Contributions", async () => {
     await expect(t.anonymous().contributions.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  describe("Langkah Pertama", () => {
-    it("diraih saat Kajian usulan sendiri Terverifikasi lewat Konfirmasi", async () => {
+  describe("first_step", () => {
+    it("is earned when your own Proposed Lecture is Verified through Confirmations", async () => {
       const me = t.user();
       const lectureId = await proposeLecture(me);
       expect(await earnedBadges(me)).toEqual([]);
@@ -109,14 +109,14 @@ describe("Lencana & Kontribusiku", () => {
       expect(contributions.badges[0]!.earnedAt).not.toBeNull();
     });
 
-    it("diraih saat Admin menyetujui Kajian usulan sendiri", async () => {
+    it("is earned when an Admin approves your own Proposed Lecture", async () => {
       const me = t.user();
       await approve("lecture", await proposeLecture(me));
 
       expect(await earnedBadges(me)).toEqual(["first_step"]);
     });
 
-    it("Usulan yang belum terverifikasi atau Ditolak tidak dihitung", async () => {
+    it("Proposals not yet Verified or Rejected do not count", async () => {
       const me = t.user();
       await proposeLecture(me);
       await reject("lecture", await proposeLecture(me));
@@ -127,8 +127,8 @@ describe("Lencana & Kontribusiku", () => {
     });
   });
 
-  describe("Penunjuk Jalan", () => {
-    it("diraih saat Tempat baru usulan sendiri Terverifikasi", async () => {
+  describe("pathfinder", () => {
+    it("is earned when your own new Proposed Place is Verified", async () => {
       const me = t.user();
       const placeId = await proposePlace(me, "Aula Pemuda", 106.81);
       expect(await earnedBadges(me)).toEqual([]);
@@ -139,7 +139,7 @@ describe("Lencana & Kontribusiku", () => {
       expect(await earnedBadges(me)).toEqual(["pathfinder"]);
     });
 
-    it("Tempat yang Ditolak tidak dihitung", async () => {
+    it("Rejected Places do not count", async () => {
       const me = t.user();
       await reject("place", await proposePlace(me, "Aula Palsu", 106.82));
 
@@ -148,8 +148,8 @@ describe("Lencana & Kontribusiku", () => {
     });
   });
 
-  describe("Pencatat Majelis", () => {
-    it("diraih pada Kajian Terverifikasi ke-10, tidak dicabut saat Kajian Berhenti", async () => {
+  describe("scribe", () => {
+    it("is earned at the 10th Verified Lecture, not revoked when a Lecture is Discontinued", async () => {
       const me = t.user();
       const ids: string[] = [];
       for (let i = 0; i < 10; i++) ids.push(await proposeLecture(me));
@@ -172,8 +172,8 @@ describe("Lencana & Kontribusiku", () => {
     });
   });
 
-  describe("Mata Jamaah", () => {
-    it("dihitung dari Konfirmasi yang sejalan dengan hasil akhir", async () => {
+  describe("watchful_eye", () => {
+    it("counts Confirmations that agree with the final outcome", async () => {
       const proposer = t.user();
       const me = t.user();
       const correct = (id: string) =>
@@ -181,7 +181,7 @@ describe("Lencana & Kontribusiku", () => {
       const incorrect = (id: string) =>
         me.confirmation.give({ kind: "lecture", id, value: "incorrect" });
 
-      // Sejalan: benar → Terverifikasi (8x), tidak sesuai → Ditolak (1x).
+      // Agreeing: correct → Verified (8x), incorrect → Rejected (1x).
       for (let i = 0; i < 8; i++) {
         const id = await proposeLecture(proposer);
         await correct(id);
@@ -190,7 +190,7 @@ describe("Lencana & Kontribusiku", () => {
       const fake = await proposeLecture(proposer);
       await incorrect(fake);
       await reject("lecture", fake);
-      // Tidak sejalan: benar → Ditolak, tidak sesuai → Terverifikasi. Menunggu: belum dihitung.
+      // Disagreeing: correct → Rejected, incorrect → Verified. Pending: not counted yet.
       const incorrect1 = await proposeLecture(proposer);
       await correct(incorrect1);
       await reject("lecture", incorrect1);
@@ -202,7 +202,7 @@ describe("Lencana & Kontribusiku", () => {
       expect((await me.contributions.me()).count.confirmation).toBe(9);
       expect(await watchfulEye(me)).toMatchObject({ progress: 9, earned: false });
 
-      // Konfirmasi ke-10 yang sejalan, pada Usulan Tempat yang lalu Terverifikasi.
+      // The 10th agreeing Confirmation, on a Proposed Place that then becomes Verified.
       const place = await proposer.place.propose({
         kind: "building",
         name: "Aula Pemuda",
@@ -216,7 +216,7 @@ describe("Lencana & Kontribusiku", () => {
       expect(await earnedBadges(me)).toEqual(["watchful_eye"]);
     });
 
-    it("Konfirmasi atas data yang sudah Terverifikasi ditolak, jadi tidak bisa dikumpulkan", async () => {
+    it("Confirmations on already Verified data are rejected, so they cannot be farmed", async () => {
       const proposer = t.user();
       const me = t.user();
       for (let i = 0; i < 10; i++) {
@@ -226,7 +226,7 @@ describe("Lencana & Kontribusiku", () => {
           me.confirmation.give({ kind: "lecture", id, value: "correct" }),
         ).rejects.toMatchObject({ code: "CONFLICT" });
       }
-      // Tempat dari OpenStreetMap langsung Terverifikasi.
+      // Places from OpenStreetMap are Verified right away.
       const osm = await newPlace();
       await expect(
         me.confirmation.give({ kind: "place", id: osm.id, value: "correct" }),
@@ -235,7 +235,7 @@ describe("Lencana & Kontribusiku", () => {
       expect(await watchfulEye(me)).toMatchObject({ progress: 0, earned: false });
     });
 
-    it("tidak dicabut walau progresnya kemudian turun", async () => {
+    it("is not revoked even if progress later drops", async () => {
       const proposer = t.user();
       const me = t.user();
       const ids: string[] = [];
@@ -245,11 +245,11 @@ describe("Lencana & Kontribusiku", () => {
         await approve("lecture", id);
         ids.push(id);
       }
-      // Setelah keputusan, Konfirmasi tidak bisa diubah lewat aplikasi.
+      // After the decision, a Confirmation cannot be changed through the app.
       await expect(
         me.confirmation.give({ kind: "lecture", id: ids[0]!, value: "incorrect" }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
-      // Misal data lama yang tidak lagi sejalan: progres turun, Lencana tetap.
+      // E.g. old data that no longer agrees: progress drops, the Badge stays.
       await t.db
         .update(confirmations)
         .set({ verdict: "incorrect" })
@@ -259,8 +259,8 @@ describe("Lencana & Kontribusiku", () => {
     });
   });
 
-  describe("Juru Foto", () => {
-    it("diraih pada Foto Jamaah ke-10 dan tidak dicabut saat foto dihapus", async () => {
+  describe("photographer", () => {
+    it("is earned at the 10th Community Photo and not revoked when a photo is removed", async () => {
       const place = await newPlace();
       const me = t.user();
       const photoIds: string[] = [];
@@ -269,7 +269,7 @@ describe("Lencana & Kontribusiku", () => {
           photoIds.push((await me.photo.upload({ placeId: place.id, file: file() })).id);
         }
       };
-      // Batas 5 foto per 24 jam: unggah dalam dua hari.
+      // Limit of 5 photos per 24 hours: upload over two days.
       await uploadFive();
       expect(await earnedBadges(me)).toEqual([]);
       t.clock.advance(25 * 60 * 60_000);
@@ -278,7 +278,7 @@ describe("Lencana & Kontribusiku", () => {
       expect((await me.contributions.me()).count.photo).toBe(10);
       expect(await earnedBadges(me)).toEqual(["photographer"]);
 
-      // Admin menghapus foto (#19 belum punya prosedurnya): langsung ke tabel.
+      // An Admin removes the photo (#19 has no procedure for it yet): straight to the table.
       await t.db
         .update(communityPhotos)
         .set({ status: "removed" })
@@ -288,8 +288,8 @@ describe("Lencana & Kontribusiku", () => {
     });
   });
 
-  describe("Penjaga Kabar", () => {
-    it("diraih pada Perubahan Terverifikasi ke-5; menunggu dan Ditolak tidak dihitung", async () => {
+  describe("news_keeper", () => {
+    it("is earned at the 5th Verified Exception; pending and Rejected do not count", async () => {
       const place = await newPlace();
       const wednesday = await seedLecture(t.db, {
         placeId: place.id,
@@ -299,7 +299,7 @@ describe("Lencana & Kontribusiku", () => {
         placeId: place.id,
         pattern: { kind: "weekly", days: ["thursday"] },
       });
-      // Syarat mencatat Perubahan: punya satu Usulan Terverifikasi.
+      // Requirement to record Exceptions: one Verified Proposal.
       const me = t.user();
       await approve("lecture", await proposeLecture(me));
       const cancelled = async (lectureId: string, date: string) => {
@@ -325,7 +325,7 @@ describe("Lencana & Kontribusiku", () => {
     });
   });
 
-  it("Usulan Edit Terverifikasi ikut dihitung sebagai kontribusi", async () => {
+  it("Verified Edit Proposals count as contributions too", async () => {
     const place = await newPlace();
     const lecture = await seedLecture(t.db, { placeId: place.id, title: "Kajian Lama" });
     const me = t.user();
@@ -333,7 +333,7 @@ describe("Lencana & Kontribusiku", () => {
       lectureId: lecture.id,
       title: "Kajian Baru",
     });
-    if (edit.result !== "created") throw new Error("sudah ada");
+    if (edit.result !== "created") throw new Error("already exists");
     expect((await me.contributions.me()).count.editProposal).toBe(0);
 
     await approve("edit_proposal", edit.editProposal.id);
@@ -341,8 +341,8 @@ describe("Lencana & Kontribusiku", () => {
     expect((await me.contributions.me()).count.editProposal).toBe(1);
   });
 
-  describe("profil publik", () => {
-    it("menampilkan Lencana yang sudah diraih, urut tampil", async () => {
+  describe("public profile", () => {
+    it("shows earned Badges, in display order", async () => {
       const me = t.user({ displayName: "Fulan" });
       const place = await me.place.propose({
         kind: "building",

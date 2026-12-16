@@ -10,15 +10,15 @@ import { VISIBLE_LECTURE_AND_PLACE } from "../visibility.ts";
 
 const OccurrenceInputSchema = z.object({
   lectureId: z.uuid(),
-  /** Tanggal Sesi, lokal Tempat. */
+  /** Occurrence date, local to the Place. */
   date: DateSchema,
 });
 
 const AttendanceStatusSchema = z.object({ attended: z.boolean() });
 
 /**
- * Catat Kehadiran di satu Sesi. Hanya untuk Sesi yang sedang atau sudah berlangsung
- * menurut jam konteks, dan tidak untuk Sesi yang libur. Mencatat dua kali tidak apa-apa.
+ * Records Attendance at one Occurrence. Only for Occurrences in progress or already held
+ * according to the context clock, and not for cancelled Occurrences. Recording twice is fine.
  */
 const record = requireLogin
   .input(OccurrenceInputSchema)
@@ -67,7 +67,7 @@ const record = requireLogin
     return { attended: true };
   });
 
-/** Batalkan Kehadiran milik sendiri. Tidak error bila memang belum tercatat. */
+/** Cancels the User's own Attendance. No error if none was recorded. */
 const cancelled = requireLogin
   .input(OccurrenceInputSchema)
   .output(AttendanceStatusSchema)
@@ -84,7 +84,7 @@ const cancelled = requireLogin
     return { attended: false };
   });
 
-/** Riwayat Kehadiran Pengguna yang sedang login, Sesi terbaru dulu. Privat. */
+/** Attendance history of the logged-in User, most recent Occurrence first. Private. */
 const history = requireLogin
   .output(
     z.array(

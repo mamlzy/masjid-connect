@@ -9,11 +9,11 @@ import { requireLogin } from "../procedures.ts";
 const EndpointSchema = z.url().max(2048);
 
 export const NotificationStatusSchema = z.object({
-  /** Kunci publik VAPID untuk `pushManager.subscribe`; null bila server belum mengaturnya. */
+  /** VAPID public key for `pushManager.subscribe`; null if the server has not set one. */
   publicKey: z.string().nullable(),
-  /** Perangkat dengan `endpoint` yang ditanyakan sudah berlangganan atas nama Pengguna ini. */
+  /** The device with the queried `endpoint` is already subscribed for this User. */
   thisDevice: z.boolean(),
-  /** Nyala/mati per jenis; defaultnya semua nyala. */
+  /** On/off per kind; all on by default. */
   preferences: z.object(
     Object.fromEntries(NOTIFICATION_KINDS.map((j) => [j, z.boolean()])) as Record<
       NotificationKind,
@@ -51,15 +51,15 @@ async function registered(db: Db, userId: string, endpoint: string) {
   return Boolean(row);
 }
 
-/** Status notifikasi Pengguna; `endpoint` = langganan push perangkat ini, bila ada. */
+/** The User's notification status; `endpoint` = this device's push subscription, if any. */
 const status = requireLogin
   .input(z.object({ endpoint: EndpointSchema.optional() }))
   .output(NotificationStatusSchema)
   .handler(({ input, context }) => readStatus(context, input.endpoint));
 
 /**
- * Simpan langganan push perangkat ini (hasil `PushSubscription.toJSON()`). Satu baris per
- * perangkat; perangkat yang dipakai akun lain berpindah ke Pengguna ini.
+ * Saves this device's push subscription (from `PushSubscription.toJSON()`). One row per
+ * device; a device used by another account moves to this User.
  */
 const subscription = requireLogin
   .input(
@@ -82,7 +82,7 @@ const subscription = requireLogin
     return readStatus(context, input.endpoint);
   });
 
-/** Hentikan langganan push perangkat ini. */
+/** Removes this device's push subscription. */
 const discontinue = requireLogin
   .input(z.object({ endpoint: EndpointSchema }))
   .output(NotificationStatusSchema)
@@ -98,7 +98,7 @@ const discontinue = requireLogin
     return readStatus(context, input.endpoint);
   });
 
-/** Nyalakan atau matikan satu jenis notifikasi. */
+/** Turns one notification kind on or off. */
 const updatePreferences = requireLogin
   .input(
     z.object({

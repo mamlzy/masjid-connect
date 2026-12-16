@@ -7,18 +7,18 @@ import { speakerName } from "../share/text.ts";
 import { enqueue, type NotificationCandidate } from "./queue.ts";
 import type { NotificationDeps } from "./send.ts";
 
-/** Pengingat dikirim untuk Sesi yang mulai dalam sekian menit ke depan. */
+/** A Reminder is sent for Occurrences starting within this many minutes. */
 export const REMINDER_MINUTES = 60;
 
 /**
- * Antrekan pengingat untuk Sesi (tidak libur) dari Tempat atau Pemateri yang diikuti,
- * yang mulai dalam {@link REMINDER_MINUTES} menit ke depan. Dijalankan penjadwal tiap
- * menit; `kunci` per Sesi menjamin satu Sesi diingatkan sekali saja.
+ * Queues Reminders for (non-cancelled) Occurrences of followed Places or Speakers that
+ * start within the next {@link REMINDER_MINUTES} minutes. Run by the scheduler every
+ * minute; a per-Occurrence `key` ensures each Occurrence is reminded only once.
  */
 export async function enqueueReminders({ db, clock }: NotificationDeps): Promise<void> {
   const now = clock.now();
   const deadline = now.getTime() + REMINDER_MINUTES * 60_000;
-  // Tanggal lokal Tempat bisa berbeda sehari dari WIB (WITA/WIT, lewat tengah malam).
+  // A Place's local date can be a day off from WIB (WITA/WIT, past midnight).
   const today = localDate(now, "WIB");
   const range = { from: addDays(today, -1), until: addDays(today, 1) };
 
@@ -46,7 +46,7 @@ export async function enqueueReminders({ db, clock }: NotificationDeps): Promise
         return {
           userId,
           kind: "reminder",
-          key: `pengingat:${lecture.id}:${occurrence.date}`,
+          key: `reminder:${lecture.id}:${occurrence.date}`,
           title: `${minutes >= 55 ? "1 jam" : `${minutes} menit`} lagi: ${lecture.title}`,
           content: `${time} di ${place.name}${speakers ? ` · ${speakers}` : ""}`,
           url: `/kajian/${lecture.id}`,

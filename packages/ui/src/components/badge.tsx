@@ -9,9 +9,9 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-primary-soft text-primary-ink",
-        /** Emas: hanya untuk Terverifikasi dan Lencana. */
+        /** Gold: only for Verified and Badges. */
         verified: "bg-gold-soft text-gold",
-        /** Usulan yang belum terverifikasi: redup, garis putus-putus. */
+        /** Proposed, not yet Verified: muted, dashed border. */
         proposed: "border-dashed border-muted-foreground text-muted-foreground",
         outline: "border-border bg-card text-foreground",
         destructive: "bg-destructive/10 text-destructive",

@@ -9,15 +9,15 @@ import {
 import type { EditProposalSummary } from "@/lib/edit-proposal";
 import { orpc } from "@/lib/orpc";
 
-/** Usulan Edit yang menunggu Konfirmasi untuk sebuah Tempat (dan Kajian-nya) atau satu Kajian. */
+/** Edit Proposals awaiting Confirmation for a Place (and its Lectures) or a single Lecture. */
 export function useEditProposal(target: { placeId: string } | { lectureId: string }) {
   const { data } = useQuery(orpc.editProposal.list.queryOptions({ input: target }));
   return data ?? [];
 }
 
 /**
- * Catatan "Ada usulan perubahan: …" di samping data lama yang masih berlaku, dengan
- * tombol Konfirmasi. Data baru diterapkan setelah usulan ini Terverifikasi.
+ * An "Ada usulan perubahan: …" note next to the old data that still applies, with
+ * Confirmation buttons. The new data is applied once the proposal is Verified.
  */
 export function EditProposalNote({
   list,

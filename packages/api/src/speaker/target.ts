@@ -4,9 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { VISIBLE_SPEAKER, VISIBLE_OR_MERGED_SPEAKER } from "../visibility.ts";
 
 /**
- * Id Pemateri yang tampil untuk `id`: dirinya sendiri, atau tujuan penggabungan bila Admin
- * sudah menggabungkannya. Null bila tidak ada atau tidak tampil. Link lama dan Ikuti ke
- * Pemateri yang sudah digabung tetap sampai ke Pemateri yang benar.
+ * The visible Speaker id for `id`: itself, or the merge target if an Admin has merged it.
+ * Null if missing or not visible. Old links and Follows to a merged Speaker still reach the
+ * right Speaker.
  */
 export async function speakerTarget(db: Db | Tx, id: string): Promise<string | null> {
   const [row] = await db
@@ -14,7 +14,7 @@ export async function speakerTarget(db: Db | Tx, id: string): Promise<string | n
     .from(speakers)
     .where(and(eq(speakers.id, id), VISIBLE_OR_MERGED_SPEAKER));
   if (!row?.mergedIntoId) return row?.id ?? null;
-  // Penggabungan tidak berantai: `digabungKe` selalu menunjuk Pemateri yang belum digabung.
+  // Merges do not chain: `mergedIntoId` always points to a Speaker that is not merged.
   const [target] = await db
     .select({ id: speakers.id })
     .from(speakers)

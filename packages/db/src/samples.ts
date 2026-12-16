@@ -1,6 +1,6 @@
 /**
- * Data contoh yang ditanam oleh `pnpm db:setup`. Modul ini sengaja hanya berisi
- * konstanta (hanya import tipe) supaya web boleh memakainya tanpa ikut mem-bundle Drizzle.
+ * Sample data seeded by `pnpm db:setup`. This module deliberately holds only constants
+ * (type imports only) so web can use it without bundling Drizzle.
  */
 import type { Pattern, LectureTiming } from "@workspace/schedule";
 
@@ -18,8 +18,8 @@ export const SAMPLE_PLACE = {
 } as const;
 
 /**
- * Foto Arsip contoh untuk Masjid Istiqlal (berkas Commons sungguhan), agar tab Foto Arsip
- * terisi tanpa menjalankan `pnpm foto:arsip`.
+ * Sample Archive Photo for Masjid Istiqlal (a real Commons file), so the Archive Photo tab
+ * has content without running `pnpm archive-photos:sync`.
  */
 export const SAMPLE_ARCHIVE_PHOTOS = [
   {
@@ -34,7 +34,7 @@ export const SAMPLE_ARCHIVE_PHOTOS = [
   },
 ] as const;
 
-/** Tempat contoh tambahan agar Peta punya pin, cluster, dan Usulan saat pengembangan. */
+/** Extra sample Places so the map has pins, clusters and Proposed data during development. */
 export const SAMPLE_MAP_PLACES = [
   {
     id: "0b8f4c1e-6a2d-4f7b-8c3e-1d2a3b4c5d01",
@@ -92,7 +92,7 @@ export const SAMPLE_MAP_PLACES = [
   },
 ] as const;
 
-/** Fasilitas contoh untuk Masjid Istiqlal. */
+/** Sample facilities for Masjid Istiqlal. */
 export const SAMPLE_FACILITIES = [
   "motorcycle_parking",
   "car_parking",
@@ -101,7 +101,7 @@ export const SAMPLE_FACILITIES = [
   "ablution_area",
 ] as const;
 
-/** Pemateri contoh (fiktif), pria dan wanita, agar placeholder avatar keduanya terlihat. */
+/** Sample Speakers (fictional), male and female, so both avatar placeholders show. */
 export const SAMPLE_SPEAKERS = [
   {
     id: "5a0e2b7c-1d3f-4a6b-9c8d-000000000001",
@@ -162,11 +162,11 @@ type SampleLecture = {
   livestreamUrl: string | null;
   notes: string | null;
   status: "proposed" | "verified";
-  /** Id Pemateri tetap, urut. */
+  /** Regular Speaker ids, ordered. */
   speakerIds: string[];
 };
 
-/** Kajian contoh (fiktif). */
+/** Sample Lectures (fictional). */
 export const SAMPLE_LECTURES: SampleLecture[] = [
   {
     id: "7c3d9e1f-2a4b-4c5d-8e6f-000000000001",

@@ -8,7 +8,7 @@ import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/se
 
 type Client = RouterClient<AppRouter>;
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 const WEDNESDAY = "2026-12-16";
 
 const devices = (name: string) => ({
@@ -29,17 +29,17 @@ async function proposeLecture(client: Client, placeId: string, title = "Tafsir J
   return result.lecture.id;
 }
 
-describe("notifikasi push", () => {
+describe("push notifications", () => {
   const t = useSeam1();
-  /** Satu putaran penjadwal (dijalankan API tiap menit). */
+  /** One scheduler round (the API runs it every minute). */
   const tick = () => runScheduler(t.context(null));
   const submitted = () => t.pushSender.sent.map((s) => ({ to: s.target.endpoint, ...s.message }));
 
-  describe("Usulanmu Terverifikasi", () => {
-    it("dikirim ke setiap perangkat pengusul, setelah commit, sekali saja", async () => {
+  describe("Your Proposal is Verified", () => {
+    it("is sent to every device of the proposer, after commit, only once", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
-      await proposer.notification.subscription(devices("hp"));
+      await proposer.notification.subscription(devices("phone"));
       await proposer.notification.subscription(devices("laptop"));
       const lectureId = await proposeLecture(proposer, place.id);
 
@@ -54,15 +54,18 @@ describe("notifikasi push", () => {
         url: `/kajian/${lectureId}`,
       };
       expect(submitted()).toEqual([
-        expect.objectContaining({ to: "https://push.test/hp", ...message }),
+        expect.objectContaining({ to: "https://push.test/phone", ...message }),
         expect.objectContaining({ to: "https://push.test/laptop", ...message }),
       ]);
-      expect(t.pushSender.sent[0]!.target.keys).toEqual({ p256dh: "p256dh-hp", auth: "auth-hp" });
+      expect(t.pushSender.sent[0]!.target.keys).toEqual({
+        p256dh: "p256dh-phone",
+        auth: "auth-phone",
+      });
     });
 
-    it("juga untuk Tempat yang Terverifikasi lewat Konfirmasi jamaah", async () => {
+    it("also for a Place Verified through community Confirmations", async () => {
       const proposer = t.user();
-      await proposer.notification.subscription(devices("hp"));
+      await proposer.notification.subscription(devices("phone"));
       const result = await proposer.place.propose({
         kind: "building",
         name: "Aula RW 05",
@@ -82,11 +85,11 @@ describe("notifikasi push", () => {
       ]);
     });
 
-    it("juga untuk Usulan Edit yang Terverifikasi", async () => {
+    it("also for a Verified Edit Proposal", async () => {
       const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
       const lecture = await seedLecture(t.db, { placeId: place.id, title: "Tafsir Juz 'Amma" });
       const proposer = t.user();
-      await proposer.notification.subscription(devices("hp"));
+      await proposer.notification.subscription(devices("phone"));
       const { editProposal } = await proposer.editProposal.proposeLecture({
         lectureId: lecture.id,
         title: "Tafsir Al-Mulk",
@@ -106,25 +109,25 @@ describe("notifikasi push", () => {
     });
   });
 
-  /** Pengusul yang Kajian-nya disetujui Admin: memicu satu "Usulanmu Terverifikasi". */
+  /** A proposer whose Lecture an Admin approves: triggers one "Usulanmu Terverifikasi". */
   async function approveProposalFrom(client: Client) {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const lectureId = await proposeLecture(client, place.id);
     await t.admin().admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
   }
 
-  describe("langganan push", () => {
-    it("tersimpan per perangkat dan bisa dihentikan", async () => {
+  describe("push subscriptions", () => {
+    it("are stored per device and can be stopped", async () => {
       const me = t.user();
-      expect(await me.notification.status({ endpoint: devices("hp").endpoint })).toEqual({
+      expect(await me.notification.status({ endpoint: devices("phone").endpoint })).toEqual({
         publicKey: "test-public-key",
         thisDevice: false,
         preferences: { exception: true, reminder: true, verified: true, new_lecture: true },
       });
-      await me.notification.subscription(devices("hp"));
-      await me.notification.subscription(devices("hp"));
+      await me.notification.subscription(devices("phone"));
+      await me.notification.subscription(devices("phone"));
       await me.notification.subscription(devices("laptop"));
-      expect(await me.notification.status({ endpoint: devices("hp").endpoint })).toMatchObject({
+      expect(await me.notification.status({ endpoint: devices("phone").endpoint })).toMatchObject({
         thisDevice: true,
       });
 
@@ -132,48 +135,50 @@ describe("notifikasi push", () => {
       expect(status.thisDevice).toBe(false);
       await approveProposalFrom(me);
       await tick();
-      expect(submitted().map((p) => p.to)).toEqual(["https://push.test/hp"]);
+      expect(submitted().map((p) => p.to)).toEqual(["https://push.test/phone"]);
     });
 
-    it("perangkat yang dipakai akun lain berpindah ke akun yang terakhir berlangganan", async () => {
+    it("a device used by another account moves to the account that subscribed last", async () => {
       const ani = t.user();
       const budi = t.user();
-      await ani.notification.subscription(devices("hp"));
-      await budi.notification.subscription(devices("hp"));
-      expect((await ani.notification.status({ endpoint: devices("hp").endpoint })).thisDevice).toBe(
-        false,
-      );
+      await ani.notification.subscription(devices("phone"));
+      await budi.notification.subscription(devices("phone"));
+      expect(
+        (await ani.notification.status({ endpoint: devices("phone").endpoint })).thisDevice,
+      ).toBe(false);
 
       await approveProposalFrom(ani);
       await tick();
       expect(submitted()).toEqual([]);
     });
 
-    it("langganan yang ditolak layanan push dihapus", async () => {
+    it("subscriptions rejected by the push service are deleted", async () => {
       const me = t.user();
-      await me.notification.subscription(devices("hp"));
+      await me.notification.subscription(devices("phone"));
       await me.notification.subscription(devices("old"));
       t.pushSender.expiredEndpoints.add(devices("old").endpoint);
 
       await approveProposalFrom(me);
       await tick();
-      expect(submitted().map((p) => p.to)).toEqual(["https://push.test/hp"]);
+      expect(submitted().map((p) => p.to)).toEqual(["https://push.test/phone"]);
       expect((await me.notification.status({ endpoint: devices("old").endpoint })).thisDevice).toBe(
         false,
       );
     });
 
-    it("hanya untuk Pengguna yang masuk", async () => {
-      await expect(t.anonymous().notification.subscription(devices("hp"))).rejects.toMatchObject({
-        code: "UNAUTHORIZED",
-      });
+    it("only for signed-in Users", async () => {
+      await expect(t.anonymous().notification.subscription(devices("phone"))).rejects.toMatchObject(
+        {
+          code: "UNAUTHORIZED",
+        },
+      );
     });
   });
 
-  describe("preferensi per jenis", () => {
-    it("jenis yang dimatikan tidak dikirim, termasuk yang sudah mengantre", async () => {
+  describe("preferences per kind", () => {
+    it("kinds turned off are not sent, including those already queued", async () => {
       const me = t.user();
-      await me.notification.subscription(devices("hp"));
+      await me.notification.subscription(devices("phone"));
       const status = await me.notification.updatePreferences({ kind: "verified", on: false });
       expect(status.preferences).toEqual({
         exception: true,
@@ -185,7 +190,7 @@ describe("notifikasi push", () => {
       await tick();
       expect(submitted()).toEqual([]);
 
-      // Dinyalakan lagi, lalu dimatikan saat notifikasinya sudah mengantre.
+      // Turned back on, then off while the notification is already queued.
       await me.notification.updatePreferences({ kind: "verified", on: true });
       await me.notification.updatePreferences({ kind: "verified", on: true });
       const place = await seedPlace(t.db, { name: "Masjid Kedua" });
@@ -201,7 +206,7 @@ describe("notifikasi push", () => {
     });
   });
 
-  /** Pengguna dengan satu push aktif, mengikuti Pemateri/Tempat yang diberikan. */
+  /** A User with one active push subscription, following the given Speakers/Places. */
   async function follower(follow: { kind: "speaker" | "place"; id: string }[], name: string) {
     const client = t.user({ displayName: name });
     await client.notification.subscription(devices(name));
@@ -209,7 +214,7 @@ describe("notifikasi push", () => {
     return client;
   }
 
-  /** Pengguna yang boleh mencatat Perubahan (satu Usulan-nya sudah disetujui). */
+  /** A User allowed to record Exceptions (one of their Proposals is approved). */
   async function trustedUser(placeId: string): Promise<Client> {
     const client = t.user();
     const lectureId = await proposeLecture(client, placeId, "Kajian Lain");
@@ -217,7 +222,7 @@ describe("notifikasi push", () => {
     return client;
   }
 
-  /** Tafsir Juz 'Amma, tiap Rabu 19:30 WIB di Masjid Al Ikhlas bersama Ust. Ahmad Fauzan. */
+  /** Tafsir Juz 'Amma, every Wednesday 19:30 WIB at Masjid Al Ikhlas with Ust. Ahmad Fauzan. */
   async function wednesdayLecture() {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const ustadz = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
@@ -230,16 +235,16 @@ describe("notifikasi push", () => {
     return { place, ustadz, lecture };
   }
 
-  describe("Perubahan", () => {
-    it("dikabarkan ke pengikut Tempat, Pemateri tetap, dan Pemateri pengganti", async () => {
+  describe("Exceptions", () => {
+    it("are announced to followers of the Place, the regular Speaker and the substitute Speaker", async () => {
       const { place, ustadz, lecture } = await wednesdayLecture();
       const replacement = await seedSpeaker(t.db, { name: "Budi Santoso", honorific: "Ustadz" });
-      await follower([{ kind: "place", id: place.id }], "ikut-tempat");
-      await follower([{ kind: "speaker", id: ustadz.id }], "ikut-ustadz");
-      await follower([{ kind: "speaker", id: replacement.id }], "ikut-pengganti");
-      await follower([], "tidak-ikut");
+      await follower([{ kind: "place", id: place.id }], "follows-place");
+      await follower([{ kind: "speaker", id: ustadz.id }], "follows-speaker");
+      await follower([{ kind: "speaker", id: replacement.id }], "follows-fill-in");
+      await follower([], "not-following");
       const recorder = await trustedUser(place.id);
-      await recorder.notification.subscription(devices("pencatat"));
+      await recorder.notification.subscription(devices("recorder"));
       await recorder.follow.add({ kind: "place", id: place.id });
       await tick();
       t.pushSender.sent.length = 0;
@@ -261,13 +266,13 @@ describe("notifikasi push", () => {
         url: `/kajian/${lecture.id}`,
       };
       expect(submitted().toSorted((a, b) => a.to.localeCompare(b.to))).toEqual([
-        expect.objectContaining({ to: "https://push.test/ikut-pengganti", ...message }),
-        expect.objectContaining({ to: "https://push.test/ikut-tempat", ...message }),
-        expect.objectContaining({ to: "https://push.test/ikut-ustadz", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-fill-in", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-place", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-speaker", ...message }),
       ]);
     });
 
-    it("isi untuk libur dan ganti jam; tidak dikabarkan lagi saat Terverifikasi", async () => {
+    it("content for cancellations and time changes; not announced again once Verified", async () => {
       const { place, lecture } = await wednesdayLecture();
       await follower([{ kind: "place", id: place.id }], "community");
       const recorder = await trustedUser(place.id);
@@ -306,7 +311,7 @@ describe("notifikasi push", () => {
       expect(submitted().filter((p) => p.to === "https://push.test/community")).toHaveLength(2);
     });
 
-    it("Perubahan yang Terverifikasi tanpa sempat dikabarkan menyebut statusnya", async () => {
+    it("an Exception Verified before it was announced mentions its status", async () => {
       const { place, lecture } = await wednesdayLecture();
       const recorder = await trustedUser(place.id);
       const { exception } = await recorder.exception.record({
@@ -314,7 +319,7 @@ describe("notifikasi push", () => {
         date: WEDNESDAY,
         kind: "cancelled",
       });
-      // Baru berlangganan setelah Perubahan dicatat.
+      // Subscribes only after the Exception is recorded.
       await follower([{ kind: "place", id: place.id }], "community");
       await t
         .admin()
@@ -329,13 +334,13 @@ describe("notifikasi push", () => {
     });
   });
 
-  describe("Kajian baru", () => {
-    it("dikabarkan saat Kajian Terverifikasi, ke pengikut Pemateri-nya saja, tidak ke pengusulnya", async () => {
+  describe("new Lecture", () => {
+    it("is announced when the Lecture is Verified, to its Speakers' followers only, not to its proposer", async () => {
       const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
       const ustadz = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
-      await follower([{ kind: "speaker", id: ustadz.id }], "ikut-ustadz");
-      await follower([{ kind: "place", id: place.id }], "ikut-tempat");
-      const proposer = await follower([{ kind: "speaker", id: ustadz.id }], "pengusul");
+      await follower([{ kind: "speaker", id: ustadz.id }], "follows-speaker");
+      await follower([{ kind: "place", id: place.id }], "follows-place");
+      const proposer = await follower([{ kind: "speaker", id: ustadz.id }], "proposer");
 
       const result = await proposer.lecture.propose({
         placeId: place.id,
@@ -346,7 +351,7 @@ describe("notifikasi push", () => {
         notDuplicate: true,
       });
       if (result.result !== "created") throw new Error("duplicate");
-      // Masih Usulan: belum dikabarkan, supaya Usulan asal-asalan tidak sampai ke pengikut.
+      // Still Proposed: not announced yet, so careless Proposals do not reach followers.
       await tick();
       expect(submitted()).toEqual([]);
 
@@ -357,7 +362,7 @@ describe("notifikasi push", () => {
 
       expect(submitted().filter((p) => p.title.startsWith("Kajian baru"))).toEqual([
         expect.objectContaining({
-          to: "https://push.test/ikut-ustadz",
+          to: "https://push.test/follows-speaker",
           title: "Kajian baru: Ust. Ahmad Fauzan",
           body: "Fiqih Muamalah · Setiap Sabtu · 08:00 WIB · Masjid Al Ikhlas",
           url: `/kajian/${result.lecture.id}`,
@@ -365,10 +370,10 @@ describe("notifikasi push", () => {
       ]);
     });
 
-    it("Kajian yang Ditolak tidak pernah dikabarkan", async () => {
+    it("a Rejected Lecture is never announced", async () => {
       const place = await seedPlace(t.db);
       const ustadz = await seedSpeaker(t.db);
-      await follower([{ kind: "speaker", id: ustadz.id }], "ikut-ustadz");
+      await follower([{ kind: "speaker", id: ustadz.id }], "follows-speaker");
       const result = await t.user().lecture.propose({
         placeId: place.id,
         title: "Fiqih Muamalah",
@@ -385,10 +390,10 @@ describe("notifikasi push", () => {
       expect(submitted()).toEqual([]);
     });
 
-    it("Usulan dari akun Ditahan tidak dikabarkan", async () => {
+    it("Proposals from On Hold accounts are not announced", async () => {
       const place = await seedPlace(t.db);
       const ustadz = await seedSpeaker(t.db);
-      await follower([{ kind: "speaker", id: ustadz.id }], "ikut-ustadz");
+      await follower([{ kind: "speaker", id: ustadz.id }], "follows-speaker");
       await t.user({ onHold: true }).lecture.propose({
         placeId: place.id,
         title: "Fiqih Muamalah",
@@ -402,11 +407,11 @@ describe("notifikasi push", () => {
     });
   });
 
-  describe("pengingat 1 jam sebelum Sesi", () => {
-    it("terkirim sekali per Sesi, sekitar 1 jam sebelum mulai, ke yang mengikuti", async () => {
+  describe("reminder 1 hour before an Occurrence", () => {
+    it("is sent once per Occurrence, about 1 hour before it starts, to followers", async () => {
       const { place, lecture } = await wednesdayLecture();
       await follower([{ kind: "place", id: place.id }], "community");
-      await follower([], "tidak-ikut");
+      await follower([], "not-following");
 
       t.clock.set(`${WEDNESDAY}T18:20:00+07:00`);
       await tick();
@@ -428,7 +433,7 @@ describe("notifikasi push", () => {
       ]);
     });
 
-    it("tidak terkirim untuk Sesi yang libur", async () => {
+    it("is not sent for a cancelled Occurrence", async () => {
       const { place, lecture } = await wednesdayLecture();
       await follower([{ kind: "place", id: place.id }], "community");
       await seedException(t.db, {
@@ -442,10 +447,10 @@ describe("notifikasi push", () => {
       expect(submitted()).toEqual([]);
     });
 
-    it("ikut ganti jam dan Pemateri pengganti yang diikuti", async () => {
+    it("follows time changes and a followed substitute Speaker", async () => {
       const { lecture } = await wednesdayLecture();
       const replacement = await seedSpeaker(t.db, { name: "Budi Santoso", honorific: "Ustadz" });
-      await follower([{ kind: "speaker", id: replacement.id }], "ikut-pengganti");
+      await follower([{ kind: "speaker", id: replacement.id }], "follows-fill-in");
       await seedException(t.db, {
         lectureId: lecture.id,
         occurrenceDate: WEDNESDAY,
@@ -468,13 +473,13 @@ describe("notifikasi push", () => {
       await tick();
       expect(submitted()).toEqual([
         expect.objectContaining({
-          to: "https://push.test/ikut-pengganti",
+          to: "https://push.test/follows-fill-in",
           body: "20:15 WIB di Masjid Al Ikhlas · Ust. Budi Santoso",
         }),
       ]);
     });
 
-    it("Pengguna yang mematikan pengingat tidak menerimanya", async () => {
+    it("Users who turn reminders off do not get them", async () => {
       const { place } = await wednesdayLecture();
       const community = await follower([{ kind: "place", id: place.id }], "community");
       await community.notification.updatePreferences({ kind: "reminder", on: false });
@@ -484,7 +489,7 @@ describe("notifikasi push", () => {
     });
   });
 
-  /** Pengguna lain mengusulkan Kajian baru bersama `pemateriId`, lalu Admin menyetujuinya. */
+  /** Another User proposes a new Lecture with `speakerId`, then an Admin approves it. */
   async function newLectureFrom(placeId: string, speakerId: string, title: string) {
     const result = await t.user().lecture.propose({
       placeId,
@@ -500,8 +505,8 @@ describe("notifikasi push", () => {
       .admin.queue.decide({ kind: "lecture", id: result.lecture.id, decision: "approve" });
   }
 
-  describe("batas 3 per hari", () => {
-    it("Kajian baru dan Usulan Terverifikasi pagi hari tidak menghabiskan jatah Perubahan dan pengingat sore", async () => {
+  describe("limit of 3 per day", () => {
+    it("morning new Lecture and Proposal Verified notifications do not use up the quota for evening Exceptions and reminders", async () => {
       t.clock.set(`${WEDNESDAY}T08:00:00+07:00`);
       const { place, ustadz, lecture } = await wednesdayLecture();
       const community = await follower(
@@ -516,7 +521,7 @@ describe("notifikasi push", () => {
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Satu");
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Dua");
       await tick();
-      // Prioritas rendah bersama-sama hanya boleh satu per hari.
+      // Low priority ones together get only one per day.
       expect(submitted().map((p) => p.title)).toEqual(["Usulanmu Terverifikasi"]);
 
       t.clock.set(`${WEDNESDAY}T12:00:00+07:00`);
@@ -539,7 +544,7 @@ describe("notifikasi push", () => {
       ]);
     });
 
-    it("mendahulukan Perubahan > pengingat > Usulan Terverifikasi > Kajian baru", async () => {
+    it("prioritises Exception > reminder > Proposal Verified > new Lecture", async () => {
       t.clock.set(`${WEDNESDAY}T18:30:00+07:00`);
       const { place, ustadz, lecture } = await wednesdayLecture();
       const community = await follower(
@@ -560,7 +565,7 @@ describe("notifikasi push", () => {
         kind: "cancelled",
       });
 
-      // Pengingat Sesi 19:30 ikut masuk antrean di putaran yang sama.
+      // The reminder for the 19:30 Occurrence joins the queue in the same round.
       await tick();
       expect(submitted().map((p) => p.title)).toEqual([
         "Libur: Tafsir Juz 'Amma",
@@ -568,13 +573,13 @@ describe("notifikasi push", () => {
         "Usulanmu Terverifikasi",
       ]);
 
-      // Sisa hari itu tidak ada lagi, termasuk Kajian baru yang dilewati tadi.
+      // Nothing more for the rest of that day, including the new Lecture skipped earlier.
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Tiga");
       t.clock.set(`${WEDNESDAY}T23:59:00+07:00`);
       await tick();
       expect(submitted()).toHaveLength(3);
 
-      // Hari berikutnya (WIB) jatahnya kembali.
+      // The next day (WIB) the quota comes back.
       t.clock.set("2026-12-17T00:00:00+07:00");
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Empat");
       await tick();

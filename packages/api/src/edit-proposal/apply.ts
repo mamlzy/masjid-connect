@@ -15,8 +15,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
 
 /**
- * Terapkan Usulan Edit yang baru Terverifikasi (lewat Konfirmasi atau Admin) ke Kajian
- * atau Tempat-nya. Kajian yang sudah Ditolak/Berhenti tidak diubah lagi.
+ * Applies a newly Verified Edit Proposal (through Confirmation or an Admin) to its Lecture or
+ * Place. A Lecture that is already Rejected/Discontinued is left unchanged.
  */
 export async function applyEditProposal(tx: Tx, id: string): Promise<void> {
   const [row] = await tx.select().from(editProposals).where(eq(editProposals.id, id));
@@ -43,7 +43,7 @@ async function applyToLecture(tx: Tx, lectureId: string, value: LectureChanges) 
   if (Object.keys(set).length) await tx.update(lectures).set(set).where(eq(lectures.id, lectureId));
 
   if (speakerList) {
-    // Pemateri yang sudah digabung Admin sejak usulan dibuat diganti tujuannya.
+    // Speakers an Admin merged since the proposal was made are replaced by their merge target.
     const target = new Map(
       (speakerList.length
         ? await tx
@@ -64,7 +64,7 @@ async function applyToLecture(tx: Tx, lectureId: string, value: LectureChanges) 
         })),
       );
     }
-    // Pemateri menjadi Terverifikasi begitu salah satu Kajian-nya Terverifikasi.
+    // Speakers become Verified as soon as one of their Lectures is Verified.
     if (k.status === "verified" && ids.length) {
       await tx
         .update(speakers)
@@ -89,7 +89,7 @@ async function applyToPlace(tx: Tx, placeId: string, value: PlaceChanges) {
     const zone = timeZoneFromCoordinates(location.lat, location.lng);
     if (zone) set.timeZone = zone;
   }
-  // Kolom yang dikoreksi Pengguna tidak ditimpa impor OSM berikutnya.
+  // Fields corrected by a User are not overwritten by the next OSM import.
   const corrected = CORRECTABLE_FIELDS.filter((k: CorrectableField) => k in value);
   set.correctedFields = [...new Set([...t.correctedFields, ...corrected])];
   await tx.update(places).set(set).where(eq(places.id, placeId));

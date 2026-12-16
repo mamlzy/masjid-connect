@@ -17,8 +17,8 @@ import {
 } from "@/lib/place";
 
 /**
- * Satu Sesi sebuah Kajian, termasuk libur dan ganti Pemateri. Di luar Detail Tempat
- * (misal Kajianku), isi `tempat` agar nama Tempat tampil; `children` untuk tombol aksi.
+ * One Occurrence of a Lecture, including cancellations and Speaker changes. Outside Place
+ * Detail (e.g. My Lectures), pass `place` so the Place name shows; `children` for action buttons.
  */
 export function OccurrenceCard({
   lecture,
@@ -157,7 +157,7 @@ function exceptionStatus(
   occurrence: PlaceOccurrence,
   kind: PlaceOccurrence["exceptions"][number]["kind"],
 ) {
-  // Perubahan terakhir yang berlaku menentukan label.
+  // The last applicable Exception decides the label.
   return occurrence.exceptions.findLast((p) => p.kind === kind)?.status ?? "verified";
 }
 
@@ -187,7 +187,10 @@ function Notice({
 
 const nameList = (list: SpeakerSummary[]) => list.map(speakerName).join(", ");
 
-/** Avatar dan nama Pemateri efektif; Pemateri semula dicoret bila Sesi ganti Pemateri. */
+/**
+ * Avatar and name of the effective Speakers; the original ones are struck through when the
+ * Occurrence has a Speaker change.
+ */
 export function SpeakerRow({
   speakers,
   original,
@@ -203,7 +206,7 @@ export function SpeakerRow({
       {speakers.length === 1 ? (
         <SpeakerAvatar gender={speakers[0]!.gender} />
       ) : (
-        // Beberapa Pemateri: tumpukan avatar inisial, karena tempatnya sempit.
+        // Several Speakers: stacked initials avatars, because space is tight.
         <span className="flex -space-x-1">
           {speakers.slice(0, 3).map((p) => (
             <InitialsAvatar

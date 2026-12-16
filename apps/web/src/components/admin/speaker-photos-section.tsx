@@ -9,7 +9,7 @@ import { useRefreshAfterAction, timeAgo, type PendingSpeakerPhoto } from "@/lib/
 import { orpc } from "@/lib/orpc";
 import { fullName } from "@/lib/speaker";
 
-/** Foto Pemateri usulan Pengguna: setujui (langsung tampil) atau tolak. */
+/** Speaker photos proposed by Users: approve (shown right away) or reject. */
 export function SpeakerPhotoSection() {
   const list = useQuery(orpc.admin.speakerPhoto.list.queryOptions());
 

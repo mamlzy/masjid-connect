@@ -1,11 +1,11 @@
 /**
- * Gelar Pemateri dan gender yang diturunkan darinya. Hanya konstanta dan fungsi murni
- * (tanpa import) supaya web boleh memakainya untuk memutuskan kapan form menanyakan gender.
+ * Speaker honorifics and the gender derived from them. Constants and pure functions only
+ * (no imports) so web can use them to decide when the form asks for gender.
  */
 
 export type Gender = "male" | "female";
 
-/** Saran gelar di form. Gelar tetap teks bebas. */
+/** Honorific suggestions in the form. The honorific stays free text. */
 export const COMMON_HONORIFICS = [
   "Ustadz",
   "Ustadzah",
@@ -45,9 +45,9 @@ const FEMALE = new Set([
 ]);
 
 /**
- * Gender dari gelar: Ustadz/Syaikh/Kyai/Habib → male, Ustadzah/Syaikhah/Nyai → female.
- * `null` bila gelarnya netral ("Dr.", tanpa gelar) atau saling bertentangan; saat itu
- * gender harus diisi Pengguna.
+ * Gender from the honorific: Ustadz/Syaikh/Kyai/Habib → male, Ustadzah/Syaikhah/Nyai → female.
+ * `null` when the honorific is neutral ("Dr.", no honorific) or contradictory; then the
+ * User must fill in the gender.
  */
 export function genderFromHonorific(honorific: string | null | undefined): Gender | null {
   const words = (honorific ?? "")

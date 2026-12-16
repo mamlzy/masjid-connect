@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { pushReadiness } from "../src/lib/push-readiness.ts";
 import { pushMessage } from "../src/sw/push-message.ts";
 
-describe("pesanPush: isi push dari API menjadi notifikasi", () => {
-  it("memakai judul, isi, tag, dan path tujuan", () => {
+describe("pushMessage: push payload from the API to a notification", () => {
+  it("uses the title, body, tag, and target path", () => {
     expect(
       pushMessage(
         JSON.stringify({
@@ -27,14 +27,14 @@ describe("pesanPush: isi push dari API menjadi notifikasi", () => {
   });
 
   it.each([
-    ["situs lain", "https://jahat.test/x"],
-    ["protocol-relative", "//jahat.test/x"],
-    ["bukan path", "javascript:alert(1)"],
-  ])("tujuan %s diganti Beranda", (_, url) => {
+    ["another site", "https://evil.test/x"],
+    ["protocol-relative", "//evil.test/x"],
+    ["not a path", "javascript:alert(1)"],
+  ])("%s target is replaced with Home", (_, url) => {
     expect(pushMessage(JSON.stringify({ title: "x", body: "y", url })).options.data.url).toBe("/");
   });
 
-  it("isi rusak tetap menampilkan notifikasi umum", () => {
+  it("a broken payload still shows a generic notification", () => {
     expect(pushMessage("bukan json")).toMatchObject({
       title: "Masjid Connect",
       options: { body: "", data: { url: "/" } },
@@ -50,10 +50,10 @@ const IPAD_DESKTOP_MODE =
 const ANDROID =
   "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
-describe("kesiapanPush: bisa berlangganan push di perangkat ini?", () => {
+describe("pushReadiness: can this device subscribe to push?", () => {
   const supported = { maxTouchPoints: 0, standalone: false, hasPush: true };
 
-  it("iPhone yang belum memasang web ke homescreen diminta memasangnya dulu", () => {
+  it("an iPhone without the web app on the home screen is asked to add it first", () => {
     expect(
       pushReadiness({ ...supported, userAgent: IPHONE, maxTouchPoints: 5, hasPush: false }),
     ).toBe("install_first");
@@ -67,13 +67,13 @@ describe("kesiapanPush: bisa berlangganan push di perangkat ini?", () => {
     ).toBe("install_first");
   });
 
-  it("iPhone dengan web terpasang bisa", () => {
+  it("an iPhone with the web app installed can", () => {
     expect(
       pushReadiness({ ...supported, userAgent: IPHONE, maxTouchPoints: 5, standalone: true }),
     ).toBe("ready");
   });
 
-  it("Android/desktop dengan Push API bisa; tanpa Push API tidak didukung", () => {
+  it("Android/desktop with the Push API can; without the Push API it is unsupported", () => {
     expect(pushReadiness({ ...supported, userAgent: ANDROID })).toBe("ready");
     expect(pushReadiness({ ...supported, userAgent: IPAD_DESKTOP_MODE })).toBe("ready");
     expect(pushReadiness({ ...supported, userAgent: ANDROID, hasPush: false })).toBe("unsupported");

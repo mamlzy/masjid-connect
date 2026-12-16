@@ -1,6 +1,6 @@
 /**
- * Kota pilihan untuk pengunjung yang menolak izin lokasi. Hanya konstanta (tanpa
- * import) supaya web boleh memakainya. `pusat` = titik tengah kota (x = bujur, y = lintang).
+ * Cities to choose from for visitors who deny location permission. Constants only (no
+ * imports) so web can use them. `center` = city centre point (x = longitude, y = latitude).
  */
 export const CITIES = [
   { id: "jakarta", name: "Jakarta", center: { x: 106.8272, y: -6.1754 } },

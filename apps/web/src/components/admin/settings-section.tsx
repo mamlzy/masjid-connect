@@ -9,7 +9,7 @@ import { orpc, type Outputs } from "@/lib/orpc";
 
 type Thresholds = Outputs["settings"]["threshold"];
 
-/** Ambang verifikasi (ADR 0005). Usulan yang memenuhi ambang baru langsung berpindah status. */
+/** Verification thresholds (ADR 0005). Proposals meeting a new threshold change status at once. */
 export function SettingsSection() {
   const threshold = useQuery(orpc.settings.threshold.queryOptions());
   if (threshold.isError)

@@ -26,7 +26,7 @@ const KINDS: { kind: NotificationKind; label: string; description: string }[] = 
 
 const withoutSubscription = () => () => {};
 
-/** Langganan push perangkat ini (null = belum), setelah service worker siap. */
+/** This device's push subscription (null = none yet), once the service worker is ready. */
 async function thisSubscription(): Promise<PushSubscription | null> {
   const reg = await navigator.serviceWorker.getRegistration("/");
   return (await reg?.pushManager.getSubscription()) ?? null;
@@ -40,13 +40,13 @@ function base64UrlToBytes(text: string): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Kartu Notifikasi di Profil: izin diminta di sini (dengan konteks), langganan per
- * perangkat, dan nyala/mati per jenis. Di iPhone yang belum memasang web, tampil petunjuk
- * pemasangan ke homescreen.
+ * Notifications card on Profile: permission is asked here (with context), subscription per
+ * device, and on/off per kind. On an iPhone that hasn't installed the web app, shows how to
+ * add it to the home screen.
  */
 export function NotificationSettings() {
   const queryClient = useQueryClient();
-  // Baru diketahui di klien; SSR dan hidrasi merender keadaan "loading".
+  // Known only on the client; SSR and hydration render the "loading" state.
   const readiness = useSyncExternalStore(withoutSubscription, thisPushReadiness, () => null);
   const [endpoint, setEndpoint] = useState<string | undefined>();
   const [checkedEndpoint, setCheckedEndpoint] = useState(false);

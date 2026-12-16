@@ -15,7 +15,7 @@ export interface AuthConfig {
   production: boolean;
 }
 
-/** First word of the Google name, used as the default nama tampilan. */
+/** First word of the Google name, used as the default display name. */
 export function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || "Pengguna";
 }
@@ -90,7 +90,7 @@ interface SessionUser {
   createdAt: Date;
 }
 
-/** Map a better-auth session user onto the app's own Pengguna. */
+/** Map a better-auth session user onto the app's own User. */
 export function userFromSession(user: SessionUser, adminEmails: string[]): User {
   return {
     id: user.id,

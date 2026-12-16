@@ -3,35 +3,35 @@ import { computeOccurrences, type Pattern, type LectureTiming } from "./occurren
 import type { Time, TimeZone } from "./time-zones.ts";
 
 /**
- * Kalender: berkas .ics (RFC 5545) dan link template Google Calendar untuk Sesi dan
- * Kajian Rutin. Fungsi murni: waktu "sekarang" (DTSTAMP) selalu diberikan pemanggil.
+ * Calendar: .ics files (RFC 5545) and Google Calendar template links for Occurrences and
+ * Recurring Lectures. Pure functions: the "now" time (DTSTAMP) is always given by the caller.
  */
 
-/** Kajian tidak punya jam selesai; acara kalender dibuat sepanjang ini. */
+/** Lectures have no end time; calendar events are made this long. */
 export const OCCURRENCE_DURATION_MINUTES = 90;
 
 const PRODID = "-//Masjid Connect//Jadwal Kajian//ID";
 
-/** Isi sebuah acara kalender. */
+/** Contents of a calendar event. */
 export type CalendarEvent = {
-  /** Id unik dan stabil, misal `sesi-<kajianId>-<tanggal>@masjid-connect`. */
+  /** Unique, stable id, e.g. `sesi-<lectureId>-<date>@masjid-connect`. */
   uid: string;
   title: string;
   description?: string;
-  /** Nama dan alamat Tempat. */
+  /** Place name and address. */
   location?: string;
-  /** Halaman Kajian. */
+  /** Lecture page. */
   url?: string;
 };
 
 export type OccurrenceEvent = CalendarEvent & {
-  /** Waktu mulai absolut Sesi. */
+  /** Absolute start time of the Occurrence. */
   start: Date;
-  /** Default `DURASI_SESI_MENIT`. */
+  /** Defaults to `OCCURRENCE_DURATION_MINUTES`. */
   durationMinutes?: number;
 };
 
-/** Berkas .ics berisi satu Sesi (satu VEVENT, waktu UTC). */
+/** .ics file containing one Occurrence (one VEVENT, UTC times). */
 export function occurrenceIcs(event: OccurrenceEvent, created: Date): string {
   const done = addMinutes(event.start, event.durationMinutes ?? OCCURRENCE_DURATION_MINUTES);
   return calendar([
@@ -39,7 +39,7 @@ export function occurrenceIcs(event: OccurrenceEvent, created: Date): string {
   ]);
 }
 
-/** Link "tambah ke Google Calendar" (template) untuk satu Sesi. */
+/** "Add to Google Calendar" (template) link for one Occurrence. */
 export function linkGoogleCalendar(event: OccurrenceEvent): string {
   const done = addMinutes(event.start, event.durationMinutes ?? OCCURRENCE_DURATION_MINUTES);
   const params = new URLSearchParams({
@@ -56,22 +56,22 @@ export type RecurringEvent = CalendarEvent & {
   pattern: Pattern;
   timing: LectureTiming;
   timeZone: TimeZone;
-  /** Acara dimulai dari kemunculan pertama pada atau setelah tanggal ini (lokal Tempat). */
+  /** The event starts at the first occurrence on or after this date (Place local). */
   startFrom: DateOption;
   durationMinutes?: number;
 };
 
 /**
- * Berkas .ics berulang untuk Kajian Rutin berjam pasti: aturan mingguan atau
- * pekan ke-N. Null bila Kajian tidak bisa berulang di kalender (Sekali, atau "ba'da"
- * yang jamnya bergeser; itu hanya ditawarkan per Sesi).
+ * Recurring .ics file for a Recurring Lecture with a fixed time: a weekly or
+ * Nth-week rule. Null when the Lecture cannot recur in a calendar (One-off, or "ba'da"
+ * whose time shifts; those are only offered per Occurrence).
  */
 export function recurringIcs(event: RecurringEvent, created: Date): string | null {
   const rrule = recurrenceRule(event.pattern, event.timing);
   if (!rrule || event.timing.kind !== "fixed") return null;
   const time = event.timing.time;
 
-  // Kemunculan pertama pada/setelah `mulaiDari`. Pekan ke-5 bisa berbulan-bulan lagi.
+  // First occurrence on/after `startFrom`. A 5th week can be months away.
   const [first] = computeOccurrences({
     lecture: { pattern: event.pattern, timing: event.timing, speakers: [] },
     place: { lat: 0, lng: 0, timeZone: event.timeZone },
@@ -93,9 +93,9 @@ export function recurringIcs(event: RecurringEvent, created: Date): string | nul
 }
 
 /**
- * Aturan RRULE (RFC 5545) untuk Kajian Rutin berjam pasti, misal
- * `FREQ=WEEKLY;BYDAY=MO,TH` atau `FREQ=MONTHLY;BYDAY=1FR,3FR`. Null bila tidak bisa
- * berulang di kalender.
+ * RRULE (RFC 5545) for a Recurring Lecture with a fixed time, e.g.
+ * `FREQ=WEEKLY;BYDAY=MO,TH` or `FREQ=MONTHLY;BYDAY=1FR,3FR`. Null when it cannot
+ * recur in a calendar.
  */
 export function recurrenceRule(pattern: Pattern, timing: LectureTiming): string | null {
   if (timing.kind !== "fixed") return null;
@@ -140,7 +140,7 @@ const IANA: Record<TimeZone, string> = {
 
 const OFFSET: Record<TimeZone, string> = { WIB: "+0700", WITA: "+0800", WIT: "+0900" };
 
-/** Indonesia tidak memakai DST: satu komponen STANDARD cukup. */
+/** Indonesia has no DST: one STANDARD component is enough. */
 function vtimezone(zone: TimeZone): string[] {
   return [
     "BEGIN:VTIMEZONE",
@@ -155,7 +155,7 @@ function vtimezone(zone: TimeZone): string[] {
   ];
 }
 
-/** `20261217T193000` (waktu lokal, dipakai bersama TZID). */
+/** `20261217T193000` (local time, used together with TZID). */
 function local(date: DateOption, time: Time): string {
   return `${date.replace(/-/g, "")}T${time.replace(":", "")}00`;
 }
@@ -207,7 +207,7 @@ function utc(instant: Date): string {
     .replace(/[-:]/g, "");
 }
 
-/** Escape nilai TEXT (RFC 5545 §3.3.11). */
+/** Escape a TEXT value (RFC 5545 §3.3.11). */
 function text(value: string): string {
   return value
     .replace(/\\/g, "\\\\")
@@ -218,14 +218,14 @@ function text(value: string): string {
 
 const encoder = new TextEncoder();
 
-/** Lipat baris > 75 oktet (RFC 5545 §3.1) tanpa memotong karakter UTF-8. */
+/** Fold lines > 75 octets (RFC 5545 §3.1) without splitting UTF-8 characters. */
 function fold(line: string): string {
   const slices: string[] = [];
   let now = "";
   let octets = 0;
   for (const letters of line) {
     const size = encoder.encode(letters).length;
-    // Baris lanjutan diawali satu spasi, yang ikut dihitung.
+    // Continuation lines start with one space, which counts too.
     const limit = slices.length ? 74 : 75;
     if (octets + size > limit) {
       slices.push(now);

@@ -3,10 +3,10 @@ import { runScheduler, type NotificationDeps } from "@workspace/api";
 import { withSingleLock, LOCK_KEY } from "./single-lock.ts";
 
 /**
- * Penjadwal notifikasi di dalam proses API (tanpa layanan cron luar, ADR 0001): tiap
- * `intervalMs` mengantrekan pengingat Sesi dan mengirim antrean push. Putaran tidak
- * pernah tumpang tindih. Jalankan satu proses API saja; advisory lock menjaga agar saat
- * rolling deploy (dua kontainer sebentar) hanya satu proses yang menjalankan putaran.
+ * Notification scheduler inside the API process (no external cron service, ADR 0001): every
+ * `intervalMs` it queues Occurrence reminders and sends the push queue. Ticks never
+ * overlap. Run a single API process; the advisory lock makes sure that during a rolling
+ * deploy (two containers for a moment) only one process runs the tick.
  */
 export function startScheduler(deps: NotificationDeps, intervalMs = 60_000): () => void {
   let running = false;

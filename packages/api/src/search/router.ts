@@ -20,7 +20,7 @@ const LocationSchema = z.object({
 
 const SpeakerResultSchema = SpeakerSummarySchema.extend({
   alias: z.array(z.string()),
-  /** Jarak ke Tempat terdekat tempat ia mengisi; null tanpa lokasi pencari atau tanpa Kajian. */
+  /** Distance to the nearest Place where they teach; null without a searcher location or Lectures. */
   distanceMeters: z.number().nullable(),
 });
 
@@ -31,7 +31,7 @@ const PlaceResultSchema = z.object({
   address: z.string().nullable(),
   location: LocationSchema,
   status: VisibilityStatusSchema,
-  /** Jarak dari lokasi pencari, null bila lokasinya tidak dikirim. */
+  /** Distance from the searcher's location, null if no location was sent. */
   distanceMeters: z.number().nullable(),
 });
 
@@ -45,29 +45,29 @@ const LectureResultSchema = z.object({
   distanceMeters: z.number().nullable(),
 });
 
-/** Batas kecocokan trigram (0..1). Salah ketik ringan seperti "istiklal" skornya 0.5. */
+/** Trigram match threshold (0..1). A light typo such as "istiklal" scores 0.5. */
 export const THRESHOLD = 0.4;
-/** Hasil per kelompok. */
+/** Results per group. */
 const LIMIT = 8;
-/** Hasil `cari.tempat` (kotak pencarian peta). */
+/** Results of `search.place` (the map search box). */
 const MAP_BOX_LIMIT = 3;
 
-/** Penalti jarak: tiap 50 km mengurangi skor 1, paling banyak 0.3 (lihat `urutan`). */
+/** Distance penalty: every 50 km takes 1 off the score, at most 0.3 (see `order`). */
 const METERS_PER_SCORE = 50_000;
 const MAX_DISTANCE_PENALTY = 0.3;
 
 type Location = z.infer<typeof LocationSchema>;
-/** Db atau transaksinya; pencarian berjalan dalam satu transaksi (lihat `gabungan`). */
+/** A Db or its transaction; a search runs in one transaction (see `withThreshold`). */
 type Query = Pick<Db, "select">;
 
-/** Jarak (meter) dari kolom geometri Tempat ke lokasi pencari. */
+/** Distance (meters) from a Place geometry column to the searcher's location. */
 function distanceFrom(column: SQL | typeof places.location, location: Location) {
   return sql`ST_Distance((${column})::geography, ST_SetSRID(ST_MakePoint(${location.lng}, ${location.lat}), 4326)::geography)`;
 }
 
 /**
- * Urutan hasil: kecocokan teks dikurangi penalti jarak, sehingga hasil yang sama
- * cocoknya didahulukan yang dekat, tapi yang jauh dan jauh lebih cocok tetap di atas.
+ * Result order: text match minus a distance penalty, so among equally good matches the
+ * nearer comes first, but a far one that matches much better still ranks higher.
  */
 function order(score: SQL<number>, distance: SQL | null) {
   if (!distance) return [sql`${score} DESC`];
@@ -79,20 +79,20 @@ function order(score: SQL<number>, distance: SQL | null) {
 
 const numberOrNull = (x: unknown) => (x == null ? null : Number(x));
 
-/** Gelar yang sering ikut diketik tapi bukan bagian nama ("ustadz adi hidayat"). */
+/** Honorifics often typed along but not part of the name ("ustadz adi hidayat"). */
 const HONORIFICS =
   /^(ustadzah|ustadz|ustazah|ustaz|ustad|ust|ustdzh|syaikh|syekh|syeikh|kh|dr|prof|lc)\.?$/i;
 
-/** Kueri tanpa kata gelar, kecuali bila kuerinya hanya gelar. */
+/** The query without honorific words, unless the query is only honorifics. */
 export function withoutHonorific(q: string): string {
   const words = q.split(/\s+/).filter((k) => !HONORIFICS.test(k));
   return words.length ? words.join(" ") : q;
 }
 
 /**
- * Kecocokan trigram terbaik `q` dengan nama atau salah satu alias Pemateri.
- * Teks pendek (singkatan seperti "UAH") dibandingkan utuh, karena word_similarity
- * menganggap "UAH" dan "UAS" cukup mirip.
+ * Best trigram match of `q` against the Speaker's name or any alias. Short text
+ * (abbreviations like "UAH") is compared whole, because word_similarity considers "UAH"
+ * and "UAS" similar enough.
  */
 export function speakerScore(q: string) {
   return sql<number>`(
@@ -103,7 +103,7 @@ export function speakerScore(q: string) {
 
 async function searchSpeakers(db: Query, q: string, location: Location | undefined) {
   const score = speakerScore(withoutHonorific(q));
-  // Jarak Pemateri = Tempat terdekat tempat ia mengisi Kajian yang tampil.
+  // A Speaker's distance = the nearest Place where they teach a visible Lecture.
   const distance = location
     ? sql`(
         SELECT min(${distanceFrom(places.location, location)})
@@ -132,8 +132,8 @@ async function searchPlaces(db: Query, q: string, location: Location | undefined
   const rows = await db
     .select({ place: places, distance: distance ?? sql`NULL` })
     .from(places)
-    // `<%` memakai indeks trigram nama (ribuan Tempat hasil impor OSM); ambangnya
-    // di-set per transaksi oleh `gabungan`.
+    // `<%` uses the name trigram index (thousands of OSM-imported Places); its threshold
+    // is set per transaction by `withThreshold`.
     .where(and(VISIBLE_PLACE, sql`${q} <% ${places.name}`))
     .orderBy(...order(score, distance), asc(places.id))
     .limit(limit);
@@ -193,7 +193,7 @@ async function searchLectures(db: Query, q: string, location: Location | undefin
   }));
 }
 
-/** Jalankan `cari` dengan ambang trigram `AMBANG` (berlaku untuk `<%` dalam transaksi ini). */
+/** Runs `search` with trigram threshold `THRESHOLD` (applies to `<%` within this transaction). */
 function withThreshold<T>(db: Db, search: (tx: Query) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(
@@ -207,7 +207,7 @@ const combined = publicProcedure
   .input(
     z.object({
       q: z.string().trim().min(1).max(100),
-      /** Lokasi pencari (GPS atau pusat kota pilihan); hasil di dekatnya didahulukan. */
+      /** The searcher's location (GPS or the chosen city's center); nearby results come first. */
       location: LocationSchema.optional(),
     }),
   )
@@ -221,7 +221,7 @@ const combined = publicProcedure
   .handler(({ input: { q, location }, context }) =>
     withThreshold(context.db, async (tx) => ({
       speakers: await searchSpeakers(tx, q, location),
-      // `osm` hanya untuk `cari.tempat`; skema keluaran di atas membuangnya.
+      // `osm` is only for `search.place`; the output schema above strips it.
       places: await searchPlaces(tx, q, location),
       lectures: await searchLectures(tx, q, location),
     })),
@@ -229,19 +229,19 @@ const combined = publicProcedure
 
 const MapPlaceResultSchema = PlaceResultSchema.extend({
   distanceMeters: z.number(),
-  /** Objek OSM asal Tempat impor; null untuk Usulan jamaah dan data contoh. */
+  /** Source OSM object of an imported Place; null for community proposals and sample data. */
   osm: z.object({ type: z.enum(["node", "way", "relation"]), id: z.number() }).nullable(),
 });
 
 /**
- * Kotak pencarian di Peta dan Usulkan Tempat: hanya Tempat, paling banyak 3, yang
- * dekat tengah peta didahulukan.
+ * Search box on the Map and in Propose Place: Places only, at most 3, those near the map
+ * center first.
  */
 const mapPlaces = publicProcedure
   .input(
     z.object({
       q: z.string().trim().min(3).max(100),
-      /** Tengah peta yang sedang dilihat (bukan GPS); jarak dihitung dari sini. */
+      /** Center of the map being viewed (not GPS); distance is measured from here. */
       center: LocationSchema,
     }),
   )

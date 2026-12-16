@@ -1,7 +1,7 @@
 /**
  * Indonesian display names for the English enum values (ADR 0007). The UI never shows a
  * raw enum value; it goes through these maps. Constants only (type imports) so web can
- * use them. Day names live in @workspace/jadwal (`namaHari`).
+ * use them. Day names live in @workspace/schedule (`dayName`).
  */
 import type { PrayerName } from "@workspace/schedule";
 

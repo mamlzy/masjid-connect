@@ -1,6 +1,6 @@
 import { pushMessage } from "./push-message.ts";
 
-/** Notifikasi push (tiket #22): tampilkan, dan buka halamannya saat diketuk. */
+/** Push notifications (ticket #22): show them, and open their page when tapped. */
 export function installPush(sw: ServiceWorkerGlobalScope) {
   sw.addEventListener("push", (event) => {
     const { title, options } = pushMessage(event.data?.text());
@@ -17,7 +17,7 @@ export function installPush(sw: ServiceWorkerGlobalScope) {
         const exists = windows.find((w) => new URL(w.url).origin === sw.location.origin);
         if (exists) {
           await exists.focus();
-          // navigate() hanya untuk jendela yang dikendalikan worker ini.
+          // navigate() only works on windows this worker controls.
           if (await exists.navigate(url).catch(() => null)) return;
         }
         await sw.clients.openWindow(url);

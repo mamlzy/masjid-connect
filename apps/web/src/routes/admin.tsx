@@ -12,13 +12,13 @@ import { orpc } from "@/lib/orpc";
 
 interface AdminSearch {
   bagian?: AdminSectionId;
-  /** Jenis Usulan yang dibuka di bagian Antrean. */
+  /** Proposal kind open in the queue section. */
   jenis?: string;
 }
 
 /**
- * Panel Admin. Halaman ini hanya menyembunyikan isinya dari non-Admin; aksesnya dijaga
- * di server oleh setiap prosedur `khususAdmin`.
+ * Admin panel. This page only hides its content from non-Admins; access is enforced on
+ * the server by every `adminOnly` procedure.
  */
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>): AdminSearch => ({
@@ -115,7 +115,7 @@ function Panel() {
   );
 }
 
-/** Angka di navigasi: Usulan menunggu dan akun Ditahan yang belum ditinjau. */
+/** Counts in the navigation: pending Proposals and On Hold accounts not yet reviewed. */
 function useSectionBadge(): Partial<Record<AdminSectionId, number>> {
   const queue = useQuery(orpc.admin.queue.summary.queryOptions());
   const onHold = useQuery(orpc.admin.onHold.list.queryOptions());

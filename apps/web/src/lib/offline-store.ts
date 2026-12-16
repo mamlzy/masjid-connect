@@ -1,7 +1,7 @@
 import { userCacheName, userCachesToDelete, userCacheToRead } from "./offline";
 import type { Outputs } from "./orpc";
 
-/** `kajianku.offline`: everything needed to rebuild Kajianku with `susunKajianku`. */
+/** `myLectures.offline`: everything needed to rebuild My Lectures with `buildMyLectures`. */
 export type OfflineMyLecturesData = Outputs["myLectures"]["offline"];
 
 const KEY = "/__offline/my-lectures";
@@ -15,7 +15,7 @@ export async function saveMyLectures(data: OfflineMyLecturesData): Promise<void>
   await (await caches.open(userCacheName(data.userId))).put(KEY, Response.json(data));
 }
 
-/** Stored data of the one Pengguna on this device, or null. */
+/** Stored data of the one User on this device, or null. */
 export async function readMyLectures(): Promise<OfflineMyLecturesData | null> {
   if (!available()) return null;
   const name = userCacheToRead(await caches.keys());
@@ -25,7 +25,7 @@ export async function readMyLectures(): Promise<OfflineMyLecturesData | null> {
   return data && userCacheName(data.userId) === name ? data : null;
 }
 
-/** Delete stored data of every Pengguna except `penggunaId` (null: all, e.g. on logout). */
+/** Delete stored data of every User except `userId` (null: all, e.g. on logout). */
 export async function clearUserData(userId: string | null): Promise<void> {
   if (!available()) return;
   const names = userCachesToDelete(await caches.keys(), userId);

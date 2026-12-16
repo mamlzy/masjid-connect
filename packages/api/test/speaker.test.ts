@@ -5,12 +5,12 @@ import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";
 import { createTestUser } from "./support/test-user.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB, jadi pekannya Senin 14 s.d. Ahad 20 Des.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB, so the week is Monday 14 to Sunday 20 Dec.
 
-describe("pemateri.profil", () => {
+describe("speaker.profile", () => {
   const t = useSeam1();
 
-  it("menampilkan gelar, alias, link resmi, dan Sesi pekan ini di semua Tempat", async () => {
+  it("shows honorific, aliases, official links and this week's Occurrences at every Place", async () => {
     const uah = await seedSpeaker(t.db, {
       name: "Adi Hidayat",
       honorific: "Ustadz",
@@ -39,7 +39,7 @@ describe("pemateri.profil", () => {
       timing: { kind: "fixed", time: "08:00" },
       speakers: [uah.id],
     });
-    // Di luar pekan ini: tidak ikut.
+    // Outside this week: not included.
     await seedLecture(t.db, {
       placeId: istiqlal.id,
       title: "Tabligh Tahun Baru",
@@ -79,7 +79,7 @@ describe("pemateri.profil", () => {
     });
   });
 
-  it("menerapkan Perubahan: libur, digantikan, dan menggantikan Pemateri lain", async () => {
+  it("applies Exceptions: cancelled, substituted, and substituting for another Speaker", async () => {
     const place = await seedPlace(t.db);
     const uah = await seedSpeaker(t.db, { name: "Adi Hidayat" });
     const other = await seedSpeaker(t.db, { name: "Khalid Basalamah" });
@@ -89,7 +89,7 @@ describe("pemateri.profil", () => {
       pattern: { kind: "weekly", days: ["monday", "wednesday", "friday"] },
       speakers: [uah.id],
     });
-    // Kajian Pemateri lain yang Sabtu ini diisi UAH.
+    // Another Speaker's Lecture that UAH covers this Saturday.
     const othersOwn = await seedLecture(t.db, {
       placeId: place.id,
       title: "Fiqih",
@@ -114,7 +114,7 @@ describe("pemateri.profil", () => {
       speakerIds: [uah.id],
       status: "verified",
     });
-    // Perubahan Ditolak tidak berlaku.
+    // A Rejected Exception does not apply.
     await seedException(t.db, {
       lectureId: recurring.id,
       occurrenceDate: "2026-12-14",
@@ -167,7 +167,7 @@ describe("pemateri.profil", () => {
   });
 });
 
-describe("pemateri.profil: data yang disembunyikan", () => {
+describe("speaker.profile: hidden data", () => {
   const t = useSeam1();
 
   async function onHoldAccount() {
@@ -176,7 +176,7 @@ describe("pemateri.profil: data yang disembunyikan", () => {
     return onHold.id;
   }
 
-  it("NOT_FOUND untuk Pemateri yang tidak ada, digabung ke Pemateri Ditolak, atau Usulan akun Ditahan", async () => {
+  it("NOT_FOUND for a Speaker that does not exist, is merged into a Rejected Speaker, or is proposed by an On Hold account", async () => {
     const target = await seedSpeaker(t.db, { name: "Adi Hidayat", status: "rejected" });
     const merged = await seedSpeaker(t.db, { name: "UAH", mergedIntoId: target.id });
     const onHoldProposal = await seedSpeaker(t.db, {
@@ -192,7 +192,7 @@ describe("pemateri.profil: data yang disembunyikan", () => {
     }
   });
 
-  it("tidak menampilkan Kajian Ditolak, Berhenti, di Tempat Ditolak, atau Usulan akun Ditahan", async () => {
+  it("hides Lectures that are Rejected, Discontinued, at Rejected Places, or proposed by On Hold accounts", async () => {
     const proposerOnHold = await onHoldAccount();
     const uah = await seedSpeaker(t.db, { name: "Adi Hidayat" });
     const place = await seedPlace(t.db);
@@ -212,7 +212,7 @@ describe("pemateri.profil: data yang disembunyikan", () => {
       proposerId: proposerOnHold,
       speakers: [uah.id],
     });
-    // Info libur dari akun Ditahan tidak diterapkan.
+    // A cancellation from an On Hold account is not applied.
     await seedException(t.db, {
       lectureId: visible.id,
       occurrenceDate: "2026-12-15",

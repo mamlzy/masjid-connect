@@ -11,7 +11,7 @@ export const LOCK_KEY = {
 export type LockResult<T> = { ran: true; result: T } | { ran: false };
 
 /**
- * Runs `job` only if no other process holds the Postgres advisory lock `kunci`; otherwise
+ * Runs `job` only if no other process holds the Postgres advisory lock `key`; otherwise
  * skips it. Coolify starts the new API container before stopping the old one, so for a
  * moment two processes run the background jobs; this keeps each job on one of them.
  * The lock lives on one pooled connection and is released when the job ends (or when

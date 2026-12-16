@@ -5,7 +5,7 @@ import { LocateFixed, MapPinOff, X } from "lucide-react";
 
 import { Ornament } from "@/components/ornamen";
 
-/** Chip enam kota pilihan. */
+/** Chips for the six selectable cities. */
 export function CityChoice({
   city,
   select,
@@ -44,8 +44,8 @@ export function CityChoice({
 }
 
 /**
- * Belum ada lokasi aktif. Izin lokasi diminta hanya lewat tombol di sini (dengan konteks);
- * bila sudah ditolak, tinggal pilih kota.
+ * No active location yet. Location permission is asked only from the button here (with
+ * context); once denied, only the city choice is left.
  */
 export function AskLocation({
   rejected,
@@ -87,7 +87,7 @@ export function AskLocation({
   );
 }
 
-/** Panduan menyalakan lokasi di pengaturan browser (browser tidak mau bertanya lagi). */
+/** How to turn location on in the browser settings (the browser won't ask again). */
 export function LocationBanner({ close }: { close: () => void }) {
   return (
     <aside className="bg-secondary text-secondary-foreground mx-4 mt-4 flex gap-2.5 rounded-xl p-3 text-xs">

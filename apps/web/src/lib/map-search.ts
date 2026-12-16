@@ -7,31 +7,31 @@ import { MAX_BOUNDS_ZOOM, type MapFocus, type Point } from "./map/focus";
 import type { AddressResult } from "./photon";
 import { formatDistance } from "./place";
 
-/** Satu hasil `cari.tempat`: Tempat yang sudah ada di Masjid Connect. */
+/** One `search.place` result: a Place already in Masjid Connect. */
 export type PlaceSearchResult = Outputs["search"]["place"][number];
 
-/** Hasil yang bisa dipilih di kotak pencarian: Tempat sendiri, atau alamat dari Photon. */
+/** A result selectable in the search box: one of our Places, or an address from Photon. */
 export type MapSearchResult =
   | { kind: "place"; place: PlaceSearchResult }
   | { kind: "address"; address: AddressResult };
 
 /**
- * Teks mulai dicari setelah sekian karakter (setelah trim). Salinan minimum input `q`
- * `cari.tempat` (`packages/api/src/cari/router.ts`); web memakai `@workspace/api` hanya untuk tipe.
+ * Search starts after this many characters (after trim). Copy of the `q` input minimum of
+ * `search.place` (`packages/api/src/search/router.ts`); web uses `@workspace/api` for types only.
  */
 export const MIN_CHARS = 3;
 
-/** Jeda mengetik sebelum mencari. */
+/** Typing pause before searching. */
 export const DEBOUNCE_MS = 300;
 
-/** Pembulatan tengah peta di kunci cache: 2 desimal, sekitar 1 km. */
+/** Map center rounding in the cache key: 2 decimals, about 1 km. */
 const MIDDLE_DECIMALS = 100;
 
 const round = (x: number) => Math.round(x * MIDDLE_DECIMALS) / MIDDLE_DECIMALS;
 
 /**
- * Input pencarian dari teks kotak dan tengah peta, atau null bila teks belum cukup.
- * Tengah dibulatkan supaya geser peta sedikit memakai hasil cache yang sama.
+ * Search input from the box text and the map center, or null while the text is too short.
+ * The center is rounded so a small map pan reuses the same cached results.
  */
 export function searchQuery(text: string, center: Point): Inputs["search"]["place"] | null {
   const q = text.trim();
@@ -39,7 +39,7 @@ export function searchQuery(text: string, center: Point): Inputs["search"]["plac
   return { q, center: { lat: round(center.lat), lng: round(center.lng) } };
 }
 
-/** Baris kedua hasil Tempat: alamatnya, atau "Masjid · 1,2 km" bila alamat kosong. */
+/** Second line of a Place result: its address, or "Masjid · 1,2 km" when there is none. */
 export function placeSecondLine(
   place: Pick<PlaceSearchResult, "kind" | "address">,
   distanceMeters: number,
@@ -49,18 +49,18 @@ export function placeSecondLine(
   return `${PLACE_KIND_LABEL[place.kind]} · ${formatDistance(distanceMeters)}`;
 }
 
-/** Hasil Tempat yang tampil. Salinan `BATAS_KOTAK_PETA` di `packages/api/src/cari/router.ts`. */
+/** Place results shown. Copy of `MAP_BOX_LIMIT` in `packages/api/src/search/router.ts`. */
 const PLACE_LIMIT = 3;
-/** Hasil alamat yang tampil, setelah duplikat Tempat dibuang. */
+/** Address results shown, after Place duplicates are dropped. */
 const ADDRESS_LIMIT = 5;
-/** Zoom saat terbang ke satu titik (Tempat, atau alamat tanpa batas area). */
+/** Zoom when flying to a single point (a Place, or an address without area bounds). */
 export const POINT_ZOOM = 18;
 
 const osmKey = (osm: { type: string; id: number }) => `${osm.type}/${osm.id}`;
 
 /**
- * Satu daftar untuk kotak pencarian: Tempat dulu, lalu alamat. Alamat yang objek OSM-nya
- * sudah menjadi salah satu Tempat di daftar (impor OSM) dibuang, supaya tidak muncul dua kali.
+ * One list for the search box: Places first, then addresses. Addresses whose OSM object is
+ * already one of the listed Places (OSM import) are dropped, so nothing shows twice.
  */
 export function mergeResults(
   places: PlaceSearchResult[],
@@ -77,15 +77,15 @@ export function mergeResults(
   ];
 }
 
-/** Isian Usulkan Tempat dari masjid/musholla OSM yang belum menjadi Tempat. */
+/** Place proposal fields from an OSM mosque/musalla that is not a Place yet. */
 export interface PlaceSuggestion {
   name: string;
   kind: OsmKind;
 }
 
 /**
- * Yang dilakukan halaman saat hasil dipilih: ke mana peta bergerak, Tempat yang dipilih,
- * dan saran Nama + Jenis untuk formulir Usulkan Tempat.
+ * What the page does when a result is picked: where the map moves, the selected Place, and
+ * the suggested name + kind for the Place proposal form.
  */
 export interface SelectAction {
   focus: MapFocus;
@@ -94,8 +94,8 @@ export interface SelectAction {
 }
 
 /**
- * Tempat: terbang ke sana dan pilih. Alamat: sesuaikan ke batas areanya, atau terbang ke
- * titiknya. Alamat yang merupakan tempat ibadah Islam juga membawa saran Nama + Jenis.
+ * Place: fly there and select it. Address: fit to its area bounds, or fly to its point. An
+ * address that is an Islamic place of worship also carries a suggested name + kind.
  */
 export function selectAction(result: MapSearchResult): SelectAction {
   if (result.kind === "place") {

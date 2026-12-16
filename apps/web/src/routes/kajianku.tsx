@@ -80,9 +80,9 @@ const SHORT_DAYS: Record<Day, string> = {
 };
 
 /**
- * Online: live `kajianku.pekan`, and the four-pekan `kajianku.offline` data is stored for
- * later. Offline (or when the live request keeps failing): the pekan is rebuilt from the
- * stored data with the same `susunKajianku` the server uses, and marked as offline.
+ * Online: live `myLectures.week`, and the four-week `myLectures.offline` data is stored for
+ * later. Offline (or when the live request keeps failing): the week is rebuilt from the
+ * stored data with the same `buildMyLectures` the server uses, and marked as offline.
  */
 function Timeline({
   offline = false,
@@ -250,7 +250,7 @@ function TimelineDay({
   offline: boolean;
 }) {
   const visitorZone = useVisitorZone();
-  // Kelompok berikutnya: yang pertama punya Sesi belum dimulai, hanya untuk hari ini.
+  // Next group: the first with an Occurrence that hasn't started, for today only.
   const next =
     day.date === today
       ? day.groups.find((k) => k.occurrences.some((s) => startMs(s) > nowInstant))
@@ -315,7 +315,7 @@ function TimelineDay({
   );
 }
 
-/** Jam sholat kelompok itu di Tempat Sesi pertamanya (pagi–siang tanpa jam). */
+/** The group's prayer time at the Place of its first Occurrence (no time for morning–noon). */
 function PrayerTimeRow({
   group,
   date,
@@ -336,7 +336,7 @@ function PrayerTimeRow({
   );
 }
 
-/** Penanda halus: yang tampil berasal dari data offline yang tersimpan. */
+/** Subtle marker: what is shown comes from the stored offline data. */
 function OfflineMarker({ createdAt }: { createdAt: string }) {
   const zone = useVisitorZone() ?? "WIB";
   const savedAt = new Date(createdAt);
@@ -349,7 +349,7 @@ function OfflineMarker({ createdAt }: { createdAt: string }) {
   );
 }
 
-/** Online: fetch the four-pekan offline data and store it for this Pengguna. */
+/** Online: fetch the four-week offline data and store it for this User. */
 function useSaveOffline(active: boolean, onSave?: (data: OfflineMyLecturesData) => void) {
   const { data } = useQuery({
     ...orpc.myLectures.offline.queryOptions(),
@@ -360,7 +360,7 @@ function useSaveOffline(active: boolean, onSave?: (data: OfflineMyLecturesData) 
     if (!data) return;
     saveMyLectures(data).then(
       () => onSave?.(data),
-      (error: unknown) => console.warn("Data offline Kajianku gagal disimpan", error),
+      (error: unknown) => console.warn("Failed to store offline My Lectures data", error),
     );
   }, [data, onSave]);
 }
@@ -475,8 +475,8 @@ function timeLeft(ms: number): string {
 }
 
 /**
- * Waktu sekarang (ms) untuk menentukan Sesi yang sudah dimulai. Awalnya jam server
- * (agar SSR dan hidrasi sama), lalu jam perangkat, diperbarui tiap menit.
+ * Current time (ms) to tell which Occurrences have started. First the server's clock
+ * (so SSR and hydration match), then the device clock, updated every minute.
  */
 function useNow(start: string | undefined): number {
   const [nowInstant, setNow] = useState<number | null>(null);

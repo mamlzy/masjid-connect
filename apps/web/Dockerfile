@@ -29,7 +29,7 @@ COPY packages packages
 COPY apps/web apps/web
 # Public URL of the API (https://api.<domain>). Required.
 ARG VITE_API_URL
-# Optional: map style URL (defaults to OpenFreeMap Liberty, apps/web/src/lib/peta/config.ts).
+# Optional: map style URL (defaults to OpenFreeMap Liberty, apps/web/src/lib/map/config.ts).
 ARG VITE_MAP_STYLE_URL
 # Optional: Photon geocoder URL (defaults to public Photon; empty turns address search off).
 ARG VITE_GEOCODER_URL

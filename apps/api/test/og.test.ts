@@ -33,7 +33,7 @@ async function seed(db: Db, title = "Tafsir Juz 'Amma") {
   return { place: t!, lecture: k! };
 }
 
-/** Lebar dan tinggi dari header IHDR berkas PNG. */
+/** Width and height from a PNG file's IHDR header. */
 function pngSize(bytes: Uint8Array) {
   const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   expect(Array.from(bytes.subarray(0, 8))).toEqual(signature);
@@ -41,10 +41,10 @@ function pngSize(bytes: Uint8Array) {
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
-describe("gambar preview share (renderer sungguhan)", () => {
+describe("share preview images (real renderer)", () => {
   const s = useServer();
 
-  it("Kajian dan Tempat mendapat PNG 1200x630 yang cukup kecil untuk WhatsApp", async () => {
+  it("Lectures and Places get a 1200x630 PNG small enough for WhatsApp", async () => {
     const { place: t, lecture: k } = await seed(s.db);
 
     for (const path of [`/og/lecture/${k.id}.png`, `/og/place/${t.id}.png`]) {
@@ -58,16 +58,16 @@ describe("gambar preview share (renderer sungguhan)", () => {
   });
 });
 
-describe("cache gambar preview di disk", () => {
+describe("preview image disk cache", () => {
   const drawn: OgCard[] = [];
-  // Renderer palsu: "gambar"-nya adalah judul kartu, agar isinya bisa diperiksa.
+  // Fake renderer: its "image" is the card title, so the content can be checked.
   const s = useServer({}, undefined, async (card) => {
     drawn.push(card);
     return new TextEncoder().encode(card.title);
   });
   const get = (path: string) => s.app.request(`${API_URL}${path}`);
 
-  it("gambar dibuat sekali, lalu diambil dari cache sampai data Kajian berubah", async () => {
+  it("the image is rendered once, then served from cache until the Lecture data changes", async () => {
     drawn.length = 0;
     const { lecture: k } = await seed(s.db, "Tafsir Juz 'Amma");
     const path = `/og/lecture/${k.id}.png`;
@@ -81,11 +81,11 @@ describe("cache gambar preview di disk", () => {
     expect(await (await get(path)).text()).toBe("Tafsir Al-Mulk");
     expect(await (await get(path)).text()).toBe("Tafsir Al-Mulk");
     expect(drawn.map((card) => card.title)).toEqual(["Tafsir Juz 'Amma", "Tafsir Al-Mulk"]);
-    // Berkas lama dibuang: satu berkas per Kajian.
+    // The old file is removed: one file per Lecture.
     expect(await readdir(`${s.ogDir}/lecture`)).toHaveLength(1);
   });
 
-  it("URL dengan versi terkini boleh di-cache lama oleh peramban dan WhatsApp", async () => {
+  it("a URL with the current version may be cached long by browsers and WhatsApp", async () => {
     const { lecture: k } = await seed(s.db);
     const { og } = await s.client().share.lecture({ id: k.id });
 

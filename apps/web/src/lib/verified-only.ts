@@ -3,8 +3,8 @@ import { saveLocal, useLocalValue } from "@/lib/local-storage";
 const STORAGE_KEY = "mc:verified-only";
 
 /**
- * Pilihan "hanya terverifikasi" untuk Peta dan daftar Beranda, diingat di perangkat
- * dan sama di kedua tab.
+ * The "verified only" choice for the Map and the Home list, remembered on the device
+ * and shared by both tabs.
  */
 export function useVerifiedOnly() {
   const active = useLocalValue(STORAGE_KEY) === "1";

@@ -1,6 +1,6 @@
 import type { Column } from "./read.ts";
 
-/** Pemateri yang sudah ada, misalnya hasil `pemateri.cari`. Kolom lain ikut kembali utuh. */
+/** An existing Speaker, e.g. from `speaker.search`. Other fields are returned intact. */
 export interface KnownSpeaker {
   id: string;
   name: string;
@@ -10,10 +10,10 @@ export interface KnownSpeaker {
 
 export type ReadSpeaker<P extends KnownSpeaker = KnownSpeaker> =
   | { kind: "existing"; speakers: P }
-  /** Belum ada di daftar: usulkan sebagai Pemateri baru. `gelar` = gelar di depan nama. */
+  /** Not in the list yet: propose as a new Speaker. `honorific` = the title before the name. */
   | { kind: "new"; name: string; honorific: string };
 
-/** Pola tanpa beda huruf besar/kecil, tanpa flag `i` (yang membuat `\p{Lu}` ikut huruf kecil). */
+/** Case-insensitive pattern without the `i` flag (which would make `\p{Lu}` match lowercase too). */
 function lettersOnly(pattern: string): string {
   let result = "";
   let inClass = false;
@@ -31,11 +31,11 @@ function lettersOnly(pattern: string): string {
   return result;
 }
 
-// Gelar di depan nama. Titik opsional kecuali "H." (Haji) agar tidak menangkap huruf lepas.
+// Titles before the name. The dot is optional except for "H." (Haji) so stray letters are not caught.
 const LEADING_HONORIFICS = lettersOnly(
   String.raw`(?:al-?\s?)?(?:ustadzah|ustadz|ustazah|ustaz|ustadah|ustad|ustdz|ust)\.?|(?:asy-?\s?)?(?:syaikhah|syaikh|syeikh|syekh|syech)\.?|k\.?\s?h\.?|kyai|kiai|nyai|habib|buya|prof\.?|drs?\.?|h\.|hj\.?`,
 );
-// Gelar akademik dan doa di belakang nama: tanda nama sudah selesai.
+// Academic titles and prayers after the name: a sign the name has ended.
 const CLOSERS = lettersOnly(
   String.raw`lc|m\.?\s?a|m\.?\s?ag|m\.?\s?pd(?:\.?\s?i)?|s\.?\s?ag|s\.?\s?pd(?:\.?\s?i)?|s\.?\s?h(?:\.?\s?i)?|ph\.?\s?d|m\.?\s?si|m\.?\s?h(?:\.?\s?i)?|b\.?\s?a|m\.?\s?th|al-?hafi[zd]h?|haf[iy][zd]h?[ao]?h?(?:u|uma)?llah|rahimahullah`,
 );
@@ -47,7 +47,7 @@ const LABEL = lettersOnly(
 const START_BOUNDARY = String.raw`(?<![\p{L}\p{N}'.])`;
 const END_BOUNDARY = String.raw`(?![\p{L}\p{N}'])`;
 const NAME_WORD = String.raw`(?:(?!(?:${CLOSERS})\.?${END_BOUNDARY})\p{Lu}[\p{L}'-]*|(?:${CONNECTORS})${END_BOUNDARY})`;
-// Nama: 1–7 kata di satu baris, diawali huruf besar.
+// Name: 1–7 words on one line, starting with a capital letter.
 const NAMES = String.raw`(\p{Lu}[\p{L}'-]*(?: (?:${NAME_WORD}))*)`;
 const HONORIFIC_CHAIN = String.raw`((?:(?:${LEADING_HONORIFICS})${END_BOUNDARY} ?)+)`;
 
@@ -66,7 +66,7 @@ interface Candidate {
 
 const LOWERCASE = new RegExp(String.raw`^(?:${CONNECTORS})$`, "u");
 
-/** "AHMAD BIN ABDUL" → "Ahmad bin Abdul". Satu kata kapital (alias seperti "UAH") dibiarkan. */
+/** "AHMAD BIN ABDUL" → "Ahmad bin Abdul". A single capitalised word (an alias like "UAH") is left as is. */
 function tidyName(name: string): string {
   if (name !== name.toUpperCase() || !name.includes(" ")) return name;
   return name
@@ -114,7 +114,7 @@ function findCandidates(text: string): Candidate[] {
   return result.toSorted((a, b) => a.start - b.start);
 }
 
-/** Nama-nama di poster yang perlu dicari di daftar Pemateri sebelum `bacaPoster`. */
+/** Names on the poster to look up in the Speaker list before `readPoster`. */
 export function speakerCandidates(text: string): string[] {
   return [...new Set(findCandidates(text).map((c) => c.name))];
 }
@@ -124,7 +124,7 @@ const DROP_PATTERN = new RegExp(
   "giu",
 );
 
-/** Kunci pembanding: huruf kecil, tanpa gelar dan tanda baca. */
+/** Comparison key: lowercase, without titles and punctuation. */
 function key(s: string): string {
   return s
     .replace(DROP_PATTERN, " ")
@@ -155,10 +155,10 @@ function nameAndAliases(p: KnownSpeaker): string[] {
   return [p.name, ...p.alias].map(key).filter(Boolean);
 }
 
-/** Semua kata `x` (minimal 3 huruf) ada di `y`: "firanda" ⊂ "firanda andirja". */
+/** Every word of `x` (at least 3 letters) is in `y`: "firanda" ⊂ "firanda andirja". */
 const partsOf = (x: string[], y: string[]) => x.every((k) => k.length >= 3 && y.includes(k));
 
-/** Nama sebagian/lebih lengkap, atau salah baca OCR beberapa huruf. */
+/** A partial/fuller name, or an OCR misread of a few letters. */
 function similar(a: string, b: string): boolean {
   const ka = a.split(" ");
   const kb = b.split(" ");
@@ -174,14 +174,14 @@ interface Finding<P extends KnownSpeaker> {
 }
 
 /**
- * Pemateri di poster, urut sesuai kemunculan. Nama yang sama persis dengan nama/alias
- * Pemateri yang dikenal → `ada`, yakin; mirip → `ada`, kurang yakin; selebihnya → `baru`.
+ * Speakers on the poster, in order of appearance. A name exactly matching a known Speaker's
+ * name/alias → `existing`, confirmed; similar → `existing`, unconfirmed; the rest → `new`.
  */
 export function readSpeakers<P extends KnownSpeaker>(
   text: string,
   known: readonly P[],
 ): Column<ReadSpeaker<P>>[] {
-  // Nama dan alias yang tertulis utuh di poster, misal "UAH" atau "Teh Oki".
+  // Names and aliases written in full on the poster, e.g. "UAH" or "Teh Oki".
   const mention = known.flatMap((p) =>
     [p.name, ...p.alias].flatMap((s) => {
       const words = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);

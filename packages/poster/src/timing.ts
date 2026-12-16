@@ -3,7 +3,7 @@ import type { PrayerName, LectureTiming } from "@workspace/schedule";
 import type { Column } from "./read.ts";
 import { END, START } from "./text.ts";
 
-/** Ejaan nama sholat yang biasa muncul di poster (setelah `rapikan`). */
+/** Prayer name spellings commonly found on posters (after `tidy`). */
 const PRAYER_SPELLINGS: [PrayerName, string][] = [
   ["fajr", String.raw`s[hy]?ubuh|shubuh|fajr|fajar`],
   ["dhuhr", String.raw`dz?uh(?:u|ü)?r|zh?uhur|dhuhur|dhuhr|zuhur|lohor|luhur`],
@@ -20,7 +20,7 @@ const AFTER_PRAYER_PATTERN = new RegExp(
   "u",
 );
 
-/** "ba'da Maghrib" dan variasinya. Ba'da Jum'at dibaca sebagai ba'da Dzuhur, kurang yakin. */
+/** "ba'da Maghrib" and its variants. Ba'da Jum'at is read as ba'da Dzuhur, unconfirmed. */
 export function readAfterPrayer(text: string): Column<LectureTiming> | null {
   const m = AFTER_PRAYER_PATTERN.exec(text);
   if (!m) return null;
@@ -41,7 +41,7 @@ const TIME_PATTERN = new RegExp(
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-/** Jam ke 24 jam menurut keterangan pagi/siang/sore/malam. */
+/** Hour to 24-hour time according to pagi/siang/sore/malam. */
 function hour24(time: number, section: string | undefined): number {
   if (section === "siang" && time <= 5) return time + 12;
   if (section === "sore" && time < 12) return time + 12;
@@ -49,18 +49,18 @@ function hour24(time: number, section: string | undefined): number {
   return time;
 }
 
-/** Jam mulai: `19.30`, `19:30`, `pukul 7 malam`. Rentang "16.00 - 17.30" diambil awalnya. */
+/** Start time: `19.30`, `19:30`, `pukul 7 malam`. For a range "16.00 - 17.30" the start is taken. */
 export function readTime(text: string): Column<LectureTiming> | null {
   const findings: { time: string; confirmed: boolean }[] = [];
   for (const m of text.matchAll(TIME_PATTERN)) {
     const [, marker, j, mnt, section, zone, range] = m;
-    // Angka tanpa penanda apa pun harus berbentuk HH.MM.
+    // A number without any marker must have the form HH.MM.
     if (!marker && mnt === undefined) continue;
     const time = hour24(Number(j), section);
     const minutes = Number(mnt ?? 0);
     if (time > 23 || minutes > 59) continue;
     const marked = Boolean(marker || zone || range || section);
-    // "pukul 8" tanpa menit dan tanpa pagi/malam bisa 08:00 atau 20:00.
+    // "pukul 8" without minutes and without pagi/malam could be 08:00 or 20:00.
     const ambiguous = mnt === undefined && !section && time < 12;
     findings.push({ time: `${two(time)}:${two(minutes)}`, confirmed: marked && !ambiguous });
   }
@@ -70,7 +70,7 @@ export function readTime(text: string): Column<LectureTiming> | null {
   return { value: { kind: "fixed", time: first.time }, confirmed: first.confirmed && !differs };
 }
 
-/** Waktu Kajian: ba'da sholat bila disebut (jam di sampingnya dianggap perkiraan), atau jam. */
+/** Lecture time: ba'da sholat when mentioned (a time next to it is treated as an estimate), or a clock time. */
 export function readTiming(text: string): Column<LectureTiming> | null {
   const afterPrayer = readAfterPrayer(text);
   const time = readTime(text);

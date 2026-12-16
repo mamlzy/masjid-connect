@@ -11,20 +11,20 @@ import {
 
 const CREATED = new Date("2026-12-15T12:00:00Z");
 
-/** Mengurai .ics dengan ical.js (parser RFC 5545) dan mengembalikan VEVENT pertama. */
+/** Parses .ics with ical.js (an RFC 5545 parser) and returns the first VEVENT. */
 function parse(ics: string) {
   const calendar = new ICAL.Component(ICAL.parse(ics));
-  // Seperti klien kalender: VTIMEZONE di berkas dipakai untuk TZID.
+  // Like a calendar client: the file's VTIMEZONE is used for TZID.
   for (const tz of calendar.getAllSubcomponents("vtimezone")) {
     ICAL.TimezoneService.register(tz);
   }
   const vevent = calendar.getFirstSubcomponent("vevent");
-  if (!vevent) throw new Error("tidak ada VEVENT");
+  if (!vevent) throw new Error("no VEVENT");
   return { calendar, vevent, event: new ICAL.Event(vevent) };
 }
 
-describe("icsSesi", () => {
-  it("satu Sesi menjadi VEVENT dengan judul, waktu, dan lokasi yang benar", () => {
+describe("occurrenceIcs", () => {
+  it("turns one Occurrence into a VEVENT with the right title, time, and location", () => {
     const ics = occurrenceIcs(
       {
         uid: "sesi-k1-2026-12-17@masjid-connect",
@@ -44,12 +44,12 @@ describe("icsSesi", () => {
     expect(event.description).toBe("Pemateri: Ust. Ahmad Fauzan");
     expect(event.location).toBe("Masjid Istiqlal, Jl. Taman Wijaya Kusuma, Jakarta");
     expect(event.startDate.toJSDate().toISOString()).toBe("2026-12-17T12:30:00.000Z");
-    // Kajian tidak punya jam selesai: 90 menit.
+    // Lectures have no end time: 90 minutes.
     expect(event.endDate.toJSDate().toISOString()).toBe("2026-12-17T14:00:00.000Z");
     expect(event.isRecurring()).toBe(false);
   });
 
-  it("memakai CRLF, melipat baris panjang, dan meng-escape koma, titik koma, dan baris baru", () => {
+  it("uses CRLF, folds long lines, and escapes commas, semicolons, and newlines", () => {
     const length = "Kajian ".repeat(20).trim();
     const ics = occurrenceIcs(
       {
@@ -76,7 +76,7 @@ describe("icsSesi", () => {
 });
 
 describe("linkGoogleCalendar", () => {
-  it("mengisi judul, waktu UTC, lokasi, dan deskripsi di link template", () => {
+  it("fills in title, UTC time, location, and description in the template link", () => {
     const link = new URL(
       linkGoogleCalendar({
         uid: "u1@masjid-connect",
@@ -98,7 +98,7 @@ describe("linkGoogleCalendar", () => {
   });
 });
 
-/** Waktu mulai (UTC ISO) dari `n` kemunculan pertama acara berulang. */
+/** Start times (UTC ISO) of the first `n` occurrences of a recurring event. */
 function occurrences(event: ICAL.Event, n: number): string[] {
   const iterator = event.iterator();
   const result: string[] = [];
@@ -108,21 +108,21 @@ function occurrences(event: ICAL.Event, n: number): string[] {
   return result;
 }
 
-describe("icsBerulang", () => {
+describe("recurringIcs", () => {
   const recurringEvent = {
     uid: "kajian-k1@masjid-connect",
     title: "Kajian Riyadhus Shalihin",
     location: "Masjid Raya Makassar",
   };
 
-  it("Kajian Rutin mingguan Senin dan Kamis 19:30 WITA berulang tiap pekan mulai kemunculan berikutnya", () => {
+  it("a weekly Recurring Lecture on Monday and Thursday at 19:30 WITA repeats every week from the next occurrence", () => {
     const ics = recurringIcs(
       {
         ...recurringEvent,
         pattern: { kind: "weekly", days: ["monday", "thursday"] },
         timing: { kind: "fixed", time: "19:30" },
         timeZone: "WITA",
-        // Selasa: kemunculan pertama Kamis 17 Desember.
+        // Tuesday: the first occurrence is Thursday 17 December.
         startFrom: "2026-12-15",
       },
       CREATED,
@@ -142,7 +142,7 @@ describe("icsBerulang", () => {
     expect(event.endDate.toJSDate().toISOString()).toBe("2026-12-17T13:00:00.000Z");
   });
 
-  it("Kajian Rutin bulanan Jumat pekan ke-1 dan ke-3 berulang tiap bulan", () => {
+  it("a monthly Recurring Lecture on the 1st and 3rd Friday repeats every month", () => {
     const ics = recurringIcs(
       {
         ...recurringEvent,
@@ -165,7 +165,7 @@ describe("icsBerulang", () => {
     ]);
   });
 
-  it("pekan ke-5 hanya muncul di bulan yang memilikinya", () => {
+  it("the 5th week only occurs in months that have one", () => {
     const ics = recurringIcs(
       {
         ...recurringEvent,
@@ -188,16 +188,16 @@ describe("icsBerulang", () => {
 
   it.each<{ testCase: string; pattern: Pattern; timing: LectureTiming }>([
     {
-      testCase: "ba'da sholat (jamnya bergeser)",
+      testCase: "ba'da sholat (time shifts)",
       pattern: { kind: "weekly", days: ["thursday"] },
       timing: { kind: "after_prayer", prayer: "maghrib" },
     },
     {
-      testCase: "Kajian Sekali",
+      testCase: "One-off Lecture",
       pattern: { kind: "one_off", date: "2026-12-20" },
       timing: { kind: "fixed", time: "09:00" },
     },
-  ])("tidak berulang untuk $kasus", ({ pattern, timing }) => {
+  ])("does not recur for $testCase", ({ pattern, timing }) => {
     expect(
       recurringIcs(
         { ...recurringEvent, pattern, timing, timeZone: "WIB", startFrom: "2026-12-15" },

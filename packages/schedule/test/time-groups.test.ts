@@ -14,16 +14,16 @@ const CITIES = {
   Jayapura: { lat: -2.5337, lng: 140.7181, timeZone: "WIT" },
 } satisfies Record<string, SchedulePlace>;
 
-// Acuan Kemenag 2026-12-15: Jakarta Subuh 04:10, terbit ~05:3x, Ashar 15:17, Maghrib 18:05,
-// Isya 19:21. Makassar (WITA) Ashar 15:27, Maghrib 18:13.
-describe("kelompokWaktu: Sesi dikelompokkan per waktu sholat di lokasi Tempat", () => {
+// Kemenag reference 2026-12-15: Jakarta Fajr 04:10, sunrise ~05:3x, Asr 15:17, Maghrib 18:05,
+// Isha 19:21. Makassar (WITA) Asr 15:27, Maghrib 18:13.
+describe("timeGroup: Occurrences are grouped by prayer time at the Place's location", () => {
   it.each<[keyof typeof CITIES, string, TimeGroup]>([
-    ["Jakarta", "03:30", "fajr"], // sebelum Subuh: ikut kelompok paling awal
+    ["Jakarta", "03:30", "fajr"], // before Fajr: joins the earliest group
     ["Jakarta", "04:30", "fajr"],
     ["Jakarta", "05:15", "fajr"],
-    ["Jakarta", "06:30", "morning"], // setelah terbit
+    ["Jakarta", "06:30", "morning"], // after sunrise
     ["Jakarta", "09:00", "morning"],
-    ["Jakarta", "12:30", "morning"], // ba'da Dzuhur masih pagi–siang
+    ["Jakarta", "12:30", "morning"], // ba'da Dzuhur is still morning–midday
     ["Jakarta", "15:00", "morning"],
     ["Jakarta", "15:30", "asr"],
     ["Jakarta", "18:00", "asr"],
@@ -31,7 +31,7 @@ describe("kelompokWaktu: Sesi dikelompokkan per waktu sholat di lokasi Tempat", 
     ["Jakarta", "19:00", "maghrib"],
     ["Jakarta", "19:30", "isha"],
     ["Jakarta", "23:00", "isha"],
-    ["Makassar", "15:20", "morning"], // 15:20 WITA belum Ashar di Makassar
+    ["Makassar", "15:20", "morning"], // 15:20 WITA is not yet Asr in Makassar
     ["Makassar", "15:40", "asr"],
     ["Makassar", "18:10", "asr"],
     ["Makassar", "18:30", "maghrib"],
@@ -41,7 +41,7 @@ describe("kelompokWaktu: Sesi dikelompokkan per waktu sholat di lokasi Tempat", 
     expect(timeGroup(CITIES[city], "2026-12-15", time)).toBe(group);
   });
 
-  it("urutan dan nama kelompok mengikuti hari", () => {
+  it("group order and names follow the day", () => {
     expect(TIME_GROUPS.map(timeGroupName)).toEqual([
       "Ba'da Subuh",
       "Pagi – Siang",

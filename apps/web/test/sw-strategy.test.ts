@@ -27,7 +27,7 @@ describe("strategyFor: what the service worker does with a request", () => {
     expect(strategyFor(request, ORIGIN).kind).toBe(kind);
   });
 
-  it("navigations go to the network; offline, Kajianku falls back to its shell", () => {
+  it("navigations go to the network; offline, My Lectures falls back to its shell", () => {
     expect(strategyFor(get(`${ORIGIN}/kajianku`, "navigate"), ORIGIN)).toEqual({
       kind: "navigate",
       fallback: "/kajianku",
@@ -43,7 +43,7 @@ describe("strategyFor: what the service worker does with a request", () => {
   });
 });
 
-describe("assetUrlsIn: assets the Kajianku shell needs, precached on install", () => {
+describe("assetUrlsIn: assets the My Lectures shell needs, precached on install", () => {
   it("collects unique same-origin /assets/ URLs from the HTML", () => {
     const html = `<link rel="stylesheet" href="/assets/globals-Ab1.css"/>
       <link rel="modulepreload" href="/assets/main-X_9.js"/><script type="module" src="/assets/main-X_9.js"></script>
@@ -58,7 +58,7 @@ describe("assetUrlsIn: assets the Kajianku shell needs, precached on install", (
 });
 
 describe("cachesToDelete: on activate, drop caches of older service worker versions", () => {
-  it("keeps this version's caches and per-Pengguna data", () => {
+  it("keeps this version's caches and per-User data", () => {
     expect(
       cachesToDelete(
         ["mc-sw-v1-shell", "mc-sw-v1-assets", "mc-sw-v2-shell", "mc-user-u1", "x"],

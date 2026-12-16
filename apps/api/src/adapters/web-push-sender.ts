@@ -8,7 +8,7 @@ export interface VapidConfig {
   privateKey: string;
 }
 
-/** Web Push lewat VAPID: langsung ke layanan push browser, tanpa pihak ketiga berbayar. */
+/** Web Push over VAPID: straight to the browser's push service, no paid third party. */
 export class WebPushSender implements PushSender {
   readonly vapidPublicKey: string;
   readonly #vapid: VapidConfig;
@@ -22,14 +22,15 @@ export class WebPushSender implements PushSender {
     try {
       await sendNotification(target, JSON.stringify(message), {
         vapidDetails: this.#vapid,
-        // Pengingat dan Perubahan basi setelah beberapa jam; perangkat yang lama offline melewatkannya.
+        // Reminders and Exceptions go stale after a few hours; a device offline that long
+        // skips them.
         TTL: 12 * 3600,
         urgency: "normal",
         timeout: 10_000,
       });
       return { ok: true };
     } catch (error) {
-      // 404/410: langganan sudah dicabut atau kedaluwarsa, jangan dicoba lagi.
+      // 404/410: the subscription was revoked or expired; don't retry.
       if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
         return { ok: false, expired: true };
       }

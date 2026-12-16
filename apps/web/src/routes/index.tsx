@@ -25,7 +25,7 @@ import { useVerifiedOnly } from "@/lib/verified-only";
 
 export const Route = createFileRoute("/")({ component: Home });
 
-/** Sesi yang dimulai kurang dari ini dianggap masih berlangsung; yang lebih lama dilipat. */
+/** Occurrences that started less than this ago count as ongoing; older ones are collapsed. */
 const STILL_RUNNING_MS = 90 * 60_000;
 
 const key = (s: NearbyOccurrence) => `${s.lecture.id}:${s.occurrence.date}`;
@@ -37,7 +37,7 @@ function Home() {
   const [locationPanel, setLocationPanel] = useState(false);
 
   const [verifiedOnly, setVerifiedOnly] = useVerifiedOnly();
-  // Hari yang dipilih; null = hari ini (ikut berganti saat tengah malam).
+  // The selected day; null = today (rolls over at midnight).
   const [date, setDate] = useState<string | null>(null);
   const [otherChips, setOtherChips] = useState<ReadonlySet<Chip>>(() => new Set());
   const chip = new Set(otherChips);
@@ -159,7 +159,7 @@ function toDisplay(s: {
   return { prayer: s.prayer, time: s.time, at: s.at.getTime() };
 }
 
-/** Chip Beranda, dalam urutan tampil. */
+/** Home chips, in display order. */
 const HOME_CHIPS: { id: Chip; label: string; icon?: React.ReactNode }[] = [
   { id: "verified", label: "Terverifikasi", icon: <BadgeCheck /> },
   { id: "morning", label: "Pagi" },
@@ -180,9 +180,9 @@ function HomeContent({
 }: {
   data: NearbyResult;
   now: number | null;
-  /** Tanggal hari ini di titik pusat. */
+  /** Today's date at the center point. */
   today: string;
-  /** Hari yang dipilih; null = hari ini. */
+  /** The selected day; null = today. */
   date: string | null;
   selectDate: (date: string | null) => void;
   chip: ReadonlySet<Chip>;
@@ -194,8 +194,8 @@ function HomeContent({
   const selected = days.find((h) => h.date === (date ?? today)) ?? days[0]!;
   const otherDay = selected.date !== today;
 
-  // Sorotan dari server dipakai sampai jam klien jalan; setelah itu dihitung ulang supaya
-  // Sesi yang baru dimulai tidak tetap disorot sampai refetch berikutnya. Hanya hari ini.
+  // The server's highlight is used until the client clock runs; then it is recomputed so an
+  // Occurrence that just started doesn't stay highlighted until the next refetch. Today only.
   const highlight = otherDay
     ? null
     : now
@@ -290,9 +290,9 @@ function SectionTitle({ children, link }: { children: React.ReactNode; link?: Re
   );
 }
 
-/** Satu baris chip yang bisa digeser ke samping (HP). */
+/** One row of chips that scrolls sideways (phones). */
 function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
-  // min-w-0: lebar minimum bawaan fieldset (min-content) membuat baris tidak bisa digeser.
+  // min-w-0: the fieldset's default minimum width (min-content) would stop the row from scrolling.
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>

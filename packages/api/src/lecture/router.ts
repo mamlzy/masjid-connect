@@ -20,7 +20,7 @@ const WeeksOfMonthSchema = z
   .min(1, "Pekan ke-N hanya 1 sampai 5")
   .max(5, "Pekan ke-N hanya 1 sampai 5");
 
-/** `Pola` dari isian form, dengan pesan berbahasa Indonesia. */
+/** `Pattern` from form input, with Indonesian messages. */
 const PatternInputSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("weekly"),
@@ -52,7 +52,7 @@ export const NewSpeakerSchema = z.object({
     .min(1, "Nama Pemateri wajib diisi")
     .max(100, "Nama Pemateri terlalu panjang"),
   honorific: z.string().trim().max(40, "Gelar terlalu panjang").optional(),
-  /** Hanya dipakai bila gelarnya netral; selain itu gender diturunkan dari gelar. */
+  /** Only used when the honorific is neutral; otherwise gender is derived from the honorific. */
   gender: z.enum(["male", "female"]).optional(),
   alias: z
     .array(z.string().trim().min(1, "Alias tidak boleh kosong").max(100))
@@ -65,7 +65,7 @@ export const LectureProposalSchema = z.object({
   title: z.string().trim().min(1, "Judul wajib diisi").max(120, "Judul terlalu panjang"),
   pattern: PatternInputSchema,
   timing: TimingInputSchema,
-  /** Pemateri yang sudah ada (`id`) atau Usulan Pemateri baru (`baru`), sesuai urutan. */
+  /** Existing Speakers (`id`) or new Proposed Speakers (`new`), in order. */
   speakers: z
     .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
     .max(10, "Maksimal 10 Pemateri"),
@@ -73,7 +73,7 @@ export const LectureProposalSchema = z.object({
   audience: z.enum(["general", "women", "men"]).optional(),
   livestreamUrl: z.url({ protocol: /^https?$/, error: "Link live harus berupa URL" }).optional(),
   notes: z.string().trim().max(500, "Catatan terlalu panjang").optional(),
-  /** Pengguna sudah melihat Kajian yang mirip dan menyatakan ini Kajian lain. */
+  /** The User has seen similar Lectures and states this is a different Lecture. */
   notDuplicate: z.boolean().optional(),
 });
 
@@ -96,7 +96,7 @@ const propose = requireLogin
   .output(
     z.discriminatedUnion("result", [
       z.object({ result: z.literal("created"), lecture: z.object({ id: z.uuid() }) }),
-      /** Tidak ada yang disimpan; tawarkan Konfirmasi atas Kajian ini. */
+      /** Nothing is saved; offer a Confirmation on these Lectures. */
       z.object({ result: z.literal("duplicate"), duplicates: z.array(SimilarLectureSchema) }),
     ]),
   )
@@ -159,7 +159,7 @@ const propose = requireLogin
     });
   });
 
-/** Lokasi Tempat tujuan Usulan; Tempat yang tidak tampil ke publik dianggap tidak ada. */
+/** Location of the Proposal's Place; a Place that is not publicly visible counts as missing. */
 async function loadPlace(db: Db | Tx, id: string): Promise<SchedulePlace> {
   const [row] = await db
     .select({ location: places.location, timeZone: places.timeZone })
@@ -169,7 +169,7 @@ async function loadPlace(db: Db | Tx, id: string): Promise<SchedulePlace> {
   return { ...latLng(row.location), timeZone: row.timeZone };
 }
 
-/** Id Pemateri sesuai urutan: yang ada dicek (hasil gabungan diikuti), yang baru dibuat sebagai Usulan. */
+/** Speaker ids in order: existing ones are checked (following merges), new ones are created as Proposed. */
 export async function prepareSpeakers(
   tx: Tx,
   list: ({ id: string } | { new: z.infer<typeof NewSpeakerSchema> })[],

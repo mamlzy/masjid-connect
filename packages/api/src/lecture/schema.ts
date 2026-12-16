@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const DateSchema = z.iso.date();
 export const TimeZoneSchema = z.enum(["WIB", "WITA", "WIT"]);
-/** Status data yang tampil ke publik (Ditolak dan Berhenti tidak pernah tampil). */
+/** Status of publicly visible data (Rejected and Discontinued are never shown). */
 export const VisibilityStatusSchema = z.enum(["proposed", "verified"]);
 export const TimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const DaySchema = z.enum([
@@ -23,7 +23,7 @@ export const PrayerNameSchema = z.enum([
   "isha",
 ] as const satisfies readonly PrayerName[]);
 
-/** Bentuk `Pola` dari @workspace/jadwal. */
+/** Shape of `Pattern` from @workspace/schedule. */
 export const PatternSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("weekly"), days: z.array(DaySchema) }),
   z.object({
@@ -34,13 +34,13 @@ export const PatternSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("one_off"), date: DateSchema }),
 ]);
 
-/** Bentuk `WaktuKajian` dari @workspace/jadwal. */
+/** Shape of `LectureTiming` from @workspace/schedule. */
 export const LectureTimingSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("fixed"), time: TimeSchema }),
   z.object({ kind: z.literal("after_prayer"), prayer: PrayerNameSchema }),
 ]);
 
-/** Pemateri secukupnya untuk kartu Sesi dan daftar avatar. */
+/** Just enough Speaker data for Occurrence cards and avatar lists. */
 export const SpeakerSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -53,19 +53,19 @@ export type SpeakerSummary = z.infer<typeof SpeakerSummarySchema>;
 export const OccurrenceSchema = z.object({
   date: DateSchema,
   day: DaySchema,
-  /** Jam mulai lokal Tempat. */
+  /** Start time, local to the Place. */
   startTime: TimeSchema,
-  /** Waktu mulai absolut, ISO. */
+  /** Absolute start time, ISO. */
   start: z.iso.datetime(),
-  /** Jam diperkirakan dari waktu sholat ("~"). */
+  /** Time estimated from prayer times ("~"). */
   estimate: z.boolean(),
   cancelled: z.boolean(),
   changed: z.boolean(),
-  /** Pemateri efektif Sesi ini. */
+  /** Effective Speakers for this Occurrence. */
   speakers: z.array(SpeakerSummarySchema),
-  /** Pemateri menurut pola, hanya bila Sesi ini ganti Pemateri. */
+  /** Speakers per the pattern, only when this Occurrence has a Speaker change. */
   originalSpeakers: z.array(SpeakerSummarySchema).nullable(),
-  /** Perubahan yang berlaku (Ditolak tidak ikut). Usulan tampil sebagai "info jamaah". */
+  /** Exceptions in effect (excluding Rejected). Proposed ones show as "info jamaah". */
   exceptions: z.array(
     z.object({
       id: z.uuid(),
@@ -87,7 +87,7 @@ export const LectureWithOccurrencesSchema = z.object({
   status: VisibilityStatusSchema,
   pattern: PatternSchema,
   timing: LectureTimingSchema,
-  /** Pemateri tetap menurut pola. */
+  /** Regular Speakers per the pattern. */
   speakers: z.array(SpeakerSummarySchema),
   occurrences: z.array(OccurrenceSchema),
 });

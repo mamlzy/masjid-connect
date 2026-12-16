@@ -9,7 +9,7 @@ const SMALL = readFileSync(
   new URL("../../../packages/api/test/fixtures/photos/small.webp", import.meta.url),
 );
 
-describe("Foto Jamaah lewat HTTP", () => {
+describe("Community Photos over HTTP", () => {
   const s = useServer();
 
   async function seedPlace() {
@@ -26,7 +26,7 @@ describe("Foto Jamaah lewat HTTP", () => {
     return t!;
   }
 
-  it("unggahan multipart tersimpan di disk dan disajikan sebagai file statis", async () => {
+  it("a multipart upload is stored on disk and served as a static file", async () => {
     const t = await seedPlace();
     const { cookie } = await s.signIn({ email: "a@contoh.test", name: "Abdullah" });
 
@@ -42,7 +42,7 @@ describe("Foto Jamaah lewat HTTP", () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array(SMALL));
   });
 
-  it("menolak permintaan unggah yang terlalu besar sebelum dibaca", async () => {
+  it("rejects an oversized upload request before reading it", async () => {
     for (const path of ["/rpc/photo/upload", "/rpc/photo/proposeSpeaker"]) {
       const res = await s.app.request(path, {
         method: "POST",
@@ -53,7 +53,7 @@ describe("Foto Jamaah lewat HTTP", () => {
     }
   });
 
-  it("tidak menyajikan berkas di luar folder foto", async () => {
+  it("does not serve files outside the photo folder", async () => {
     const res = await s.app.request("/photos/..%2F..%2Fpackage.json");
     expect(res.status).toBe(404);
   });

@@ -8,12 +8,12 @@ import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";
 import { createTestUser } from "./support/test-user.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
-describe("bagikan.kajian", () => {
+describe("share.lecture", () => {
   const t = useSeam1();
 
-  it("mengembalikan Kajian, Tempat, Sesi mendatang, dan isi kartu preview", async () => {
+  it("returns the Lecture, Place, upcoming Occurrences and preview card content", async () => {
     const place = await seedPlace(t.db, {
       name: "Masjid Raya Makassar",
       address: "Jl. Masjid Raya, Makassar",
@@ -41,7 +41,7 @@ describe("bagikan.kajian", () => {
       timeZone: "WITA",
     });
     expect(result.today).toBe("2026-12-15");
-    // Empat pekan ke depan dari hari ini (Tempat WITA): Kamis 17 s.d. Senin 11 Jan.
+    // Four weeks ahead from today (WITA Place): Thursday 17 to Monday 11 Jan.
     expect(result.lecture.occurrences.map((s) => s.date)).toEqual([
       "2026-12-17",
       "2026-12-21",
@@ -68,13 +68,13 @@ describe("bagikan.kajian", () => {
     expect(result.og.version).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it("versi kartu tetap selama datanya sama, dan berganti saat Kajian atau Tempat berubah", async () => {
+  it("the card version stays while the data is the same, and changes when the Lecture or Place changes", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Al-Ikhlas" });
     const lecture = await seedLecture(t.db, { placeId: place.id, title: "Fiqih Shalat" });
     const version = async () => (await t.anonymous().share.lecture({ id: lecture.id })).og.version;
 
     const start = await version();
-    // Hari berganti dan ada Perubahan per Sesi: kartu tetap sama.
+    // The day changes and there is a per-Occurrence Exception: the card stays the same.
     t.clock.advance(3 * 24 * 60 * 60_000);
     await seedException(t.db, {
       lectureId: lecture.id,
@@ -83,7 +83,7 @@ describe("bagikan.kajian", () => {
     });
     expect(await version()).toBe(start);
 
-    // Usulan Edit belum ada: ubah langsung lewat tabel (seperti setelah Terverifikasi).
+    // No Edit Proposal yet: change it directly in the table (as after it is Verified).
     await t.db
       .update(lecturesTable)
       .set({ title: "Fiqih Thaharah" })
@@ -105,7 +105,7 @@ describe("bagikan.kajian", () => {
     expect(await version()).not.toBe(afterTime);
   });
 
-  it("versi berganti saat Pemateri Kajian berganti", async () => {
+  it("the version changes when the Lecture's Speakers change", async () => {
     const place = await seedPlace(t.db);
     const a = await seedSpeaker(t.db, { name: "Ahmad Fauzan" });
     const b = await seedSpeaker(t.db, { name: "Budi Santoso" });
@@ -139,7 +139,7 @@ describe("bagikan.kajian", () => {
       occurrences: ["2026-12-16", "2026-12-20", "2026-12-21"],
     },
     {
-      // Sudah lewat: halaman tetap bisa dibuka dan menampilkan Sesi-nya.
+      // Already past: the page still opens and shows its Occurrence.
       pattern: { kind: "one_off", date: "2026-12-05" },
       timing: { kind: "fixed", time: "09:00" },
       label: "Kajian",
@@ -147,41 +147,44 @@ describe("bagikan.kajian", () => {
       occurrences: ["2026-12-05"],
     },
     {
-      // Pekan ke-5 Ahad pertama setelah hari ini: 31 Januari.
+      // The first 5th-week Sunday after today: 31 January.
       pattern: { kind: "monthly", day: "sunday", weeksOfMonth: [5] },
       timing: { kind: "fixed", time: "08:00" },
       label: "Kajian Rutin",
       schedule: "Ahad pekan ke-5 · 08:00 WIB",
       occurrences: ["2027-01-31"],
     },
-  ])("kartu dan Sesi untuk $jadwal", async ({ pattern, timing, label, schedule, occurrences }) => {
-    const place = await seedPlace(t.db, { name: "Aula Contoh", address: null });
-    const lecture = await seedLecture(t.db, {
-      placeId: place.id,
-      title: "Kajian",
-      pattern,
-      timing,
-    });
+  ])(
+    "card and Occurrences for $schedule",
+    async ({ pattern, timing, label, schedule, occurrences }) => {
+      const place = await seedPlace(t.db, { name: "Aula Contoh", address: null });
+      const lecture = await seedLecture(t.db, {
+        placeId: place.id,
+        title: "Kajian",
+        pattern,
+        timing,
+      });
 
-    const result = await t.anonymous().share.lecture({ id: lecture.id });
+      const result = await t.anonymous().share.lecture({ id: lecture.id });
 
-    expect(result.og.card).toMatchObject({
-      label,
-      lines: [schedule],
-      subtitle: null,
-      address: null,
-    });
-    expect(result.og.description).toBe(`${schedule} · Aula Contoh`);
-    expect(result.lecture.occurrences.map((s) => s.date).slice(0, occurrences.length)).toEqual(
-      occurrences,
-    );
-  });
+      expect(result.og.card).toMatchObject({
+        label,
+        lines: [schedule],
+        subtitle: null,
+        address: null,
+      });
+      expect(result.og.description).toBe(`${schedule} · Aula Contoh`);
+      expect(result.lecture.occurrences.map((s) => s.date).slice(0, occurrences.length)).toEqual(
+        occurrences,
+      );
+    },
+  );
 
   it.each([
-    { testCase: "Kajian Ditolak", lecture: { status: "rejected" }, place: {} },
-    { testCase: "Kajian Berhenti", lecture: { status: "discontinued" }, place: {} },
-    { testCase: "Tempat Ditolak", lecture: {}, place: { status: "rejected" } },
-  ] as const)("$kasus tidak bisa dibagikan", async (k) => {
+    { testCase: "a Rejected Lecture", lecture: { status: "rejected" }, place: {} },
+    { testCase: "a Discontinued Lecture", lecture: { status: "discontinued" }, place: {} },
+    { testCase: "a Rejected Place", lecture: {}, place: { status: "rejected" } },
+  ] as const)("$testCase cannot be shared", async (k) => {
     const place = await seedPlace(t.db, k.place);
     const lecture = await seedLecture(t.db, { placeId: place.id, ...k.lecture });
 
@@ -190,17 +193,17 @@ describe("bagikan.kajian", () => {
     });
   });
 
-  it("Kajian yang tidak ada: NOT_FOUND", async () => {
+  it("a Lecture that does not exist: NOT_FOUND", async () => {
     await expect(
       t.anonymous().share.lecture({ id: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 
-describe("bagikan.tempat", () => {
+describe("share.place", () => {
   const t = useSeam1();
 
-  it("kartu Tempat memuat jadwal Kajian yang tampil, paling banyak tiga baris", async () => {
+  it("the Place card holds the schedules of visible Lectures, at most three lines", async () => {
     const place = await seedPlace(t.db, {
       name: "Masjid Istiqlal",
       address: "Jl. Taman Wijaya Kusuma, Jakarta",
@@ -223,7 +226,7 @@ describe("bagikan.tempat", () => {
 
     const { og } = await t.anonymous().share.place({ id: place.id });
 
-    // Terverifikasi dulu, lalu menurut judul.
+    // Verified first, then by title.
     expect(og.card).toEqual({
       label: "Masjid",
       title: "Masjid Istiqlal",
@@ -250,7 +253,7 @@ describe("bagikan.tempat", () => {
     expect(more.og.version).not.toBe(og.version);
   });
 
-  it("Tempat tanpa Kajian tetap punya kartu", async () => {
+  it("a Place without Lectures still has a card", async () => {
     const place = await seedPlace(t.db, {
       kind: "musalla",
       name: "Musholla Al-Huda",
@@ -263,7 +266,7 @@ describe("bagikan.tempat", () => {
     expect(og.description).toBe("Jadwal sholat dan kajian");
   });
 
-  it("Tempat Ditolak: NOT_FOUND", async () => {
+  it("a Rejected Place: NOT_FOUND", async () => {
     const place = await seedPlace(t.db, { status: "rejected" });
     await expect(t.anonymous().share.place({ id: place.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
@@ -271,10 +274,10 @@ describe("bagikan.tempat", () => {
   });
 });
 
-describe("bagikan: Usulan akun Ditahan", () => {
+describe("share: Proposals from On Hold accounts", () => {
   const t = useSeam1();
 
-  it("Usulan Kajian atau Tempat milik akun Ditahan tidak bisa dibagikan dan tidak ada di kartu Tempat", async () => {
+  it("Proposed Lectures or Places from On Hold accounts cannot be shared and are not on the Place card", async () => {
     const onHold = fakeUser({ onHold: true });
     await createTestUser(t.db, onHold);
     const onHoldProposal = { status: "proposed", proposerId: onHold.id } as const;

@@ -15,15 +15,15 @@ export type Deps = Omit<AppContext, "user">;
 export interface AppOptions {
   webOrigin: string;
   auth: AuthServer;
-  /** Lower-cased emails that get peran Admin. */
+  /** Lower-cased emails that get the Admin role. */
   adminEmails: string[];
-  /** Gambar preview share dengan cache di disk. */
+  /** Share preview images, cached on disk. */
   og: OgImage;
-  /** Folder DiskPhotoStorage, disajikan sebagai file statis di `/photos/*`. */
+  /** DiskPhotoStorage folder, served as static files under `/photos/*`. */
   photoDir: string;
 }
 
-/** Batas badan permintaan unggah foto: berkas plus sedikit ruang untuk isian lain. */
+/** Request body limit for photo uploads: the file plus a little room for the other fields. */
 const PHOTO_REQUEST_LIMIT = PHOTO_SIZE_LIMIT + 64 * 1024;
 
 export function createApp(deps: Deps, options: AppOptions) {
@@ -44,7 +44,8 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  // Foto Jamaah (DiskPhotoStorage). Nama berkas berisi id acak, jadi isinya tidak berubah.
+  // Community Photos (DiskPhotoStorage). File names contain a random id, so their content
+  // never changes.
   mkdirSync(options.photoDir, { recursive: true });
   app.use(
     "/photos/*",
@@ -57,7 +58,7 @@ export function createApp(deps: Deps, options: AppOptions) {
     }),
   );
 
-  // Gambar preview share (og:image), dibaca sebagai pengunjung anonim.
+  // Share preview images (og:image), read as an anonymous visitor.
   const publicClient = createRouterClient(router, { context: () => ({ ...deps, user: null }) });
   app.get("/og/:kind/:file", async (c) => {
     const kind = c.req.param("kind");
@@ -75,7 +76,7 @@ export function createApp(deps: Deps, options: AppOptions) {
       throw e;
     }
     const png = await options.og.get(kind, id, og);
-    // URL berversi (?v=) tidak pernah berubah isinya; tanpa versi, periksa ulang sesekali.
+    // A versioned URL (?v=) never changes content; without a version, revalidate now and then.
     const current = c.req.query("v") === og.version;
     return c.body(png, 200, {
       "content-type": "image/png",
@@ -86,8 +87,8 @@ export function createApp(deps: Deps, options: AppOptions) {
   // better-auth: Google sign-in, callback, session, sign-out.
   app.on(["GET", "POST"], "/api/auth/*", (c) => options.auth.handler(c.req.raw));
 
-  // Tolak unggahan raksasa dari header saja, sebelum badannya dibaca. Prosedur tetap
-  // memeriksa ukuran berkasnya sendiri.
+  // Reject huge uploads from the header alone, before the body is read. The procedure still
+  // checks the file size itself.
   for (const path of ["/rpc/photo/upload", "/rpc/photo/proposeSpeaker"]) {
     app.use(path, async (c, next) => {
       if (Number(c.req.header("content-length") ?? 0) > PHOTO_REQUEST_LIMIT) {
@@ -99,8 +100,8 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   // Nothing before this may read the request body, or oRPC answers 400.
   app.use("/rpc/*", async (c, next) => {
-    const occurrence = await options.auth.api.getSession({ headers: c.req.raw.headers });
-    const user = occurrence ? userFromSession(occurrence.user, options.adminEmails) : null;
+    const session = await options.auth.api.getSession({ headers: c.req.raw.headers });
+    const user = session ? userFromSession(session.user, options.adminEmails) : null;
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
       context: { ...deps, user },

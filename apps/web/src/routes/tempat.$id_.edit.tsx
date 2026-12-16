@@ -26,7 +26,7 @@ const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id
 type Facility = PlaceDetail["facilities"][number];
 type PlaceKind = PlaceDetail["kind"];
 
-/** Usulan Edit sebuah Tempat Terverifikasi: nama, jenis, posisi, patokan, fasilitas. */
+/** Edit Proposal for a Verified Place: name, kind, position, landmark, facilities. */
 export const Route = createFileRoute("/tempat/$id_/edit")({
   loader: async ({ context, params }) => {
     try {

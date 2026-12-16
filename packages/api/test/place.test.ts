@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
 
-describe("tempat.detail", () => {
+describe("place.detail", () => {
   const t = useSeam1();
 
-  it("menampilkan Tempat contoh kepada pengunjung anonim", async () => {
+  it("shows the sample Place to an anonymous visitor", async () => {
     await seedSample(t.db);
 
     const place = await t.anonymous().place.detail({ id: SAMPLE_PLACE.id });
@@ -25,13 +25,13 @@ describe("tempat.detail", () => {
     });
   });
 
-  it("menolak dengan NOT_FOUND bila Tempat tidak ada", async () => {
+  it("rejects with NOT_FOUND when the Place does not exist", async () => {
     await expect(
       t.anonymous().place.detail({ id: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("menolak id yang bukan UUID dengan BAD_REQUEST", async () => {
+  it("rejects a non-UUID id with BAD_REQUEST", async () => {
     await expect(t.anonymous().place.detail({ id: "istiqlal" })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });

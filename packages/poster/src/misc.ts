@@ -1,7 +1,7 @@
 import type { Column } from "./read.ts";
 import { END, START } from "./text.ts";
 
-/** "KAJIAN RUTIN AHAD PAGI" → "Kajian Rutin Ahad Pagi"; teks yang tidak kapital semua dibiarkan. */
+/** "KAJIAN RUTIN AHAD PAGI" → "Kajian Rutin Ahad Pagi"; text that is not all caps is left as is. */
 function tidyCapitals(s: string): string {
   if (s !== s.toUpperCase()) return s;
   return s
@@ -20,7 +20,7 @@ const TITLE_PATTERN =
 const LABEL_PATTERN = /^(judul|tema|kitab|materi|pembahasan)\s*:\s*(.{2,100})$/iu;
 const QUOTE_PATTERN = /^"([^"]{3,100})"$/u;
 
-/** Judul dan tema: dari baris berlabel ("Tema: …", yakin) atau tebakan baris (kurang yakin). */
+/** Title and topic: from a labelled line ("Tema: …", confirmed) or a guessed line (unconfirmed). */
 export function readTitleAndTopic(original: string): {
   title: Column<string> | null;
   topic: Column<string> | null;
@@ -51,7 +51,7 @@ const AUDIENCE_PATTERN = new RegExp(
   "u",
 );
 
-/** Audiens hanya diisi bila poster menulis "khusus …"; selain itu tetap Umum (bawaan form). */
+/** Audience is only filled in when the poster says "khusus …"; otherwise it stays Umum (the form default). */
 export function readAudience(t: string): Column<PosterAudience> | null {
   const m = AUDIENCE_PATTERN.exec(t);
   if (!m) return null;
@@ -61,7 +61,7 @@ export function readAudience(t: string): Column<PosterAudience> | null {
 const LINK_PATTERN =
   /(?:https?:\/\/\S+|(?<![\w.@/])(?:www\.)?(?:youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com|zoom\.us)\/\S+)/iu;
 
-/** Link live; hasil OCR sering salah satu huruf, jadi selalu kurang yakin. */
+/** Livestream link; OCR often gets a letter wrong, so it is always unconfirmed. */
 export function readLivestreamUrl(original: string): Column<string> | null {
   const m = LINK_PATTERN.exec(original);
   if (!m) return null;

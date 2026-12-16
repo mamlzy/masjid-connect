@@ -82,7 +82,7 @@ function UserProfile({ me }: { me: MyProfile }) {
   const signOut = useMutation({
     mutationFn: () => authClient.signOut(),
     onSuccess: async () => {
-      // Offline Kajianku data belongs to this Pengguna only.
+      // Offline My Lectures data belongs to this User only.
       await clearUserData(null);
       saveTheme(null);
       queryClient.setQueryData(myOccurrences.queryKey, null);

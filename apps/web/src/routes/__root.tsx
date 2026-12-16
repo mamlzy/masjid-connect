@@ -13,7 +13,7 @@ import appCss from "@workspace/ui/globals.css?url";
 const myOccurrences = orpc.profile.me.queryOptions();
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  // The session (or null) is needed on every page: the shell applies its tema.
+  // The session (or null) is needed on every page: the shell applies its theme.
   // An unreachable API must not take the whole site down, so errors are swallowed.
   loader: ({ context }) => context.queryClient.ensureQueryData(myOccurrences).catch(() => null),
   head: () => ({
@@ -31,7 +31,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/icons/icon.svg", type: "image/svg+xml" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ],
-    // Tema tersimpan untuk halaman tanpa sesi (shell Kajianku offline), sebelum tampil.
+    // Stored theme for pages without a session (the offline My Lectures shell), before render.
     scripts: [{ children: THEME_SCRIPT }],
   }),
   notFoundComponent: () => (
@@ -45,8 +45,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootDocument({ children }: { children: React.ReactNode }) {
   const { data: me } = useQuery(myOccurrences);
   usePwa(me?.id);
-  // Hanya diisi saat sesi diketahui; dihapus saat keluar (halaman profil). Kelas yang
-  // dipasang skrip dari simpanan lama disamakan dengan tema sesi.
+  // Saved only when the session is known; cleared on logout (Profile page). A class the
+  // script set from an older saved value is synced to the session's theme.
   const theme = me?.theme;
   useEffect(() => {
     if (!theme) return;
@@ -57,7 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     if (className) html.classList.add(className);
   }, [theme]);
   return (
-    // Skrip tema boleh menambah kelas sebelum hydration.
+    // The theme script may add a class before hydration.
     <html lang="id" className={themeClass(me?.theme)} suppressHydrationWarning>
       <head>
         <HeadContent />

@@ -12,18 +12,18 @@ import { and, count, eq, gt, sql } from "drizzle-orm";
 
 import type { User } from "../context.ts";
 
-/** Batas Usulan per 24 jam, semua jenis digabung (ADR 0005). */
+/** Proposal limit per 24 hours, all kinds combined (ADR 0005). */
 export const DAILY_PROPOSAL_LIMIT = 20;
-/** Batas untuk akun yang umurnya belum 24 jam. */
+/** Limit for accounts younger than 24 hours. */
 export const NEW_ACCOUNT_PROPOSAL_LIMIT = 5;
 
 const ONE_DAY = 24 * 60 * 60_000;
 
 /**
- * Tabel yang barisnya adalah Usulan milik `pengusulId`. Tiket yang menambah jenis Usulan
- * (Perubahan, Usulan Edit) menambahkan tabelnya di sini dan memanggil
- * `pakaiJatahUsulan` sebelum menyimpan. Setiap tabel wajib mengisi `dibuatPada` dari
- * `context.clock`, bukan default database.
+ * Tables whose rows are proposals owned by `proposerId`. A ticket that adds a kind of
+ * proposal (Exception, Edit Proposal) adds its table here and calls `useProposalQuota`
+ * before saving. Every table must set `createdAt` from `context.clock`, not a database
+ * default.
  */
 const PROPOSAL_SOURCES = [lectures, speakers, places, exceptions, editProposals];
 
@@ -31,18 +31,18 @@ export interface ProposalQuota {
   limit: number;
   used: number;
   remaining: number;
-  /** Akun berumur < 24 jam, sehingga batasnya lebih kecil. */
+  /** Account younger than 24 hours, so its limit is lower. */
   newAccount: boolean;
 }
 
-/** Jatah Usulan Pengguna dalam 24 jam terakhir menurut jam konteks. */
+/** The User's proposal quota over the last 24 hours by the context clock. */
 export async function countProposalQuota(
   db: Db | Tx,
   user: User,
   now: Date,
 ): Promise<ProposalQuota> {
   const since = new Date(now.getTime() - ONE_DAY);
-  // Berurutan: `db` bisa berupa transaksi, yang hanya punya satu koneksi.
+  // Sequential: `db` may be a transaction, which has only one connection.
   let used = 0;
   for (const t of PROPOSAL_SOURCES) {
     const [r] = await db
@@ -57,9 +57,9 @@ export async function countProposalQuota(
 }
 
 /**
- * Pastikan Pengguna masih punya jatah untuk `jumlah` Usulan baru. Panggil di dalam
- * transaksi yang sama dengan penyimpanannya: kunci per Pengguna mencegah dua permintaan
- * bersamaan melewati batas. Melempar TOO_MANY_REQUESTS bila jatah tidak cukup.
+ * Ensures the User still has quota for `amount` new proposals. Call inside the same
+ * transaction that saves them: a per-User lock stops two concurrent requests from
+ * exceeding the limit. Throws TOO_MANY_REQUESTS if the quota is not enough.
  */
 export async function useProposalQuota(
   tx: Tx,

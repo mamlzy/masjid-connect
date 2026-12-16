@@ -10,27 +10,27 @@ import { evaluate, countConfirmations } from "./verification.ts";
 export const ConfirmationVerdictSchema = z.enum(["correct", "incorrect"]);
 export const TargetKindSchema = z.enum(TARGET_KINDS);
 
-/** Keadaan Konfirmasi sebuah Usulan, dilihat dari Pengguna yang meminta. */
+/** A Proposal's Confirmation state, as seen by the requesting User. */
 export const ConfirmationSummarySchema = z.object({
   id: z.uuid(),
   status: z.enum(["proposed", "verified", "rejected"]),
-  /** Jumlah Konfirmasi benar dan tidak sesuai (akun Ditahan tidak dihitung). */
+  /** Correct and incorrect Confirmation counts (On Hold accounts are not counted). */
   correct: z.number().int(),
   incorrect: z.number().int(),
-  /** Konfirmasi milik Pengguna ini; null bila belum memberi atau anonim. */
+  /** This User's Confirmation; null if they have not given one or are anonymous. */
   me: ConfirmationVerdictSchema.nullable(),
-  /** Pengguna ini pengusulnya, jadi tidak bisa mengonfirmasi. */
+  /** This User is the proposer, so they cannot confirm. */
   myProposal: z.boolean(),
 });
 
 export type ConfirmationSummary = z.infer<typeof ConfirmationSummarySchema>;
 
 /**
- * Beri atau ubah Konfirmasi atas Usulan milik orang lain. Satu Konfirmasi per Pengguna
- * per target; mengirim lagi menggantinya. Bila ambang tercapai, statusnya langsung
- * berpindah (Terverifikasi atau Ditolak). Data yang sudah diputuskan (Terverifikasi,
- * termasuk Tempat dari OSM) tidak menerima Konfirmasi lagi, jadi Mata Jamaah hanya
- * menghitung Konfirmasi yang diberikan sebelum keputusan.
+ * Gives or changes a Confirmation on someone else's Proposal. One Confirmation per User per
+ * target; sending again replaces it. Once a threshold is met, the status moves right away
+ * (Verified or Rejected). Decided data (Verified, including Places from OSM) no longer accepts
+ * Confirmations, so the `watchful_eye` Badge only counts Confirmations given before the
+ * decision.
  */
 const give = requireLogin
   .input(z.object({ kind: TargetKindSchema, id: z.uuid(), value: ConfirmationVerdictSchema }))
@@ -73,7 +73,7 @@ const give = requireLogin
     });
   });
 
-/** Keadaan Konfirmasi beberapa data sekaligus (misal semua Usulan di detail Tempat). */
+/** Confirmation state for several items at once (e.g. every Proposal on a Place detail). */
 const view = publicProcedure
   .input(z.object({ kind: TargetKindSchema, ids: z.array(z.uuid()).max(100) }))
   .output(z.array(ConfirmationSummarySchema))

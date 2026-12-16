@@ -3,10 +3,10 @@ import type { PosterResult } from "@workspace/poster";
 import type { LectureFields, SpeakerField } from "@/lib/lecture-proposal";
 import type { Outputs } from "@/lib/orpc";
 
-/** Pemateri yang dikenal pembaca poster: hasil `pemateri.cari`. */
+/** Speakers known to the poster reader: `speaker.search` results. */
 export type SpeakerSearch = Outputs["speaker"]["search"][number];
 
-/** Bagian form yang bisa diisi dari poster dan ditandai "Periksa" bila kurang yakin. */
+/** Form parts that can be filled from a poster and marked "Periksa" when uncertain. */
 export type PosterColumn =
   | "title"
   | "pattern"
@@ -16,7 +16,7 @@ export type PosterColumn =
   | "audience"
   | "livestreamUrl";
 
-/** Kolom poster yang ikut berubah saat Pengguna mengubah bagian isian ini. */
+/** The poster column that changes along when the User edits this form field. */
 export const POSTER_COLUMN_FROM_FIELD: Partial<Record<keyof LectureFields, PosterColumn>> = {
   title: "title",
   patternKind: "pattern",
@@ -36,8 +36,8 @@ export const POSTER_COLUMN_FROM_FIELD: Partial<Record<keyof LectureFields, Poste
 let keyCounter = 0;
 
 /**
- * Menimpa isian dengan kolom yang terbaca dari poster. Kolom yang tidak terbaca dibiarkan.
- * `ragu` = kolom yang perlu ditandai "Periksa"; `terisi` = kolom yang terisi.
+ * Overwrites the fields with the columns read from the poster. Unread columns are left alone.
+ * `uncertain` = columns to mark "Periksa"; `filled` = columns that were filled.
  */
 export function fillFromPoster(
   fields: LectureFields,
@@ -111,7 +111,7 @@ export function fillFromPoster(
 
 const MAX_SIDE = 2000;
 
-/** Foto poster diperkecil (≤ 2000 px) dan dibuat abu-abu supaya OCR lebih cepat. */
+/** Poster photo shrunk (≤ 2000 px) and made grayscale so OCR is faster. */
 async function prepareImage(file: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -132,8 +132,8 @@ export interface OcrProgress {
 }
 
 /**
- * OCR poster sepenuhnya di browser (tesseract.js, bahasa Indonesia). Pustaka dan berkas
- * bahasanya baru dimuat saat dipanggil, jadi tidak ikut bundle awal dan tidak membebani server.
+ * Poster OCR entirely in the browser (tesseract.js, Indonesian). The library and its language
+ * files load only when called, so they stay out of the initial bundle and off the server.
  */
 export async function ocrPoster(file: Blob, onProgress: (p: OcrProgress) => void): Promise<string> {
   onProgress({ stage: "loading", progress: 0 });

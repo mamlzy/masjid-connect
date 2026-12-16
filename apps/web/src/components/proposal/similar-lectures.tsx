@@ -11,9 +11,9 @@ import { speakerName } from "@/lib/place";
 export type SimilarLectures = Outputs["lecture"]["checkDuplicates"][number];
 
 /**
- * Isian Pengguna mirip Kajian yang sudah ada: tawarkan Konfirmasi benar atas Kajian
- * itu alih-alih membuat entri baru (GLOSSARY: mengisi data yang sama = Konfirmasi benar). "Bukan, ini kajian lain" mengirim ulang dengan
- * `bukanDuplikat`.
+ * The User's input resembles an existing Lecture: offer a correct Confirmation on that Lecture
+ * instead of creating a new entry (GLOSSARY: entering the same data = a correct Confirmation).
+ * "Bukan, ini kajian lain" resubmits with `notDuplicate`.
  */
 export function SimilarLecturesPanel({
   placeId,

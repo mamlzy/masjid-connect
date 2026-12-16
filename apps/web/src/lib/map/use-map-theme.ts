@@ -3,8 +3,8 @@ import { useSyncExternalStore } from "react";
 import type { Theme } from "./config.ts";
 
 /**
- * Tema yang sedang tampil: kelas `light`/`dark` pada <html> (pilihan di Profil)
- * menang atas pengaturan sistem, sama seperti token di globals.css.
+ * The theme on screen: the `light`/`dark` class on <html> (chosen in Profile) wins over
+ * the system setting, same as the tokens in globals.css.
  */
 export function useTheme(): Theme {
   return useSyncExternalStore(subscription, readTheme, () => "light");

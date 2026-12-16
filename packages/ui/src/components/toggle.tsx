@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import type * as React from "react";
 
-/** Chip-style toggle: pressed = dark pill, like the hari tabs on Detail Tempat. */
+/** Chip-style toggle: pressed = dark pill, like the day tabs on the Place detail page. */
 const toggleVariants = cva(
   "group/toggle focus-visible:ring-ring/40 aria-invalid:border-destructive inline-flex items-center justify-center gap-1 rounded-full border text-[13px] font-bold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {

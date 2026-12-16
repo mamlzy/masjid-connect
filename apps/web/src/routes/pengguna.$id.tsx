@@ -28,7 +28,7 @@ export const Route = createFileRoute("/pengguna/$id")({
   ),
 });
 
-/** Profil publik: hanya nama tampilan, avatar inisial, dan Lencana. */
+/** Public profile: only the display name, initials avatar, and Badges. */
 function PublicProfile() {
   const { id } = Route.useParams();
   const { data: profile } = useQuery(publicProfile(id));

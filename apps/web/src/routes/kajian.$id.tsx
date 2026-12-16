@@ -30,7 +30,7 @@ type LecturePage = Outputs["share"]["lecture"];
 
 const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { id } });
 
-/** Halaman satu Kajian: tujuan link yang dibagikan, dengan meta Open Graph. */
+/** Page for one Lecture: the target of shared links, with Open Graph meta. */
 export const Route = createFileRoute("/kajian/$id")({
   loader: async ({ context, params }) => {
     try {
@@ -220,7 +220,7 @@ function LectureContent({ data }: { data: LecturePage }) {
   );
 }
 
-/** Hanya untuk Admin: tetapkan Kajian ini Berhenti langsung dari halamannya. */
+/** Admin only: mark this Lecture Discontinued straight from its page. */
 function AdminActions({ lectureId, placeId }: { lectureId: string; placeId: string }) {
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const navigate = useNavigate();
@@ -231,7 +231,7 @@ function AdminActions({ lectureId, placeId }: { lectureId: string; placeId: stri
       <DiscontinueButton
         lectureId={lectureId}
         className="justify-self-start"
-        // Kajian Berhenti tidak punya halaman lagi.
+        // A Discontinued Lecture has no page anymore.
         afterDiscontinue={() => void navigate({ to: "/tempat/$id", params: { id: placeId } })}
       />
     </div>

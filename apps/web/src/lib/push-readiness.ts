@@ -1,16 +1,16 @@
 export type PushReadiness = "ready" | "install_first" | "unsupported";
 
 /**
- * Bisakah perangkat ini berlangganan push? Di iPhone/iPad, Web Push hanya ada untuk web
- * yang sudah dipasang ke homescreen (iOS 16.4+), jadi yang belum memasang diberi petunjuk.
- * iPadOS mengaku Macintosh; bedanya, ia punya layar sentuh.
+ * Can this device subscribe to push? On iPhone/iPad, Web Push exists only for web apps
+ * added to the home screen (iOS 16.4+), so those who haven't get instructions.
+ * iPadOS claims to be a Macintosh; the difference is its touch screen.
  */
 export function pushReadiness(p: {
   userAgent: string;
   maxTouchPoints: number;
-  /** Dibuka sebagai aplikasi terpasang (display-mode standalone). */
+  /** Opened as an installed app (display-mode standalone). */
   standalone: boolean;
-  /** `PushManager` dan `Notification` tersedia. */
+  /** `PushManager` and `Notification` are available. */
   hasPush: boolean;
 }): PushReadiness {
   const ios =
@@ -19,7 +19,7 @@ export function pushReadiness(p: {
   return p.hasPush ? "ready" : "unsupported";
 }
 
-/** {@link pushReadiness} untuk browser ini. Hanya di klien. */
+/** {@link pushReadiness} for this browser. Client only. */
 export function thisPushReadiness(): PushReadiness {
   return pushReadiness({
     userAgent: navigator.userAgent,

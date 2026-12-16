@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
-// Area yang terlihat: sekitar Jakarta Pusat.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
+// Visible area: around Central Jakarta.
 const CENTRAL_JAKARTA = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
 const IN_AREA = { x: 106.8313, y: -6.1702 };
 const OUTSIDE = { x: 106.7972, y: -6.5944 }; // Bogor
@@ -14,10 +14,10 @@ const wednesday: Pattern = { kind: "weekly", days: ["wednesday"] };
 const occurrenceTitle = (h: { occurrences: { lecture: { title: string } }[] }) =>
   h.occurrences.map((s) => s.lecture.title);
 
-describe("sesi.diArea: bottom sheet Peta", () => {
+describe("occurrence.inArea: Map bottom sheet", () => {
   const t = useSeam1();
 
-  it("menghitung dan mendaftar Sesi hari ini di area yang terlihat, urut jam", async () => {
+  it("counts and lists today's Occurrences in the visible area, ordered by time", async () => {
     const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal", location: IN_AREA });
     const bogor = await seedPlace(t.db, { name: "Masjid Raya Bogor", location: OUTSIDE });
     await seedLecture(t.db, {
@@ -47,7 +47,7 @@ describe("sesi.diArea: bottom sheet Peta", () => {
     });
   });
 
-  it("memakai filter chip: khusus muslimah, malam, live, hanya terverifikasi", async () => {
+  it("applies the filter chips: women only, evening, live, verified only", async () => {
     const place = await seedPlace(t.db, { location: IN_AREA });
     const lecture = (title: string, data: Partial<Parameters<typeof seedLecture>[1]>) =>
       seedLecture(t.db, { placeId: place.id, title, pattern: tuesday, ...data });
@@ -78,7 +78,7 @@ describe("sesi.diArea: bottom sheet Peta", () => {
     ]);
   });
 
-  it("tanpa chip Hari ini: Sesi tujuh hari ke depan", async () => {
+  it("without the Today chip: Occurrences for the next seven days", async () => {
     const place = await seedPlace(t.db, { location: IN_AREA });
     await seedLecture(t.db, { placeId: place.id, title: "Rabu", pattern: wednesday });
     await seedLecture(t.db, { placeId: place.id, title: "Selasa", pattern: tuesday });

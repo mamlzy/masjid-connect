@@ -1,6 +1,6 @@
 /**
- * Lencana dan syaratnya, urut tampil. Hanya konstanta (tanpa import) supaya web boleh
- * memakainya. `ambang` = jumlah kontribusi Terverifikasi yang dibutuhkan.
+ * Badges and their requirements, in display order. Constants only (no imports) so web can
+ * use them. `threshold` = number of Verified contributions needed.
  */
 export const BADGES = [
   {

@@ -3,12 +3,12 @@ import { z } from "zod";
 
 import type { AppContext } from "./context.ts";
 
-// Pesan bawaan zod (yang tidak diberi pesan sendiri) dalam Bahasa Indonesia.
+// Zod's built-in messages (for checks without a custom message) in Indonesian.
 z.config(z.locales.id());
 
 /**
  * Every procedure starts from exactly one of these three builders, which is how
- * its access level (publik / butuh login / khusus Admin) is declared.
+ * its access level (public / login required / Admin only) is declared.
  *
  * Input validation runs inside this middleware, so a failed validation is rethrown
  * with the first issue's (Indonesian) message as the error message; `data.issues`

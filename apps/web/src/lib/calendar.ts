@@ -11,15 +11,15 @@ import {
 import { speakerName, type PlaceLecture, type PlaceOccurrence } from "@/lib/place";
 import { pageUrl } from "@/lib/share";
 
-/** Kajian tanpa daftar Sesi (bentuk yang diterima KartuSesi). */
+/** A Lecture without its Occurrence list (the shape OccurrenceCard takes). */
 type BaseLecture = Omit<PlaceLecture, "occurrences">;
 
-/** Tempat secukupnya untuk acara kalender. */
+/** Just enough of a Place for a calendar event. */
 export type CalendarPlace = { name: string; address: string | null; timeZone: TimeZone };
 
 const location = (place: CalendarPlace) => [place.name, place.address].filter(Boolean).join(", ");
 
-/** Acara kalender untuk satu Sesi (Pemateri efektif, jam setelah Perubahan). */
+/** Calendar event for one Occurrence (effective Speakers, time after Exceptions). */
 export function occurrenceEvent(
   lecture: BaseLecture,
   occurrence: PlaceOccurrence,
@@ -46,7 +46,7 @@ export function occurrenceEvent(
   };
 }
 
-/** Kajian ini bisa ditambahkan sebagai acara berulang (Rutin berjam pasti). */
+/** This Lecture can be added as a recurring event (Recurring with a fixed time). */
 export function canRepeat(lecture: BaseLecture): boolean {
   return recurrenceRule(lecture.pattern, lecture.timing) !== null;
 }
@@ -70,7 +70,7 @@ export function downloadOccurrenceIcs(
   );
 }
 
-/** .ics berulang mulai `mulaiDari` (hari ini di Tempat). Pemateri tetap menurut pola. */
+/** Recurring .ics starting `startFrom` (today at the Place). Speakers follow the pattern. */
 export function downloadRecurringIcs(
   lecture: BaseLecture,
   place: CalendarPlace,

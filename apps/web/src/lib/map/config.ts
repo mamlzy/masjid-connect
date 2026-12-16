@@ -1,32 +1,32 @@
 import type { Point } from "./focus";
 
 /**
- * Satu-satunya tempat URL style peta (ADR 0001). Cadangan bila OpenFreeMap tidak
- * tersedia: Protomaps self-host, cukup set `VITE_MAP_STYLE_URL` saat build (atau ganti
- * default ini) dan sesuaikan `warnai-style.ts`.
+ * The only place for the map style URL (ADR 0001). Fallback if OpenFreeMap goes away:
+ * self-hosted Protomaps; just set `VITE_MAP_STYLE_URL` at build time (or change this
+ * default) and adjust `color-style.ts`.
  */
 export const STYLE_URL =
   import.meta.env.VITE_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/liberty";
 
 /**
- * Base URL geocoder Photon untuk hasil alamat di kotak pencarian (ADR 0001). Default Photon
- * publik; cadangannya Photon self-host, cukup set `VITE_GEOCODER_URL` saat build. Bila
- * di-set kosong (`VITE_GEOCODER_URL=`), pencarian alamat mati dan hanya Tempat yang dicari.
+ * Photon geocoder base URL for the address results in the search box (ADR 0001). Default is
+ * public Photon; the fallback is a self-hosted Photon, just set `VITE_GEOCODER_URL` at build
+ * time. Set empty (`VITE_GEOCODER_URL=`), address search is off and only Places are searched.
  */
 export const GEOCODER_URL: string = import.meta.env.VITE_GEOCODER_URL ?? "https://photon.komoot.io";
 
-/** Font yang tersedia di glyph OpenFreeMap. */
+/** Fonts available in the OpenFreeMap glyphs. */
 export const BOLD_FONT = ["Noto Sans Bold"];
 
-/** Tampilan awal sebelum lokasi pengunjung dipakai: Jakarta Pusat. */
+/** Initial view before the Visitor's location is used: Central Jakarta. */
 export const INITIAL_VIEW = { center: [106.8272, -6.1754] as [number, number], zoom: 12 };
 
-/** Tengah `PANDANGAN_AWAL`, misal untuk kotak pencarian sebelum peta selesai dimuat. */
+/** Center of `INITIAL_VIEW`, e.g. for the search box before the map has loaded. */
 export const INITIAL_CENTER: Point = { lng: INITIAL_VIEW.center[0], lat: INITIAL_VIEW.center[1] };
 
 export type Theme = "light" | "dark";
 
-/** Palet peta, diturunkan dari token Hijau Daun (packages/ui globals.css). */
+/** Map palette, derived from the Hijau Daun tokens (packages/ui globals.css). */
 export const MAP_COLORS = {
   light: {
     primary: "#1E9E5A",

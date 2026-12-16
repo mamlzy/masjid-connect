@@ -27,8 +27,9 @@ import { formatShortDate, type PlaceOccurrence } from "@/lib/place";
 import { useNow } from "@/lib/use-now";
 
 /**
- * Bagian Perubahan di bawah KartuSesi: tombol Konfirmasi untuk Perubahan yang masih
- * info jamaah, dan "Ada perubahan?" untuk mencatat libur, ganti Pemateri, atau ganti jam.
+ * Exceptions section under OccurrenceCard: Confirmation buttons for Exceptions that are
+ * still community reports, and "Ada perubahan?" to record a cancellation, a Speaker change,
+ * or a time change.
  */
 export function OccurrenceException({
   lectureId,
@@ -37,7 +38,7 @@ export function OccurrenceException({
 }: {
   lectureId: string;
   occurrence: PlaceOccurrence;
-  /** Tanggal hari ini di zona Tempat. */
+  /** Today's date in the Place's time zone. */
   today: string;
 }) {
   const now = useNow();
@@ -46,7 +47,7 @@ export function OccurrenceException({
     "exception",
     proposals.map((p) => p.id),
   );
-  // Sebelum hydration belum ada jam perangkat: tombol baru muncul setelahnya.
+  // Before hydration there is no device clock yet: the button shows only after it.
   const canRecord = now !== null && occurrenceRecordable(occurrence, today, now);
 
   return (

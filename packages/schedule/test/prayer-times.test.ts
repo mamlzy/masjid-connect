@@ -11,7 +11,7 @@ const CITIES = {
 
 type Reference = Record<PrayerName, string>;
 
-// Acuan Kemenag (Bimas Islam), diambil lewat api.myquran.com pada 2026-12-15.
+// Kemenag (Bimas Islam) reference, fetched via api.myquran.com on 2026-12-15.
 const KEMENAG_REFERENCE: { city: keyof typeof CITIES; date: string; schedule: Reference }[] = [
   {
     city: "Jakarta",
@@ -57,8 +57,8 @@ const KEMENAG_REFERENCE: { city: keyof typeof CITIES; date: string; schedule: Re
 
 const TOLERANCE_MINUTES = 3;
 
-// Kemenag mengoreksi Maghrib dengan ketinggian kota. Bandung ±700 m dpl, sehingga Maghrib
-// Kemenag ±5 menit lebih lambat. Tempat tidak menyimpan ketinggian, jadi selisih ini diterima.
+// Kemenag corrects Maghrib for the city's elevation. Bandung is ±700 m above sea level, so Kemenag's
+// Maghrib is ±5 minutes later. Places do not store elevation, so this difference is accepted.
 const SPECIAL_TOLERANCE: Partial<Record<`${keyof typeof CITIES}.${PrayerName}`, number>> = {
   "Bandung.maghrib": 6,
 };
@@ -68,9 +68,9 @@ function minutes(time: string): number {
   return h! * 60 + m!;
 }
 
-describe("jadwalSholat", () => {
+describe("prayerSchedule", () => {
   it.each(KEMENAG_REFERENCE)(
-    "$kota $tanggal mendekati acuan Kemenag",
+    "$city $date is close to the Kemenag reference",
     ({ city, date, schedule }) => {
       const result = prayerSchedule(CITIES[city], date);
       for (const [name, referenceTime] of Object.entries(schedule) as [PrayerName, string][]) {
@@ -84,7 +84,7 @@ describe("jadwalSholat", () => {
     },
   );
 
-  it("jam lokal dan waktu absolut saling cocok dengan zona Tempat", () => {
+  it("local time and absolute time match each other in the Place's zone", () => {
     const { maghrib } = prayerSchedule(CITIES.Makassar, "2026-12-15");
     const local = new Date(maghrib.at.getTime() + 8 * 3_600_000).toISOString().slice(11, 16);
     expect(local).toBe(maghrib.time);
@@ -92,22 +92,22 @@ describe("jadwalSholat", () => {
   });
 });
 
-describe("sholatBerikutnya", () => {
-  // Acuan Kemenag Jakarta 2026-12-15: Isya 19:21, Subuh 16 Des sekitar 04:10.
+describe("nextPrayer", () => {
+  // Kemenag reference for Jakarta 2026-12-15: Isha 19:21, Fajr on 16 Dec around 04:10.
   it.each([
     { now: "2026-12-15T03:00:00+07:00", prayer: "fajr", date: "2026-12-15" },
     { now: "2026-12-15T12:30:00+07:00", prayer: "asr", date: "2026-12-15" },
     { now: "2026-12-15T19:00:00+07:00", prayer: "isha", date: "2026-12-15" },
     { now: "2026-12-15T20:00:00+07:00", prayer: "fajr", date: "2026-12-16" },
-  ] as const)("Jakarta pukul $sekarang: $sholat $tanggal", ({ now, prayer, date }) => {
+  ] as const)("Jakarta at $now: $prayer $date", ({ now, prayer, date }) => {
     const result = nextPrayer(CITIES.Jakarta, new Date(now));
     expect(result.prayer).toBe(prayer);
     expect(result.date).toBe(date);
     expect(result.at.getTime()).toBeGreaterThan(new Date(now).getTime());
   });
 
-  it("memakai tanggal lokal Tempat, bukan tanggal runtime", () => {
-    // 23:30 WIB 15 Des = 00:30 WITA 16 Des: Subuh berikutnya di Makassar jatuh pada 16 Des.
+  it("uses the Place-local date, not the runtime date", () => {
+    // 23:30 WIB 15 Dec = 00:30 WITA 16 Dec: the next Fajr in Makassar falls on 16 Dec.
     const result = nextPrayer(CITIES.Makassar, new Date("2026-12-15T23:30:00+07:00"));
     expect(result).toMatchObject({ prayer: "fajr", date: "2026-12-16" });
   });

@@ -2,24 +2,24 @@ import { dayOf, datesWithin, type Day, type DateOption } from "./dates.ts";
 import { prayerSchedule, type PrayerName } from "./prayer-times.ts";
 import { instantToLocalTime, localTimeToInstant, type Time, type TimeZone } from "./time-zones.ts";
 
-/** Selisih "ba'da sholat X" dari waktu sholat X. */
+/** Offset of "ba'da sholat X" from prayer time X. */
 export const AFTER_PRAYER_MINUTES = 15;
 
 export type Pattern =
-  /** Kajian Rutin mingguan: satu atau beberapa hari. */
+  /** Weekly Recurring Lecture: one or more days. */
   | { kind: "weekly"; days: Day[] }
-  /** Kajian Rutin bulanan: kemunculan ke-N hari itu dalam bulan kalender (1-5). */
+  /** Monthly Recurring Lecture: the Nth occurrence of that day in the calendar month (1-5). */
   | { kind: "monthly"; day: Day; weeksOfMonth: number[] }
-  /** Kajian Sekali. */
+  /** One-off Lecture. */
   | { kind: "one_off"; date: DateOption };
 
 export type LectureTiming =
-  /** Jam pasti dalam waktu lokal Tempat. */
+  /** Fixed time in Place local time. */
   | { kind: "fixed"; time: Time }
-  /** "Ba'da sholat X": diperkirakan waktu sholat X + 15 menit. */
+  /** "Ba'da sholat X": estimated as prayer time X + 15 minutes. */
   | { kind: "after_prayer"; prayer: PrayerName };
 
-/** Bagian Kajian yang dibutuhkan untuk menghitung Sesi. `P` adalah bentuk Pemateri milik pemanggil. */
+/** The parts of a Lecture needed to compute Occurrences. `P` is the caller's Speaker shape. */
 export type Lecture<P> = {
   pattern: Pattern;
   timing: LectureTiming;
@@ -27,8 +27,8 @@ export type Lecture<P> = {
 };
 
 /**
- * Pengecualian untuk satu Sesi. Kolom tambahan (id, status, pengusul) boleh ada dan
- * dikembalikan apa adanya di `Sesi.perubahan`.
+ * Exception for one Occurrence. Extra fields (id, status, proposer) are allowed and
+ * returned as is in `Occurrence.exceptions`.
  */
 export type Exception<P> =
   | { date: DateOption; kind: "cancelled" }
@@ -40,20 +40,20 @@ export type SchedulePlace = { lat: number; lng: number; timeZone: TimeZone };
 export type Occurrence<P, C extends Exception<P> = Exception<P>> = {
   date: DateOption;
   day: Day;
-  /** Jam mulai dalam waktu lokal Tempat. */
+  /** Start time in Place local time. */
   startTime: Time;
-  /** Waktu mulai absolut. */
+  /** Absolute start time. */
   start: Date;
-  /** Jam mulai diperkirakan dari waktu sholat (tampil dengan "~"). */
+  /** Start time is estimated from a prayer time (shown with "~"). */
   estimate: boolean;
-  /** Pemateri efektif untuk Sesi ini. */
+  /** Effective Speakers for this Occurrence. */
   speakers: P[];
-  /** Pemateri menurut pola, hanya ada bila Sesi ini ganti Pemateri. */
+  /** Speakers per the pattern, present only when this Occurrence changes Speakers. */
   originalSpeakers?: P[];
   cancelled: boolean;
-  /** Ada Perubahan apa pun pada Sesi ini. */
+  /** This Occurrence has any Exception. */
   changed: boolean;
-  /** Perubahan yang berlaku pada Sesi ini, urut sesuai masukan. */
+  /** Exceptions that apply to this Occurrence, in input order. */
   exceptions: C[];
 };
 
@@ -61,7 +61,7 @@ export type ComputeOccurrencesInput<P, C extends Exception<P>> = {
   lecture: Lecture<P>;
   exceptions?: C[];
   place: SchedulePlace;
-  /** Rentang tanggal lokal Tempat, kedua ujung termasuk. */
+  /** Range of Place-local dates, both ends inclusive. */
   range: { from: DateOption; until: DateOption };
 };
 
@@ -109,7 +109,7 @@ function matchesPattern(pattern: Pattern, date: DateOption): boolean {
     case "weekly":
       return pattern.days.includes(dayOf(date));
     case "monthly": {
-      // Hari ke-1..7 dalam bulan adalah kemunculan pertama, 8..14 kedua, dst.
+      // Days 1..7 of the month are the first occurrence, 8..14 the second, etc.
       const nthOccurrence = Math.ceil(Number(date.slice(8, 10)) / 7);
       return dayOf(date) === pattern.day && pattern.weeksOfMonth.includes(nthOccurrence);
     }

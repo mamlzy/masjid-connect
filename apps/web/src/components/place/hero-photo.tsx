@@ -1,6 +1,6 @@
 import type { PlaceDetail } from "@/lib/place";
 
-/** Ilustrasi pengganti foto hero sampai Foto Jamaah dan Foto Arsip tersedia. */
+/** Illustration standing in for the hero photo until a Community Photo or Archive Photo exists. */
 export function PhotoHeroPlaceholder({ kind }: { kind: PlaceDetail["kind"] }) {
   const mosque = kind === "mosque" || kind === "musalla";
   return (

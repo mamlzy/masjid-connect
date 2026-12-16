@@ -4,7 +4,7 @@ import { and, eq, isNotNull, lt, not, sql } from "drizzle-orm";
 
 import { timeZoneFromCoordinates } from "../time-zone.ts";
 
-/** Satu fitur OSM yang sudah diurai; area sudah diubah menjadi titik tengahnya. */
+/** One parsed OSM feature; areas are already reduced to their midpoint. */
 export interface OsmFeature {
   type: "node" | "way" | "relation";
   id: number;
@@ -13,13 +13,13 @@ export interface OsmFeature {
 }
 
 export interface ImportOptions {
-  /** Waktu impor, dari Clock. */
+  /** Import time, from the Clock. */
   now: Date;
-  /** URL atau nama berkas ekstrak, untuk catatan impor. */
+  /** URL or file name of the extract, for the import record. */
   source: string;
   /**
-   * Sembunyikan Tempat OSM yang tidak ada di `fitur` (default: true). Matikan untuk
-   * ekstrak sebagian (misal satu pulau), karena di luar ekstrak semuanya "hilang".
+   * Hide OSM Places that are not in `feature` (default: true). Turn off for partial
+   * extracts (e.g. one island), since everything outside the extract is "missing".
    */
   hideMissing?: boolean;
 }
@@ -28,26 +28,26 @@ export interface ImportResult {
   created: number;
   updated: number;
   hidden: number;
-  /** Fitur yang bukan masjid/musholla atau berada di luar WIB/WITA/WIT. */
+  /** Features that are not a mosque/musalla or lie outside WIB/WITA/WIT. */
   skipped: number;
 }
 
 const BATCH_SIZE = 1000;
 
 /**
- * Tempat yang punya Kajian (selain yang Ditolak) tidak disembunyikan saat hilang dari OSM,
- * supaya kontribusi jamaah tetap bisa ditemukan. Kajian Berhenti tetap dihitung.
+ * Places with Lectures (other than Rejected ones) are not hidden when they disappear from
+ * OSM, so community contributions stay findable. Discontinued Lectures still count.
  */
 const hasLecture = sql<boolean>`exists (
   select 1 from ${lectures} where ${lectures.placeId} = ${places.id} and ${lectures.status} <> 'rejected'
 )`;
 
-/** Saringan ADR 0002. Ekstrak sudah disaring osmium; ini menjaga inti tetap benar sendiri. */
+/** The ADR 0002 filter. The extract is already filtered by osmium; this keeps the core correct on its own. */
 function muslimWorshipPlace(tags: OsmFeature["tags"]): boolean {
   return tags.amenity === "place_of_worship" && tags.religion === "muslim";
 }
 
-/** `addr:full`, atau "jalan No. nomor, kota" dari tag addr:* yang ada; null bila kosong. */
+/** `addr:full`, or "street No. number, city" from whichever addr:* tags exist; null if empty. */
 function addressFromTags(tags: OsmFeature["tags"]): string | null {
   const full = tags["addr:full"]?.trim();
   if (full) return full;
@@ -62,15 +62,15 @@ function addressFromTags(tags: OsmFeature["tags"]): string | null {
   return sections.length > 0 ? sections.join(", ") : null;
 }
 
-/** Nilai dari OSM, kecuali Pengguna sudah mengoreksi `kolom`; nilai koreksinya dipertahankan. */
+/** The value from OSM, unless a User has corrected `column`; the corrected value is kept. */
 function exceptCorrected(column: CorrectableField, sqlColumnName: string) {
   const c = sql.identifier(sqlColumnName);
   return sql`case when ${column} = any(${places.correctedFields}) then ${places}.${c} else excluded.${c} end`;
 }
 
 /**
- * Inti impor OSM (ADR 0002): mengubah fitur OSM menjadi Tempat Terverifikasi lewat
- * upsert berdasarkan id OSM.
+ * Core of the OSM import (ADR 0002): turns OSM features into Verified Places through an
+ * upsert on the OSM id.
  */
 export async function importOsmPlaces(
   db: Db,
@@ -81,7 +81,7 @@ export async function importOsmPlaces(
   const rows: (typeof places.$inferInsert)[] = [];
   const seen = new Set<string>();
   for (const f of feature) {
-    // osmium bisa mengekspor satu way tertutup dua kali (garis dan area); ambil yang pertama.
+    // osmium can export a closed way twice (line and area); take the first.
     const key = `${f.type}/${f.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -118,14 +118,14 @@ export async function importOsmPlaces(
             kind: exceptCorrected("kind", "kind"),
             address: exceptCorrected("address", "address"),
             location: exceptCorrected("location", "location"),
-            // Zona waktu mengikuti lokasi: bila lokasi dikoreksi, zonanya ikut dipertahankan.
+            // The time zone follows the location: if the location was corrected, its zone is kept too.
             timeZone: exceptCorrected("location", "time_zone"),
             commonsRef: exceptCorrected("commonsRef", "commons_ref"),
             osmLastSeenAt: sql`excluded.osm_last_seen_at`,
             hidden: false,
           },
         })
-        // xmax = 0 hanya pada baris yang baru dibuat oleh INSERT ini.
+        // xmax = 0 only on rows newly created by this INSERT.
         .returning({ inserted: sql<boolean>`(xmax = 0)` });
       for (const { inserted } of stored) {
         if (inserted) result.created++;

@@ -8,7 +8,7 @@ import { formatCountdown } from "@/lib/use-now";
 
 export type DisplayedPrayer = { prayer: PrayerName; time: string; at: number };
 
-/** Header Beranda varian A: lokasi, salam, dan kartu sholat berikutnya. */
+/** Home header, variant A: location, greeting, and the next prayer card. */
 export function HomeHeader({
   location,
   changeLocation,
@@ -16,12 +16,12 @@ export function HomeHeader({
   now,
   children,
 }: {
-  /** Nama lokasi aktif, atau null bila belum ada. */
+  /** Name of the active location, or null when there is none yet. */
   location: string | null;
   changeLocation: () => void;
   prayer: DisplayedPrayer | null;
   now: number | null;
-  /** Panel tambahan di dalam header (pemilih kota). */
+  /** Extra panel inside the header (the city picker). */
   children?: React.ReactNode;
 }) {
   return (

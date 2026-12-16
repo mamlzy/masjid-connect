@@ -36,9 +36,9 @@ export const PlaceSchema = z.object({
   location: z.object({ lng: z.number(), lat: z.number() }),
   timeZone: TimeZoneSchema,
   status: z.enum(["proposed", "verified", "rejected"]),
-  /** Asal OpenStreetMap, untuk Tempat hasil impor. */
+  /** OpenStreetMap origin, for imported Places. */
   osm: z.object({ type: OsmTypeSchema, id: z.number().int() }).nullable(),
-  /** Tag `wikimedia_commons` (File:… atau Category:…), sumber Foto Arsip. */
+  /** The `wikimedia_commons` tag (File:… or Category:…), source of Archive Photos. */
   commonsRef: z.string().nullable(),
 });
 
@@ -54,22 +54,22 @@ export const FacilitySchema = z.enum([
 
 export const PlaceDetailSchema = PlaceSchema.extend({
   status: VisibilityStatusSchema,
-  /** Kosong berarti belum ada info fasilitas. */
+  /** Empty means no facility info yet. */
   facilities: z.array(FacilitySchema),
-  /** Jumlah Pengguna yang mengikuti Tempat ini. */
+  /** Number of Users following this Place. */
   followerCount: z.number().int(),
-  /** Tanggal hari ini di Tempat (menurut jam konteks). */
+  /** Today's date at the Place (by the context clock). */
   today: DateSchema,
-  /** Senin sampai Ahad pekan yang diminta. */
+  /** Monday to Sunday of the requested week. */
   week: z.array(z.object({ date: DateSchema, day: DaySchema })),
-  /** Kajian yang punya Sesi di pekan itu, beserta Sesi-nya (Perubahan sudah diterapkan). */
+  /** Lectures with Occurrences in that week, with their Occurrences (Exceptions applied). */
   lectures: z.array(LectureWithOccurrencesSchema),
-  /** Pemateri semua Kajian yang tampil di Tempat ini (bukan hanya pekan ini), urut nama. */
+  /** Speakers of every visible Lecture at this Place (not just this week), by name. */
   speakers: z.array(SpeakerSummarySchema),
   prayer: z.object({
-    /** Jadwal sholat hari ini di lokasi Tempat, Subuh sampai Isya. */
+    /** Today's prayer times at the Place's location, Subuh to Isya. */
     today: z.array(z.object({ prayer: PrayerNameSchema, time: TimeSchema })),
-    /** Sholat pertama setelah jam konteks (selepas Isya: Subuh esok). */
+    /** First prayer after the context time (after Isya: tomorrow's Subuh). */
     next: z.object({ prayer: PrayerNameSchema, date: DateSchema, time: TimeSchema }),
   }),
 });
@@ -78,13 +78,13 @@ const detail = publicProcedure
   .input(
     z.object({
       id: z.uuid(),
-      /** Tanggal mana pun dalam pekan yang diminta; default hari ini di Tempat. */
+      /** Any date in the requested week; defaults to today at the Place. */
       date: DateSchema.optional(),
     }),
   )
   .output(PlaceDetailSchema)
   .handler(async ({ input, context }) => {
-    // Tempat Ditolak (atau Usulan akun Ditahan) disembunyikan dari publik.
+    // Rejected Places (or Proposed ones from On Hold accounts) are hidden from the public.
     const [row] = await context.db
       .select()
       .from(places)
@@ -143,7 +143,7 @@ function osmRef(row: typeof places.$inferSelect): Place["osm"] {
   return row.osmType && row.osmId !== null ? { type: row.osmType, id: row.osmId } : null;
 }
 
-/** Tempat hasil impor menurut elemen OSM asalnya (misal dari tautan openstreetmap.org). */
+/** An imported Place by its source OSM element (e.g. from an openstreetmap.org link). */
 const fromOsm = publicProcedure
   .input(z.object({ type: OsmTypeSchema, id: z.number().int().positive() }))
   .output(PlaceSchema)

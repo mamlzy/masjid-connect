@@ -1,7 +1,7 @@
 import { zoneFromIana, type TimeZone } from "@workspace/schedule";
 import { find } from "geo-tz/all";
 
-/** Titik di laut lepas keluar sebagai zona Etc (tanda Etc terbalik: GMT-7 = UTC+7). */
+/** Points on the open sea come out as Etc zones (Etc signs are inverted: GMT-7 = UTC+7). */
 const SEA_ZONES: Record<string, TimeZone> = {
   "Etc/GMT-7": "WIB",
   "Etc/GMT-8": "WITA",
@@ -9,14 +9,14 @@ const SEA_ZONES: Record<string, TimeZone> = {
 };
 
 /**
- * WIB/WITA/WIT untuk sebuah koordinat di daratan atau perairan Indonesia, atau null bila
- * titiknya di luar Indonesia. Satu-satunya penurun zona dari koordinat: dipakai impor OSM,
- * Usulan Tempat, Usulan Edit lokasi, dan zona Beranda.
+ * WIB/WITA/WIT for a coordinate on Indonesian land or waters, or null when the point is
+ * outside Indonesia. The only place a zone is derived from coordinates: used by the OSM
+ * import, Proposed Places, location Edit Proposals, and the Home zone.
  *
- * Batas zona mengikuti provinsi, bukan garis bujur, jadi pakai geo-tz (data batas zona
- * IANA). Pakai `geo-tz/all`, bukan default-nya: default menggabungkan zona yang aturannya
- * sama sejak 1970 (Jayapura jadi Asia/Tokyo, Kuching jadi Asia/Makassar), sehingga
- * Malaysia, Singapura dan Timor Leste tidak bisa dibedakan dari Indonesia.
+ * Zone borders follow provinces, not meridians, so use geo-tz (IANA zone boundary data).
+ * Use `geo-tz/all`, not the default: the default merges zones with identical rules since
+ * 1970 (Jayapura becomes Asia/Tokyo, Kuching becomes Asia/Makassar), which makes Malaysia,
+ * Singapore and Timor-Leste indistinguishable from Indonesia.
  */
 export function timeZoneFromCoordinates(lat: number, lng: number): TimeZone | null {
   const zones = find(lat, lng);

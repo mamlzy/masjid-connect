@@ -6,7 +6,7 @@ import { countConfirmations, setStatus } from "../confirmation/verification.ts";
 import { VISIBLE_PLACE } from "../visibility.ts";
 import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
-/** Usulan Tempat (drop pin) yang tampil ke publik, jadi bukan milik akun Ditahan. */
+/** Publicly visible Proposed Places (dropped pins), so not from an On Hold account. */
 const PENDING = and(eq(places.status, "proposed"), VISIBLE_PLACE);
 
 export const placeQueue: QueueKind = {
@@ -48,7 +48,7 @@ export const placeQueue: QueueKind = {
     }));
   },
 
-  /** Lewat `ubahStatus`, jadi Ditolak ikut dihitung untuk Ditahan. */
+  /** Through `setStatus`, so Rejected also counts toward On Hold. */
   async decide(tx, id, decision) {
     const target = await proposalKey(tx, places, id);
     await setStatus(tx, "place", target, decision === "approve" ? "verified" : "rejected");

@@ -4,8 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 const unchanged = () => () => {};
 
 /**
- * Zona waktu Indonesia perangkat pengunjung, atau null (di server, atau di luar
- * Indonesia: tampilkan jam Tempat saja).
+ * The Visitor's device Indonesian time zone, or null (on the server, or outside
+ * Indonesia: show only the Place's time).
  */
 export function useVisitorZone(): TimeZone | null {
   return useSyncExternalStore(
@@ -18,8 +18,8 @@ export function useVisitorZone(): TimeZone | null {
 type Coordinates = { lat: number; lng: number };
 
 /**
- * Lokasi pengunjung, hanya bila izin lokasi sudah diberikan sebelumnya. Hook ini tidak
- * pernah memunculkan permintaan izin; itu tugas Beranda.
+ * The Visitor's location, only when location permission was granted before. This hook
+ * never shows the permission prompt; that is Home's job.
  */
 export function useVisitorLocation(): Coordinates | null {
   const [location, setLocation] = useState<Coordinates | null>(null);

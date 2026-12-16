@@ -90,11 +90,11 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
   const [fields, setFields] = useState<LectureFields>(INITIAL_FIELDS);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [similar, setSimilar] = useState<SimilarLectures[] | null>(null);
-  // Kolom hasil poster yang kurang yakin; tanda hilang begitu Pengguna mengubahnya.
+  // Uncertain poster columns; the marker goes away once the User changes them.
   const [uncertain, setUncertain] = useState<ReadonlySet<PosterColumn>>(new Set());
   const quota = useQuery(orpc.proposal.quota.queryOptions());
 
-  // Setelah percobaan kirim pertama, pesan kesalahan ikut diperbarui saat Pengguna mengoreksi.
+  // After the first submit attempt, error messages update as the User corrects them.
   const [alreadyTried, setAlreadyTried] = useState(false);
 
   const update = (partial: Partial<LectureFields>) => {

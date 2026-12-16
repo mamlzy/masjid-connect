@@ -9,8 +9,8 @@ import { orpc } from "@/lib/orpc";
 import { compressPhoto } from "@/lib/photos";
 
 /**
- * Usulkan foto untuk Pemateri: pilih, kompres di perangkat, lalu kirim ke antrean Admin.
- * Foto baru tampil setelah disetujui Admin.
+ * Propose a photo for a Speaker: pick, compress on the device, then send to the Admin queue.
+ * The photo shows only after an Admin approves it.
  */
 export function ProposeSpeakerPhoto({
   speakerId,

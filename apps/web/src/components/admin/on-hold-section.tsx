@@ -10,7 +10,7 @@ import { orpc } from "@/lib/orpc";
 
 const KIND_LABELS = { lecture: "Kajian", place: "Tempat", speaker: "Pemateri" } as const;
 
-/** Akun Ditahan: pulihkan (isiannya tampil lagi) atau pertahankan. */
+/** On Hold accounts: restore (their contributions show again) or keep on hold. */
 export function OnHoldSection() {
   const list = useQuery(orpc.admin.onHold.list.queryOptions());
 

@@ -13,10 +13,10 @@ export interface PlaceFields {
 export const INITIAL_PLACE_FIELDS: PlaceFields = { kind: null, name: "", landmark: "" };
 
 /**
- * Isian setelah memilih masjid/musholla OSM di kotak pencarian. Nama dan Jenis diisi
- * dari saran kalau masih kosong, atau kalau masih persis hasil saran sebelumnya
- * (`saranSebelumnya`), supaya memilih masjid lain mengganti isian itu. Nama yang
- * diketik atau diubah Pengguna dan Jenis yang dipilihnya tidak pernah ditimpa.
+ * Fields after picking an OSM mosque/musalla in the search box. Name and kind are filled
+ * from the suggestion when still empty, or when still exactly the previous suggestion
+ * (`previousSuggestion`), so picking another mosque replaces them. A name the User typed
+ * or changed, and a kind they picked, are never overwritten.
  */
 export function fillFromSuggestion(
   fields: PlaceFields,
@@ -36,7 +36,7 @@ export function fillFromSuggestion(
 
 export type PlaceErrors = Partial<Record<keyof PlaceFields, string>>;
 
-/** Aturan yang sama dengan server (`tempat.usulkan`), supaya pesan muncul sebelum dikirim. */
+/** Same rules as the server (`place.propose`), so messages show before submitting. */
 export function validatePlace(fields: PlaceFields): PlaceErrors {
   const wrong: PlaceErrors = {};
   if (!fields.kind) wrong.kind = "Pilih jenis Tempat";
@@ -47,7 +47,7 @@ export function validatePlace(fields: PlaceFields): PlaceErrors {
   return wrong;
 }
 
-/** Contoh nama per jenis, untuk placeholder. */
+/** Sample name per kind, for the placeholder. */
 export const SAMPLE_NAMES: Record<PlaceKind, string> = {
   mosque: "Misal: Masjid Al-Ikhlas",
   musalla: "Misal: Musholla Nurul Huda",

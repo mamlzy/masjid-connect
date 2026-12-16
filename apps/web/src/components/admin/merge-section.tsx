@@ -13,7 +13,7 @@ import { useDebounce } from "@/lib/use-debounce";
 
 type SelectedSpeaker = Outputs["speaker"]["search"][number];
 
-/** Gabungkan dua Pemateri dobel: Kajian, alias, dan pengikut sumber pindah ke tujuan. */
+/** Merge duplicate Speakers: the source's Lectures, aliases, and followers move to the target. */
 export function MergeSection() {
   const [source, setSource] = useState<SelectedSpeaker | null>(null);
   const [target, setTarget] = useState<SelectedSpeaker | null>(null);

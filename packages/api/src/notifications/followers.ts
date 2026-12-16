@@ -1,7 +1,7 @@
 import { speakerFollows, placeFollows, type Db, type Tx } from "@workspace/db";
 import { inArray } from "drizzle-orm";
 
-/** Id Pengguna yang mengikuti salah satu Tempat atau Pemateri ini, tanpa duplikat. */
+/** Ids of Users who follow any of these Places or Speakers, without duplicates. */
 export async function followersOf(
   db: Db | Tx,
   { places = [], speakers = [] }: { places?: string[]; speakers?: string[] },

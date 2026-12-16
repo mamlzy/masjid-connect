@@ -13,9 +13,10 @@ import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_SPEAKER } from "../visibility.ts";
 import { enqueue } from "./queue.ts";
 
 /**
- * Antrekan "Kajian baru" untuk pengikut Pemateri tetap Kajian ini (bukan pengikut
- * Tempat), kecuali pengusulnya. Dipanggil saat Kajian menjadi Terverifikasi (lewat
- * Konfirmasi atau Admin), di dalam transaksi `ubahStatus`; Usulan belum dikabarkan.
+ * Queues the "new Lecture" notification for followers of this Lecture's regular Speakers
+ * (not followers of the Place), except its proposer. Called when the Lecture becomes
+ * Verified (through Confirmation or an Admin), inside the `setStatus` transaction;
+ * Proposed Lectures are not announced yet.
  */
 export async function announceNewLecture(tx: Tx, lectureId: string): Promise<void> {
   const [k] = await tx
@@ -32,7 +33,7 @@ export async function announceNewLecture(tx: Tx, lectureId: string): Promise<voi
     .where(and(eq(lectures.id, lectureId), VISIBLE_LECTURE_AND_PLACE));
   if (!k) return;
 
-  // Per pengikut: Pemateri pertama (urutan Kajian) yang dia ikuti.
+  // Per follower: the first Speaker (in the Lecture's order) they follow.
   const rows = await tx
     .select({ userId: speakerFollows.userId, speakers })
     .from(lectureSpeakers)
@@ -52,7 +53,7 @@ export async function announceNewLecture(tx: Tx, lectureId: string): Promise<voi
     [...followed].map(([userId, name]) => ({
       userId,
       kind: "new_lecture" as const,
-      key: `kajian_baru:${lectureId}`,
+      key: `new_lecture:${lectureId}`,
       title: `Kajian baru: ${name}`,
       content,
       url: `/kajian/${lectureId}`,

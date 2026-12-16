@@ -7,7 +7,7 @@ import {
   type LectureTiming,
 } from "../src/index.ts";
 
-// Data Kajianku seperti yang disimpan untuk offline, disusun ulang di klien dengan modul jadwal.
+// My Lectures data as stored for offline use, rebuilt on the client with the schedule module.
 
 const fauzan = { id: "p-fauzan", name: "Ahmad Fauzan" };
 const rizal = { id: "p-rizal", name: "Rizal Maulana" };
@@ -41,7 +41,7 @@ const data: MyLecturesData<
   attended: [{ lectureId: "k-tafsir", date: "2026-12-15" }],
   lectures: [
     {
-      // Tempat diikuti: semua Sesi ikut.
+      // Place followed: all Occurrences are included.
       lecture: {
         id: "k-tafsir",
         title: "Tafsir Juz 'Amma",
@@ -53,7 +53,7 @@ const data: MyLecturesData<
       exceptions: [{ id: "u-libur", date: "2026-12-17", kind: "cancelled", status: "proposed" }],
     },
     {
-      // Pemateri tetap diikuti.
+      // Regular Speaker followed.
       lecture: {
         id: "k-sirah",
         title: "Sirah Nabawiyah",
@@ -65,7 +65,7 @@ const data: MyLecturesData<
       exceptions: [],
     },
     {
-      // Tidak diikuti, kecuali Sesi Sabtu yang Pemateri penggantinya diikuti.
+      // Not followed, except the Saturday Occurrence whose substitute Speaker is followed.
       lecture: {
         id: "k-kahfi",
         title: "Tadabbur Al-Kahfi",
@@ -87,7 +87,7 @@ const data: MyLecturesData<
   ],
 };
 
-/** tanggal -> [kelompok waktu, judul, jam] */
+/** date -> [time group, title, time] */
 function compact(result: {
   days: {
     date: string;
@@ -109,8 +109,8 @@ function compact(result: {
   );
 }
 
-describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
-  it("menyusun Sesi pekan ini per hari dan waktu sholat, sesuai aturan Ikuti", () => {
+describe("buildMyLectures: one-week timeline from followed data", () => {
+  it("arranges this week's Occurrences by day and prayer time, per the Follow rules", () => {
     const result = buildMyLectures(data, { nowInstant: new Date("2026-12-15T19:00:00+07:00") });
 
     expect(result.today).toBe("2026-12-15");
@@ -132,7 +132,7 @@ describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
     });
   });
 
-  it("Sesi dalam bentuk keluaran API: ISO, Perubahan ringkas, Kehadiran", () => {
+  it("Occurrences in API output form: ISO, compact Exceptions, Attendance", () => {
     const result = buildMyLectures(data, { nowInstant: new Date("2026-12-15T19:00:00+07:00") });
     const occurrence = (date: string) =>
       result.days.find((h) => h.date === date)!.groups[0]!.occurrences[0]!;
@@ -155,7 +155,7 @@ describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
     });
   });
 
-  it("pekan lain dipilih lewat tanggal; hari ini tetap dari jam WIB", () => {
+  it("another week is chosen by date; today still comes from the WIB clock", () => {
     const result = buildMyLectures(data, {
       nowInstant: new Date("2026-12-20T23:30:00+07:00"),
       date: "2026-12-22",

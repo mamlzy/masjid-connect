@@ -11,12 +11,12 @@ const RS = String.fromCodePoint(0x1e);
 const TYPES = new Set<OsmFeature["type"]>(["node", "way", "relation"]);
 
 /**
- * Satu baris `osmium export -f geojsonseq -a type,id` menjadi FiturOsm, atau null bila
- * baris itu bukan elemen OSM yang bisa dipakai. Area diambil titik tengahnya: rata-rata
- * titik sudut cincin luarnya, cukup untuk bangunan seukuran masjid.
+ * Turns one line of `osmium export -f geojsonseq -a type,id` into an OsmFeature, or null
+ * if the line is not a usable OSM element. Areas are reduced to their midpoint: the mean
+ * of their outer ring's corners, good enough for a mosque-sized building.
  */
 export function featureFromGeojsonLine(line: string): OsmFeature | null {
-  // geojsonseq memisahkan rekaman dengan karakter RS (0x1E).
+  // geojsonseq separates records with the RS character (0x1E).
   const text = (line.startsWith(RS) ? line.slice(1) : line).trim();
   if (!text) return null;
   const feature = JSON.parse(text) as GeojsonFeature;
@@ -50,7 +50,7 @@ function cornerPoints({ type, coordinates }: { type: string; coordinates: unknow
     case "Point":
       return [coordinates as Position];
     case "LineString": {
-      // Way tertutup juga diekspor sebagai LineString; titik tengahnya harus sama dengan areanya.
+      // A closed way is also exported as a LineString; its midpoint must match its area's.
       const rule = coordinates as Position[];
       const closed =
         rule.length > 2 && rule[0]![0] === rule.at(-1)![0] && rule[0]![1] === rule.at(-1)![1];
@@ -67,12 +67,12 @@ function cornerPoints({ type, coordinates }: { type: string; coordinates: unknow
   }
 }
 
-/** Cincin mengulang titik pertama di akhir; jangan dihitung dua kali. */
+/** A ring repeats its first point at the end; do not count it twice. */
 function withoutClosingPoint(ring: Position[]): Position[] {
   return ring.length > 1 ? ring.slice(0, -1) : ring;
 }
 
-/** 7 desimal (~1 cm), presisi koordinat OSM. */
+/** 7 decimals (~1 cm), the precision of OSM coordinates. */
 function round(n: number): number {
   return Math.round(n * 1e7) / 1e7;
 }

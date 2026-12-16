@@ -12,9 +12,9 @@ export function themeClass(theme: Theme | undefined): string | undefined {
 }
 
 /**
- * Tema paksa Pengguna, disimpan di perangkat supaya halaman tanpa sesi juga memakainya:
- * shell Kajianku offline disimpan service worker tanpa cookie (versi anonim), jadi
- * server tidak bisa memberi kelas temanya.
+ * The User's forced theme, stored on the device so pages without a session use it too:
+ * the service worker stores the offline My Lectures shell without cookies (the anonymous
+ * version), so the server can't give it the theme class.
  */
 export const THEME_KEY = "mc:theme";
 
@@ -23,13 +23,13 @@ export function saveTheme(theme: Theme | null) {
     if (theme) localStorage.setItem(THEME_KEY, theme);
     else localStorage.removeItem(THEME_KEY);
   } catch {
-    // Penyimpanan diblokir: halaman offline memakai tema sistem.
+    // Storage blocked: the offline page uses the system theme.
   }
 }
 
 /**
- * Kelas tema yang dipasang skrip <head> saat halaman dimuat, atau null. Kelas dari server
- * (sesi online) selalu menang. Harus berdiri sendiri: dipakai lewat `toString()`.
+ * Theme class the <head> script sets on page load, or null. The server's class (online
+ * session) always wins. Must be self-contained: it is used through `toString()`.
  */
 export function initialThemeClass(htmlClass: string, stored: string | null): string | null {
   if (/(^|\s)(light|dark)(\s|$)/.test(htmlClass)) return null;
@@ -38,5 +38,5 @@ export function initialThemeClass(htmlClass: string, stored: string | null): str
   return null;
 }
 
-/** Skrip inline di <head>: pasang tema tersimpan sebelum halaman tampil. */
+/** Inline <head> script: applies the stored theme before the page renders. */
 export const THEME_SCRIPT = `try{var k=(${initialThemeClass.toString()})(document.documentElement.className,localStorage.getItem(${JSON.stringify(THEME_KEY)}));if(k)document.documentElement.classList.add(k)}catch(e){}`;

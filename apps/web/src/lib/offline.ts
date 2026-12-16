@@ -1,10 +1,10 @@
 import { weekOf, type DateOption } from "@workspace/schedule";
 
 /**
- * Rules for offline Kajianku data (pure; the browser side is in `offline-store.ts`).
+ * Rules for offline My Lectures data (pure; the browser side is in `offline-store.ts`).
  *
- * The `kajianku.offline` response is kept in Cache Storage, one cache per Pengguna. Only
- * the signed-in Pengguna's cache may exist: the others are deleted whenever the session is
+ * The `myLectures.offline` response is kept in Cache Storage, one cache per User. Only
+ * the signed-in User's cache may exist: the others are deleted whenever the session is
  * known, and all of them on logout.
  */
 
@@ -14,7 +14,7 @@ export function userCacheName(userId: string): string {
   return `${USER_CACHE_PREFIX}${userId}`;
 }
 
-/** Data caches to delete when `penggunaId` is signed in (`null`: signed out, delete all). */
+/** Data caches to delete when `userId` is signed in (`null`: signed out, delete all). */
 export function userCachesToDelete(existing: string[], userId: string | null): string[] {
   const keep = userId === null ? null : userCacheName(userId);
   return existing.filter((name) => name.startsWith(USER_CACHE_PREFIX) && name !== keep);
@@ -43,7 +43,7 @@ export function myLecturesView({
   offline,
   signedOutConfirmed,
 }: {
-  /** `profil.saya`: undefined while pending, null when the last answer was "no session". */
+  /** `profile.me`: undefined while pending, null when the last answer was "no session". */
   me: { id: string } | null | undefined;
   /** Stored offline data: undefined until read, null when there is none. */
   stored: { userId: string } | null | undefined;
@@ -60,7 +60,7 @@ export function myLecturesView({
   return signedOutConfirmed ? "signedOut" : "loading";
 }
 
-/** The whole pekan containing `tanggal` is inside the stored range. */
+/** The whole week containing `date` is inside the stored range. */
 export function savedWeek(range: { from: DateOption; until: DateOption }, date: DateOption) {
   const week = weekOf(date);
   return week[0]!.date >= range.from && week[6]!.date <= range.until;

@@ -6,16 +6,16 @@ import { readSpeakers, type KnownSpeaker, type ReadSpeaker } from "./speakers.ts
 import { tidy } from "./text.ts";
 import { readTiming } from "./timing.ts";
 
-/** Satu kolom hasil bacaan. `yakin: false` = tandai di form agar Pengguna memeriksanya. */
+/** One read field. `confirmed: false` = flag it in the form so the User checks it. */
 export interface Column<T> {
   value: T;
   confirmed: boolean;
 }
 
 export interface ReadOptions<P extends KnownSpeaker> {
-  /** Tanggal hari ini (lokal Tempat), untuk melengkapi tanggal poster yang tanpa tahun. */
+  /** Today's date (Place local), to complete poster dates that have no year. */
   today: DateOption;
-  /** Pemateri yang mungkin disebut di poster, misalnya hasil `pemateri.cari` atas `calonPemateri`. */
+  /** Speakers the poster may mention, e.g. the result of `speaker.search` on `speakerCandidates`. */
   speakers?: readonly P[];
 }
 
@@ -25,15 +25,15 @@ export interface PosterResult<P extends KnownSpeaker = KnownSpeaker> {
   timing: Column<LectureTiming> | null;
   speakers: Column<ReadSpeaker<P>>[];
   topic: Column<string> | null;
-  /** Hanya bila poster menulis "khusus …"; selain itu biarkan Umum. */
+  /** Only when the poster says "khusus …"; otherwise leave it Umum. */
   audience: Column<PosterAudience> | null;
   livestreamUrl: Column<string> | null;
 }
 
 /**
- * Pembaca teks poster (seam 3): teks mentah hasil OCR → isian form Usulan Kajian parsial.
- * Fungsi murni. Kolom yang tidak terbaca bernilai `null` (atau `[]`), tidak pernah ditebak;
- * kolom yang terbaca tapi meragukan ber-`yakin: false`. Pengguna selalu meninjau sebelum kirim.
+ * Poster text reader (seam 3): raw OCR text → a partially filled Proposed Lecture form.
+ * Pure function. Fields that cannot be read are `null` (or `[]`), never guessed;
+ * fields that are read but doubtful get `confirmed: false`. The User always reviews before submitting.
  */
 export function readPoster<P extends KnownSpeaker>(
   text: string,

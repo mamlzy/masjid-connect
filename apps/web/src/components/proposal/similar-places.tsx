@@ -8,9 +8,9 @@ import { useGiveConfirmation } from "@/components/confirmation/confirm-buttons";
 import type { SimilarPlaces } from "@/lib/place-proposal";
 
 /**
- * Sudah ada Tempat bernama mirip di dekat pin: tawarkan Tempat itu (atau Konfirmasi
- * bila masih Usulan) alih-alih membuat Tempat ganda. "Bukan, ini Tempat lain" mengirim
- * dengan `bukanDuplikat`.
+ * A Place with a similar name already exists near the pin: offer that Place (or a
+ * Confirmation if it is still Proposed) instead of creating a duplicate Place. "Bukan, ini
+ * Tempat lain" submits with `notDuplicate`.
  */
 export function SimilarPlacesPanel({
   list,

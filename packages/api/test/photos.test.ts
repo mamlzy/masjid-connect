@@ -10,14 +10,14 @@ const fixture = (name: string) =>
 
 const text = (b: Uint8Array) => Buffer.from(b).toString("latin1");
 
-/** Berkas seperti yang dikirim browser setelah dikompres di klien. */
+/** A file as the browser sends it after compressing it on the client. */
 const file = (name = "small.webp", type = "image/webp") =>
   new File([fixture(name)], name, { type });
 
-describe("foto.unggah", () => {
+describe("photo.upload", () => {
   const t = useSeam1();
 
-  it("menyimpan Foto Jamaah lewat PhotoStorage dan menampilkannya di tab Foto Jamaah", async () => {
+  it("stores a Community Photo through PhotoStorage and shows it in the Community Photos tab", async () => {
     const place = await seedPlace(t.db);
     const me = t.user({ displayName: "Fulan" });
 
@@ -42,7 +42,7 @@ describe("foto.unggah", () => {
     expect(gallery.archive).toEqual([]);
   });
 
-  it("bisa dikaitkan ke Kajian di Tempat itu", async () => {
+  it("can be linked to a Lecture at that Place", async () => {
     const place = await seedPlace(t.db);
     const other = await seedPlace(t.db, { name: "Masjid Lain", location: { x: 106.9, y: -6.2 } });
     const lecture = await seedLecture(t.db, { placeId: place.id, title: "Tafsir Juz 'Amma" });
@@ -64,9 +64,9 @@ describe("foto.unggah", () => {
     expect(t.photoStorage.files.size).toBe(1);
   });
 
-  it("foto dari akun Ditahan tidak tampil publik sampai Admin memulihkannya", async () => {
+  it("photos from an On Hold account are not public until an Admin restores it", async () => {
     const place = await seedPlace(t.db);
-    const onHold = t.user({ id: "akun-ditahan", onHold: true });
+    const onHold = t.user({ id: "on-hold-account", onHold: true });
     await t.user().photo.upload({ placeId: place.id, file: file() });
 
     const photo = await onHold.photo.upload({ placeId: place.id, file: file() });
@@ -75,15 +75,15 @@ describe("foto.unggah", () => {
     const before = await t.anonymous().photo.place({ placeId: place.id });
     expect(before.community.map((f) => f.id)).not.toContain(photo.id);
     expect(before.community).toHaveLength(1);
-    // Pemiliknya pun melihat tampilan publik yang sama.
+    // Even the owner sees the same public view.
     expect((await onHold.photo.place({ placeId: place.id })).community).toHaveLength(1);
 
-    await t.admin().admin.onHold.restore({ userId: "akun-ditahan" });
+    await t.admin().admin.onHold.restore({ userId: "on-hold-account" });
     const after = await t.anonymous().photo.place({ placeId: place.id });
     expect(after.community.map((f) => f.id)).toContain(photo.id);
   });
 
-  it("butuh login, dan hanya untuk Tempat yang tampil", async () => {
+  it("requires login, and only for visible Places", async () => {
     const place = await seedPlace(t.db);
     const rejected = await seedPlace(t.db, { status: "rejected" });
 
@@ -99,10 +99,10 @@ describe("foto.unggah", () => {
     expect(t.photoStorage.files.size).toBe(0);
   });
 
-  it("membuang EXIF (termasuk lokasi GPS) dan XMP sebelum menyimpan", async () => {
+  it("strips EXIF (including GPS location) and XMP before storing", async () => {
     const place = await seedPlace(t.db);
     const original = fixture("exif-gps.webp");
-    // Fixture memang membawa metadata kamera dan lokasi.
+    // The fixture really does carry camera and location metadata.
     expect(text(original)).toContain("KameraContoh");
     expect(text(original)).toContain("GPSLatitude");
 
@@ -119,7 +119,7 @@ describe("foto.unggah", () => {
     expect(photo).toMatchObject({ width: 16, height: 12 });
   });
 
-  it("membatasi 5 foto per hari per akun, menurut jam konteks", async () => {
+  it("limits each account to 5 photos per day, by the context clock", async () => {
     const place = await seedPlace(t.db);
     const me = t.user();
     const upload = () => me.photo.upload({ placeId: place.id, file: file() });
@@ -136,17 +136,17 @@ describe("foto.unggah", () => {
     });
     expect(t.photoStorage.files.size).toBe(5);
 
-    // Akun lain punya jatahnya sendiri.
+    // Another account has its own quota.
     await t.user().photo.upload({ placeId: place.id, file: file() });
 
-    // 24 jam setelah foto pertama, jatahnya terbuka satu.
+    // 24 hours after the first photo, one slot opens up.
     t.clock.set(new Date(new Date("2026-12-16T19:00:00+07:00").getTime() + 1));
     expect(await me.photo.quota()).toMatchObject({ used: 4, remaining: 1 });
     await upload();
     await expect(upload()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 
-  it("menolak berkas yang bukan WebP, walau tipe yang dikirim klien image/webp", async () => {
+  it("rejects a file that is not WebP, even when the client sends type image/webp", async () => {
     const place = await seedPlace(t.db);
     const me = t.user();
 
@@ -159,7 +159,7 @@ describe("foto.unggah", () => {
     expect(t.photoStorage.files.size).toBe(0);
   });
 
-  it("menolak foto yang belum dikompres: berkas terlalu besar atau sisi terlalu panjang", async () => {
+  it("rejects uncompressed photos: file too large or side too long", async () => {
     const place = await seedPlace(t.db);
     const me = t.user();
 
@@ -169,7 +169,7 @@ describe("foto.unggah", () => {
       message: "Foto terlalu besar. Sisi terpanjang maksimal 2000 px.",
     });
 
-    // WebP sah yang diberi isi tambahan sampai lewat 1 MB.
+    // A valid WebP padded with extra bytes past 1 MB.
     const large = new File([fixture("small.webp"), new Uint8Array(1_100_000)], "large.webp", {
       type: "image/webp",
     });

@@ -20,8 +20,8 @@ const queueKindFromParam = (param: string | undefined) =>
   (Object.keys(QUEUE_PARAM) as QueueKind[]).find((k) => QUEUE_PARAM[k] === param);
 
 /**
- * Antrean verifikasi: satu tab per jenis Usulan, dari `admin.antrean.ringkasan`. Jenis baru
- * dari server langsung muncul sebagai tab tanpa perubahan di sini.
+ * Verification queue: one tab per Proposal kind, from `admin.queue.summary`. New kinds from
+ * the server show up as tabs without changes here.
  */
 export function QueueSection() {
   const { jenis: param } = useSearch({ from: "/admin" });

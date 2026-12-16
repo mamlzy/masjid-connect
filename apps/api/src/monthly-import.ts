@@ -10,7 +10,7 @@ import { withSingleLock, LOCK_KEY } from "./single-lock.ts";
 export interface MonthlyImportDeps {
   db: Db;
   now: () => Date;
-  /** Runs the full import (download, osmium, upsert, Foto Arsip). Rejects on failure. */
+  /** Runs the full import (download, osmium, upsert, Archive Photos). Rejects on failure. */
   runImport: () => Promise<void>;
 }
 
@@ -20,7 +20,7 @@ export interface MonthlyImportStatus {
 }
 
 /**
- * One check of the monthly OSM import (`perluImporBulanan`: 1st of the month 02:00 WIB,
+ * One check of the monthly OSM import (`needsMonthlyImport`: 1st of the month 02:00 WIB,
  * and right away on an empty database). Runs it under an advisory lock, so only one API
  * process imports even during a rolling deploy.
  */
@@ -83,7 +83,7 @@ export function runImportCli(): Promise<void> {
     });
     child.on("error", reject);
     child.on("exit", (code, signal) =>
-      code === 0 ? resolve() : reject(new Error(`osm:impor berhenti (${signal ?? code})`)),
+      code === 0 ? resolve() : reject(new Error(`osm:import exited (${signal ?? code})`)),
     );
   });
 }

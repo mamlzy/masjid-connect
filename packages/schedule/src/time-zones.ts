@@ -1,29 +1,29 @@
-/** Zona waktu Indonesia. Tidak ada daylight saving, jadi offset-nya tetap. */
+/** Indonesian time zones. There is no daylight saving, so the offsets are fixed. */
 export type TimeZone = "WIB" | "WITA" | "WIT";
 
 const HOUR_OFFSET: Record<TimeZone, number> = { WIB: 7, WITA: 8, WIT: 9 };
 
-/** Jam lokal `HH:MM` (24 jam). */
+/** Local time `HH:MM` (24-hour). */
 export type Time = string;
 
 function toMinutes(time: Time): number {
   const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
-  if (!m) throw new RangeError(`Jam tidak valid: ${time}`);
+  if (!m) throw new RangeError(`Invalid time: ${time}`);
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
-/** Waktu absolut untuk tanggal + jam lokal di zona itu. */
+/** Absolute time for a local date + time in that zone. */
 export function localTimeToInstant(date: string, time: Time, zone: TimeZone): Date {
   const midnightUtc = Date.parse(`${date}T00:00:00Z`);
   return new Date(midnightUtc + (toMinutes(time) - HOUR_OFFSET[zone] * 60) * 60_000);
 }
 
-/** Jam lokal `HH:MM` dari waktu absolut, dibulatkan ke bawah ke menit. */
+/** Local time `HH:MM` from an absolute time, rounded down to the minute. */
 export function instantToLocalTime(instant: Date, zone: TimeZone): Time {
   return new Date(instant.getTime() + HOUR_OFFSET[zone] * 3_600_000).toISOString().slice(11, 16);
 }
 
-/** Tanggal kalender di zona itu untuk sebuah waktu absolut, misal "hari ini" di Tempat. */
+/** Calendar date in that zone for an absolute time, e.g. "today" at the Place. */
 export function localDate(instant: Date, zone: TimeZone): string {
   return new Date(instant.getTime() + HOUR_OFFSET[zone] * 3_600_000).toISOString().slice(0, 10);
 }
@@ -36,16 +36,16 @@ const IANA_ZONES: Record<string, TimeZone> = {
 };
 
 /**
- * Zona Indonesia dari nama zona IANA (misal zona perangkat pengunjung), atau null.
- * Satu-satunya peta IANA ke WIB/WITA/WIT; zona dari koordinat ada di `@workspace/api`.
+ * Indonesian zone from an IANA zone name (e.g. the visitor's device zone), or null.
+ * The only IANA to WIB/WITA/WIT map; zone from coordinates lives in `@workspace/api`.
  */
 export function zoneFromIana(iana: string): TimeZone | null {
   return IANA_ZONES[iana] ?? null;
 }
 
 /**
- * Jam lokal Tempat dengan label zona, misal "19:30 WITA". Bila zona pengunjung berbeda,
- * ditambah konversinya: "19:30 WITA (18:30 WIB)".
+ * Place local time with a zone label, e.g. "19:30 WITA". When the visitor's zone differs,
+ * the conversion is appended: "19:30 WITA (18:30 WIB)".
  */
 export function formatTime(time: Time, placeZone: TimeZone, visitorZone?: TimeZone | null): string {
   const main = `${time} ${placeZone}`;

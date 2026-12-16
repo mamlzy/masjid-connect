@@ -7,7 +7,7 @@ import { speakerName, scheduleText } from "../share/text.ts";
 import { VISIBLE_LECTURE_AND_PLACE } from "../visibility.ts";
 import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
-/** Usulan Kajian yang tampil ke publik (bukan milik akun Ditahan, Tempat-nya tampil). */
+/** Publicly visible Proposed Lectures (not from an On Hold account, and their Place is visible). */
 const PENDING = and(eq(lectures.status, "proposed"), VISIBLE_LECTURE_AND_PLACE);
 
 export const lectureQueue: QueueKind = {
@@ -74,7 +74,7 @@ export const lectureQueue: QueueKind = {
     });
   },
 
-  /** Lewat `ubahStatus`, jadi Pemateri baru ikut Terverifikasi dan Ditolak dihitung untuk Ditahan. */
+  /** Through `setStatus`, so new Speakers become Verified too and Rejected counts toward On Hold. */
   async decide(tx, id, decision) {
     const target = await proposalKey(tx, lectures, id);
     await setStatus(tx, "lecture", target, decision === "approve" ? "verified" : "rejected");

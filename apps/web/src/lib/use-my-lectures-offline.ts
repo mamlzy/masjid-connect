@@ -6,8 +6,8 @@ import { readMyLectures, clearUserData, type OfflineMyLecturesData } from "./off
 import { orpc } from "./orpc";
 
 /**
- * Decides whether Kajianku shows live data, the stored offline data, or the login prompt
- * (rules in `kajiankuView`), and cleans up stored data once the API says "no session".
+ * Decides whether My Lectures shows live data, the stored offline data, or the login prompt
+ * (rules in `myLecturesView`), and cleans up stored data once the API says "no session".
  */
 export function useMyLecturesOffline() {
   const me = useQuery(orpc.profile.me.queryOptions());
@@ -42,7 +42,7 @@ export function useMyLecturesOffline() {
   const ownedByMe = stored && me.data && stored.userId === me.data.id ? stored : null;
   return {
     view,
-    /** Stored data usable in this view (always the signed-in Pengguna's when online). */
+    /** Stored data usable in this view (always the signed-in User's when online). */
     stored: view === "offline" ? stored! : ownedByMe,
     setStored,
   };

@@ -16,7 +16,7 @@ import { z } from "zod";
 import { speakerName, scheduleText } from "../share/text.ts";
 import { latLng } from "../visibility.ts";
 
-/** Satu kolom yang diusulkan berubah, sebagai teks siap tampil. null = kosong. */
+/** One field proposed to change, as display-ready text. null = empty. */
 export const EditProposalDetailsSchema = z.object({
   label: z.string(),
   old: z.string().nullable(),
@@ -26,10 +26,10 @@ export type EditProposalDetails = z.infer<typeof EditProposalDetailsSchema>;
 
 export interface EditProposalSummary {
   target: { kind: "lecture" | "place"; id: string };
-  /** Judul Kajian atau nama Tempat yang diedit. */
+  /** Title of the edited Lecture or name of the edited Place. */
   targetName: string;
   place: { id: string; name: string };
-  /** Usulan bahwa Kajian sudah tidak ada (→ Berhenti). */
+  /** Proposes that the Lecture no longer exists (→ Discontinued). */
   discontinue: boolean;
   detailList: EditProposalDetails[];
 }
@@ -38,7 +38,7 @@ type EditProposalRow = typeof editProposals.$inferSelect;
 
 const coordinates = (l: { lat: number; lng: number }) => `${l.lat.toFixed(6)}, ${l.lng.toFixed(6)}`;
 
-/** Jarak kasar dalam meter antara dua titik (cukup untuk "dipindah ±120 m"). */
+/** Rough distance in meters between two points (good enough for "dipindah ±120 m"). */
 function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
   const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
@@ -55,9 +55,9 @@ const facilityList = (f: (keyof typeof FACILITY_LABEL)[]) =>
     : null;
 
 /**
- * Ringkasan Usulan Edit: kolom yang diusulkan berubah, dengan nilai saat ini dan nilai
- * usulannya. Data saat ini dibaca ulang, jadi ringkasan selalu dibandingkan dengan data
- * yang berlaku sekarang.
+ * Edit Proposal summary: the fields proposed to change, with their current and proposed
+ * values. Current data is read fresh, so the summary always compares against the data in
+ * effect now.
  */
 export async function summarizeEditProposal(
   db: Db | Tx,
@@ -88,7 +88,7 @@ export async function summarizeEditProposal(
     ),
   );
 
-  // Pemateri tetap saat ini dan Pemateri yang diusulkan.
+  // Current regular Speakers and the proposed Speakers.
   const currentSpeakers = new Map<string, string[]>();
   if (lectureId.length) {
     for (const r of await db

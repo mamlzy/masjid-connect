@@ -23,7 +23,7 @@ export const PlaceSummarySchema = z.object({
   status: VisibilityStatusSchema,
 });
 
-/** Jumlah Pengguna yang mengikuti satu Tempat (dipakai juga oleh `tempat.detail`). */
+/** Number of Users following one Place (also used by `place.detail`). */
 export async function placeFollowerCount(db: Db, placeId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
@@ -42,8 +42,8 @@ async function followerCount(db: Db, target: Target): Promise<number> {
 }
 
 /**
- * Target yang tampil ke publik, atau null. Pemateri yang sudah digabung diganti tujuannya,
- * jadi Ikuti lewat link lama tetap sampai.
+ * The publicly visible target, or null. A merged Speaker is replaced by its merge target, so a
+ * Follow through an old link still lands.
  */
 async function visibleTarget(db: Db, target: Target): Promise<Target | null> {
   if (target.kind === "speaker") {
@@ -57,7 +57,7 @@ async function visibleTarget(db: Db, target: Target): Promise<Target | null> {
   return row ? target : null;
 }
 
-/** Ikuti Pemateri atau Tempat. Mengikuti dua kali tidak menambah apa-apa. */
+/** Follows a Speaker or Place. Following twice changes nothing. */
 const add = requireLogin
   .input(TargetSchema)
   .output(FollowStatusSchema)
@@ -84,7 +84,7 @@ const add = requireLogin
     return { followed: true, followerCount: await followerCount(context.db, input) };
   });
 
-/** Berhenti Ikuti. Tidak error bila memang tidak sedang mengikuti. */
+/** Unfollows. No error if the User was not following. */
 const remove = requireLogin
   .input(TargetSchema)
   .output(FollowStatusSchema)
@@ -103,7 +103,7 @@ const remove = requireLogin
     return { followed: false, followerCount: await followerCount(context.db, input) };
   });
 
-/** Pemateri dan Tempat yang diikuti Pengguna yang sedang login, urut nama. */
+/** Speakers and Places followed by the logged-in User, sorted by name. */
 const list = requireLogin
   .output(
     z.object({ speakers: z.array(SpeakerSummarySchema), places: z.array(PlaceSummarySchema) }),

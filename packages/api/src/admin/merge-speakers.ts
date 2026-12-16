@@ -9,7 +9,7 @@ import {
 } from "@workspace/db";
 import { and, arrayContains, eq, isNull, sql } from "drizzle-orm";
 
-/** Gabungkan daftar teks tanpa duplikat (abaikan huruf besar/kecil), urutan pertama menang. */
+/** Merges text lists without duplicates (case-insensitive); the first occurrence wins. */
 function mergeUnique(list: string[], except: string[] = []): string[] {
   const seen = new Set(except.map((x) => x.toLowerCase()));
   const result: string[] = [];
@@ -37,9 +37,10 @@ async function speakerKey(tx: Tx, id: string, role: "source" | "target") {
 }
 
 /**
- * Gabungkan Pemateri dobel: Kajian (termasuk Perubahan ganti Pemateri), alias, link,
- * pengikut, dan foto pindah ke tujuan. Nama sumber menjadi alias tujuan, jadi pencarian
- * dengan nama lama tetap menemukannya. Sumber ditandai `digabungKe` dan tidak tampil lagi.
+ * Merges duplicate Speakers: Lectures (including Speaker-change Exceptions), aliases, links,
+ * followers and photos move to the target. The source name becomes an alias of the target, so
+ * searching by the old name still finds it. The source is marked `mergedIntoId` and is no
+ * longer shown.
  */
 export async function mergeSpeakers(
   tx: Tx,
@@ -50,7 +51,7 @@ export async function mergeSpeakers(
   if (sourceId === targetId) {
     throw new ORPCError("BAD_REQUEST", { message: "Pilih dua Pemateri yang berbeda" });
   }
-  // Kunci dengan urutan id yang tetap supaya dua penggabungan bersamaan tidak deadlock.
+  // Lock in a fixed id order so two concurrent merges cannot deadlock.
   const [first, second] = [sourceId, targetId].toSorted();
   const locked = new Map<string, typeof speakers.$inferSelect>();
   for (const id of [first!, second!]) {
@@ -59,7 +60,7 @@ export async function mergeSpeakers(
   const source = locked.get(sourceId)!;
   const target = locked.get(targetId)!;
 
-  // Kajian: Kajian yang sudah diisi keduanya cukup sekali.
+  // Lectures: a Lecture that already has both Speakers keeps just one.
   await tx.execute(sql`
     INSERT INTO ${lectureSpeakers} (lecture_id, speaker_id, position)
     SELECT lecture_id, ${targetId}, position FROM ${lectureSpeakers} WHERE speaker_id = ${sourceId}
@@ -81,8 +82,8 @@ export async function mergeSpeakers(
     ON CONFLICT DO NOTHING`);
   await tx.delete(speakerFollows).where(eq(speakerFollows.speakerId, sourceId));
 
-  // Satu foto menunggu per Pengguna per Pemateri: bila pengunggah yang sama juga punya foto
-  // menunggu di tujuan, foto di sumber ditolak (berkasnya dibuang pemanggil setelah commit).
+  // One pending photo per User per Speaker: if the same uploader also has a pending photo on
+  // the target, the source photo is rejected (the caller deletes its file after commit).
   const duplicatePending = await tx
     .update(speakerPhotos)
     .set({ status: "rejected", decidedAt: now })
@@ -106,12 +107,12 @@ export async function mergeSpeakers(
     .set({
       aliases: mergeUnique([...target.aliases, source.name, ...source.aliases], [target.name]),
       links: mergeUnique([...target.links, ...source.links]),
-      // Sumber Terverifikasi berarti salah satu Kajian-nya Terverifikasi, kini milik tujuan.
+      // A Verified source means one of its Lectures is Verified, and that Lecture now belongs to the target.
       status: source.status === "verified" ? "verified" : target.status,
     })
     .where(eq(speakers.id, targetId));
   await tx.update(speakers).set({ mergedIntoId: targetId }).where(eq(speakers.id, sourceId));
-  // Yang dulu digabung ke sumber langsung menunjuk tujuan (tanpa rantai).
+  // Speakers previously merged into the source point straight at the target (no chains).
   await tx
     .update(speakers)
     .set({ mergedIntoId: targetId })

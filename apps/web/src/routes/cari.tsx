@@ -15,9 +15,9 @@ import type { SearchResult } from "@/lib/speaker";
 import { useDebounce } from "@/lib/use-debounce";
 import { useVisitorLocation } from "@/lib/use-location";
 
-/** Jeda mengetik sebelum mencari, supaya tidak memanggil API tiap huruf. */
+/** Typing pause before searching, so the API isn't called on every letter. */
 const DELAY_MS = 300;
-/** Kueri sependek ini belum dicari: hasil trigram 1 huruf tidak berguna. */
+/** Queries this short aren't searched yet: 1-letter trigram results are useless. */
 const MIN_LETTERS = 2;
 
 export const Route = createFileRoute("/cari")({
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/cari")({
   component: SearchPage,
 });
 
-/** Lokasi untuk mengurutkan hasil: GPS bila sudah diizinkan, selain itu kota pilihan. */
+/** Location for sorting results: GPS when already allowed, otherwise the chosen city. */
 function useSearchLocation() {
   const gps = useVisitorLocation();
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
@@ -43,7 +43,7 @@ function SearchPage() {
   const query = useDebounce(text.trim(), DELAY_MS);
   const location = useSearchLocation();
 
-  // Simpan kueri di URL agar kembali dari hasil tetap menampilkan pencarian yang sama.
+  // Keep the query in the URL so coming back from a result shows the same search.
   useEffect(() => {
     void navigate({ search: query ? { q: query } : {}, replace: true });
   }, [query, navigate]);

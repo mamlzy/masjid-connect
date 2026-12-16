@@ -8,7 +8,7 @@ import type { Db } from "@workspace/db";
 export interface AppContext {
   db: Db;
   clock: Clock;
-  /** Logged-in Pengguna, or null for an anonymous visitor. */
+  /** Logged-in User, or null for an anonymous visitor. */
   user: User | null;
   photoStorage: PhotoStorage;
   pushSender: PushSender;
@@ -26,12 +26,12 @@ export interface User {
   email: string;
   displayName: string | null;
   role: Role;
-  /** Ditahan: may log in, but their contributions are hidden from the public. */
+  /** On Hold: may log in, but their contributions are hidden from the public. */
   onHold: boolean;
   createdAt: Date;
 }
 
-/** Where Foto Jamaah files live (local disk in production, memory in tests). */
+/** Where Community Photo files live (local disk in production, memory in tests). */
 export interface PhotoStorage {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;

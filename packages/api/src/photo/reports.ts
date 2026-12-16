@@ -16,7 +16,7 @@ import type { PhotoStorage } from "../context.ts";
 
 const UserSummarySchema = z.object({ id: z.string(), displayName: z.string() });
 
-/** Satu Foto Jamaah beserta Laporan yang belum ditinjau, untuk antrean Admin. */
+/** One Community Photo with its unreviewed Reports, for the Admin queue. */
 export const PhotoReportSchema = z.object({
   photo: z.object({
     id: z.uuid(),
@@ -38,8 +38,8 @@ export const PhotoReportSchema = z.object({
 export type PhotoReport = z.infer<typeof PhotoReportSchema>;
 
 /**
- * Foto yang punya Laporan menunggu, yang paling lama dilaporkan dulu. Foto akun Ditahan
- * ikut tampil di sini (Admin tetap perlu melihatnya).
+ * Photos with open Reports, longest-reported first. Photos from On Hold accounts are
+ * shown here too (Admins still need to see them).
  */
 export async function listPhotoReports(
   db: Db,
@@ -117,7 +117,7 @@ export async function listPhotoReports(
   }));
 }
 
-/** Tandai semua Laporan menunggu untuk foto ini sudah ditinjau. Jumlah yang ditandai. */
+/** Marks every open Report for this photo as reviewed. Returns how many were marked. */
 async function markReviewed(tx: Tx, photoId: string, now: Date): Promise<number> {
   const rows = await tx
     .update(reports)
@@ -128,9 +128,9 @@ async function markReviewed(tx: Tx, photoId: string, now: Date): Promise<number>
 }
 
 /**
- * Hapus Foto Jamaah atas Laporan: foto langsung hilang dari publik, Laporannya selesai, dan
- * pengunggahnya diperiksa untuk aturan Ditahan. Berkasnya dibuang pemanggil setelah
- * transaksi berhasil (kuncinya dikembalikan).
+ * Removes a reported Community Photo: it disappears from public view at once, its Reports
+ * are closed, and the uploader is checked against the On Hold rule. The caller deletes the
+ * file after the transaction succeeds (its key is returned).
  */
 export async function removeReportedPhoto(
   tx: Tx,
@@ -152,7 +152,7 @@ export async function removeReportedPhoto(
   return { key: photo.key };
 }
 
-/** Abaikan Laporan sebuah foto: foto tetap tampil, Laporannya selesai. */
+/** Dismisses a photo's Reports: the photo stays visible, its Reports are closed. */
 export async function dismissReport(tx: Tx, photoId: string, now: Date): Promise<void> {
   if (!(await markReviewed(tx, photoId, now))) {
     throw new ORPCError("NOT_FOUND", { message: "Laporan tidak ditemukan" });

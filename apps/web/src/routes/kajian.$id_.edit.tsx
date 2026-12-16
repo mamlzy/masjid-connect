@@ -31,7 +31,7 @@ type LecturePage = Outputs["share"]["lecture"];
 
 const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { id } });
 
-/** Usulan Edit sebuah Kajian Terverifikasi: perubahan permanen, atau "sudah tidak ada". */
+/** Edit Proposal for a Verified Lecture: a permanent change, or "no longer held". */
 export const Route = createFileRoute("/kajian/$id_/edit")({
   loader: async ({ context, params }) => {
     try {

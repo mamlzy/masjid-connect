@@ -3,7 +3,7 @@ import { DAYS, dayOf, type Day, type Pattern, type DateOption } from "@workspace
 import type { Column } from "./read.ts";
 import { END, START } from "./text.ts";
 
-// "minggu" juga berarti pekan ("minggu ke-2", "minggu ini"); saat itu bukan nama hari.
+// "minggu" also means week ("minggu ke-2", "minggu ini"); then it is not a day name.
 const NOT_A_DAY = String.raw`(?!\s*(?:ke|ini|depan|lalu|pertama|kedua|ketiga|keempat|kelima|terakhir)${END})`;
 
 const DAY_SPELLINGS: [Day, string][] = [
@@ -16,7 +16,7 @@ const DAY_SPELLINGS: [Day, string][] = [
   ["sunday", String.raw`ahad|minggu${NOT_A_DAY}`],
 ];
 
-// Nama jalan ("Jl. Senin Raya") bukan hari Kajian.
+// A street name ("Jl. Senin Raya") is not a Lecture day.
 const DAY_PATTERN = new RegExp(
   String.raw`${START}(?<!(?:jl|jln|jalan|gg|gang)\.?\s+)(malam\s+)?(?:hari\s+)?` +
     `(?:${DAY_SPELLINGS.map(([, e]) => `(${e})`).join("|")})${END}`,
@@ -25,7 +25,7 @@ const DAY_PATTERN = new RegExp(
 
 interface MentionedDays {
   day: Day;
-  /** "malam Jum'at" = Kamis malam: `hari` sudah digeser ke hari sebelumnya. */
+  /** "malam Jum'at" = Thursday night: `day` is already shifted to the previous day. */
   night: boolean;
   start: number;
   end: number;
@@ -63,7 +63,7 @@ const WEEK_NUMBER: Record<string, number | null> = {
 };
 const NUMBER = String.raw`(?:[1-5]|${Object.keys(WEEK_NUMBER).join("|")})${END}`;
 const NTH = String.raw`ke\s*-?\s*`;
-// "pekan ke-2", "pekan pertama & ketiga", "ke-2 dan ke-4", "minggu ke 1"; tepat setelah nama hari.
+// "pekan ke-2", "pekan pertama & ketiga", "ke-2 dan ke-4", "minggu ke 1"; right after a day name.
 const WEEK_PATTERN = new RegExp(
   String.raw`^\s*,?\s*(?:(?:pekan|minggu)\s+(?:${NTH})?|${NTH})${NUMBER}` +
     String.raw`(?:\s*(?:,|&|dan|\+)\s*(?:${NTH})?${NUMBER})*`,
@@ -112,7 +112,7 @@ interface MentionedDate {
   start: number;
 }
 
-/** Tanggal Masehi di poster. Tanpa tahun = tanggal itu yang terdekat mulai `hariIni`. */
+/** Gregorian dates on the poster. Without a year = the nearest such date from `today`. */
 function mentionedDate(text: string, today: DateOption): MentionedDate[] {
   const thisYear = Number(today.slice(0, 4));
   const result: MentionedDate[] = [];
@@ -139,11 +139,11 @@ const RECURRING_PATTERN = new RegExp(
 );
 
 /**
- * Pola Kajian dari poster:
- * - nama hari + "pekan ke-N" → bulanan;
- * - "setiap/tiap/rutin" + nama hari → mingguan;
- * - tanggal Masehi → sekali (kurang yakin bila nama harinya tidak cocok);
- * - nama hari saja → mingguan, kurang yakin.
+ * Lecture pattern from a poster:
+ * - day name + "pekan ke-N" → monthly;
+ * - "setiap/tiap/rutin" + day name → weekly;
+ * - Gregorian date → one-off (unconfirmed when the day name does not match);
+ * - day name only → weekly, unconfirmed.
  */
 export function readPattern(text: string, today: DateOption): Column<Pattern> | null {
   const dayList = mentionedDays(text);

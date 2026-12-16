@@ -20,7 +20,7 @@ export interface MapPin {
   id: string;
   name: string;
   status: "proposed" | "verified";
-  /** Punya Kajian aktif: pin lebih besar dan pekat. */
+  /** Has an active Lecture: bigger, solid pin. */
   hasLecture: boolean;
   location: { lng: number; lat: number };
 }
@@ -37,38 +37,38 @@ interface Props {
   selected: string | null;
   onViewChange: (view: View) => void;
   onSelect: (id: string | null) => void;
-  /** Tinggi bottom sheet: kamera dan atribusi digeser agar tidak tertutup. */
+  /** Bottom sheet height: the camera and attribution shift so they aren't covered. */
   bottomSpace: number;
-  /** Pandangan awal; default Jakarta Pusat (`PANDANGAN_AWAL`). */
+  /** Initial view; defaults to Central Jakarta (`INITIAL_VIEW`). */
   start?: { lng: number; lat: number; zoom: number };
   /**
-   * Setiap kali berubah, kamera terbang ke titik ini (misal "Lokasi saya"), atau menyesuaikan
-   * ke batas area (hasil pencarian alamat) dengan zoom paling dekat `zoomMaks`.
+   * Each time it changes, the camera flies to this point (e.g. "Lokasi saya"), or fits to the
+   * area bounds (an address search result) with `maxZoom` as the closest zoom.
    */
   focus?: MapFocus | null;
-  /** Titik tengah peta setelah digeser, untuk memilih titik dengan pin di tengah. */
+  /** Map center after a pan, for picking a point with the pin in the middle. */
   onCenterChange?: (location: { lng: number; lat: number }) => void;
 }
 
 const SOURCE = "places";
 const TAP_LAYERS = ["place-cluster", "place-pin"];
-/** Jarak tepi saat menyesuaikan ke batas area, supaya tepi area tidak menempel ke tepi peta. */
+/** Padding when fitting to area bounds, so the area's edges don't touch the map's edges. */
 const BOUNDS_PADDING = 32;
 
 /**
- * Peta MapLibre dengan layer Tempat sendiri. Hanya dibuat di browser: maplibre-gl
- * menyentuh `window`, jadi modulnya di-import dinamis di dalam effect.
+ * MapLibre map with our own Places layer. Created only in the browser: maplibre-gl
+ * touches `window`, so the module is imported dynamically inside an effect.
  */
 export function PlaceMap(props: Props) {
   const container = useRef<HTMLElement>(null);
   const mapRef = useRef<MapLibre | null>(null);
-  // Penerbangan `fokus` yang sedang berjalan (0 = tidak ada). Perubahan `ruangBawah` selama
-  // itu ditunda sampai mendarat: animasi padding akan memotong penerbangannya, karena MapLibre
-  // hanya menjalankan satu animasi kamera sekaligus.
+  // The `focus` flight in progress (0 = none). `bottomSpace` changes during it wait until it
+  // lands: a padding animation would cut the flight short, because MapLibre runs only one
+  // camera animation at a time.
   const fly = useRef(0);
   const computeFlight = useRef(0);
   const pendingSpace = useRef<number | null>(null);
-  // Nilai terbaru untuk handler yang dipasang sekali dan untuk transformStyle.
+  // Latest values for handlers attached once and for transformStyle.
   const current = useRef(props);
   useEffect(() => {
     current.current = props;
@@ -119,7 +119,7 @@ export function PlaceMap(props: Props) {
       map.on("load", reportView);
       map.on("moveend", reportView);
       map.on("moveend", (e) => {
-        // `fokus` dari eventData `flyTo`/`fitBounds` di bawah, ikut di setiap event-nya.
+        // `focus` from the `flyTo`/`fitBounds` eventData below, carried on each of its events.
         if ((e as { focus?: number }).focus === fly.current) fly.current = 0;
         const bottom = pendingSpace.current;
         if (fly.current || bottom === null || map.isMoving()) return;
@@ -128,7 +128,7 @@ export function PlaceMap(props: Props) {
       });
 
       map.on("click", (e) => {
-        // Kotak ketuk 24 px agar pin kecil tetap mudah disentuh jari.
+        // 24 px tap box so small pins stay easy to touch.
         const { x, y } = e.point;
         const [feature] = map.queryRenderedFeatures(
           [
@@ -157,13 +157,13 @@ export function PlaceMap(props: Props) {
     };
   }, []);
 
-  // Data dari API.
+  // Data from the API.
   useEffect(() => {
     const source = mapRef.current?.getSource<GeoJSONSource>(SOURCE);
     source?.setData(toGeoJson(props.places, props.clusters));
   }, [props.places, props.clusters]);
 
-  // Pin terpilih.
+  // Selected pin.
   useEffect(() => {
     const map = mapRef.current;
     if (map?.getLayer("selected-place")) {
@@ -171,7 +171,7 @@ export function PlaceMap(props: Props) {
     }
   }, [props.selected]);
 
-  // Terang/gelap: ganti style; transformStyle memasang ulang layer Tempat.
+  // Light/dark: swap the style; transformStyle re-adds the Places layer.
   const initialTheme = useRef(props.theme);
   useEffect(() => {
     if (props.theme === initialTheme.current) return;
@@ -185,7 +185,7 @@ export function PlaceMap(props: Props) {
     const focus = props.focus;
     const map = mapRef.current;
     if (!focus || !map) return;
-    // Ditandai di event-nya, supaya `moveend` penerbangan ini bisa dikenali.
+    // Tagged on its events, so this flight's `moveend` can be recognized.
     const id = ++computeFlight.current;
     fly.current = id;
     if ("bounds" in focus) {
@@ -201,7 +201,7 @@ export function PlaceMap(props: Props) {
     } else {
       map.flyTo({ center: [focus.lng, focus.lat], zoom: focus.zoom }, { focus: id });
     }
-    // Tidak ada yang bergerak (sudah di sana, atau batas tidak muat): tidak ada yang ditunggu.
+    // Nothing moves (already there, or the bounds don't fit): nothing to wait for.
     if (fly.current === id && !map.isMoving()) fly.current = 0;
   }, [props.focus]);
 
@@ -217,7 +217,7 @@ export function PlaceMap(props: Props) {
   }, [props.bottomSpace]);
 
   return (
-    // MapLibre memberi wadahnya `position: relative`, jadi posisi diatur pembungkusnya.
+    // MapLibre gives its container `position: relative`, so the wrapper handles positioning.
     <div
       className="absolute inset-0 [&_.maplibregl-ctrl-bottom-left]:bottom-(--peta-ruang-bawah)! [&_.maplibregl-ctrl-bottom-right]:bottom-(--peta-ruang-bawah)!"
       style={{ "--peta-ruang-bawah": `${props.bottomSpace}px` } as React.CSSProperties}
@@ -249,7 +249,7 @@ function toGeoJson(places: MapPin[], clusters: MapCluster[]): DataGeoJson {
   };
 }
 
-/** Style dasar yang diwarnai ulang, ditambah sumber dan layer Tempat di paling atas. */
+/** The recolored base style, plus the Places source and layers on top. */
 function addPlaceLayers(style: Style, p: Props): Style {
   const w = MAP_COLORS[p.theme];
   const proposal = ["==", ["get", "status"], "proposed"];
@@ -292,11 +292,11 @@ function addPlaceLayers(style: Style, p: Props): Style {
       type: "circle",
       source: SOURCE,
       filter: ["!", ["has", "count"]],
-      // Pin ber-Kajian digambar di atas pin lain.
+      // Pins with Lectures are drawn above other pins.
       layout: { "circle-sort-key": ["case", hasLecture, 1, 0] },
       paint: {
-        // Usulan: isi permukaan dan garis tipis, lebih redup dari Terverifikasi.
-        // Tempat dengan Kajian aktif lebih besar; tanpa Kajian lebih kecil dan pudar.
+        // Proposed: surface fill and a thin outline, dimmer than Verified.
+        // Places with an active Lecture are bigger; without one, smaller and faded.
         "circle-color": ["case", proposal, w.surface, w.primary],
         "circle-radius": [
           "interpolate",

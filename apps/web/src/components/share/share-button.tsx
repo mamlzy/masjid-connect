@@ -4,7 +4,7 @@ import type * as React from "react";
 
 import { share, type ShareContent } from "@/lib/share";
 
-/** Tombol Bagikan: lembar bagikan HP, atau WhatsApp bila tidak tersedia. */
+/** Share button: the phone's share sheet, or WhatsApp when it is unavailable. */
 export function ShareButton({
   shareContent: content,
   children = "Bagikan",

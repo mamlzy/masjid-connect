@@ -6,8 +6,8 @@ import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedPlace } from "./support/seed.ts";
 import { createTestUser } from "./support/test-user.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB. Isya Jakarta hari itu ~19:05, jadi
-// "ba'da Isya" diperkirakan ~19:20.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB. Isha in Jakarta that day is ~19:05, so
+// "ba'da Isya" is estimated at ~19:20.
 
 type TestCase = [
   string,
@@ -21,7 +21,7 @@ const tuesday1930: { pattern: Pattern; timing: LectureTiming } = {
   timing: { kind: "fixed", time: "19:30" },
 };
 
-/** Pola/Waktu as `lectures` columns, for arranging rows directly. */
+/** Pattern/timing as `lectures` columns, for arranging rows directly. */
 const column = (j: { pattern: Pattern; timing: LectureTiming }) => ({
   pattern: j.pattern,
   timing: j.timing,
@@ -29,7 +29,7 @@ const column = (j: { pattern: Pattern; timing: LectureTiming }) => ({
 
 const testCase: TestCase[] = [
   [
-    "hari beririsan, jam selisih 15 menit",
+    "overlapping days, times 15 minutes apart",
     tuesday1930,
     {
       pattern: { kind: "weekly", days: ["monday", "tuesday"] },
@@ -38,98 +38,98 @@ const testCase: TestCase[] = [
     true,
   ],
   [
-    "jam selisih tepat 30 menit",
+    "times exactly 30 minutes apart",
     tuesday1930,
     { ...tuesday1930, timing: { kind: "fixed", time: "20:00" } },
     true,
   ],
   [
-    "jam selisih 31 menit",
+    "times 31 minutes apart",
     tuesday1930,
     { ...tuesday1930, timing: { kind: "fixed", time: "20:01" } },
     false,
   ],
   [
-    "hari tidak beririsan",
+    "days do not overlap",
     tuesday1930,
     { ...tuesday1930, pattern: { kind: "weekly", days: ["wednesday"] } },
     false,
   ],
   [
-    "ba'da sholat yang sama",
+    "after the same prayer",
     { ...tuesday1930, timing: { kind: "after_prayer", prayer: "maghrib" } },
     { ...tuesday1930, timing: { kind: "after_prayer", prayer: "maghrib" } },
     true,
   ],
   [
-    "ba'da sholat berbeda",
+    "after different prayers",
     { ...tuesday1930, timing: { kind: "after_prayer", prayer: "maghrib" } },
     { ...tuesday1930, timing: { kind: "after_prayer", prayer: "isha" } },
     false,
   ],
   [
-    "jam pasti dekat perkiraan ba'da Isya",
+    "fixed time close to the after-Isha estimate",
     { ...tuesday1930, timing: { kind: "after_prayer", prayer: "isha" } },
     tuesday1930,
     true,
   ],
   [
-    "jam pasti jauh dari perkiraan ba'da Maghrib",
+    "fixed time far from the after-Maghrib estimate",
     { ...tuesday1930, timing: { kind: "after_prayer", prayer: "maghrib" } },
     { ...tuesday1930, timing: { kind: "fixed", time: "20:00" } },
     false,
   ],
   [
-    "bulanan di hari yang diisi mingguan",
+    "monthly on a day the weekly one already covers",
     tuesday1930,
     { ...tuesday1930, pattern: { kind: "monthly", day: "tuesday", weeksOfMonth: [2] } },
     true,
   ],
   [
-    "bulanan dengan pekan ke-N beririsan",
+    "monthly with overlapping Nth weeks",
     { ...tuesday1930, pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [1, 3] } },
     { ...tuesday1930, pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [3] } },
     true,
   ],
   [
-    "bulanan dengan pekan ke-N berbeda",
+    "monthly with different Nth weeks",
     { ...tuesday1930, pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [1, 3] } },
     { ...tuesday1930, pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [2, 4] } },
     false,
   ],
   [
-    "Sekali pada hari Kajian Rutin",
+    "One-off on the day of a Recurring Lecture",
     tuesday1930,
     { ...tuesday1930, pattern: { kind: "one_off", date: "2026-12-22" } },
     true,
   ],
   [
-    "Sekali pada pekan ke-N Kajian bulanan",
+    "One-off in the Nth week of a monthly Lecture",
     { ...tuesday1930, pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [3] } },
     { ...tuesday1930, pattern: { kind: "one_off", date: "2026-12-19" } },
     true,
   ],
   [
-    "Sekali di luar pekan ke-N Kajian bulanan",
+    "One-off outside the Nth week of a monthly Lecture",
     { ...tuesday1930, pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [1] } },
     { ...tuesday1930, pattern: { kind: "one_off", date: "2026-12-19" } },
     false,
   ],
   [
-    "Sekali pada tanggal yang sama",
+    "One-off on the same date",
     { ...tuesday1930, pattern: { kind: "one_off", date: "2026-12-27" } },
     { ...tuesday1930, pattern: { kind: "one_off", date: "2026-12-27" } },
     true,
   ],
   [
-    "Sekali pada tanggal berbeda",
+    "One-off on different dates",
     { ...tuesday1930, pattern: { kind: "one_off", date: "2026-12-27" } },
     { ...tuesday1930, pattern: { kind: "one_off", date: "2027-01-03" } },
     false,
   ],
 ];
 
-describe("kajian.cekDuplikat", () => {
+describe("lecture.checkDuplicates", () => {
   const t = useSeam1();
 
   it.each(testCase)("%s", async (_, exists, proposal, duplicates) => {
@@ -145,7 +145,7 @@ describe("kajian.cekDuplikat", () => {
     expect(result.map((k) => k.id)).toEqual(duplicates ? [old.id] : []);
   });
 
-  it("hanya membandingkan Kajian di Tempat yang sama dan yang masih tampil", async () => {
+  it("only compares Lectures at the same Place that are still visible", async () => {
     const place = await seedPlace(t.db);
     const other = await seedPlace(t.db, { name: "Masjid Lain" });
     await seedLecture(t.db, { placeId: other.id, ...column(tuesday1930) });
@@ -157,7 +157,7 @@ describe("kajian.cekDuplikat", () => {
     );
   });
 
-  it("Usulan dari akun Ditahan tidak dianggap duplikat", async () => {
+  it("Proposals from On Hold accounts are not treated as duplicates", async () => {
     const place = await seedPlace(t.db);
     const onHold = fakeUser({ onHold: true });
     await createTestUser(t.db, onHold);
@@ -173,7 +173,7 @@ describe("kajian.cekDuplikat", () => {
     );
   });
 
-  it("mengembalikan ringkasan Kajian yang mirip untuk ditawari Konfirmasi", async () => {
+  it("returns a summary of similar Lectures to offer for Confirmation", async () => {
     const place = await seedPlace(t.db);
     const ustadz = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const old = await seedLecture(t.db, {
@@ -206,10 +206,10 @@ describe("kajian.cekDuplikat", () => {
   });
 });
 
-describe("kajian.usulkan: duplikat", () => {
+describe("lecture.propose: duplicates", () => {
   const t = useSeam1();
 
-  it("tidak membuat entri baru bila ada Kajian mirip, kecuali Pengguna menyatakan berbeda", async () => {
+  it("does not create a new entry when a similar Lecture exists, unless the User says it is different", async () => {
     const place = await seedPlace(t.db);
     const old = await seedLecture(t.db, {
       placeId: place.id,

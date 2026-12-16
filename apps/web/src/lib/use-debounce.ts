@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-/** `nilai` yang baru berubah setelah `ms` tanpa perubahan lagi. */
+/** `value`, updated only after `ms` without further changes. */
 export function useDebounce<T>(value: T, ms: number): T {
   const [pending, setPending] = useState(value);
   useEffect(() => {

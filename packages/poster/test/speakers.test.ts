@@ -17,7 +17,7 @@ const exists = (p: KnownSpeaker, confirmed = true) => ({
   confirmed,
 });
 
-describe("bacaPoster: Pemateri yang sudah dikenal", () => {
+describe("readPoster: known Speakers", () => {
   it.each([
     { text: "Bersama: Ustadz Dr. Adi Hidayat, Lc., M.A.", p: UAH },
     { text: "Ust. Abdul Somad, Lc., MA", p: UAS },
@@ -28,32 +28,32 @@ describe("bacaPoster: Pemateri yang sudah dikenal", () => {
     { text: "Ustadz Dr. Firanda Andirja, M.A.", p: FIRANDA },
     { text: "Pemateri : Khalid Basalamah", p: KHALID },
     { text: "Al-Ustadz Khalid Basalamah, Lc., M.A. hafizhahullah", p: KHALID },
-  ])("$teks → $p.id", ({ text, p }) => {
+  ])("$text → $p.id", ({ text, p }) => {
     expect(speakers(text)).toEqual([exists(p)]);
   });
 
   it.each([
-    { testCase: "salah baca OCR", text: "Ustadz Khalid Basalamh", p: KHALID },
-    { testCase: "nama sebagian", text: "Ustadz Firanda", p: FIRANDA },
-    { testCase: "nama lebih lengkap", text: "Ustadz Abdul Somad Batubara", p: UAS },
-  ])("$kasus ($teks) → $p.id, kurang yakin", ({ text, p }) => {
+    { testCase: "OCR misread", text: "Ustadz Khalid Basalamh", p: KHALID },
+    { testCase: "partial name", text: "Ustadz Firanda", p: FIRANDA },
+    { testCase: "fuller name", text: "Ustadz Abdul Somad Batubara", p: UAS },
+  ])("$testCase ($text) → $p.id, unconfirmed", ({ text, p }) => {
     expect(speakers(text)).toEqual([exists(p, false)]);
   });
 
-  it("beberapa Pemateri dibaca sesuai urutan di poster", () => {
+  it("several Speakers are read in poster order", () => {
     expect(speakers("Pemateri:\nUstadz Abdul Somad, Lc., MA\nUstadz Adi Hidayat")).toEqual([
       exists(UAS),
       exists(UAH),
     ]);
   });
 
-  it("Pemateri yang disebut dua kali hanya muncul sekali", () => {
+  it("a Speaker mentioned twice appears only once", () => {
     expect(speakers("Bersama UAH\nUstadz Adi Hidayat, Lc., M.A.")).toEqual([exists(UAH)]);
   });
 });
 
-describe("bacaPoster: Pemateri baru", () => {
-  it("nama bergelar yang tidak dikenal menjadi usulan Pemateri baru, kurang yakin", () => {
+describe("readPoster: new Speakers", () => {
+  it("an unknown titled name becomes a proposed new Speaker, unconfirmed", () => {
     expect(speakers("Syaikh Prof. Dr. Abdurrazzaq bin Abdul Muhsin Al-Badr hafizhahullah")).toEqual(
       [
         {
@@ -68,13 +68,13 @@ describe("bacaPoster: Pemateri baru", () => {
     );
   });
 
-  it("nama setelah label tanpa gelar", () => {
+  it("a name after a label without a title", () => {
     expect(speakers("Narasumber: Abu Fairuz Ahmad Ridwan")).toEqual([
       { value: { kind: "new", name: "Abu Fairuz Ahmad Ridwan", honorific: "" }, confirmed: false },
     ]);
   });
 
-  it("nama huruf kapital semua dirapikan", () => {
+  it("an all-caps name is tidied", () => {
     expect(speakers("KH. AHMAD BAHAUDDIN NURSALIM")).toEqual([
       {
         value: { kind: "new", name: "Ahmad Bahauddin Nursalim", honorific: "KH." },
@@ -83,26 +83,26 @@ describe("bacaPoster: Pemateri baru", () => {
     ]);
   });
 
-  it("nama yang cocok dengan dua Pemateri tidak dipilihkan", () => {
+  it("a name matching two Speakers is not chosen automatically", () => {
     expect(speakers("Ustadz Basalamah")).toEqual([
       { value: { kind: "new", name: "Basalamah", honorific: "Ustadz" }, confirmed: false },
     ]);
   });
 });
 
-describe("bacaPoster: tanpa Pemateri", () => {
+describe("readPoster: no Speakers", () => {
   it.each([
     "Kajian Tafsir Al-Qur'an\nSetiap Ahad ba'da Subuh",
     "Terbuka untuk umum, ikhwan & akhwat",
     "Bersama keluarga tercinta",
     "Para ustadz dan ustadzah se-Jabodetabek",
-  ])("%s → tidak ada Pemateri", (text) => {
+  ])("%s → no Speakers", (text) => {
     expect(speakers(text)).toEqual([]);
   });
 });
 
-describe("calonPemateri", () => {
-  it("nama yang perlu dicari di daftar Pemateri", () => {
+describe("speakerCandidates", () => {
+  it("names to look up in the Speaker list", () => {
     expect(
       speakerCandidates("Tabligh Akbar\nBersama UAH\ndan Ust. Abdul Somad, Lc., MA\nPukul 08.00"),
     ).toEqual(["UAH", "Abdul Somad"]);

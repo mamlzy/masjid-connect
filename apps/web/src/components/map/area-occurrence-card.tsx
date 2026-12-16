@@ -10,13 +10,13 @@ import { formatShortDate, speakerName } from "@/lib/place";
 
 export type AreaOccurrence = Outputs["occurrence"]["inArea"]["occurrences"][number];
 
-/** Kartu kecil di bottom sheet Peta (prototipe varian B): jam, judul, Pemateri, Tempat. */
+/** Small card in the Map bottom sheet (prototype variant B): time, title, Speakers, Place. */
 export function AreaOccurrenceCard({
   item,
   showDate,
 }: {
   item: AreaOccurrence;
-  /** Daftar lebih dari satu hari: sebut tanggalnya. */
+  /** The list spans more than one day: show the date. */
   showDate: boolean;
 }) {
   const { lecture, occurrence, place } = item;

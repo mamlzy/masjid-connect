@@ -9,8 +9,8 @@ import { orpc } from "@/lib/orpc";
 type Target = { kind: "speaker" | "place"; id: string };
 
 /**
- * Status Ikuti satu Pemateri atau Tempat untuk Pengguna yang login, plus aksi untuk
- * mengubahnya. Pengunjung anonim diarahkan ke Profil untuk masuk.
+ * Follow status of one Speaker or Place for the signed-in User, plus the action to change
+ * it. Anonymous Visitors are sent to Profile to sign in.
  */
 export function useFollow(target: Target) {
   const queryClient = useQueryClient();
@@ -39,7 +39,7 @@ export function useFollow(target: Target) {
   };
 }
 
-/** Tombol "Ikuti" / "Diikuti" untuk Pemateri atau Tempat. */
+/** "Ikuti" / "Diikuti" button for a Speaker or Place. */
 export function FollowButton({
   className,
   size = "default",

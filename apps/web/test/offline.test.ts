@@ -8,10 +8,10 @@ import {
   userCacheToRead,
 } from "../src/lib/offline.ts";
 
-describe("per-Pengguna data caches", () => {
+describe("per-User data caches", () => {
   const caches = ["mc-sw-v1-shell", userCacheName("aisyah"), userCacheName("budi")];
 
-  it("keeps only the signed-in Pengguna's data; signed out keeps none", () => {
+  it("keeps only the signed-in User's data; signed out keeps none", () => {
     expect(userCachesToDelete(caches, "aisyah")).toEqual([userCacheName("budi")]);
     expect(userCachesToDelete(caches, null)).toEqual([
       userCacheName("aisyah"),
@@ -19,7 +19,7 @@ describe("per-Pengguna data caches", () => {
     ]);
   });
 
-  it("offline, reads the one stored Pengguna; with several, trusts none", () => {
+  it("offline, reads the one stored User; with several, trusts none", () => {
     expect(userCacheToRead(["mc-sw-v1-shell", userCacheName("aisyah")])).toBe(
       userCacheName("aisyah"),
     );
@@ -28,7 +28,7 @@ describe("per-Pengguna data caches", () => {
   });
 });
 
-describe("kajiankuView: which Kajianku to show", () => {
+describe("myLecturesView: which My Lectures to show", () => {
   const aisyah = { id: "aisyah" };
   const stored = { userId: "aisyah" };
   const base = { offline: false, signedOutConfirmed: false };
@@ -50,15 +50,15 @@ describe("kajiankuView: which Kajianku to show", () => {
   });
 });
 
-describe("pekanTersimpan: offline, only pekan inside the stored range can be shown", () => {
+describe("savedWeek: offline, only weeks inside the stored range can be shown", () => {
   const range = { from: "2026-12-14", until: "2027-01-10" };
 
   it.each([
     ["2026-12-15", true],
     ["2026-12-14", true],
-    ["2027-01-10", true], // Ahad of the last stored pekan
+    ["2027-01-10", true], // Sunday of the last stored week
     ["2027-01-11", false],
-    ["2026-12-13", false], // Ahad of the previous pekan
+    ["2026-12-13", false], // Sunday of the previous week
   ])("%s -> %s", (date, exists) => {
     expect(savedWeek(range, date)).toBe(exists);
   });

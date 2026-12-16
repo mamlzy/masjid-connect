@@ -10,7 +10,7 @@
 
 /*
  * Dark mode follows the system. Putting `light` or `dark` on <html> forces one
- * (for the theme setting in Profil). Tokens use light-dark(), so they switch with
+ * (for the theme setting in Profile). Tokens use light-dark(), so they switch with
  * `color-scheme`; the `dark:` variant below mirrors the same rule for utilities.
  */
 @custom-variant dark {
@@ -24,17 +24,17 @@
   }
 }
 
-/* Masjid Connect tokens: palet "Hijau Daun" (prototypes/visual-direction.prototype.html). */
+/* Masjid Connect tokens: the "Hijau Daun" (leaf green) palette (prototypes/visual-direction.prototype.html). */
 :root {
   color-scheme: light dark;
 
-  /* Hijau Daun */
+  /* Leaf green */
   --primary: light-dark(#1e9e5a, #3dc27a);
   --primary-foreground: light-dark(#ffffff, #08130e);
   --primary-ink: light-dark(#157845, #66d896);
   --primary-soft: light-dark(#e2f3e8, #173322);
 
-  /* Latar krem dan permukaan */
+  /* Cream background and surfaces */
   --background: light-dark(#f7f3ea, #0e1512);
   --foreground: light-dark(#1e2823, #edf2ee);
   --card: light-dark(#fffdf8, #17201c);
@@ -52,7 +52,7 @@
   --ring: var(--primary);
   --destructive: light-dark(#c2412d, #f0806e);
 
-  /* Emas: HANYA untuk Terverifikasi dan Lencana */
+  /* Gold: ONLY for Verified and Badges */
   --gold: light-dark(#b8901c, #e0bb52);
   --gold-soft: light-dark(#f5eacb, #3a3220);
 
@@ -70,7 +70,7 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
-  /* Sudut membulat besar, bayangan lembut, tanpa gradient */
+  /* Large rounded corners, soft shadows, no gradients */
   --radius: 0.875rem;
   --shadow-soft: 0 4px 14px rgb(0 0 0 / 0.08);
 }

@@ -31,11 +31,11 @@ const getLink = createIsomorphicFn()
 /** Typed straight from the router in packages/api; no runtime code is imported from it. */
 export const client: RouterClient<AppRouter> = createORPCClient(getLink());
 
-/** TanStack Query helpers: `useQuery(orpc.tempat.detail.queryOptions({ input }))`. */
+/** TanStack Query helpers: `useQuery(orpc.place.detail.queryOptions({ input }))`. */
 export const orpc = createTanstackQueryUtils(client);
 
-/** Output types per procedure: `Outputs["peta"]["tempat"]`. */
+/** Output types per procedure: `Outputs["map"]["place"]`. */
 export type Outputs = InferRouterOutputs<AppRouter>;
 
-/** Input types per procedure: `Inputs["kajian"]["usulkan"]`. */
+/** Input types per procedure: `Inputs["lecture"]["propose"]`. */
 export type Inputs = InferRouterInputs<AppRouter>;

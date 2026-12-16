@@ -1,6 +1,6 @@
 /**
- * Membaca berkas WebP tanpa dekoder: periksa wadah RIFF, ambil ukuran gambar dari
- * header bitstream. Server tidak percaya tipe dan nama berkas dari klien.
+ * Reads WebP files without a decoder: checks the RIFF container and takes the image size
+ * from the bitstream header. The server does not trust the client's file type and name.
  */
 
 export interface InfoWebp {
@@ -16,14 +16,14 @@ const u32 = (b: Uint8Array, at: number) => (u24(b, at) | (b[at + 3]! << 24)) >>>
 
 interface Chunk {
   fourcc: string;
-  /** Posisi awal header chunk (fourcc). */
+  /** Start offset of the chunk header (fourcc). */
   start: number;
-  /** Posisi awal isi chunk. */
+  /** Start offset of the chunk content. */
   content: number;
   length: number;
 }
 
-/** Daftar chunk RIFF, atau null bila wadahnya bukan WebP yang utuh. */
+/** The RIFF chunks, or null if the container is not a complete WebP. */
 function readChunk(b: Uint8Array): Chunk[] | null {
   if (b.length < 20 || ascii(b, 0) !== "RIFF" || ascii(b, 8) !== "WEBP") return null;
   if (u32(b, 4) + 8 !== b.length) return null;
@@ -48,7 +48,7 @@ function imageSize(b: Uint8Array, chunks: Chunk[]): InfoWebp | null {
     return { width: u24(b, content + 4) + 1, height: u24(b, content + 7) + 1 };
   }
   if (fourcc === "VP8 " && length >= 10) {
-    // Frame tag 3 byte, lalu kode awal 9d 01 2a, lalu lebar dan tinggi 14 bit.
+    // 3-byte frame tag, then start code 9d 01 2a, then 14-bit width and height.
     if (b[content + 3] !== 0x9d || b[content + 4] !== 0x01 || b[content + 5] !== 0x2a) return null;
     return { width: u16(b, content + 6) & 0x3fff, height: u16(b, content + 8) & 0x3fff };
   }
@@ -60,15 +60,15 @@ function imageSize(b: Uint8Array, chunks: Chunk[]): InfoWebp | null {
   return null;
 }
 
-/** Chunk metadata yang dibuang: EXIF (termasuk lokasi GPS) dan XMP. */
+/** Metadata chunks to strip: EXIF (including GPS location) and XMP. */
 const METADATA = new Set(["EXIF", "XMP "]);
-/** Bit di flag VP8X yang menandai adanya chunk EXIF dan XMP. */
+/** VP8X flag bits marking the presence of EXIF and XMP chunks. */
 const FLAG_EXIF = 0x08;
 const FLAG_XMP = 0x04;
 
 /**
- * Baca WebP dan buang metadatanya. Mengembalikan ukuran gambar dan isi berkas tanpa
- * chunk EXIF/XMP, atau null bila berkas ini bukan WebP yang sah.
+ * Reads a WebP and strips its metadata. Returns the image size and the file content
+ * without EXIF/XMP chunks, or null if the file is not a valid WebP.
  */
 export function cleanWebp(b: Uint8Array): (InfoWebp & { content: Uint8Array }) | null {
   const chunks = readChunk(b);

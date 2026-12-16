@@ -17,7 +17,7 @@ import {
   speakers,
 } from "./schema/index.ts";
 
-/** Idempotent: menanam data contoh untuk pengembangan lokal. */
+/** Idempotent: seeds sample data for local development. */
 export async function seedSample(db: Db, now = new Date()) {
   await db
     .insert(places)
@@ -74,8 +74,8 @@ export async function seedSample(db: Db, now = new Date()) {
     )
     .onConflictDoNothing();
 
-  // Perubahan contoh digeser ke pekan berjalan setiap kali seed jalan, agar libur dan
-  // ganti Pemateri selalu terlihat di Detail Tempat.
+  // Sample Exceptions are moved to the current week on every seed run, so a cancellation
+  // and a Speaker change are always visible on Place Detail.
   const week = thisWeekWib(now);
   const [tafsir, womenOnly] = SAMPLE_LECTURES as [
     (typeof SAMPLE_LECTURES)[number],
@@ -109,7 +109,7 @@ export async function seedSample(db: Db, now = new Date()) {
   }
 }
 
-/** Tanggal Rabu dan Kamis pekan ini (Senin-Ahad) menurut WIB. */
+/** This week's (Monday-Sunday) Wednesday and Thursday dates in WIB. */
 function thisWeekWib(now: Date) {
   const wib = new Date(now.getTime() + 7 * 3_600_000);
   const monday = new Date(wib.getTime() - ((wib.getUTCDay() + 6) % 7) * 86_400_000);

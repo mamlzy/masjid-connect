@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB, pekan Senin 14 s.d. Ahad 20 Des.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB, week of Monday 14 to Sunday 20 Dec.
 
-describe("kajianku.offline: data untuk menyusun Kajianku di klien saat offline", () => {
+describe("myLectures.offline: data to build My Lectures on the client while offline", () => {
   const t = useSeam1();
 
   async function seedSample() {
@@ -71,7 +71,7 @@ describe("kajianku.offline: data untuk menyusun Kajianku di klien saat offline",
     return { istiqlal, fauzan, fajr };
   }
 
-  it("disusun ulang dengan modul jadwal, hasilnya sama dengan kajianku.pekan", async () => {
+  it("rebuilt with the schedule module, the result matches myLectures.week", async () => {
     const { istiqlal, fauzan, fajr } = await seedSample();
     const aisyah = t.user();
     await aisyah.follow.add({ kind: "place", id: istiqlal.id });
@@ -87,7 +87,7 @@ describe("kajianku.offline: data untuk menyusun Kajianku di klien saat offline",
     }
   });
 
-  it("memuat empat pekan mulai Senin pekan ini, milik Pengguna itu saja", async () => {
+  it("holds four weeks starting this week's Monday, for that User only", async () => {
     const { istiqlal, fajr } = await seedSample();
     const aisyah = t.user();
     await aisyah.follow.add({ kind: "place", id: istiqlal.id });
@@ -108,7 +108,7 @@ describe("kajianku.offline: data untuk menyusun Kajianku di klien saat offline",
     ]);
   });
 
-  it("butuh login", async () => {
+  it("requires login", async () => {
     await expect(t.anonymous().myLectures.offline()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });

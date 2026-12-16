@@ -6,8 +6,8 @@ import { formatShortDate } from "@/lib/place";
 export type ShareContent = { title: string; text: string; url: string };
 
 /**
- * Bagikan lewat Web Share API (lembar bagikan HP). Bila tidak tersedia, buka WhatsApp
- * dengan teks dan link. Link-nya menampilkan gambar preview dari meta Open Graph.
+ * Share through the Web Share API (the phone's share sheet). When unavailable, open WhatsApp
+ * with the text and link. The link shows a preview image from the Open Graph meta.
  */
 export async function share({ title, text, url }: ShareContent): Promise<void> {
   if (typeof navigator.share === "function") {
@@ -15,7 +15,7 @@ export async function share({ title, text, url }: ShareContent): Promise<void> {
       await navigator.share({ title, text, url });
       return;
     } catch (e) {
-      // Ditutup pengguna: selesai. Gagal karena hal lain: pakai WhatsApp.
+      // Closed by the user: done. Failed for another reason: use WhatsApp.
       if ((e as DOMException).name === "AbortError") return;
     }
   }
@@ -26,7 +26,7 @@ export function linkWhatsApp(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-/** URL absolut halaman di web ini (untuk dibagikan). */
+/** Absolute URL of a page on this site (for sharing). */
 export function pageUrl(path: string): string {
   return new URL(path, window.location.origin).toString();
 }
@@ -39,9 +39,9 @@ export function occurrenceDate(occurrence: { day: Day; date: string }): string {
 type Og = { title: string; description: string; version: string };
 
 /**
- * Meta Open Graph untuk `head()` sebuah route. Gambarnya dibuat API server
- * (`/og/<jenis>/<id>.png`); `?v=` berganti saat datanya berubah, jadi WhatsApp
- * mengambil gambar baru.
+ * Open Graph meta for a route's `head()`. The image is made by the API server
+ * (`/og/<kind>/<id>.png`); `?v=` changes when the data changes, so WhatsApp
+ * fetches a new image.
  */
 export function metaOg(kind: "lecture" | "place", id: string, og: Og) {
   const image = `${API_URL}/og/${kind}/${id}.png?v=${og.version}`;

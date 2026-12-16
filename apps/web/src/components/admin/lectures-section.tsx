@@ -10,7 +10,7 @@ import { orpc } from "@/lib/orpc";
 import { speakerName } from "@/lib/place";
 import { useDebounce } from "@/lib/use-debounce";
 
-/** Cari Kajian yang tampil, lalu tetapkan Berhenti. */
+/** Search visible Lectures, then mark one Discontinued. */
 export function LectureSection() {
   const [q, setQ] = useState("");
   const word = useDebounce(q.trim(), 300);

@@ -16,8 +16,8 @@ import margondaStreet from "./fixtures/photon/margonda-street.json";
 import mosqueBuilding from "./fixtures/photon/mosque-building.json";
 import musallaFixture from "./fixtures/photon/musalla.json";
 
-describe("barisKeduaTempat: baris kedua hasil Tempat", () => {
-  it("memakai alamat bila ada", () => {
+describe("placeSecondLine: second line of a Place result", () => {
+  it("uses the address when there is one", () => {
     expect(placeSecondLine({ kind: "mosque", address: "Jl. Taman Wijaya Kusuma" }, 1234)).toBe(
       "Jl. Taman Wijaya Kusuma",
     );
@@ -27,17 +27,20 @@ describe("barisKeduaTempat: baris kedua hasil Tempat", () => {
     ["mosque", null, 1234, "Masjid · 1,2 km"],
     ["musalla", "  ", 350, "Musholla · 350 m"],
     ["open_space", null, 15_400, "Ruang Terbuka · 15 km"],
-  ] as const)("tanpa alamat: Jenis · jarak (%s, %j, %i m)", (kind, addressText, distance, line) => {
-    expect(placeSecondLine({ kind, address: addressText }, distance)).toBe(line);
-  });
+  ] as const)(
+    "without an address: kind · distance (%s, %j, %i m)",
+    (kind, addressText, distance, line) => {
+      expect(placeSecondLine({ kind, address: addressText }, distance)).toBe(line);
+    },
+  );
 });
 
-describe("kueriCari: teks dan tengah peta untuk kunci cache", () => {
-  it("belum mencari sebelum 3 karakter (setelah trim)", () => {
+describe("searchQuery: text and map center for the cache key", () => {
+  it("doesn't search before 3 characters (after trim)", () => {
     expect(searchQuery("  al ", { lat: -6.1702, lng: 106.8313 })).toBeNull();
   });
 
-  it("teks di-trim dan tengah peta dibulatkan 2 desimal, supaya geser sedikit tidak memicu request", () => {
+  it("trims the text and rounds the map center to 2 decimals, so a small pan doesn't trigger a request", () => {
     expect(searchQuery("  istiqlal ", { lat: -6.17024, lng: 106.83139 })).toEqual({
       q: "istiqlal",
       center: { lat: -6.17, lng: 106.83 },
@@ -72,14 +75,14 @@ const streetAddress = (n: number, partial: Partial<AddressResult> = {}): Address
 const compact = (list: MapSearchResult[]) =>
   list.map((h) => (h.kind === "place" ? h.place.id : h.address.name));
 
-describe("gabungHasil: hasil Tempat dan alamat Photon jadi satu daftar", () => {
-  it("Tempat dulu, lalu alamat", () => {
+describe("mergeResults: Place results and Photon addresses in one list", () => {
+  it("Places first, then addresses", () => {
     expect(
       compact(mergeResults([place(1), place(2)], [streetAddress(1), streetAddress(2)])),
     ).toEqual(["t1", "t2", "Jalan 1", "Jalan 2"]);
   });
 
-  it("maksimal 3 Tempat dan 5 alamat", () => {
+  it("at most 3 Places and 5 addresses", () => {
     const list = mergeResults(
       [1, 2, 3, 4].map((n) => place(n)),
       [1, 2, 3, 4, 5, 6, 7, 8].map((n) => streetAddress(n)),
@@ -96,13 +99,13 @@ describe("gabungHasil: hasil Tempat dan alamat Photon jadi satu daftar", () => {
     ]);
   });
 
-  it("alamat yang objek OSM-nya sudah menjadi salah satu Tempat dibuang, sebelum dibatasi 5", () => {
+  it("drops addresses whose OSM object is already one of the Places, before the limit of 5", () => {
     const list = mergeResults(
       [place(1, { type: "relation", id: 9_627_236 }), place(2, { type: "node", id: 1003 })],
       [
         streetAddress(1, { name: "Masjid Istiqlal", osm: { type: "relation", id: 9_627_236 } }),
-        streetAddress(2, { osm: { type: "way", id: 9_627_236 } }), // id sama, tipe beda: bukan duplikat
-        streetAddress(3), // way 1003: tipe beda dengan node 1003
+        streetAddress(2, { osm: { type: "way", id: 9_627_236 } }), // same id, other type: not a duplicate
+        streetAddress(3), // way 1003: a different type from node 1003
         streetAddress(4, { osm: { type: "node", id: 1003 } }),
         streetAddress(5, { osm: null }),
         streetAddress(6),
@@ -121,13 +124,13 @@ describe("gabungHasil: hasil Tempat dan alamat Photon jadi satu daftar", () => {
     ]);
   });
 
-  it("alamat saja bila tidak ada Tempat yang cocok", () => {
+  it("only addresses when no Place matches", () => {
     expect(compact(mergeResults([], [streetAddress(1)]))).toEqual(["Jalan 1"]);
   });
 });
 
-describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
-  it("Tempat: terbang ke Tempat itu (zoom 18) dan memilihnya, tanpa mengisi formulir", () => {
+describe("selectAction: what the map does when a result is picked", () => {
+  it("Place: flies to that Place (zoom 18) and selects it, without filling the form", () => {
     expect(selectAction({ kind: "place", place: place(1) })).toEqual({
       focus: { lat: -6.2, lng: 106.801, zoom: 18 },
       place: { id: "t1", name: "Masjid 1" },
@@ -135,7 +138,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     });
   });
 
-  it("alamat dengan extent: sesuaikan peta ke batasnya, zoom paling dekat 18", () => {
+  it("address with an extent: fits the map to its bounds, closest zoom 18", () => {
     const bounds = { west: 106.71, south: -6.46, east: 106.91, north: -6.31 };
     expect(selectAction({ kind: "address", address: streetAddress(1, { bounds }) })).toEqual({
       focus: { bounds, maxZoom: 18 },
@@ -144,7 +147,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     });
   });
 
-  it("alamat tanpa extent: terbang ke titiknya dengan zoom 18", () => {
+  it("address without an extent: flies to its point at zoom 18", () => {
     expect(selectAction({ kind: "address", address: streetAddress(1) })).toEqual({
       focus: { lat: -6.4, lng: 106.801, zoom: 18 },
       place: null,
@@ -152,7 +155,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     });
   });
 
-  it("masjid OSM yang belum menjadi Tempat: membawa saran Nama + Jenis dari hasil itu", () => {
+  it("OSM mosque that is not a Place yet: carries a suggested name + kind from that result", () => {
     const mosque = readAddressResult(mosqueBuilding)[6]!;
     expect(selectAction({ kind: "address", address: mosque })).toMatchObject({
       place: null,
@@ -160,7 +163,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     });
   });
 
-  it("musholla OSM: saran Jenis Musholla", () => {
+  it("OSM musalla: suggests the musalla kind", () => {
     const musalla = readAddressResult(musallaFixture)[0]!;
     expect(selectAction({ kind: "address", address: musalla }).suggestion).toEqual({
       name: "Mushola",
@@ -169,11 +172,11 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
   });
 
   it.each([
-    ["jalan", margondaStreet],
+    ["street", margondaStreet],
     ["minimarket", indomaret],
-    ["kelurahan", cimanggisVillage],
-    ["gereja", church],
-  ])("bukan tempat ibadah Islam (%s): tanpa saran", (_, fixture) => {
+    ["village", cimanggisVillage],
+    ["church", church],
+  ])("not an Islamic place of worship (%s): no suggestion", (_, fixture) => {
     const list = readAddressResult(fixture);
     expect(list.length).toBeGreaterThan(0);
     for (const result of list) {

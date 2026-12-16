@@ -39,12 +39,12 @@ async function readProfile(db: Db, occurrence: User): Promise<MyProfile | null> 
   };
 }
 
-/** Profil milik sendiri, atau null untuk pengunjung anonim. Tanpa foto Google. */
+/** The caller's own profile, or null for anonymous visitors. No Google photo. */
 const me = publicProcedure
   .output(MyProfileSchema.nullable())
   .handler(({ context }) => (context.user ? readProfile(context.db, context.user) : null));
 
-/** Ubah sebagian profil sendiri; mengembalikan profil terbaru. */
+/** Partially updates the caller's own profile; returns the updated profile. */
 const update = requireLogin
   .input(
     z.object({
@@ -65,11 +65,11 @@ const update = requireLogin
       })
       .where(eq(users.id, context.user.id));
     const profile = await readProfile(context.db, context.user);
-    if (!profile) throw new Error(`Pengguna ${context.user.id} has a session but no row`);
+    if (!profile) throw new Error(`User ${context.user.id} has a session but no row`);
     return profile;
   });
 
-/** Profil publik: nama tampilan dan Lencana yang diraih (avatar inisial dibuat di web). */
+/** Public profile: display name and earned Badges (the initials avatar is drawn on the web). */
 export const PublicProfileSchema = z.object({
   id: z.string(),
   displayName: z.string(),

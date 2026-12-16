@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 const TIME = 60 * 60_000;
 
-/** Usulan Kajian Sekali ke-`i`, tanggalnya berbeda-beda supaya tidak dianggap duplikat. */
+/** The `i`-th Proposed One-off Lecture, each on a different date so none counts as a duplicate. */
 function nthLecture(
   placeId: string,
   i: number,
@@ -23,10 +23,10 @@ function nthLecture(
   };
 }
 
-describe("batas Usulan harian", () => {
+describe("daily Proposal limit", () => {
   const t = useSeam1();
 
-  it("20 Usulan per hari; yang ke-21 ditolak dengan pesan jelas, lalu dibuka lagi setelah 24 jam", async () => {
+  it("20 Proposals per day; the 21st is rejected with a clear message, then reopens after 24 hours", async () => {
     const place = await seedPlace(t.db);
     const user = t.user();
 
@@ -43,14 +43,14 @@ describe("batas Usulan harian", () => {
       message: "Batas 20 Usulan per hari sudah tercapai. Coba lagi besok.",
     });
 
-    // Pengguna lain tidak terpengaruh.
+    // Other Users are not affected.
     await t.user().lecture.propose(nthLecture(place.id, 21));
 
     t.clock.advance(24 * TIME);
     expect((await user.lecture.propose(nthLecture(place.id, 22))).result).toBe("created");
   });
 
-  it("Pemateri baru ikut dihitung sebagai Usulan, dan Usulan yang melampaui batas tidak disimpan sebagian", async () => {
+  it("new Speakers count as Proposals too, and a Proposal over the limit is not partly saved", async () => {
     const place = await seedPlace(t.db);
     const user = t.user();
     for (let i = 0; i < 18; i++) await user.lecture.propose(nthLecture(place.id, i));
@@ -70,7 +70,7 @@ describe("batas Usulan harian", () => {
     expect(await user.proposal.quota()).toMatchObject({ used: 20, remaining: 0 });
   });
 
-  it("akun berumur kurang dari 24 jam dibatasi 5 Usulan per hari", async () => {
+  it("accounts younger than 24 hours are limited to 5 Proposals per day", async () => {
     const place = await seedPlace(t.db);
     const newUser = t.user({ createdAt: new Date(t.clock.now().getTime() - 2 * TIME) });
 
@@ -86,7 +86,7 @@ describe("batas Usulan harian", () => {
       message: "Akun baru dibatasi 5 Usulan per hari. Coba lagi besok.",
     });
 
-    // Setelah akun berumur 24 jam, batasnya 20 (Usulan sebelumnya tetap terhitung).
+    // Once the account is 24 hours old, the limit is 20 (earlier Proposals still count).
     t.clock.advance(22 * TIME);
     expect(await newUser.proposal.quota()).toEqual({
       limit: 20,
@@ -97,7 +97,7 @@ describe("batas Usulan harian", () => {
     expect((await newUser.lecture.propose(nthLecture(place.id, 5))).result).toBe("created");
   });
 
-  it("jawaban duplikat tidak memakai jatah", async () => {
+  it("a duplicate answer does not use up the quota", async () => {
     const place = await seedPlace(t.db);
     const user = t.user();
     await t.user().lecture.propose(nthLecture(place.id, 0));

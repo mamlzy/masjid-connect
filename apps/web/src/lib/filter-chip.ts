@@ -1,9 +1,9 @@
 import { dayOf, dayName, addDays, type DateOption } from "@workspace/schedule";
 
-/** Chip penemuan di Peta dan Beranda. */
+/** Discovery chips on Map and Home. */
 export type Chip = "verified" | "today" | "women" | "morning" | "afternoon" | "evening" | "live";
 
-/** Filter Sesi yang diterima `sesi.sekitar`, `sesi.diArea`, dan `peta.tempat`. */
+/** Occurrence filter taken by `occurrence.nearby`, `occurrence.inArea` and `map.place`. */
 export interface OccurrenceFilter {
   verifiedOnly?: boolean;
   womenOnly?: boolean;
@@ -14,9 +14,9 @@ export interface OccurrenceFilter {
 const RANGES = ["morning", "afternoon", "evening"] as const;
 
 /**
- * Chip yang aktif menjadi filter API. `filter` undefined bila tidak ada syarat, supaya
- * kunci cache query sama dengan tanpa filter. "Hari ini" bukan syarat Kajian; ia memilih
- * rentang tanggal (`hariIni`).
+ * Active chips as the API filter. `filter` is undefined when there is no condition, so the
+ * query cache key is the same as without a filter. "Hari ini" is not a Lecture condition; it
+ * picks the date range (`today`).
  */
 export function filterFromChip(chip: Iterable<Chip>): {
   filter: OccurrenceFilter | undefined;
@@ -35,7 +35,7 @@ export function filterFromChip(chip: Iterable<Chip>): {
   };
 }
 
-/** Pilihan hari Beranda: `jumlah` hari mulai `hariIni`, "Hari ini", "Besok", lalu nama hari. */
+/** Home's day choices: `count` days from `today`, "Hari ini", "Besok", then day names. */
 export function dayChoices(today: DateOption, count = 7): { date: DateOption; label: string }[] {
   return Array.from({ length: count }, (_, i) => {
     const date = addDays(today, i);

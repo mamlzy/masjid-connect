@@ -5,12 +5,12 @@ import { z } from "zod";
 import { VisibilityStatusSchema } from "../lecture/schema.ts";
 import { VISIBLE_PLACE, visibilityStatus } from "../visibility.ts";
 
-/** Tempat dalam radius ini dari pin dicek kemiripan namanya. */
+/** Places within this radius of the pin are checked for similar names. */
 export const DUPLICATE_RADIUS_METERS = 50;
-/** Skor trigram minimal agar dua nama Tempat dianggap mirip. */
+/** Minimum trigram score for two Place names to count as similar. */
 export const SIMILAR_NAME_THRESHOLD = 0.6;
 
-/** Tempat yang mirip dengan isian Pengguna, untuk ditawari dipakai atau dikonfirmasi. */
+/** A Place similar to the User's input, offered for use or Confirmation. */
 export const SimilarPlaceSchema = z.object({
   id: z.uuid(),
   kind: z.enum(["mosque", "musalla", "building", "open_space"]),
@@ -22,9 +22,9 @@ export const SimilarPlaceSchema = z.object({
 export type SimilarPlaces = z.infer<typeof SimilarPlaceSchema>;
 
 /**
- * Nama tanpa kata jenis di depannya ("Masjid", "Musholla", "Gedung", ...), supaya dua masjid
- * bertetangga tidak dianggap mirip hanya karena sama-sama "Masjid". Bila sisanya kosong
- * (namanya hanya "Masjid"), nama utuh yang dipakai.
+ * The name without its leading kind word ("Masjid", "Musholla", "Gedung", ...), so two
+ * neighbouring mosques are not considered similar just because both are "Masjid". If nothing
+ * is left (the name is just "Masjid"), the full name is used.
  */
 function coreName(name: SQL | string): SQL {
   const small = sql`lower(${name})`;
@@ -33,9 +33,9 @@ function coreName(name: SQL | string): SQL {
 }
 
 /**
- * Tempat tampil dalam 50 m dari `lokasi` yang namanya mirip `nama` (trigram, setelah kata
- * jenis dibuang): mirip utuh, atau salah satunya memuat yang lain ("Gedung Dakwah" vs
- * "Gedung Dakwah Lantai 2"). Terdekat dulu.
+ * Visible Places within 50 m of `location` whose name is similar to `name` (trigram, after
+ * dropping the kind word): similar as a whole, or one contains the other ("Gedung Dakwah"
+ * vs "Gedung Dakwah Lantai 2"). Nearest first.
  */
 export async function findSimilarPlaces(
   db: Pick<Db, "select">,

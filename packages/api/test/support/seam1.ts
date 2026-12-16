@@ -21,8 +21,8 @@ export interface Seam1Options {
  * from empty tables, a clock at DEFAULT_NOW and empty fakes.
  *
  *   const t = useSeam1();
- *   await t.anonim().tempat.detail({ id });
- *   await t.pengguna({ dibuatPada: ... }).kajian.usulkan(...)
+ *   await t.anonymous().place.detail({ id });
+ *   await t.user({ createdAt: ... }).lecture.propose(...)
  *   t.clock.advance(60 * 60_000);
  */
 export function useSeam1(options: Seam1Options = {}) {
@@ -51,7 +51,7 @@ export function useSeam1(options: Seam1Options = {}) {
       };
     },
 
-    /** Router client acting as `pengguna` (null = anonim). Its row is inserted on first call. */
+    /** Router client acting as `user` (null = anonymous). Its row is inserted on first call. */
     as<R extends AnyRouter = AppRouter>(user: User | null, router?: R): RouterClient<R> {
       // Any router built from our procedure builders takes AppContext.
       const client = createRouterClient((router ?? appRouter) as AppRouter, {
@@ -67,7 +67,7 @@ export function useSeam1(options: Seam1Options = {}) {
       return harness.as<R>(null, router);
     },
 
-    /** A fresh Pengguna each call unless `overrides.id` is given. */
+    /** A fresh User each call unless `overrides.id` is given. */
     user<R extends AnyRouter = AppRouter>(overrides?: Partial<User>, router?: R) {
       return harness.as<R>(fakeUser(overrides), router);
     },

@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
 
-describe("profil.saya", () => {
+describe("profile.me", () => {
   const t = useSeam1();
 
-  it("mengembalikan null untuk pengunjung anonim", async () => {
+  it("returns null for an anonymous visitor", async () => {
     await expect(t.anonymous().profile.me()).resolves.toBeNull();
   });
 
-  it("mengembalikan profil Pengguna yang sedang login", async () => {
+  it("returns the signed-in User's profile", async () => {
     const profile = await t
       .user({
         id: "ahmad",
@@ -31,16 +31,16 @@ describe("profil.saya", () => {
   });
 });
 
-describe("profil.ubah", () => {
+describe("profile.update", () => {
   const t = useSeam1();
 
-  it("menolak pengunjung anonim", async () => {
+  it("rejects anonymous visitors", async () => {
     await expect(t.anonymous().profile.update({ displayName: "Siapa" })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });
   });
 
-  it("mengganti nama tampilan (spasi di tepi dibuang)", async () => {
+  it("changes the display name (surrounding spaces trimmed)", async () => {
     const me = t.user({ displayName: "Ahmad" });
 
     await me.profile.update({ displayName: "  Abu Hasan  " });
@@ -48,7 +48,7 @@ describe("profil.ubah", () => {
     expect(await me.profile.me()).toMatchObject({ displayName: "Abu Hasan" });
   });
 
-  it("menolak nama tampilan kosong atau terlalu panjang", async () => {
+  it("rejects an empty or too long display name", async () => {
     const me = t.user({ displayName: "Ahmad" });
 
     await expect(me.profile.update({ displayName: "   " })).rejects.toMatchObject({
@@ -60,7 +60,7 @@ describe("profil.ubah", () => {
     expect(await me.profile.me()).toMatchObject({ displayName: "Ahmad" });
   });
 
-  it("menyimpan preferensi tema, termasuk kembali mengikuti sistem", async () => {
+  it("stores the theme preference, including going back to the system theme", async () => {
     const me = t.user();
 
     await me.profile.update({ theme: "dark" });
@@ -70,7 +70,7 @@ describe("profil.ubah", () => {
     expect(await me.profile.me()).toMatchObject({ theme: "system" });
   });
 
-  it("menyimpan kota pilihan dan bisa mengosongkannya", async () => {
+  it("stores the chosen city and can clear it", async () => {
     const me = t.user();
 
     await me.profile.update({ city: "bandung" });
@@ -80,20 +80,20 @@ describe("profil.ubah", () => {
     expect(await me.profile.me()).toMatchObject({ city: null });
   });
 
-  it("menolak tema atau kota yang tidak dikenal", async () => {
+  it("rejects an unknown theme or city", async () => {
     const me = t.user();
 
     await expect(
-      // @ts-expect-error -- not a Tema
+      // @ts-expect-error -- not a theme
       me.profile.update({ theme: "biru" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(
-      // @ts-expect-error -- not a kota pilihan
+      // @ts-expect-error -- not a chosen city
       me.profile.update({ city: "surabaya" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
-  it("hanya mengubah profil sendiri", async () => {
+  it("only changes your own profile", async () => {
     const ahmad = t.user({ displayName: "Ahmad" });
     const budi = t.user({ displayName: "Budi" });
     await ahmad.profile.me();
@@ -108,10 +108,10 @@ describe("profil.ubah", () => {
   });
 });
 
-describe("profil.publik", () => {
+describe("profile.public", () => {
   const t = useSeam1();
 
-  it("hanya menampilkan nama tampilan, tanpa email atau foto Google", async () => {
+  it("only shows the display name, without email or Google photo", async () => {
     const ahmad = t.user({ id: "ahmad", displayName: "Ahmad", email: "ahmad@contoh.test" });
     await ahmad.profile.update({ city: "bogor" });
 
@@ -121,7 +121,7 @@ describe("profil.publik", () => {
     expect(JSON.stringify(profile)).not.toContain("googleusercontent");
   });
 
-  it("menampilkan nama tampilan terbaru setelah diubah", async () => {
+  it("shows the latest display name after a change", async () => {
     const ahmad = t.user({ id: "ahmad", displayName: "Ahmad" });
     await ahmad.profile.update({ displayName: "Abu Hasan" });
 
@@ -132,8 +132,8 @@ describe("profil.publik", () => {
     });
   });
 
-  it("menolak dengan NOT_FOUND bila Pengguna tidak ada", async () => {
-    await expect(t.anonymous().profile.public({ id: "tidak-ada" })).rejects.toMatchObject({
+  it("rejects with NOT_FOUND when the User does not exist", async () => {
+    await expect(t.anonymous().profile.public({ id: "missing" })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });

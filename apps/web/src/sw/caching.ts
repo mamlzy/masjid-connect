@@ -9,7 +9,7 @@ import {
 
 /**
  * Offline caching: build assets cache-first, navigations network-only with an offline
- * fallback (the anonim Kajianku shell, or the offline page). See `strategy.ts` for the
+ * fallback (the anonymous My Lectures shell, or the offline page). See `strategy.ts` for the
  * rules, including why no API response or signed-in document is ever cached.
  */
 export function installCaching(sw: ServiceWorkerGlobalScope, version: string) {
@@ -42,9 +42,9 @@ export function installCaching(sw: ServiceWorkerGlobalScope, version: string) {
 type Names = ReturnType<typeof cacheNames>;
 
 async function precache(names: Names) {
-  // Without cookies the server renders the anonim page: no Pengguna data in the cache.
+  // Without cookies the server renders the anonymous page: no User data in the cache.
   const shell = await fetch(MY_LECTURES_SHELL, { credentials: "omit", cache: "no-store" });
-  if (!shell.ok || shell.redirected) throw new Error(`Kajianku shell: HTTP ${shell.status}`);
+  if (!shell.ok || shell.redirected) throw new Error(`My Lectures shell: HTTP ${shell.status}`);
   const html = await shell.clone().text();
   await (await caches.open(names.shell)).put(MY_LECTURES_SHELL, shell);
   const assets = await caches.open(names.assets);

@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
-/** Aula di Jakarta Pusat; titik-titik lain di file ini diukur dari sini. */
+/** A hall in Central Jakarta; the other points in this file are measured from here. */
 const HALL = { lat: -6.1702, lng: 106.8313 };
 
-/** Geser titik ke utara sekian meter (1° lintang ≈ 111,32 km). */
+/** Moves a point north by some metres (1° latitude ≈ 111.32 km). */
 const north = (point: { lat: number; lng: number }, meter: number) => ({
   ...point,
   lat: point.lat + meter / 111_320,
 });
 
-/** Kotak peta di sekitar titik, cukup dekat untuk pin tanpa cluster. */
+/** A map box around a point, close enough for pins without clusters. */
 const nearby = (point: { lat: number; lng: number }) => ({
   bounds: {
     west: point.lng - 0.01,
@@ -25,13 +25,13 @@ const nearby = (point: { lat: number; lng: number }) => ({
   zoom: 16,
 });
 
-describe("tempat.usulkan", () => {
+describe("place.propose", () => {
   const t = useSeam1();
 
   const seedInHall = (name: string) =>
     seedPlace(t.db, { name, location: { x: HALL.lng, y: HALL.lat } });
 
-  it("Usulan Tempat tersimpan dengan koordinat, jenis, patokan, dan zona waktu, lalu tampil sebagai Usulan di peta", async () => {
+  it("a Proposed Place is stored with coordinates, kind, landmark and time zone, then shows as Proposed on the map", async () => {
     const result = await t.user().place.propose({
       kind: "building",
       name: "Aula Serbaguna RW 05",
@@ -55,7 +55,7 @@ describe("tempat.usulkan", () => {
     expect(map.places.map((p) => [p.id, p.status])).toEqual([[id, "proposed"]]);
   });
 
-  it("zona waktu diturunkan dari koordinat pin", async () => {
+  it("the time zone is derived from the pin's coordinates", async () => {
     const client = t.user();
     const zone = async (location: { lat: number; lng: number }) => {
       const result = await client.place.propose({
@@ -72,12 +72,12 @@ describe("tempat.usulkan", () => {
     expect(await zone({ lat: -0.0263, lng: 109.3425 })).toBe("WIB"); // Pontianak
   });
 
-  it("pin di luar Indonesia ditolak", async () => {
+  it("a pin outside Indonesia is rejected", async () => {
     await expect(
       t.user().place.propose({
         kind: "mosque",
         name: "Masjid Sultan",
-        location: { lat: 1.3022, lng: 103.8591 }, // Singapura
+        location: { lat: 1.3022, lng: 103.8591 }, // Singapore
       }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
@@ -85,14 +85,14 @@ describe("tempat.usulkan", () => {
     });
   });
 
-  it("anonim harus masuk dulu", async () => {
+  it("anonymous visitors must sign in first", async () => {
     await expect(
       t.anonymous().place.propose({ kind: "building", name: "Aula", location: HALL }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
-  describe("cek duplikat (radius 50 m, nama mirip)", () => {
-    it("Tempat bernama mirip dalam 50 m ditawarkan, dan tidak ada yang disimpan", async () => {
+  describe("duplicate check (50 m radius, similar name)", () => {
+    it("a similarly named Place within 50 m is offered, and nothing is stored", async () => {
       const exists = await seedInHall("Masjid Al-Ikhlas");
 
       const result = await t.user().place.propose({
@@ -113,7 +113,7 @@ describe("tempat.usulkan", () => {
       expect(map.places.map((p) => p.id)).toEqual([exists.id]);
     });
 
-    it("nama yang ditulis sedikit berbeda tetap dianggap mirip", async () => {
+    it("a slightly differently spelled name still counts as similar", async () => {
       const exists = await seedInHall("Musholla Nurul Huda");
 
       const check = await t.user().place.checkDuplicates({
@@ -124,7 +124,7 @@ describe("tempat.usulkan", () => {
       expect(check.map((m) => m.id)).toEqual([exists.id]);
     });
 
-    it("nama mirip tapi lebih dari 50 m bukan duplikat", async () => {
+    it("a similar name more than 50 m away is not a duplicate", async () => {
       await seedInHall("Masjid Al-Ikhlas");
 
       const check = await t.user().place.checkDuplicates({
@@ -135,7 +135,7 @@ describe("tempat.usulkan", () => {
       expect(check).toEqual([]);
     });
 
-    it("Tempat lain di dekatnya dengan nama berbeda bukan duplikat", async () => {
+    it("another nearby Place with a different name is not a duplicate", async () => {
       await seedInHall("Masjid Al-Ikhlas");
       await seedInHall("Masjid Nurul Iman");
 
@@ -147,7 +147,7 @@ describe("tempat.usulkan", () => {
       expect(check).toEqual([]);
     });
 
-    it("Tempat Ditolak tidak ditawarkan", async () => {
+    it("Rejected Places are not offered", async () => {
       await seedPlace(t.db, {
         name: "Aula Serbaguna",
         status: "rejected",
@@ -161,7 +161,7 @@ describe("tempat.usulkan", () => {
       expect(check).toEqual([]);
     });
 
-    it('"Bukan, ini Tempat lain" tetap menyimpan Usulan', async () => {
+    it('"Bukan, ini Tempat lain" still stores the Proposal', async () => {
       const exists = await seedInHall("Gedung Dakwah");
 
       const result = await t.user().place.propose({
@@ -178,15 +178,15 @@ describe("tempat.usulkan", () => {
     });
   });
 
-  /** Usulan Tempat baru milik `pengusul`, di titik `lokasi`. */
+  /** A new Proposed Place by `proposer`, at point `location`. */
   async function placeProposal(proposer = t.user(), location = HALL, name = "Aula Serbaguna") {
     const result = await proposer.place.propose({ kind: "building", name, location });
     if (result.result !== "created") throw new Error("duplicate");
     return result.place.id;
   }
 
-  describe("Konfirmasi", () => {
-    it("Tempat Usulan menjadi Terverifikasi pada Konfirmasi benar ketiga", async () => {
+  describe("Confirmation", () => {
+    it("a Proposed Place becomes Verified at the third correct Confirmation", async () => {
       const id = await placeProposal();
       const give = () => t.user().confirmation.give({ kind: "place", id, value: "correct" });
 
@@ -199,7 +199,7 @@ describe("tempat.usulkan", () => {
       expect(map.places.map((p) => p.status)).toEqual(["verified"]);
     });
 
-    it("Tempat Usulan Ditolak pada skor −3 dan hilang dari peta", async () => {
+    it("a Proposed Place is Rejected at score −3 and disappears from the map", async () => {
       const id = await placeProposal();
       const give = () => t.user().confirmation.give({ kind: "place", id, value: "incorrect" });
 
@@ -211,7 +211,7 @@ describe("tempat.usulkan", () => {
       expect((await t.anonymous().map.place(nearby(HALL))).places).toEqual([]);
     });
 
-    it("pengusul tidak bisa mengonfirmasi Tempat usulannya sendiri", async () => {
+    it("the proposer cannot confirm their own Proposed Place", async () => {
       const proposer = t.user();
       const id = await placeProposal(proposer);
 
@@ -221,8 +221,8 @@ describe("tempat.usulkan", () => {
     });
   });
 
-  describe("batas Usulan harian", () => {
-    it("Usulan Tempat ikut dihitung dalam batas harian", async () => {
+  describe("daily Proposal limit", () => {
+    it("Proposed Places count towards the daily limit", async () => {
       const newAccount = t.user({ createdAt: new Date("2026-12-15T12:00:00+07:00") });
       for (let i = 0; i < 5; i++) {
         await placeProposal(newAccount, north(HALL, i * 200), `Aula ${i}`);
@@ -237,7 +237,7 @@ describe("tempat.usulkan", () => {
       );
     });
 
-    it("jawaban duplikat tidak memakai jatah", async () => {
+    it("a duplicate answer does not use up the quota", async () => {
       await seedInHall("Aula Serbaguna");
       const user = t.user();
 
@@ -252,7 +252,7 @@ describe("tempat.usulkan", () => {
     });
   });
 
-  it("pengusul bisa langsung mengusulkan Kajian di Tempat Usulan miliknya", async () => {
+  it("the proposer can immediately propose a Lecture at their own Proposed Place", async () => {
     const proposer = t.user();
     const placeId = await placeProposal(proposer);
 
@@ -271,8 +271,8 @@ describe("tempat.usulkan", () => {
     ]);
   });
 
-  describe("antrean Admin", () => {
-    it("Usulan Tempat muncul di antrean dengan patokan, koordinat, skor Konfirmasi dan pengusul", async () => {
+  describe("Admin queue", () => {
+    it("a Proposed Place appears in the queue with landmark, coordinates, Confirmation score and proposer", async () => {
       const proposer = t.user({ displayName: "Fulan" });
       const result = await proposer.place.propose({
         kind: "building",
@@ -308,13 +308,13 @@ describe("tempat.usulkan", () => {
       });
     });
 
-    it("Tempat Terverifikasi (misal hasil impor OSM) tidak masuk antrean", async () => {
+    it("Verified Places (e.g. from an OSM import) do not enter the queue", async () => {
       await seedInHall("Masjid Al-Ikhlas");
 
       expect(await t.admin().admin.queue.list({ kind: "place" })).toEqual([]);
     });
 
-    it("Admin menyetujui Usulan Tempat: Terverifikasi dan keluar dari antrean", async () => {
+    it("an Admin approves a Proposed Place: Verified and out of the queue", async () => {
       const id = await placeProposal();
       const admin = t.admin();
 
@@ -329,7 +329,7 @@ describe("tempat.usulkan", () => {
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
-    it("Admin menolak Usulan Tempat: hilang dari publik dan dihitung untuk Ditahan", async () => {
+    it("an Admin rejects a Proposed Place: gone from public and counted towards On Hold", async () => {
       const proposer = t.user();
       const remaining = await placeProposal(proposer, north(HALL, 1000), "Aula Sisa");
       const admin = t.admin();
@@ -341,7 +341,7 @@ describe("tempat.usulkan", () => {
         });
       }
 
-      // Tiga Ditolak: akun Ditahan, Usulan Tempat sisanya ikut tersembunyi.
+      // Three Rejected: the account goes On Hold, its remaining Proposed Places are hidden too.
       await expect(t.anonymous().place.detail({ id: remaining })).rejects.toMatchObject({
         code: "NOT_FOUND",
       });

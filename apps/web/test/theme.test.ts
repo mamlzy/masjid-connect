@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { initialThemeClass, THEME_KEY, THEME_SCRIPT } from "../src/lib/theme.ts";
 
-/** Jalankan skrip <head> dengan <html> dan localStorage tiruan; hasilnya kelas <html>. */
+/** Run the <head> script with a fake <html> and localStorage; returns the <html> classes. */
 function run(initialClass: string, stored: string | null): string {
   const className = new Set(initialClass.split(" ").filter(Boolean));
   const document = {
@@ -20,26 +20,26 @@ function run(initialClass: string, stored: string | null): string {
   return [...className].join(" ");
 }
 
-describe("tema tersimpan untuk halaman tanpa sesi (shell Kajianku offline)", () => {
-  it("menerapkan tema paksa yang tersimpan bila server tidak memaksa tema", () => {
+describe("stored theme for pages without a session (offline My Lectures shell)", () => {
+  it("applies the stored forced theme when the server doesn't force one", () => {
     expect(initialThemeClass("", "dark")).toBe("dark");
     expect(initialThemeClass("", "light")).toBe("light");
     expect(initialThemeClass("", "system")).toBeNull();
     expect(initialThemeClass("", null)).toBeNull();
   });
 
-  it("tema dari sesi server tetap menang", () => {
+  it("the server session's theme still wins", () => {
     expect(initialThemeClass("light", "dark")).toBeNull();
     expect(initialThemeClass("dark", "light")).toBeNull();
   });
 
-  it("skrip <head> memasang kelasnya sebelum halaman tampil", () => {
+  it("the <head> script sets its class before the page renders", () => {
     expect(run("", "dark")).toBe("dark");
     expect(run("light", "dark")).toBe("light");
     expect(run("", null)).toBe("");
   });
 
-  it("skrip tidak gagal bila localStorage tidak bisa dibaca", () => {
+  it("the script doesn't fail when localStorage can't be read", () => {
     const document = { documentElement: { className: "", classList: { add: () => {} } } };
     const localStorage = {
       getItem: () => {

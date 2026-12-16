@@ -20,17 +20,17 @@ import { useDebounce } from "@/lib/use-debounce";
 
 type Query = NonNullable<ReturnType<typeof searchQuery>>;
 
-/** Hasil untuk teks dan tengah yang sama dipakai ulang selama ini. */
+/** Results for the same text and center are reused for this long. */
 const SAVE_MS = 60 * 60_000;
 
 const placeOptions = (query: Query) =>
   orpc.search.place.queryOptions({ input: query, staleTime: SAVE_MS, retry: 1 });
 
-/** Pencarian alamat mati bila `VITE_GEOCODER_URL` dikosongkan. */
+/** Address search is off when `VITE_GEOCODER_URL` is empty. */
 const ADDRESS_ENABLED = GEOCODER_URL.trim() !== "";
 
-// Photon dipanggil langsung dari browser (ADR 0001). Tanpa retry: error atau 429 langsung
-// ditampilkan, supaya Photon publik yang sedang membatasi tidak dibanjiri ulangan.
+// Photon is called straight from the browser (ADR 0001). No retry: an error or 429 shows right
+// away, so a public Photon that is throttling isn't flooded with retries.
 const addressOptions = (query: Query) =>
   queryOptions({
     queryKey: ["photon", GEOCODER_URL, query],
@@ -56,18 +56,18 @@ const resultKey = (h: MapSearchResult) => {
 };
 
 interface Props {
-  /** Tengah peta yang sedang dilihat: hasil di dekatnya didahulukan. */
+  /** Center of the map in view: results near it come first. */
   center: Point;
-  /** Dipanggil saat Pengguna memilih hasil. Halaman yang menjalankan aksinya (terbang, pilih). */
+  /** Called when the User picks a result. The page carries out the action (fly, select). */
   onSelect: (result: MapSearchResult) => void;
-  /** Label kanan hasil Tempat. Default "Sudah ada di peta" (Usulkan Tempat). */
+  /** Right-hand label of Place results. Default "Sudah ada di peta" (Place proposal). */
   placeLabel?: (place: PlaceSearchResult) => ReactNode;
   className?: string;
 }
 
 /**
- * Kotak pencarian Tempat dan alamat yang melayang di atas peta (combobox + listbox). Bukan `<form>`:
- * Enter memilih hasil yang disorot dan tidak pernah mengirim formulir di sekitarnya.
+ * Place and address search box floating over the map (combobox + listbox). Not a `<form>`:
+ * Enter picks the highlighted result and never submits a surrounding form.
  */
 export function MapSearchBox({ center, onSelect, placeLabel, className }: Props) {
   const queryClient = useQueryClient();
@@ -76,12 +76,12 @@ export function MapSearchBox({ center, onSelect, placeLabel, className }: Props)
   const [text, setText] = useState("");
   const [open, setIsOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
-  // Enter yang menunggu hasil; dibatalkan bila teks berubah lagi.
+  // An Enter waiting for results; cancelled if the text changes again.
   const pendingEnter = useRef(0);
 
   const pending = useDebounce(text, DEBOUNCE_MS);
   const query = searchQuery(pending, center);
-  // Tempat dan alamat dicari paralel; masing-masing punya cache dan error sendiri.
+  // Places and addresses are searched in parallel; each has its own cache and error.
   const place = useQuery({
     ...placeOptions(query ?? { q: "", center }),
     enabled: open && query !== null,
@@ -118,7 +118,7 @@ export function MapSearchBox({ center, onSelect, placeLabel, className }: Props)
   const enter = async () => {
     const now = searchQuery(text, center);
     if (!now) return;
-    // Hasil di layar sudah untuk teks ini (bukan sisa teks sebelumnya): pilih yang disorot.
+    // The results on screen are for this text (not left from earlier text): pick the highlighted.
     const resultsOnScreen = list[Math.max(index, 0)];
     const current =
       sameQuery(query, now) &&
@@ -129,8 +129,8 @@ export function MapSearchBox({ center, onSelect, placeLabel, className }: Props)
       select(resultsOnScreen);
       return;
     }
-    // Debounce belum selesai (atau hasil belum lengkap): cari sekarang, lalu pilih yang teratas.
-    // Tempat selalu di atas alamat, jadi Photon hanya ditunggu bila tidak ada Tempat yang cocok.
+    // Debounce not done yet (or results incomplete): search now, then pick the top one.
+    // Places always come before addresses, so Photon is awaited only when no Place matches.
     const id = ++pendingEnter.current;
     const addressPromise: Promise<AddressResult[]> = ADDRESS_ENABLED
       ? queryClient.fetchQuery(addressOptions(now)).catch(noResults)
@@ -143,7 +143,7 @@ export function MapSearchBox({ center, onSelect, placeLabel, className }: Props)
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     switch (e.key) {
       case "Enter":
-        // Jangan pernah mengirim formulir di sekitarnya (Usulkan Tempat).
+        // Never submit the surrounding form (Place proposal).
         e.preventDefault();
         void enter();
         break;
@@ -215,11 +215,11 @@ export function MapSearchBox({ center, onSelect, placeLabel, className }: Props)
 
       <ul
         id={listId}
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role, jsx-a11y/prefer-tag-over-role -- pola combobox ARIA, <datalist> tidak bisa ditata
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role, jsx-a11y/prefer-tag-over-role -- ARIA combobox pattern, <datalist> can't be styled
         role="listbox"
         aria-label="Hasil pencarian"
         hidden={!showList}
-        // Ketukan pada daftar tidak boleh memindah fokus (blur menutup daftar).
+        // A tap on the list must not move focus (blur closes the list).
         onMouseDown={(e) => e.preventDefault()}
         className={cn(
           "bg-card shadow-soft absolute inset-x-0 top-full z-30 mt-1.5 max-h-[min(22rem,60svh)] overflow-y-auto rounded-2xl border py-1 transition-opacity",
@@ -236,8 +236,8 @@ export function MapSearchBox({ center, onSelect, placeLabel, className }: Props)
           </li>
         ) : (
           list.map((result, i) => (
-            // Pola combobox ARIA: keyboard ditangani input (aria-activedescendant), jadi opsi
-            // cukup <li role="option"> yang bisa diketuk.
+            // ARIA combobox pattern: the input handles the keyboard (aria-activedescendant), so an
+            // option only needs to be a tappable <li role="option">.
             // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
             <li
               key={resultKey(result)}

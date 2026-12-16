@@ -16,8 +16,8 @@ import { speakerName } from "@/lib/place";
 type NewSpeaker = Extract<SpeakerField, { kind: "new" }>;
 
 /**
- * Pemateri sebuah Kajian (nol sampai banyak): dipilih dari daftar lewat pencarian nama
- * atau alias, atau diusulkan baru. Gender hanya ditanyakan bila gelarnya netral.
+ * A Lecture's Speakers (zero or more): picked from a list by searching name or alias, or
+ * proposed as new. Gender is asked only when the honorific is neutral.
  */
 export function SpeakerPicker({
   value,

@@ -9,7 +9,7 @@ import type { PhotoStorage } from "../context.ts";
 import { VISIBLE_SPEAKER } from "../visibility.ts";
 import type { PhotoFile } from "./router.ts";
 
-/** Foto Pemateri yang menunggu persetujuan Admin. */
+/** A Speaker Photo awaiting Admin approval. */
 export const PendingSpeakerPhotoSchema = z.object({
   id: z.uuid(),
   url: z.string(),
@@ -17,7 +17,7 @@ export const PendingSpeakerPhotoSchema = z.object({
     id: z.uuid(),
     name: z.string(),
     honorific: z.string().nullable(),
-    /** Foto yang tampil sekarang (akan diganti bila usulan ini disetujui). */
+    /** The photo shown now (replaced if this proposal is approved). */
     currentPhoto: z.string().nullable(),
   }),
   uploader: z.object({ id: z.string(), displayName: z.string(), onHold: z.boolean() }),
@@ -26,8 +26,8 @@ export const PendingSpeakerPhotoSchema = z.object({
 export type PendingSpeakerPhoto = z.infer<typeof PendingSpeakerPhotoSchema>;
 
 /**
- * Simpan usulan foto untuk Pemateri yang tampil. Satu usulan menunggu per Pengguna per
- * Pemateri, supaya antrean Admin tidak dibanjiri.
+ * Saves a proposed photo for a visible Speaker. One pending proposal per User per Speaker,
+ * so the Admin queue is not flooded.
  */
 export async function proposeSpeakerPhoto(
   db: Db,
@@ -65,7 +65,7 @@ export async function proposeSpeakerPhoto(
   return { id };
 }
 
-/** URL foto yang tampil per Pemateri: yang terakhir disetujui Admin. */
+/** The visible photo URL per Speaker: the one most recently approved by an Admin. */
 export async function visiblePhoto(
   db: Db | Tx,
   storage: PhotoStorage,
@@ -83,7 +83,7 @@ export async function visiblePhoto(
   return new Map(rows.map((r) => [r.speakerId, storage.publicUrl(r.key)]));
 }
 
-/** Antrean foto Pemateri, terlama dulu. */
+/** The Speaker Photo queue, oldest first. */
 export async function listSpeakerPhotos(
   db: Db,
   storage: PhotoStorage,
@@ -127,8 +127,8 @@ export async function listSpeakerPhotos(
 }
 
 /**
- * Setujui (langsung tampil, menggantikan foto sebelumnya) atau tolak foto Pemateri.
- * Mengembalikan kunci berkas yang perlu dibuang pemanggil setelah transaksi, bila ditolak.
+ * Approves (shown at once, replacing the previous photo) or rejects a Speaker Photo.
+ * If rejected, returns the file key the caller must delete after the transaction.
  */
 export async function decideSpeakerPhoto(
   tx: Tx,

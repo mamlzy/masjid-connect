@@ -4,7 +4,7 @@ export type SpeakerProfile = Outputs["speaker"]["profile"];
 export type SpeakerLecture = SpeakerProfile["lectures"][number];
 export type SearchResult = Outputs["search"]["combined"];
 
-/** "Ustadz Adi Hidayat": gelar ditulis lengkap, untuk judul profil. */
+/** "Ustadz Adi Hidayat": the honorific in full, for the profile heading. */
 export function fullName(p: { honorific: string | null; name: string }): string {
   return p.honorific ? `${p.honorific} ${p.name}` : p.name;
 }
@@ -18,7 +18,7 @@ const SITE_LABELS: [RegExp, string][] = [
   [/(^|\.)t\.me$/, "Telegram"],
 ];
 
-/** Label singkat link resmi Pemateri: nama situs yang dikenal, atau host-nya. */
+/** Short label for a Speaker's official link: a known site name, or its host. */
 export function labelLink(url: string): string {
   let host: string;
   try {

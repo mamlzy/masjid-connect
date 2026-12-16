@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB, jadi pekannya Senin 14 s.d. Ahad 20 Des.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB, so the week is Monday 14 to Sunday 20 Dec.
 
 const base: { title: string; timing: LectureTiming; speakers: [] } = {
   title: "Tafsir Juz 'Amma",
@@ -12,10 +12,10 @@ const base: { title: string; timing: LectureTiming; speakers: [] } = {
   speakers: [],
 };
 
-describe("kajian.usulkan", () => {
+describe("lecture.propose", () => {
   const t = useSeam1();
 
-  it("Kajian Rutin mingguan langsung tampil sebagai Usulan di detail Tempat", async () => {
+  it("a weekly Recurring Lecture shows right away as Proposed in the Place detail", async () => {
     const place = await seedPlace(t.db);
 
     const result = await t.user().lecture.propose({
@@ -50,7 +50,7 @@ describe("kajian.usulkan", () => {
     ]);
   });
 
-  it("Kajian Rutin bulanan pekan ke-N tampil di pekan yang memuat Sesi-nya", async () => {
+  it("a monthly Nth-week Recurring Lecture shows in the weeks that hold its Occurrences", async () => {
     const place = await seedPlace(t.db);
 
     await t.user().lecture.propose({
@@ -61,7 +61,7 @@ describe("kajian.usulkan", () => {
       timing: { kind: "after_prayer", prayer: "maghrib" },
     });
 
-    // Sabtu 19 Des 2026 adalah Sabtu ke-3; Sabtu 2 Jan 2027 adalah Sabtu ke-1.
+    // Saturday 19 Dec 2026 is the 3rd Saturday; Saturday 2 Jan 2027 is the 1st.
     const thisWeek = await t.anonymous().place.detail({ id: place.id });
     expect(thisWeek.lectures.map((k) => [k.status, k.occurrences.map((s) => s.date)])).toEqual([
       ["proposed", ["2026-12-19"]],
@@ -73,7 +73,7 @@ describe("kajian.usulkan", () => {
     expect(earlyJanuary.lectures[0]!.occurrences[0]!.estimate).toBe(true);
   });
 
-  it("Kajian Sekali tampil di tanggalnya", async () => {
+  it("a One-off Lecture shows on its date", async () => {
     const place = await seedPlace(t.db);
 
     await t.user().lecture.propose({
@@ -90,7 +90,7 @@ describe("kajian.usulkan", () => {
     ).toEqual([["one_off", "proposed", ["2026-12-27"]]]);
   });
 
-  it("pengunjung yang belum login tidak bisa mengusulkan", async () => {
+  it("a visitor who is not signed in cannot propose", async () => {
     const place = await seedPlace(t.db);
     await expect(
       t.anonymous().lecture.propose({
@@ -102,26 +102,26 @@ describe("kajian.usulkan", () => {
   });
 });
 
-describe("kajian.usulkan: validasi", () => {
+describe("lecture.propose: validation", () => {
   const t = useSeam1();
 
   it.each([
-    ["judul kosong", { title: "  " }, "Judul wajib diisi"],
-    ["tanpa hari", { pattern: { kind: "weekly", days: [] } }, "Pilih minimal satu hari"],
+    ["empty title", { title: "  " }, "Judul wajib diisi"],
+    ["no days", { pattern: { kind: "weekly", days: [] } }, "Pilih minimal satu hari"],
     [
-      "tanpa pekan",
+      "no weeks",
       { pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [] } },
       "Pilih minimal satu pekan",
     ],
     [
-      "pekan ke-6",
+      "6th week",
       { pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [6] } },
       "Pekan ke-N hanya 1 sampai 5",
     ],
-    ["jam tidak valid", { timing: { kind: "fixed", time: "25:00" } }, "Jam tidak valid"],
-    ["link live bukan URL", { livestreamUrl: "youtube" }, "Link live harus berupa URL"],
+    ["invalid time", { timing: { kind: "fixed", time: "25:00" } }, "Jam tidak valid"],
+    ["livestream link is not a URL", { livestreamUrl: "youtube" }, "Link live harus berupa URL"],
     [
-      "nama Pemateri baru kosong",
+      "empty new Speaker name",
       { speakers: [{ new: { name: " ", honorific: "Ustadz" } }] },
       "Nama Pemateri wajib diisi",
     ],
@@ -137,7 +137,7 @@ describe("kajian.usulkan: validasi", () => {
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message });
   });
 
-  it("Kajian Sekali tidak boleh bertanggal lampau (menurut tanggal di Tempat)", async () => {
+  it("a One-off Lecture cannot be dated in the past (by the date at the Place)", async () => {
     const place = await seedPlace(t.db);
     const user = t.user();
     const oneOff = (date: string) => ({
@@ -153,7 +153,7 @@ describe("kajian.usulkan: validasi", () => {
     expect((await user.lecture.propose(oneOff("2026-12-15"))).result).toBe("created");
   });
 
-  it("Tempat yang tidak ada ditolak", async () => {
+  it("rejects a Place that does not exist", async () => {
     await expect(
       t.user().lecture.propose({
         ...base,

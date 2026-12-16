@@ -9,10 +9,10 @@ type Filter = NonNullable<Extract<Layer, { type: "symbol" }>["filter"]>;
 const POI = new Set(["poi_r1", "poi_r7", "poi_r20", "poi_transit"]);
 
 /**
- * Mewarnai ulang style OpenFreeMap Liberty ke palet Hijau Daun: latar krem (atau
- * gelap), hijau lembut untuk taman, jalan netral, dan POI bawaan diredupkan.
- * Ikon masjid bawaan disembunyikan karena Tempat digambar sebagai layer sendiri.
- * Dipakai sebagai `transformStyle`, jadi tidak ada kedipan warna asli.
+ * Recolors the OpenFreeMap Liberty style to the Hijau Daun palette: cream (or dark)
+ * background, soft green for parks, neutral roads, and dimmed built-in POIs.
+ * The built-in mosque icons are hidden because Places are drawn as their own layer.
+ * Used as `transformStyle`, so the original colors never flash.
  */
 export function colorStyle(style: Style, w: MapColors): Style {
   return { ...style, layers: style.layers.map((layer) => colorLayer(layer, w)) };
@@ -24,7 +24,7 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
     case "background":
       return { ...layer, paint: { ...layer.paint, "background-color": w.background } };
     case "raster":
-      // Relief Natural Earth di zoom rendah: tipis saja supaya tidak kotor.
+      // Natural Earth relief at low zoom: keep it faint so it doesn't look dirty.
       return {
         ...layer,
         paint: { ...layer.paint, "raster-opacity": 0.08, "raster-saturation": -1 },

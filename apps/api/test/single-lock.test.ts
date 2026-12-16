@@ -17,7 +17,7 @@ function held() {
   return { done, release };
 }
 
-describe("denganKunciTunggal", () => {
+describe("withSingleLock", () => {
   it("runs a job in only one process at a time, and frees the lock afterwards", async () => {
     const pool = database.db.$client;
     const first = held();
@@ -55,7 +55,7 @@ describe("denganKunciTunggal", () => {
   });
 });
 
-describe("cekImporBulanan", () => {
+describe("checkMonthlyImport", () => {
   it("starts the import on a never-imported database, once, and backs off after a failure", async () => {
     let count = 0;
     const state = { lastAttempt: null as Date | null };

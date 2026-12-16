@@ -19,21 +19,21 @@ import {
   removedPhotoCount,
 } from "../confirmation/verification.ts";
 
-/** Berapa Usulan terbaru yang ditampilkan per akun Ditahan. */
+/** How many recent Proposals to show per On Hold account. */
 const RECENT_PROPOSAL_LIMIT = 5;
 
 export const OnHoldAccountSchema = z.object({
   id: z.string(),
   displayName: z.string(),
-  /** Admin sudah meninjau dan mempertahankan statusnya. */
+  /** An Admin has reviewed the account and upheld its status. */
   upheld: z.boolean(),
-  /** Usulan semua jenis milik akun ini, per status. */
+  /** This account's Proposals of every kind, by status. */
   proposal: z.object({
     pending: z.number().int(),
     verified: z.number().int(),
     rejected: z.number().int(),
   }),
-  /** Foto Jamaah akun ini yang dihapus Admin, sepanjang masa. */
+  /** This account's Community Photos removed by an Admin, all time. */
   removedPhotos: z.number().int(),
   recentProposals: z.array(
     z.object({
@@ -45,7 +45,7 @@ export const OnHoldAccountSchema = z.object({
 });
 export type OnHoldAccount = z.infer<typeof OnHoldAccountSchema>;
 
-/** Akun Ditahan: yang belum ditinjau dulu, lalu menurut nama. */
+/** On Hold accounts: unreviewed first, then by name. */
 export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
   const account = await db
     .select({
@@ -143,9 +143,9 @@ async function onHoldAccountKey(tx: Tx, userId: string): Promise<void> {
 }
 
 /**
- * Pulihkan akun Ditahan: isian dan Konfirmasinya berlaku lagi. Usulan yang Ditolak dan
- * foto yang dihapus sampai saat ini tidak dihitung lagi untuk aturan Ditahan, jadi akun
- * baru Ditahan kembali setelah tiga Ditolak atau dua foto dihapus berikutnya.
+ * Restores an On Hold account: its submissions and Confirmations count again. Rejected
+ * Proposals and removed photos up to now no longer count toward the On Hold rule, so the
+ * account only goes On Hold again after three more Rejected or two more removed photos.
  */
 export async function restoreAccount(tx: Tx, userId: string): Promise<void> {
   await onHoldAccountKey(tx, userId);
@@ -158,11 +158,11 @@ export async function restoreAccount(tx: Tx, userId: string): Promise<void> {
       removedPhotoCountAtRestore: await removedPhotoCount(tx, userId),
     })
     .where(eq(users.id, userId));
-  // Konfirmasinya dihitung lagi, jadi Usulan yang kini memenuhi ambang langsung berpindah.
+  // Its Confirmations count again, so Proposals that now meet the threshold move right away.
   await reevaluateAll(tx, await readThresholds(tx));
 }
 
-/** Pertahankan status Ditahan: akun tetap Ditahan dan ditandai sudah ditinjau. */
+/** Upholds On Hold status: the account stays On Hold and is marked as reviewed. */
 export async function upholdAccount(tx: Tx, userId: string): Promise<void> {
   await onHoldAccountKey(tx, userId);
   await tx.update(users).set({ holdUpheld: true }).where(eq(users.id, userId));

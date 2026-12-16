@@ -3,21 +3,21 @@ import type { Time } from "@workspace/schedule";
 import { and, eq, isNotNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-/** Filter penemuan Sesi (Beranda, dan nanti chip Peta). Semua opsional. */
+/** Occurrence discovery filter (Home, and later the Map chips). All optional. */
 export const OccurrenceFilterSchema = z.object({
-  /** Sembunyikan Kajian atau Tempat yang masih Usulan. */
+  /** Hide Lectures or Places that are still Proposed. */
   verifiedOnly: z.boolean().optional(),
-  /** Hanya Kajian khusus muslimah. */
+  /** Only women-only Lectures. */
   womenOnly: z.boolean().optional(),
-  /** Hanya Kajian yang punya link live. */
+  /** Only Lectures with a livestream link. */
   hasLivestream: z.boolean().optional(),
-  /** Rentang jam mulai Sesi (lokal Tempat). Kosong atau tidak diisi: semua. */
+  /** Occurrence start-time ranges (Place local time). Empty or omitted: all. */
   timings: z.array(z.enum(["morning", "afternoon", "evening"])).optional(),
 });
 
 export type OccurrenceFilter = z.infer<typeof OccurrenceFilterSchema>;
 
-/** Syarat SQL atas `kajian` + `tempat` (sudah di-join) untuk filter yang tidak butuh Sesi. */
+/** SQL conditions on `lectures` + `places` (already joined) for filters that do not need the Occurrence. */
 export function filterConditions(filter: OccurrenceFilter = {}): SQL | undefined {
   return and(
     filter.verifiedOnly ? eq(lectures.status, "verified") : undefined,
@@ -27,14 +27,14 @@ export function filterConditions(filter: OccurrenceFilter = {}): SQL | undefined
   );
 }
 
-/** Pagi sebelum 11:00, siang sebelum 18:00, sisanya malam. */
+/** Morning before 11:00, afternoon before 18:00, evening otherwise. */
 export function timeRange(time: Time): "morning" | "afternoon" | "evening" {
   if (time < "11:00") return "morning";
   if (time < "18:00") return "afternoon";
   return "evening";
 }
 
-/** Filter yang bergantung pada Sesi (jam setelah Perubahan diterapkan). */
+/** Filters that depend on the Occurrence (time after Exceptions are applied). */
 export function matchesOccurrenceFilter(
   occurrence: { startTime: Time },
   filter: OccurrenceFilter = {},

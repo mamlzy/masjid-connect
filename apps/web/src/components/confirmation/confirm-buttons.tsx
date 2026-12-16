@@ -10,7 +10,7 @@ import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
 export type ConfirmationSummary = Outputs["confirmation"]["view"][number];
 type TargetKind = Inputs["confirmation"]["give"]["kind"];
 
-/** Ringkasan Konfirmasi beberapa Usulan sekaligus, sebagai Map per id. */
+/** Confirmation summary for several Proposals at once, as a Map by id. */
 export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
   const { data } = useQuery({
     ...orpc.confirmation.view.queryOptions({ input: { kind, ids } }),
@@ -20,8 +20,8 @@ export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
 }
 
 /**
- * Beri Konfirmasi atas satu Usulan. Saat status berpindah (Terverifikasi/Ditolak),
- * data penemuan ikut disegarkan supaya label dan daftar langsung berubah.
+ * Give a Confirmation on one Proposal. When the status changes (Verified/Rejected), the
+ * discovery data is refreshed too so labels and lists change right away.
  */
 export function useGiveConfirmation() {
   const queryClient = useQueryClient();
@@ -49,7 +49,7 @@ export function useGiveConfirmation() {
   );
 }
 
-/** Tombol "Benar" / "Tidak sesuai" di bawah sebuah Usulan, dengan hitungannya. */
+/** "Benar" / "Tidak sesuai" buttons under a Proposal, with their counts. */
 export function ConfirmationButtons({
   kind,
   summary,
@@ -58,7 +58,7 @@ export function ConfirmationButtons({
 }: {
   kind: TargetKind;
   summary: ConfirmationSummary;
-  /** Pertanyaan di atas tombol, misal "Libur: info ini benar?". */
+  /** Question above the buttons, e.g. "Libur: info ini benar?". */
   title?: string;
   className?: string;
 }) {

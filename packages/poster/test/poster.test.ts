@@ -18,9 +18,9 @@ const EMPTY: PosterResult = {
   livestreamUrl: null,
 };
 
-// Teks mirip keluaran tesseract untuk poster sungguhan: huruf kapital, baris pecah, sisa noise.
-describe("bacaPoster: poster utuh", () => {
-  it("Kajian Rutin mingguan dengan kitab", () => {
+// Text resembling tesseract output for real posters: capitals, broken lines, leftover noise.
+describe("readPoster: whole posters", () => {
+  it("weekly Recurring Lecture with a book", () => {
     const text = `KAJIAN RUTIN AHAD PAGI
 Masjid Al-Hidayah
 Kitab: Riyadhus Shalihin
@@ -39,7 +39,7 @@ Info: 0812-3456-7890`;
     });
   });
 
-  it("Tabligh Akbar sekali, ba'da Maghrib, dengan link live", () => {
+  it("one-off Tabligh Akbar, ba'da Maghrib, with a livestream link", () => {
     const text = `TABLIGH AKBAR
 “Menjemput Hidayah”
 Bersama :
@@ -59,7 +59,7 @@ Live: youtube.com/@masjidalfalah`;
     });
   });
 
-  it("Kajian muslimah bulanan dengan Pemateri baru", () => {
+  it("monthly muslimah Lecture with a new Speaker", () => {
     const text = `Kajian Muslimah
 Tema : Fiqih Wanita Sehari-hari
 Ustadzah Halimah Alaydrus
@@ -86,27 +86,30 @@ Khusus Muslimah`;
   });
 
   it.each([
-    { testCase: "noise OCR", text: "~~ ,,. 1ll |I ;;\nAL - ..  ~\n|||" },
-    { testCase: "teks kosong", text: "" },
-    { testCase: "teks bukan poster kajian", text: "Dijual rumah 2 lantai\nHubungi 0812 3456 7890" },
-  ])("$kasus → semua kolom kosong", ({ text }) => {
+    { testCase: "OCR noise", text: "~~ ,,. 1ll |I ;;\nAL - ..  ~\n|||" },
+    { testCase: "empty text", text: "" },
+    {
+      testCase: "text that is not a Lecture poster",
+      text: "Dijual rumah 2 lantai\nHubungi 0812 3456 7890",
+    },
+  ])("$testCase → all fields empty", ({ text }) => {
     expect(read(text)).toEqual(EMPTY);
   });
 });
 
-describe("bacaPoster: audiens", () => {
+describe("readPoster: audience", () => {
   it.each([
     { text: "Khusus Muslimah", audience: "women" },
     { text: "KHUSUS AKHWAT", audience: "women" },
     { text: "Khusus ibu-ibu", audience: "women" },
     { text: "Khusus Ikhwan", audience: "men" },
     { text: "khusus laki-laki", audience: "men" },
-  ])("$teks → $audiens", ({ text, audience }) => {
+  ])("$text → $audience", ({ text, audience }) => {
     expect(read(text).audience).toEqual({ value: audience, confirmed: true });
   });
 
   it.each(["Terbuka untuk umum", "Ikhwan & Akhwat", "Kajian Muslimah dan keluarga"])(
-    "%s → audiens tidak diisi",
+    "%s → audience not filled in",
     (text) => {
       expect(read(text).audience).toBeNull();
     },

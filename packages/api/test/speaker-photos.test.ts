@@ -9,12 +9,12 @@ const fixture = (name: string, type = "image/webp") =>
   new File([readFileSync(new URL(`./fixtures/photos/${name}`, import.meta.url))], name, { type });
 const file = () => fixture("small.webp");
 
-describe("foto Pemateri", () => {
+describe("Speaker photos", () => {
   const t = useSeam1();
 
   const profilePhoto = async (id: string) => (await t.anonymous().speaker.profile({ id })).photo;
 
-  it("foto usulan Pengguna masuk antrean dan baru tampil setelah disetujui Admin", async () => {
+  it("a photo proposed by a User goes into the queue and only shows once an Admin approves it", async () => {
     const p = await seedSpeaker(t.db, { name: "Adi Hidayat", status: "verified" });
 
     const proposal = await t
@@ -43,7 +43,7 @@ describe("foto Pemateri", () => {
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
-  it("foto yang ditolak tidak tampil dan berkasnya dibuang", async () => {
+  it("a rejected photo is not shown and its file is deleted", async () => {
     const p = await seedSpeaker(t.db);
     const { id } = await t.user().photo.proposeSpeaker({ speakerId: p.id, file: file() });
     expect(t.photoStorage.files.size).toBe(1);
@@ -55,7 +55,7 @@ describe("foto Pemateri", () => {
     expect(await t.admin().admin.speakerPhoto.list()).toEqual([]);
   });
 
-  it("foto yang disetujui belakangan menggantikan foto sebelumnya", async () => {
+  it("a photo approved later replaces the previous one", async () => {
     const p = await seedSpeaker(t.db);
     const admin = t.admin();
     const old = await t.user().photo.proposeSpeaker({ speakerId: p.id, file: file() });
@@ -71,7 +71,7 @@ describe("foto Pemateri", () => {
     expect(await profilePhoto(p.id)).toBe(pending!.url);
   });
 
-  it("satu foto menunggu per Pengguna per Pemateri", async () => {
+  it("one pending photo per User per Speaker", async () => {
     const p = await seedSpeaker(t.db);
     const user = t.user();
     await user.photo.proposeSpeaker({ speakerId: p.id, file: file() });
@@ -85,7 +85,7 @@ describe("foto Pemateri", () => {
     expect(t.photoStorage.files.size).toBe(1);
   });
 
-  it("menolak Pemateri yang tidak ada atau sudah digabung, berkas bukan WebP, dan anonim", async () => {
+  it("rejects missing or merged Speakers, non-WebP files and anonymous visitors", async () => {
     const target = await seedSpeaker(t.db, { name: "Adi Hidayat" });
     const merged = await seedSpeaker(t.db, { name: "UAH", mergedIntoId: target.id });
     for (const speakerId of [crypto.randomUUID(), merged.id]) {
@@ -105,7 +105,7 @@ describe("foto Pemateri", () => {
     expect(t.photoStorage.files.size).toBe(0);
   });
 
-  it("antrean foto Pemateri khusus Admin", async () => {
+  it("the Speaker photo queue is Admin-only", async () => {
     const regular = t.user();
     await expect(regular.admin.speakerPhoto.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(

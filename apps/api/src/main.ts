@@ -35,10 +35,10 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(`[api] listening on http://localhost:${info.port}`);
 });
 
-// Pengingat Sesi dan pengiriman antrean notifikasi, di proses yang sama.
+// Occurrence reminders and sending the notification queue, in the same process.
 const stopScheduler = startScheduler(deps, config.schedulerIntervalMs);
 
-// Impor OSM bulanan (production; IMPOR_OSM_BULANAN). Juga langsung jalan di database kosong.
+// Monthly OSM import (production; OSM_MONTHLY_IMPORT). Also runs right away on an empty database.
 const stopImport = config.osmMonthlyImport
   ? startMonthlyImport({ db, now: () => new Date(), runImport: runImportCli })
   : () => {};

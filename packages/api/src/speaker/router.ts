@@ -25,15 +25,15 @@ import { speakerTarget } from "./target.ts";
 
 export const SpeakerProfileSchema = SpeakerSummarySchema.extend({
   alias: z.array(z.string()),
-  /** Link resmi (YouTube, Instagram, ...). */
+  /** Official links (YouTube, Instagram, ...). */
   links: z.array(z.string()),
-  /** Foto yang disetujui Admin; null = tampilkan placeholder sesuai gender. */
+  /** The Admin-approved photo; null = show a placeholder by gender. */
   photo: z.string().nullable(),
-  /** Tanggal hari ini (WIB, menurut jam konteks). */
+  /** Today's date (WIB, by the context clock). */
   today: DateSchema,
-  /** Senin sampai Ahad pekan yang diminta. */
+  /** Monday to Sunday of the requested week. */
   week: z.array(z.object({ date: DateSchema, day: DaySchema })),
-  /** Kajian yang ia isi dengan Sesi di pekan itu (Perubahan sudah diterapkan), urut Sesi pertama. */
+  /** Lectures they teach with Occurrences that week (Exceptions applied), by first Occurrence. */
   lectures: z.array(
     LectureWithOccurrencesSchema.extend({
       place: z.object({
@@ -51,13 +51,13 @@ const profile = publicProcedure
   .input(
     z.object({
       id: z.uuid(),
-      /** Tanggal mana pun dalam pekan yang diminta; default hari ini (WIB). */
+      /** Any date in the requested week; defaults to today (WIB). */
       date: DateSchema.optional(),
     }),
   )
   .output(SpeakerProfileSchema)
   .handler(async ({ input, context }) => {
-    // Link lama ke Pemateri yang sudah digabung memberi profil tujuannya (id berbeda).
+    // An old link to a merged Speaker returns the profile it was merged into (a different id).
     const id = await speakerTarget(context.db, input.id);
     const [row] = id
       ? await context.db
@@ -71,8 +71,8 @@ const profile = publicProcedure
     const week = weekOf(input.date ?? today);
     const range = { from: week[0]!.date, until: week[6]!.date };
 
-    // Kajian yang ia isi menurut pola, ditambah Kajian lain yang pekan ini ia isi
-    // sebagai Pemateri pengganti.
+    // Lectures they teach by pattern, plus other Lectures they teach this week as a
+    // substitute Speaker.
     const ownOnly = await context.db
       .select({ lecture: lectures, place: places })
       .from(lectureSpeakers)
@@ -105,7 +105,7 @@ const profile = publicProcedure
         range,
       )
     )
-      // Sesi yang ia isi, atau yang semestinya ia isi tapi digantikan (tampil dicoret).
+      // Occurrences they teach, or were meant to teach but were replaced in (shown struck through).
       .map((k) => ({
         ...k,
         occurrences: k.occurrences.filter(
@@ -143,9 +143,9 @@ const profile = publicProcedure
   });
 
 /**
- * Pencarian ringan untuk memilih Pemateri di form Usulan: potongan nama atau alias
- * (tanpa beda huruf besar/kecil), atau skor trigram `cari.gabungan` untuk salah ketik.
- * Pemateri yang sudah digabung dan Usulan akun Ditahan tidak ikut.
+ * Light search for picking a Speaker in proposal forms: a case-insensitive part of the name
+ * or an alias, or the `search.combined` trigram score for typos. Merged Speakers and
+ * Proposed ones from On Hold accounts are left out.
  */
 const search = publicProcedure
   .input(z.object({ q: z.string().trim().min(1).max(80) }))

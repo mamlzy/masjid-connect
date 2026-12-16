@@ -51,16 +51,16 @@ export const MyLecturesOccurrenceSchema = z.object({
     timeZone: TimeZoneSchema,
   }),
   occurrence: OccurrenceSchema,
-  /** Pengguna sudah mencatat Kehadiran untuk Sesi ini. */
+  /** The User has recorded Attendance for this Occurrence. */
   attended: z.boolean(),
 });
 
 export const MyLecturesSchema = z.object({
-  /** Hari ini (WIB) menurut jam konteks. */
+  /** Today (WIB) according to the context clock. */
   today: DateSchema,
-  /** Jam konteks, ISO. Tombol "Saya hadir" hanya untuk Sesi yang `mulai`-nya sudah lewat. */
+  /** Context clock time, ISO. The "Saya hadir" button is only for Occurrences whose `start` has passed. */
   now: z.iso.datetime(),
-  /** Senin sampai Ahad; tiap hari berisi kelompok waktu sholat yang punya Sesi saja. */
+  /** Monday through Sunday; each day holds only the prayer-time groups that have Occurrences. */
   days: z.array(
     z.object({
       date: DateSchema,
@@ -80,11 +80,11 @@ const MyLecturesExceptionSchema = z
   ])
   .and(z.object({ id: z.uuid(), date: DateSchema, status: VisibilityStatusSchema }));
 
-/** Bahan untuk menyusun Kajianku di klien (`susunKajianku`) saat offline. */
+/** Input for building My Lectures on the client (`buildMyLectures`) while offline. */
 export const MyLecturesOfflineSchema = z.object({
-  /** Pemilik data; klien menyimpannya per Pengguna. */
+  /** Owner of the data; the client stores it per User. */
   userId: z.string(),
-  /** Jam konteks saat data dibuat, ISO. */
+  /** Context clock time when the data was built, ISO. */
   createdAt: z.iso.datetime(),
   range: z.object({ from: DateSchema, until: DateSchema }),
   lectures: z.array(
@@ -100,10 +100,10 @@ export const MyLecturesOfflineSchema = z.object({
 });
 
 /**
- * Timeline Kajianku sepekan: Sesi dari Tempat yang diikuti, dari Kajian yang Pemateri
- * tetapnya diikuti, dan Sesi yang Pemateri penggantinya diikuti. Tanggal Sesi adalah
- * tanggal lokal Tempat; pekannya dihitung dari hari ini di WIB. Disusun dengan
- * `susunKajianku`, sama dengan yang dipakai klien saat offline.
+ * One week of the My Lectures timeline: Occurrences at followed Places, of Lectures whose
+ * regular Speakers are followed, and Occurrences whose substitute Speakers are followed.
+ * Occurrence dates are local to the Place; the week is counted from today in WIB. Built with
+ * `buildMyLectures`, the same function the client uses offline.
  */
 const week = requireLogin
   .input(z.object({ date: DateSchema.optional() }))
@@ -116,13 +116,13 @@ const week = requireLogin
     return buildMyLectures(data, { nowInstant: now, date: input.date });
   });
 
-/** Banyak pekan yang disimpan untuk offline, mulai pekan ini. */
+/** Number of weeks stored for offline use, starting this week. */
 export const OFFLINE_WEEKS = 4;
 
 /**
- * Data Kajianku milik Pengguna ini untuk {@link OFFLINE_WEEKS} pekan mulai Senin pekan
- * ini (WIB): Kajian kandidat dengan Perubahan-nya, Ikuti, dan Kehadiran. Klien menyusun
- * Sesi darinya dengan modul jadwal bila offline.
+ * This User's My Lectures data for {@link OFFLINE_WEEKS} weeks from this week's Monday (WIB):
+ * candidate Lectures with their Exceptions, Follows, and Attendance. The client builds
+ * Occurrences from it with the schedule module when offline.
  */
 const offline = requireLogin.output(MyLecturesOfflineSchema).handler(async ({ context }) => {
   const now = context.clock.now();
@@ -133,9 +133,10 @@ const offline = requireLogin.output(MyLecturesOfflineSchema).handler(async ({ co
 });
 
 /**
- * Bahan Kajianku dalam `rentang`: Kajian tampil yang mungkin punya Sesi untuk Pengguna
- * ini (Tempat diikuti, Pemateri tetap diikuti, atau Perubahan ganti Pemateri ke Pemateri
- * yang diikuti), plus Ikuti dan Kehadiran-nya. Penyaringan per Sesi ada di `susunKajianku`.
+ * My Lectures input within `range`: visible Lectures that may have Occurrences for this User
+ * (followed Place, followed regular Speaker, or a Speaker-change Exception to a followed
+ * Speaker), plus their Follows and Attendance. Per-Occurrence filtering happens in
+ * `buildMyLectures`.
  */
 export async function myLecturesData(db: Db, userId: string, range: Range) {
   const followedSpeakers = db

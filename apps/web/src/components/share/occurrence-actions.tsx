@@ -18,9 +18,10 @@ import { occurrenceDate, pageUrl } from "@/lib/share";
 type BaseLecture = Omit<PlaceLecture, "occurrences">;
 
 /**
- * Tombol Bagikan dan Kalender untuk satu Sesi. Taruh sebagai `children` KartuSesi (detail
- * Tempat, halaman Kajian) atau di kartu Beranda. Kalender: Google Calendar dan .ics untuk Sesi ini, plus .ics
- * berulang untuk Kajian Rutin berjam pasti. Kajian "ba'da" hanya per Sesi.
+ * Share and Calendar buttons for one Occurrence. Put them as OccurrenceCard `children` (Place
+ * Detail, Lecture page) or in a Home card. Calendar: Google Calendar and .ics for this
+ * Occurrence, plus a recurring .ics for a Recurring Lecture with a fixed time. A "ba'da"
+ * Lecture is per Occurrence only.
  */
 export function OccurrenceActions({
   lecture,
@@ -34,9 +35,9 @@ export function OccurrenceActions({
   lecture: BaseLecture;
   occurrence: PlaceOccurrence;
   place: CalendarPlace;
-  /** Tanggal hari ini di Tempat: awal acara berulang. Default: menurut jam perangkat. */
+  /** Today's date at the Place: start of the recurring event. Default: from the device clock. */
   today?: string;
-  /** Tombol lain di depan baris yang sama, misal Rute. */
+  /** Other buttons at the start of the same row, e.g. directions. */
   before?: React.ReactNode;
   rowClass?: string;
   buttonClass?: string;

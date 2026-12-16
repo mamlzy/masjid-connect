@@ -6,9 +6,9 @@ import { placeQueue } from "./place-queue.ts";
 import { speakerQueue } from "./speaker-queue.ts";
 
 /**
- * Semua jenis Usulan yang punya antrean di panel Admin (bentuknya di item.ts).
- * Urutan di sini = urutan tab. #11 (Tempat), #12 (Perubahan), #13 (Usulan Edit) cukup
- * menambah satu entri.
+ * Every Proposal kind with a queue in the Admin panel (its shape is in item.ts).
+ * The order here is the tab order. #11 (Place), #12 (Exception), #13 (Edit Proposal) each
+ * just add one entry.
  */
 export const QUEUE = {
   lecture: lectureQueue,

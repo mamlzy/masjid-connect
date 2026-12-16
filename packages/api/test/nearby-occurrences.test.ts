@@ -5,22 +5,22 @@ import type { OccurrenceFilter } from "../src/occurrence/filter.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedException, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB.
-// Titik pengunjung: Monas. 0,01° lintang ≈ 1,1 km.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
+// Visitor's position: Monas. 0.01° latitude ≈ 1.1 km.
 const MONAS = { lat: -6.1754, lng: 106.8272 };
 const shift = (km: number) => ({ x: MONAS.lng, y: MONAS.lat - km / 111.2 });
 const tuesday: Pattern = { kind: "weekly", days: ["tuesday"] };
 
-describe("sesi.sekitar", () => {
+describe("occurrence.nearby", () => {
   const t = useSeam1();
-  /** Judul Kajian dari Sesi di sekitar Monas dengan filter itu. */
+  /** Lecture titles of the Occurrences around Monas with that filter. */
   const search = (filter: OccurrenceFilter) =>
     t
       .anonymous()
       .occurrence.nearby({ from: { kind: "coordinates", ...MONAS }, filter })
       .then((h) => h.occurrences.map((s) => s.lecture.title));
 
-  it("mengembalikan Sesi hari ini di sekitar koordinat, urut jam lalu jarak", async () => {
+  it("returns today's Occurrences around the coordinates, ordered by time then distance", async () => {
     const near = await seedPlace(t.db, { name: "Masjid Dekat", location: shift(1) });
     const far = await seedPlace(t.db, { name: "Masjid Jauh", location: shift(5) });
     const outsideRadius = await seedPlace(t.db, { name: "Masjid Bandung", location: shift(120) });
@@ -75,7 +75,7 @@ describe("sesi.sekitar", () => {
     ]);
   });
 
-  it("memakai titik tengah kota bila pengunjung memilih kota", async () => {
+  it("uses the city centre when the visitor picks a city", async () => {
     const bandung = await seedPlace(t.db, {
       name: "Masjid Pusdai",
       location: { x: 107.6311, y: -6.9025 },
@@ -94,8 +94,8 @@ describe("sesi.sekitar", () => {
     expect(result.occurrences[0]!.distanceMeters).toBeLessThan(2500);
   });
 
-  it("menentukan hari ini menurut zona waktu Tempat di sekitar titik pusat", async () => {
-    // 23:30 WIB = 00:30 WITA esok harinya (Rabu) di Makassar.
+  it("decides today by the time zone of the Places around the centre", async () => {
+    // 23:30 WIB = 00:30 WITA the next day (Wednesday) in Makassar.
     t.clock.set("2026-12-15T23:30:00+07:00");
     const makassar = { lat: -5.1477, lng: 119.4327 };
     const place = await seedPlace(t.db, {
@@ -120,8 +120,8 @@ describe("sesi.sekitar", () => {
     ]);
   });
 
-  it("zona waktu titik pusat diturunkan dari koordinatnya, juga tanpa Tempat di sekitar", async () => {
-    // 23:30 WIB = 01:30 WIT esok harinya di Jayapura; tidak ada Tempat sama sekali.
+  it("the centre's time zone is derived from its coordinates, even with no Places around", async () => {
+    // 23:30 WIB = 01:30 WIT the next day in Jayapura; no Places at all.
     t.clock.set("2026-12-15T23:30:00+07:00");
     const jayapura = { lat: -2.5337, lng: 140.7181 };
 
@@ -133,7 +133,7 @@ describe("sesi.sekitar", () => {
     expect(result.date).toBe("2026-12-16");
   });
 
-  it("mengembalikan Sesi pada tanggal yang diminta", async () => {
+  it("returns Occurrences on the requested date", async () => {
     const place = await seedPlace(t.db, { location: shift(1) });
     await seedLecture(t.db, {
       placeId: place.id,
@@ -152,8 +152,8 @@ describe("sesi.sekitar", () => {
     ]);
   });
 
-  it("memberi sholat berikutnya di titik pusat untuk hitung mundur", async () => {
-    // Acuan Kemenag Jakarta 15 Des 2026: Isya 19:21; jam test 19:00 WIB.
+  it("gives the next prayer at the centre for the countdown", async () => {
+    // Kemenag reference for Jakarta, 15 Dec 2026: Isha 19:21; test clock 19:00 WIB.
     const result = await t
       .anonymous()
       .occurrence.nearby({ from: { kind: "coordinates", ...MONAS } });
@@ -164,7 +164,7 @@ describe("sesi.sekitar", () => {
     expect(timing).toBe(`2026-12-15T12:${time.slice(3)}:00.000Z`);
   });
 
-  it("selepas Isya di kota pilihan, sholat berikutnya adalah Subuh esok", async () => {
+  it("after Isha in the chosen city, the next prayer is tomorrow's Fajr", async () => {
     t.clock.set("2026-12-15T21:00:00+07:00");
 
     const result = await t
@@ -174,7 +174,7 @@ describe("sesi.sekitar", () => {
     expect(result.nextPrayer).toMatchObject({ prayer: "fajr", date: "2026-12-16" });
   });
 
-  it("menyorot Sesi terdekat yang belum dimulai dan tidak libur", async () => {
+  it("highlights the nearest Occurrence that has not started and is not cancelled", async () => {
     const near = await seedPlace(t.db, { name: "Masjid Dekat", location: shift(1) });
     const far = await seedPlace(t.db, { name: "Masjid Jauh", location: shift(3) });
     const lectureAtTime = (placeId: string, title: string, time: string) =>
@@ -203,7 +203,7 @@ describe("sesi.sekitar", () => {
     expect(result.highlight?.place.name).toBe("Masjid Dekat");
   });
 
-  it("tanpa Sesi yang akan datang, tidak ada sorotan", async () => {
+  it("with no upcoming Occurrence, there is no highlight", async () => {
     t.clock.set("2026-12-15T22:00:00+07:00");
     const place = await seedPlace(t.db, { location: shift(1) });
     await seedLecture(t.db, {
@@ -219,7 +219,7 @@ describe("sesi.sekitar", () => {
     expect(result.highlight).toBeNull();
   });
 
-  it("ikut menampilkan Usulan, tetapi menyembunyikan Kajian Ditolak/Berhenti dan Tempat Ditolak", async () => {
+  it("also shows Proposed data, but hides Rejected/Discontinued Lectures and Rejected Places", async () => {
     const place = await seedPlace(t.db, { location: shift(1) });
     const proposedPlace = await seedPlace(t.db, { location: shift(2), status: "proposed" });
     const rejectedPlace = await seedPlace(t.db, { location: shift(2), status: "rejected" });
@@ -265,7 +265,7 @@ describe("sesi.sekitar", () => {
   });
 
   describe("filter", () => {
-    it("hanya terverifikasi: Kajian dan Tempat Usulan disaring", async () => {
+    it("verified only: Proposed Lectures and Places are filtered out", async () => {
       const place = await seedPlace(t.db, { location: shift(1) });
       const proposedPlace = await seedPlace(t.db, { location: shift(2), status: "proposed" });
       await seedLecture(t.db, { placeId: place.id, title: "Pasti", pattern: tuesday });
@@ -284,7 +284,7 @@ describe("sesi.sekitar", () => {
       expect(await search({ verifiedOnly: true })).toEqual(["Pasti"]);
     });
 
-    it("khusus muslimah dan ada live", async () => {
+    it("women only and has livestream", async () => {
       const place = await seedPlace(t.db, { location: shift(1) });
       await seedLecture(t.db, { placeId: place.id, title: "Umum", pattern: tuesday });
       await seedLecture(t.db, {
@@ -305,7 +305,7 @@ describe("sesi.sekitar", () => {
       expect(await search({ hasLivestream: true })).toEqual(["Muslimah live"]);
     });
 
-    it("rentang waktu memakai jam Sesi yang berlaku (pagi < 11:00, siang < 18:00, malam)", async () => {
+    it("time ranges use the Occurrence's effective time (morning < 11:00, afternoon < 18:00, evening)", async () => {
       const place = await seedPlace(t.db, { location: shift(1) });
       const lecture = (title: string, timing: Parameters<typeof seedLecture>[1]["timing"]) =>
         seedLecture(t.db, { placeId: place.id, title, pattern: tuesday, timing });

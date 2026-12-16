@@ -1,7 +1,7 @@
 /**
- * Merapikan teks hasil OCR: tanda kutip/apostrof seragam ('), spasi rapat. Huruf besar tetap,
- * karena nama Pemateri dikenali dari huruf kapitalnya.
- * Baris tetap dipisah `\n` supaya kolom berlabel ("Tema: …") masih bisa dibaca per baris.
+ * Tidies OCR text: uniform quotes/apostrophes ('), collapsed spaces. Case is kept,
+ * because Speaker names are recognised by their capital letters.
+ * Lines stay separated by `\n` so labelled fields ("Tema: …") can still be read per line.
  */
 export function tidy(text: string): string {
   return text
@@ -14,6 +14,6 @@ export function tidy(text: string): string {
     .replace(/ *\n */g, "\n");
 }
 
-/** Batas kata yang juga menganggap apostrof bagian dari kata (Jum'at, Isya'). */
+/** Word boundaries that also treat an apostrophe as part of the word (Jum'at, Isya'). */
 export const START = String.raw`(?<![\p{L}\p{N}'])`;
 export const END = String.raw`(?![\p{L}\p{N}])`;

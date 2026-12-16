@@ -14,7 +14,7 @@ import { announceException } from "./announce.ts";
 
 const Base = {
   lectureId: z.uuid(),
-  /** Tanggal Sesi, lokal Tempat. */
+  /** Occurrence date, local to the Place. */
   date: z.iso.date({ error: "Tanggal tidak valid" }),
 };
 
@@ -23,7 +23,7 @@ export const ExceptionFieldsSchema = z.discriminatedUnion("kind", [
   z.object({
     ...Base,
     kind: z.literal("speaker_changed"),
-    /** Pemateri pengganti yang sudah ada (`id`) atau Usulan Pemateri baru (`baru`), urut. */
+    /** Substitute Speakers: existing (`id`) or a new Proposed Speaker (`new`), in order. */
     speakers: z
       .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
       .min(1, "Pilih minimal satu Pemateri pengganti")
@@ -46,17 +46,17 @@ const OCCURRENCE_MESSAGE = {
 const UNTRUSTED_MESSAGE = "Perubahan bisa dicatat setelah minimal satu Usulanmu Terverifikasi";
 
 /**
- * Catat Perubahan untuk satu Sesi (libur, ganti Pemateri, ganti jam). Hanya untuk Pengguna
- * dengan ≥1 Usulan Terverifikasi, dan Sesi yang belum mulai dalam 30 hari ke depan.
- * Perubahan langsung tampil sebagai info jamaah (status Usulan), lalu dikonfirmasi seperti
- * Usulan lain dan masuk antrean Admin. Memakai jatah Usulan harian.
+ * Records an Exception for one Occurrence (cancelled, Speaker changed, time changed). Only for
+ * Users with ≥1 Verified Proposal, and for Occurrences that have not started, within the next
+ * 30 days. The Exception shows right away as "info jamaah" (Proposed status), then is confirmed
+ * like other Proposals and enters the Admin queue. Uses the daily Proposal quota.
  */
 const record = requireLogin
   .input(ExceptionFieldsSchema)
   .output(
     z.discriminatedUnion("result", [
       z.object({ result: z.literal("recorded"), exception: z.object({ id: z.uuid() }) }),
-      /** Perubahan yang sama sudah tercatat; tidak ada yang disimpan. Tawarkan Konfirmasi. */
+      /** The same Exception is already recorded; nothing is saved. Offer a Confirmation. */
       z.object({ result: z.literal("already_exists"), exception: z.object({ id: z.uuid() }) }),
     ]),
   )
@@ -128,7 +128,7 @@ const record = requireLogin
     });
   });
 
-/** Untuk form: apakah Pengguna ini sudah boleh mencatat Perubahan. */
+/** For the form: whether this User may record Exceptions yet. */
 const mayRecord = requireLogin
   .output(z.object({ allowed: z.boolean(), reason: z.string().nullable() }))
   .handler(async ({ context }) => {
@@ -136,7 +136,7 @@ const mayRecord = requireLogin
     return { allowed, reason: allowed ? null : UNTRUSTED_MESSAGE };
   });
 
-/** Pengguna punya ≥1 Usulan Terverifikasi, jenis apa pun (Kajian, Tempat, Perubahan, Pemateri). */
+/** The User has ≥1 Verified Proposal of any kind (Lecture, Place, Exception, Speaker). */
 async function hasVerifiedProposal(db: Db, userId: string): Promise<boolean> {
   for (const t of REJECTED_SOURCES) {
     const [exists] = await db
@@ -150,8 +150,8 @@ async function hasVerifiedProposal(db: Db, userId: string): Promise<boolean> {
 }
 
 /**
- * Perubahan tampil yang isinya sama persis (Sesi, jenis, Pemateri/jam). Ganti Pemateri
- * dengan Pemateri baru tidak pernah dianggap sama.
+ * A visible Exception with exactly the same content (Occurrence, kind, Speakers/time). A Speaker
+ * change to a new Speaker is never considered the same.
  */
 async function findSameException(tx: Tx, input: ExceptionFields): Promise<string | null> {
   const exists = await tx

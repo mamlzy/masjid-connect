@@ -9,8 +9,8 @@ export type PhotoReport = Outputs["admin"]["report"]["list"][number];
 export type PendingSpeakerPhoto = Outputs["admin"]["speakerPhoto"]["list"][number];
 
 /**
- * Setelah aksi Admin: segarkan data panel dan semua data publik yang mungkin berubah
- * (status, Kajian Berhenti, isian akun yang dipulihkan).
+ * After an Admin action: refresh the panel data and all public data that may have changed
+ * (status, Discontinued Lectures, restored account fields).
  */
 export function useRefreshAfterAction() {
   const queryClient = useQueryClient();

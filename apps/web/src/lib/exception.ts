@@ -13,8 +13,8 @@ export interface ExceptionFields {
 }
 
 /**
- * Tombol "Ada perubahan?" hanya untuk Sesi yang belum mulai dalam 30 hari ke depan.
- * Server memeriksa ulang (`sesiBisaDiubah`); ini hanya supaya tombolnya tidak muncul percuma.
+ * The "Ada perubahan?" button is only for Occurrences in the next 30 days that haven't started.
+ * The server checks again (`occurrenceEditable`); this only keeps the button from showing in vain.
  */
 export function occurrenceRecordable(
   occurrence: PlaceOccurrence,
@@ -28,7 +28,7 @@ export function occurrenceRecordable(
   );
 }
 
-/** Pesan per kolom, sama dengan aturan server. Kunci `jam` dan `pemateri.*` (PilihPemateri). */
+/** Message per field, same rules as the server. Keys `time` and `speakers.*` (SpeakerPicker). */
 export function validateException(fields: ExceptionFields): FieldErrors & { time?: string } {
   const wrong: FieldErrors & { time?: string } = {};
   if (fields.kind === "time_changed" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.time)) {

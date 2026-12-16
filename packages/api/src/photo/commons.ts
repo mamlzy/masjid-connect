@@ -1,12 +1,12 @@
 /**
- * Wikimedia Commons, sumber Foto Arsip. Hanya metadata yang diambil (judul, ukuran,
- * pembuat, lisensi); gambarnya ditampilkan langsung dari thumbnail Commons.
+ * Wikimedia Commons, the source of Archive Photos. Only metadata is fetched (title, size,
+ * author, licence); the images are shown straight from Commons thumbnails.
  */
 
 export interface CommonsFile {
-  /** Judul berkas tanpa awalan `File:`, misal `Masjid Istiqlal.jpg`. */
+  /** File title without the `File:` prefix, e.g. `Masjid Istiqlal.jpg`. */
   file: string;
-  /** Halaman deskripsi berkas di Commons (tautan atribusi). */
+  /** The file's description page on Commons (attribution link). */
   page: string;
   author: string | null;
   license: string | null;
@@ -15,19 +15,19 @@ export interface CommonsFile {
   height: number;
 }
 
-/** Penelusur referensi Commons (`File:…` atau `Category:…`). Dipalsukan di test. */
+/** Looks up Commons references (`File:…` or `Category:…`). Faked in tests. */
 export interface CommonsSource {
   file(reference: string): Promise<CommonsFile[]>;
 }
 
 const API = "https://commons.wikimedia.org/w/api.php";
-/** Kebijakan User-Agent Wikimedia: nama klien yang jelas dan cara menghubungi. */
+/** Wikimedia User-Agent policy: a clear client name and a way to get in touch. */
 const DEFAULT_USER_AGENT =
-  "MasjidConnect/1.0 (https://github.com/mamlzy/masjid-connect; Foto Arsip Tempat)";
-/** Berkas per Category yang diambil. */
+  "MasjidConnect/1.0 (https://github.com/mamlzy/masjid-connect; Archive Photos of Places)";
+/** Files fetched per Category. */
 const CATEGORY_LIMIT = 6;
 
-/** URL thumbnail Commons untuk lebar tertentu (Special:FilePath mengalihkan ke thumbnail). */
+/** Commons thumbnail URL for a given width (Special:FilePath redirects to the thumbnail). */
 export function thumbnailCommons(file: string, width = 640): string {
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(
     file.replaceAll(" ", "_"),
@@ -43,7 +43,7 @@ const ENTITIES: Record<string, string> = {
   nbsp: " ",
 };
 
-/** `Artist` dari Commons berupa HTML: ambil teksnya saja. */
+/** `Artist` from Commons is HTML: keep only the text. */
 export function textFromHtml(html: string): string {
   return html
     .replaceAll(/<[^>]*>/g, "")
@@ -69,7 +69,7 @@ interface ApiPage {
   }[];
 }
 
-/** Urai jawaban `prop=imageinfo` menjadi daftar berkas gambar, sesuai urutan jawaban. */
+/** Parses a `prop=imageinfo` response into a list of image files, in response order. */
 export function parseCommonsResponse(json: unknown): CommonsFile[] {
   const pages = (json as { query?: { pages?: ApiPage[] } })?.query?.pages ?? [];
   const result: CommonsFile[] = [];
@@ -95,7 +95,7 @@ export function parseCommonsResponse(json: unknown): CommonsFile[] {
   return result;
 }
 
-/** Parameter pencarian untuk satu referensi, atau null bila bentuknya tidak dikenal. */
+/** Query parameters for one reference, or null if its form is not recognised. */
 function parameter(reference: string): Record<string, string> | null {
   const ref = reference.trim();
   if (/^file:/i.test(ref)) return { titles: `File:${ref.slice(5).trim()}` };
@@ -110,7 +110,7 @@ function parameter(reference: string): Record<string, string> | null {
   return null;
 }
 
-/** SumberCommons lewat API Commons (dipanggil dari server/CLI, tidak dari browser). */
+/** CommonsSource over the Commons API (called from the server/CLI, not the browser). */
 export function commonsHttp({
   fetch = globalThis.fetch,
   userAgent = DEFAULT_USER_AGENT,
@@ -131,7 +131,7 @@ export function commonsHttp({
       };
       for (const [k, v] of Object.entries(q)) url.searchParams.set(k, v);
       const res = await fetch(url, { headers: { "user-agent": userAgent } });
-      if (!res.ok) throw new Error(`Commons menjawab ${res.status} untuk ${reference}`);
+      if (!res.ok) throw new Error(`Commons responded ${res.status} for ${reference}`);
       return parseCommonsResponse(await res.json());
     },
   };

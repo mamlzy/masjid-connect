@@ -7,22 +7,22 @@ import {
 } from "./occurrences.ts";
 import { localDate } from "./time-zones.ts";
 
-/** Perubahan hanya boleh dicatat untuk Sesi sampai sekian hari setelah hari ini (lokal Tempat). */
+/** Exceptions may only be recorded for Occurrences up to this many days after today (Place local). */
 export const EXCEPTION_DAY_LIMIT = 30;
 
 export type OccurrenceEditable<P> =
   | { result: "allowed"; occurrence: Occurrence<P> }
-  /** Sesi sudah dimulai atau tanggalnya sudah lewat. */
+  /** The Occurrence has started or its date has passed. */
   | { result: "already_past" }
-  /** Lebih dari BATAS_HARI_PERUBAHAN hari ke depan. */
+  /** More than EXCEPTION_DAY_LIMIT days ahead. */
   | { result: "too_far" }
-  /** Pola Kajian tidak jatuh pada tanggal itu. */
+  /** The Lecture's pattern does not fall on that date. */
   | { result: "no_occurrence" };
 
 /**
- * Apakah Sesi Kajian pada `tanggal` (lokal Tempat) boleh diberi Perubahan pada saat
- * `sekarang`: Sesi menurut pola harus ada, belum dimulai, dan paling jauh
- * BATAS_HARI_PERUBAHAN hari setelah hari ini di zona Tempat.
+ * Whether the Lecture's Occurrence on `date` (Place local) may get an Exception at
+ * `now`: the Occurrence must exist per the pattern, not have started, and be at most
+ * EXCEPTION_DAY_LIMIT days after today in the Place's time zone.
  */
 export function occurrenceEditable<P>({
   lecture,

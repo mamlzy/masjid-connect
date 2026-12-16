@@ -19,14 +19,14 @@ export interface FoundOccurrence {
     timeZone: "WIB" | "WITA" | "WIT";
     status: "proposed" | "verified";
   };
-  /** Jarak garis lurus dari `titik`; 0 bila tidak ada titik. */
+  /** Straight-line distance from `point`; 0 if there is no point. */
   distanceMeters: number;
 }
 
 /**
- * Sesi publik di Tempat yang memenuhi `diTempat` (syarat SQL atas `tempat`, misal radius
- * atau bounding box), dalam `rentang` (tanggal lokal Tempat), setelah filter penemuan.
- * Urut jam mulai, lalu jarak dari `titik`. Dipakai Beranda (`sesi.sekitar`) dan Peta.
+ * Public Occurrences at Places matching `atPlace` (an SQL condition on `places`, e.g. a
+ * radius or bounding box), within `range` (Place local dates), after the discovery filter.
+ * By start time, then distance from `point`. Used by Home (`occurrence.nearby`) and the Map.
  */
 export async function findOccurrences(
   db: Db,

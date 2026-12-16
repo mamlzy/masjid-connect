@@ -6,9 +6,9 @@ import { thumbnailCommons, type CommonsSource } from "./commons.ts";
 
 export const ArchivePhotoSchema = z.object({
   file: z.string(),
-  /** Thumbnail dari Commons; gambar tidak pernah disimpan di VPS. */
+  /** Thumbnail from Commons; images are never stored on the VPS. */
   thumbnail: z.string(),
-  /** Halaman berkas di Commons, untuk tautan atribusi. */
+  /** The file's page on Commons, for the attribution link. */
   page: z.string(),
   author: z.string().nullable(),
   license: z.string().nullable(),
@@ -18,7 +18,7 @@ export const ArchivePhotoSchema = z.object({
 });
 export type ArchivePhoto = z.infer<typeof ArchivePhotoSchema>;
 
-/** Foto Arsip sebuah Tempat, sesuai urutan dari Commons. */
+/** A Place's Archive Photos, in Commons order. */
 export async function loadArchivePhotos(db: Db, placeId: string): Promise<ArchivePhoto[]> {
   const rows = await db
     .select()
@@ -38,18 +38,18 @@ export async function loadArchivePhotos(db: Db, placeId: string): Promise<Archiv
 }
 
 export interface ArchiveSyncResult {
-  /** Tempat yang ditelusuri ke Commons. */
+  /** Places looked up on Commons. */
   synced: number;
-  /** Tempat yang referensinya dihapus, sehingga Foto Arsipnya dibuang. */
+  /** Places whose reference was removed, so their Archive Photos were dropped. */
   cleaned: number;
-  /** Tempat yang gagal ditelusuri (dicoba lagi pada sinkron berikutnya). */
+  /** Places whose lookup failed (retried on the next sync). */
   failed: number;
 }
 
 /**
- * Sinkronkan Foto Arsip: telusuri referensi Commons yang belum pernah atau sudah berubah
- * sejak sinkron terakhir, dan buang Foto Arsip Tempat yang referensinya hilang. Dipanggil
- * setelah impor OSM (`pnpm osm:impor`) atau sendiri (`pnpm foto:arsip`).
+ * Syncs Archive Photos: looks up Commons references that are new or changed since the
+ * last sync, and drops the Archive Photos of Places whose reference is gone. Called after
+ * the OSM import (`pnpm osm:import`) or on its own (`pnpm archive-photos:sync`).
  */
 export async function syncArchivePhotos(
   db: Db,

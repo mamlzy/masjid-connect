@@ -4,7 +4,7 @@ import { readPoster } from "../src/index.ts";
 
 const read = (text: string) => readPoster(text, { today: "2026-12-15" });
 
-describe("bacaPoster: waktu ba'da sholat", () => {
+describe("readPoster: ba'da sholat time", () => {
   it.each([
     { text: "Ba'da Maghrib", prayer: "maghrib" },
     { text: "BA'DA MAGHRIB s.d. Isya", prayer: "maghrib" },
@@ -21,27 +21,27 @@ describe("bacaPoster: waktu ba'da sholat", () => {
     { text: "Ba'da Asar", prayer: "asr" },
     { text: "Ba'da Sholat Magrib", prayer: "maghrib" },
     { text: "Selepas Maghrib", prayer: "maghrib" },
-  ])("$teks → ba'da $sholat", ({ text, prayer }) => {
+  ])("$text → ba'da $prayer", ({ text, prayer }) => {
     expect(read(text).timing).toEqual({
       value: { kind: "after_prayer", prayer },
       confirmed: true,
     });
   });
 
-  it("ba'da Jum'at menjadi ba'da Dzuhur yang ditandai kurang yakin", () => {
+  it("ba'da Jum'at becomes ba'da Dzuhur, marked unconfirmed", () => {
     expect(read("Ba'da sholat Jum'at").timing).toEqual({
       value: { kind: "after_prayer", prayer: "dhuhr" },
       confirmed: false,
     });
   });
 
-  it("ba'da tanpa nama sholat yang dikenal tidak ditebak", () => {
+  it("ba'da without a known prayer name is not guessed", () => {
     expect(read("Ba'da kajian pagi").timing).toBeNull();
     expect(read("Badai pasti berlalu, Maghrib nanti").timing).toBeNull();
   });
 });
 
-describe("bacaPoster: jam", () => {
+describe("readPoster: clock time", () => {
   it.each([
     { text: "Pukul 19.30 WIB", time: "19:30" },
     { text: "Jam 19:30 - selesai", time: "19:30" },
@@ -54,25 +54,25 @@ describe("bacaPoster: jam", () => {
     { text: "PUKUL 16.00 - 17.30 WIT", time: "16:00" },
     { text: "08.30 - 11.30 WIB", time: "08:30" },
     { text: "Waktu : 20:00 WIB", time: "20:00" },
-  ])("$teks → $jam", ({ text, time }) => {
+  ])("$text → $time", ({ text, time }) => {
     expect(read(text).timing).toEqual({ value: { kind: "fixed", time }, confirmed: true });
   });
 
-  it("angka jam tanpa penanda apa pun ditandai kurang yakin", () => {
+  it("a time without any marker is marked unconfirmed", () => {
     expect(read("Ahad\n19.30\nMasjid Al-Ikhlas").timing).toEqual({
       value: { kind: "fixed", time: "19:30" },
       confirmed: false,
     });
   });
 
-  it("dua jam mulai berbeda: ambil yang pertama, kurang yakin", () => {
+  it("two different start times: take the first, unconfirmed", () => {
     expect(read("Sesi 1 pukul 08.00\nSesi 2 pukul 13.00").timing).toEqual({
       value: { kind: "fixed", time: "08:00" },
       confirmed: false,
     });
   });
 
-  it("ba'da yang disertai perkiraan jam tetap dibaca ba'da", () => {
+  it("ba'da with an approximate time is still read as ba'da", () => {
     expect(read("Ba'da Maghrib (± pukul 18.15)").timing).toEqual({
       value: { kind: "after_prayer", prayer: "maghrib" },
       confirmed: false,
@@ -80,12 +80,12 @@ describe("bacaPoster: jam", () => {
   });
 
   it.each([
-    { testCase: "tanggal bertitik", text: "Sabtu, 20.12.2026" },
-    { testCase: "nominal rupiah", text: "Infaq Rp 10.000" },
-    { testCase: "nomor HP", text: "CP: 0812.3456.7890" },
-    { testCase: "jam tidak mungkin", text: "Pukul 25.70" },
-    { testCase: "teks tanpa waktu", text: "Kajian Tafsir Al-Qur'an" },
-  ])("$kasus tidak dibaca sebagai jam", ({ text }) => {
+    { testCase: "dotted date", text: "Sabtu, 20.12.2026" },
+    { testCase: "rupiah amount", text: "Infaq Rp 10.000" },
+    { testCase: "phone number", text: "CP: 0812.3456.7890" },
+    { testCase: "impossible time", text: "Pukul 25.70" },
+    { testCase: "text without a time", text: "Kajian Tafsir Al-Qur'an" },
+  ])("$testCase is not read as a time", ({ text }) => {
     expect(read(text).timing).toBeNull();
   });
 });

@@ -4,12 +4,12 @@ import { describe, expect, it } from "vitest";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";
 
-// Jam test default: Selasa 2026-12-15 19:00 WIB, jadi pekannya Senin 14 s.d. Ahad 20 Des.
+// Default test clock: Tuesday 2026-12-15 19:00 WIB, so the week is Monday 14 to Sunday 20 Dec.
 
-describe("tempat.detail: Kajian dan Sesi sepekan", () => {
+describe("place.detail: Lectures and a week of Occurrences", () => {
   const t = useSeam1();
 
-  it("mengembalikan Kajian Rutin beserta Sesi-nya dalam pekan ini", async () => {
+  it("returns a Recurring Lecture with its Occurrences this week", async () => {
     const place = await seedPlace(t.db);
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const lecture = await seedLecture(t.db, {
@@ -83,7 +83,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     ]);
   });
 
-  it("menerapkan Perubahan libur, ganti Pemateri, dan ganti jam pada Sesi-nya saja", async () => {
+  it("applies cancellation, speaker change and time change Exceptions to their own Occurrence only", async () => {
     const place = await seedPlace(t.db);
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan" });
     const dimas = await seedSpeaker(t.db, { name: "Dimas Pratama", status: "verified" });
@@ -155,7 +155,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     });
   });
 
-  it("menampilkan Kajian Usulan dengan statusnya, menyembunyikan yang Ditolak dan Berhenti", async () => {
+  it("shows Proposed Lectures with their status, hides Rejected and Discontinued ones", async () => {
     const place = await seedPlace(t.db);
     const other = await seedPlace(t.db, { name: "Masjid Lain" });
     const pattern: Pattern = { kind: "weekly", days: ["wednesday"] };
@@ -195,7 +195,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     ]);
   });
 
-  it("menghitung pekan lain bila diberi tanggal, termasuk pola bulanan dan Kajian Sekali", async () => {
+  it("computes another week when given a date, including monthly patterns and One-off Lectures", async () => {
     const place = await seedPlace(t.db);
     await seedLecture(t.db, {
       placeId: place.id,
@@ -210,7 +210,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     });
 
     const thisWeek = await t.anonymous().place.detail({ id: place.id });
-    // Sabtu 19 Des adalah Sabtu ke-3 di bulan Desember.
+    // Saturday 19 Dec is the 3rd Saturday of December.
     expect(thisWeek.lectures.map((k) => [k.title, k.occurrences.map((s) => s.date)])).toEqual([
       ["Kitab bulanan", ["2026-12-19"]],
     ]);
@@ -226,8 +226,8 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     ]);
   });
 
-  it("menentukan hari ini dan pekan menurut zona waktu Tempat", async () => {
-    // Ahad 20 Des 23:30 WIB sudah Senin 21 Des 00:30 di Makassar (WITA).
+  it("decides today and the week by the Place's time zone", async () => {
+    // Sunday 20 Dec 23:30 WIB is already Monday 21 Dec 00:30 in Makassar (WITA).
     t.clock.set("2026-12-20T23:30:00+07:00");
     const makassar = await seedPlace(t.db, {
       name: "Masjid Raya Makassar",
@@ -249,7 +249,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     expect(occurrence!.startTime).toMatch(/^18:/);
   });
 
-  it("mendaftar Pemateri yang mengisi Kajian tampil di Tempat itu, tanpa dobel", async () => {
+  it("lists the Speakers of visible Lectures at that Place, without duplicates", async () => {
     const place = await seedPlace(t.db);
     const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
     const nurul = await seedSpeaker(t.db, {
@@ -258,7 +258,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
       gender: "female",
     });
     const dropped = await seedSpeaker(t.db, { name: "Pemateri Kajian Ditolak" });
-    // Kajian bulanan tanpa Sesi pekan ini tetap menyumbang Pemateri-nya.
+    // A monthly Lecture with no Occurrence this week still contributes its Speakers.
     await seedLecture(t.db, {
       placeId: place.id,
       pattern: { kind: "monthly", day: "saturday", weeksOfMonth: [1] },
@@ -287,7 +287,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     ]);
   });
 
-  it("menyembunyikan Tempat yang Ditolak dengan NOT_FOUND", async () => {
+  it("hides a Rejected Place with NOT_FOUND", async () => {
     const rejected = await seedPlace(t.db, { status: "rejected" });
 
     await expect(t.anonymous().place.detail({ id: rejected.id })).rejects.toMatchObject({
@@ -295,7 +295,7 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
     });
   });
 
-  it("menyertakan fasilitas Tempat bila sudah diisi", async () => {
+  it("includes the Place's facilities when filled in", async () => {
     const full = await seedPlace(t.db, { facilities: ["motorcycle_parking", "womens_area"] });
     const empty = await seedPlace(t.db);
 
@@ -307,21 +307,21 @@ describe("tempat.detail: Kajian dan Sesi sepekan", () => {
   });
 });
 
-describe("tempat.detail: jadwal sholat hari ini", () => {
+describe("place.detail: today's prayer times", () => {
   const t = useSeam1();
 
-  it("memberi jadwal sholat hari ini di Tempat dan menyorot sholat berikutnya", async () => {
+  it("gives today's prayer times at the Place and highlights the next prayer", async () => {
     const place = await seedPlace(t.db);
 
     const { prayer } = await t.anonymous().place.detail({ id: place.id });
 
-    // Acuan Kemenag Jakarta 15 Des 2026: Isya 19:21; jam test 19:00 WIB.
+    // Kemenag reference for Jakarta, 15 Dec 2026: Isha 19:21; test clock 19:00 WIB.
     expect(prayer.today.map((s) => s.prayer)).toEqual(["fajr", "dhuhr", "asr", "maghrib", "isha"]);
     expect(prayer.next).toMatchObject({ prayer: "isha", date: "2026-12-15" });
     expect(prayer.today[4]!.time).toBe(prayer.next.time);
   });
 
-  it("selepas Isya, sholat berikutnya adalah Subuh esok hari", async () => {
+  it("after Isha, the next prayer is tomorrow's Fajr", async () => {
     t.clock.set("2026-12-15T21:00:00+07:00");
     const place = await seedPlace(t.db);
 

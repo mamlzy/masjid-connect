@@ -12,10 +12,10 @@ const baseLecture: { title: string; pattern: Pattern; timing: LectureTiming } = 
   timing: { kind: "fixed", time: "19:30" },
 };
 
-describe("kajian.usulkan: Pemateri", () => {
+describe("lecture.propose: Speakers", () => {
   const t = useSeam1();
 
-  it("memakai Pemateri yang sudah ada dan mengusulkan Pemateri baru, sesuai urutan", async () => {
+  it("uses existing Speakers and proposes new Speakers, in order", async () => {
     const place = await seedPlace(t.db);
     const exists = await seedSpeaker(t.db, {
       name: "Adi Hidayat",
@@ -62,7 +62,7 @@ describe("kajian.usulkan: Pemateri", () => {
     ["Nyai", "female"],
     ["Ustadzah Dr.", "female"],
   ] as const)(
-    "gelar %s menurunkan gender %s, isian gender diabaikan",
+    "honorific %s implies gender %s, the gender field is ignored",
     async (honorific, gender) => {
       const place = await seedPlace(t.db);
       const other = gender === "male" ? "female" : "male";
@@ -81,7 +81,7 @@ describe("kajian.usulkan: Pemateri", () => {
   );
 
   it.each([["Dr."], [undefined], ["Prof. Dr."]])(
-    "gelar netral (%s) wajib disertai gender",
+    "a neutral honorific (%s) requires a gender",
     async (honorific) => {
       const place = await seedPlace(t.db);
       const user = t.user();
@@ -104,7 +104,7 @@ describe("kajian.usulkan: Pemateri", () => {
     },
   );
 
-  it("menolak Pemateri yang tidak dikenal", async () => {
+  it("rejects an unknown Speaker", async () => {
     const place = await seedPlace(t.db);
     await expect(
       t.user().lecture.propose({
@@ -116,10 +116,10 @@ describe("kajian.usulkan: Pemateri", () => {
   });
 });
 
-describe("pemateri.cari", () => {
+describe("speaker.search", () => {
   const t = useSeam1();
 
-  it("menemukan Pemateri lewat nama atau alias, tanpa yang sudah digabung", async () => {
+  it("finds Speakers by name or alias, without merged ones", async () => {
     const uah = await seedSpeaker(t.db, {
       name: "Adi Hidayat",
       honorific: "Ustadz",
@@ -144,7 +144,7 @@ describe("pemateri.cari", () => {
     expect(await t.anonymous().speaker.search({ q: "zzz" })).toEqual([]);
   });
 
-  it("toleran salah ketik dan tidak menampilkan Usulan akun Ditahan", async () => {
+  it("tolerates typos and hides Proposals from On Hold accounts", async () => {
     await seedSpeaker(t.db, { name: "Khalid Basalamah", honorific: "Ustadz" });
     const onHold = fakeUser({ onHold: true });
     await createTestUser(t.db, onHold);
@@ -158,7 +158,7 @@ describe("pemateri.cari", () => {
     ]);
   });
 
-  it("Pemateri baru dari Usulan Kajian langsung bisa dicari lewat aliasnya", async () => {
+  it("a new Speaker from a Proposed Lecture is searchable by alias right away", async () => {
     const place = await seedPlace(t.db);
     await t.user().lecture.propose({
       ...baseLecture,

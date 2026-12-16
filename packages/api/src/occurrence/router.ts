@@ -20,7 +20,7 @@ import { latLng } from "../visibility.ts";
 import { OccurrenceFilterSchema } from "./filter.ts";
 import { findOccurrences } from "./find.ts";
 
-/** Tempat sejauh ini dari titik pusat masih dianggap "di sekitar". */
+/** Places up to this far from the center point still count as "nearby". */
 export const NEARBY_RADIUS_METERS = 20_000;
 
 const LocationSchema = z.object({
@@ -28,7 +28,7 @@ const LocationSchema = z.object({
   lng: z.number().min(-180).max(180),
 });
 
-/** Titik pusat pencarian: koordinat dari browser, atau kota pilihan bila izin lokasi ditolak. */
+/** Search center point: coordinates from the browser, or the chosen city if location permission is denied. */
 export const FromSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("coordinates"), ...LocationSchema.shape }),
   z.object({ kind: z.literal("city"), city: z.enum(CITY_IDS) }),
@@ -48,7 +48,7 @@ export const NearbyOccurrenceSchema = z.object({
     timeZone: TimeZoneSchema,
     status: VisibilityStatusSchema,
   }),
-  /** Jarak garis lurus dari titik pusat. */
+  /** Straight-line distance from the center point. */
   distanceMeters: z.number(),
 });
 
@@ -58,26 +58,26 @@ const nearby = publicProcedure
   .input(
     z.object({
       from: FromSchema,
-      /** Default: hari ini di titik pusat. */
+      /** Default: today at the center point. */
       date: DateSchema.optional(),
       filter: OccurrenceFilterSchema.optional(),
     }),
   )
   .output(
     z.object({
-      /** Titik pusat yang dipakai, dengan zona waktunya. */
+      /** The center point used, with its time zone. */
       center: LocationSchema.extend({ timeZone: TimeZoneSchema }),
       date: DateSchema,
-      /** Sholat pertama setelah jam konteks di titik pusat; `waktu` ISO untuk hitung mundur. */
+      /** First prayer after the context time at the center point; ISO `at` for the countdown. */
       nextPrayer: z.object({
         prayer: PrayerNameSchema,
         date: DateSchema,
         time: TimeSchema,
         at: z.iso.datetime(),
       }),
-      /** "Sebentar lagi di dekatmu": Sesi pertama yang belum dimulai dan tidak libur. */
+      /** "Sebentar lagi di dekatmu" ("soon near you"): the first Occurrence not yet started and not cancelled. */
       highlight: NearbyOccurrenceSchema.nullable(),
-      /** Urut jam mulai, lalu jarak. Termasuk yang sudah dimulai dan yang libur. */
+      /** By start time, then distance. Includes started and cancelled ones. */
       occurrences: z.array(NearbyOccurrenceSchema),
     }),
   )
@@ -85,7 +85,7 @@ const nearby = publicProcedure
     const center = centerPoint(input.from);
     const point = sql`ST_SetSRID(ST_MakePoint(${center.lng}, ${center.lat}), 4326)::geography`;
 
-    // Di luar Indonesia (misal laut lepas jauh) anggap WIB.
+    // Outside Indonesia (e.g. far out at sea), assume WIB.
     const zone = timeZoneFromCoordinates(center.lat, center.lng) ?? "WIB";
     const now = context.clock.now();
     const date = input.date ?? localDate(now, zone);
@@ -114,16 +114,16 @@ const nearby = publicProcedure
     };
   });
 
-/** Sesi yang ditampilkan bottom sheet Peta, paling banyak sekian. */
+/** At most this many Occurrences are shown in the Map bottom sheet. */
 const MAX_AREA_OCCURRENCES = 50;
 
-/** Sesi di area Peta yang terlihat, tanpa jarak (tidak ada titik pusat). */
+/** An Occurrence in the visible Map area, without distance (there is no center point). */
 export const AreaOccurrenceSchema = NearbyOccurrenceSchema.omit({ distanceMeters: true });
 
 /**
- * Bottom sheet Peta: jumlah dan daftar Sesi di bounding box yang terlihat, dengan filter
- * chip yang sama dengan pin. Chip "Hari ini" (default) memakai hari ini; tanpa chip itu,
- * tujuh hari ke depan. "Hari ini" mengikuti zona waktu titik tengah area.
+ * Map bottom sheet: count and list of Occurrences in the visible bounding box, with the
+ * same filter chips as the pins. The "Hari ini" (today) chip (default) uses today; without
+ * it, the next seven days. "Today" follows the time zone of the area's center.
  */
 const inArea = publicProcedure
   .input(
@@ -137,9 +137,9 @@ const inArea = publicProcedure
     z.object({
       from: DateSchema,
       until: DateSchema,
-      /** Semua Sesi yang cocok, termasuk yang tidak muat di `sesi`. */
+      /** All matching Occurrences, including those that do not fit in `occurrences`. */
       count: z.number().int(),
-      /** Urut jam mulai; paling banyak 50. */
+      /** By start time; at most 50. */
       occurrences: z.array(AreaOccurrenceSchema),
     }),
   )

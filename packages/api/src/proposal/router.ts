@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireLogin } from "../procedures.ts";
 import { countProposalQuota } from "./quota.ts";
 
-/** Sisa jatah Usulan hari ini, untuk ditampilkan di form. */
+/** Today's remaining proposal quota, to show on the form. */
 const quota = requireLogin
   .output(
     z.object({
