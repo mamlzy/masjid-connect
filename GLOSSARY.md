@@ -1,102 +1,137 @@
 # Masjid Connect
 
-Peta sukarela untuk menemukan jadwal kajian di masjid dan tempat lain, beserta siapa pematerinya.
+A volunteer-run map for finding kajian (Islamic study) schedules at masjids and other places, and who teaches them.
+
+Each term is written in Bahasa Indonesia, the language users see. `_English_` is the term's official name on the developer side: database, code, and developer docs ([ADR 0007](docs/adr/0007-indonesian-for-users-english-for-developers.md)).
 
 ## Tempat & Kajian
 
 **Tempat**:
-Satu titik spesifik di peta tempat kajian diadakan, berjenis Masjid, Musholla, Gedung, atau Ruang Terbuka. Selalu bangunan/titik konkret, bukan kawasan luas (misal "Masjid Diponegoro TMII", bukan "TMII").
-_Avoid_: Landmark, lokasi, venue
+One specific point on the map where a **Kajian** is held: a Masjid, Musholla, Gedung (building), or Ruang Terbuka (open space). Always a concrete building or spot, never a wide area (e.g. "Masjid Diponegoro TMII", not "TMII").
+_English_: Place
+_Avoid_: Landmark, lokasi, location, venue
 
 **Kajian**:
-Rangkaian majelis ilmu di satu **Tempat**, berupa **Kajian Rutin** atau **Kajian Sekali**.
-_Avoid_: Event, acara, pengajian (sebagai istilah sistem)
+A series of religious study gatherings at one **Tempat**, either a **Kajian Rutin** or a **Kajian Sekali**.
+_English_: Lecture
+_Avoid_: Event, acara, pengajian (as a system term)
 
 **Kajian Rutin**:
-**Kajian** yang berulang mengikuti pola mingguan (misal tiap Selasa) atau bulanan (misal Sabtu pekan ke-2).
+A **Kajian** that repeats on a weekly pattern (e.g. every Tuesday) or a monthly one (e.g. the 2nd Saturday).
+_English_: Recurring Lecture
 
 **Kajian Sekali**:
-**Kajian** yang hanya diadakan pada satu tanggal tertentu, misal tabligh akbar.
+A **Kajian** held on a single date only, e.g. a tabligh akbar.
+_English_: One-off Lecture
 _Avoid_: Event
 
 **Sesi**:
-Satu pertemuan konkret sebuah **Kajian** pada tanggal tertentu, diturunkan dari pola **Kajian Rutin** (atau tanggal **Kajian Sekali**), bukan diisi manual.
-_Avoid_: Jadwal, pertemuan, occurrence
+One concrete meeting of a **Kajian** on a given date, derived from the **Kajian Rutin** pattern (or the **Kajian Sekali** date), never entered by hand.
+_English_: Occurrence
+_Avoid_: Jadwal, pertemuan, session
 
 **Perubahan**:
-Pengecualian untuk satu **Sesi** saja: libur, ganti **Pemateri**, atau ganti jam. Pola **Kajian** tetap utuh.
-_Avoid_: Revisi, update, pengumuman
+An exception for a single **Sesi** only: cancelled, a different **Pemateri**, or a different time. The **Kajian** pattern stays intact.
+_English_: Exception
+_Avoid_: Revisi, update, pengumuman, change
 
 **Berhenti**:
-Status **Kajian** yang sudah tidak diadakan lagi, ditetapkan lewat **Usulan Edit** yang terverifikasi atau langsung oleh **Admin**. Disembunyikan dari peta. Kajian tidak pernah berhenti hanya karena lama tidak dikonfirmasi.
-_Avoid_: Kedaluwarsa, expired, nonaktif
+Status of a **Kajian** that is no longer held, set by a **Verified** **Usulan Edit** or directly by an **Admin**. Hidden from the map. A Kajian never stops just because nobody confirmed it for a while.
+_English_: Discontinued
+_Avoid_: Kedaluwarsa, expired, nonaktif, inactive
 
 **Ahad**:
-Nama hari ketujuh dalam pekan (pekan dimulai Senin), mengikuti kebiasaan penulisan jadwal kajian.
+The seventh day of the week (weeks start on Monday), following how kajian schedules are written.
+_English_: Sunday
 _Avoid_: Minggu
 
 **Pemateri**:
-Orang yang mengisi **Kajian**, dengan gelar (Ustadz, Ustadzah, Syaikh, dll.) dan alias nama agar dikenali meski ditulis berbeda.
-_Avoid_: Ustadz (sebagai istilah sistem), pembicara, speaker
+A person who teaches a **Kajian**, with a title (Ustadz, Ustadzah, Syaikh, etc.) and name aliases so they are recognised however their name is written.
+_English_: Speaker
+_Avoid_: Ustadz (as a system term), pembicara, teacher
 
 ## Verifikasi
 
 **Usulan**:
-Status data (**Kajian** atau **Tempat**) yang diisi **Pengguna** dan belum cukup dikonfirmasi. Tetap tampil ke publik dengan label "Belum terverifikasi".
+Status of data (**Tempat**, **Kajian**, **Pemateri**, **Perubahan**, or **Usulan Edit**) entered by a **Pengguna** that is not yet confirmed enough. It is still shown publicly, labelled "Belum terverifikasi".
+_English_: Proposed
 _Avoid_: Draft, pending
 
 **Konfirmasi**:
-Suara dari **Pengguna** bahwa sebuah **Usulan** benar atau tidak sesuai. Mengisi data yang sama dengan **Usulan** yang sudah ada dihitung sebagai Konfirmasi benar.
+A **Pengguna**'s vote that an **Usulan** is correct or incorrect. Entering the same data as an existing **Usulan** counts as a correct Konfirmasi.
+_English_: Confirmation
 _Avoid_: Vote, upvote, downvote
 
 **Usulan Edit**:
-Usulan perubahan permanen pada **Kajian** yang sudah **Terverifikasi** (misal pindah hari, ganti **Pemateri** tetap). Data lama tetap berlaku sampai Usulan Edit terverifikasi.
-_Avoid_: Perubahan (itu khusus satu **Sesi**)
+A proposed permanent change to a **Terverifikasi** **Kajian** or **Tempat** (e.g. a new day, a new regular **Pemateri**, a corrected address). The old data stays in effect until the Usulan Edit is **Terverifikasi**.
+_English_: Edit Proposal
+_Avoid_: Perubahan (that is for one **Sesi** only)
 
 **Ditolak**:
-Status **Usulan** yang lebih banyak dinilai tidak sesuai daripada benar; disembunyikan dari publik dan menjadi sinyal spam bagi pengusulnya.
-_Avoid_: Rejected, dihapus
+Status of an **Usulan** judged incorrect more often than correct; hidden from the public and counted as a spam signal against its proposer.
+_English_: Rejected
+_Avoid_: dihapus, deleted
 
 **Terverifikasi**:
-Status data yang sudah cukup **Konfirmasi** benar dari akun berbeda, disetujui **Admin**, atau berasal dari import OpenStreetMap (khusus **Tempat**). **Pemateri** menjadi Terverifikasi begitu salah satu **Kajian**-nya Terverifikasi.
+Status of data that has enough correct **Konfirmasi** from different accounts, was approved by an **Admin**, or (for a **Tempat** only) came from the OpenStreetMap import. A **Pemateri** becomes Terverifikasi as soon as one of their **Kajian** does.
+_English_: Verified
 _Avoid_: Approved, real, valid
 
 ## Orang
 
 **Pengguna**:
-Orang yang login dan bisa mengisi **Usulan**, memberi **Konfirmasi**, dan mengunggah **Foto Jamaah**.
-_Avoid_: User, member, kontributor
+A signed-in person who can enter an **Usulan**, give a **Konfirmasi**, and upload a **Foto Jamaah**.
+_English_: User
+_Avoid_: member, kontributor, contributor
 
 **Ikuti**:
-Hubungan antara **Pengguna** dan **Pemateri** yang membuat **Sesi** milik Pemateri itu muncul di daftar "Kajianku".
-_Avoid_: Follow, subscribe, langganan
+A link from a **Pengguna** to a **Pemateri** or a **Tempat** that puts its **Sesi** into the Pengguna's **Kajianku**.
+_English_: Follow
+_Avoid_: subscribe, langganan
+
+**Kajianku**:
+A **Pengguna**'s personal timeline of upcoming **Sesi** from the **Pemateri** and **Tempat** they **Ikuti**, grouped by day and prayer time.
+_English_: My Lectures
+_Avoid_: feed, jadwalku
 
 **Kehadiran**:
-Catatan pribadi **Pengguna** bahwa ia menghadiri sebuah **Sesi**; hanya bisa dicatat untuk Sesi yang sedang atau sudah berlangsung, dan bukan bentuk **Konfirmasi**.
+A **Pengguna**'s private record that they attended a **Sesi**; it can only be recorded for a Sesi that is under way or over, and it is not a **Konfirmasi**.
+_English_: Attendance
 _Avoid_: Check-in, absen
 
+**Kontribusiku**:
+A **Pengguna**'s own tally of **Terverifikasi** contributions and the **Lencana** they have earned.
+_English_: My Contributions
+_Avoid_: statistik, riwayat
+
 **Lencana**:
-Penghargaan untuk **Pengguna** berdasarkan jumlah kontribusinya yang **Terverifikasi**; **Usulan** yang belum terverifikasi atau **Ditolak** tidak dihitung.
-_Avoid_: Badge, achievement, poin
+An award for a **Pengguna** based on how many of their contributions are **Terverifikasi**; an **Usulan** that is not yet verified or is **Ditolak** does not count.
+_English_: Badge
+_Avoid_: achievement, poin, points
 
 **Admin**:
-Pengelola situs yang bisa langsung memverifikasi data, meninjau **Laporan**, dan mengatur status **Ditahan**.
+A site manager who can verify data directly, review **Laporan**, and manage **Ditahan** status.
+_English_: Admin
 _Avoid_: Moderator, superuser
 
 ## Foto
 
 **Foto Arsip**:
-Foto sebuah **Tempat** yang diambil dari arsip terbuka (Wikimedia Commons), bukan diunggah pengguna.
-_Avoid_: Foto Google, foto bawaan
+A photo of a **Tempat** taken from an open archive (Wikimedia Commons), not uploaded by a user.
+_English_: Archive Photo
+_Avoid_: Foto Google, foto bawaan, default photo
 
 **Foto Jamaah**:
-Foto sebuah **Tempat** atau suasana kajian yang diunggah oleh **Pengguna**.
-_Avoid_: Foto user, UGC
+A photo of a **Tempat** or of a kajian's atmosphere, uploaded by a **Pengguna**.
+_English_: Community Photo
+_Avoid_: Foto user, UGC, user photo
 
 **Laporan**:
-Tanda dari **Pengguna** bahwa sebuah **Foto Jamaah** tidak pantas atau spam, untuk ditinjau **Admin**.
-_Avoid_: Report, flag
+A **Pengguna**'s flag that a **Foto Jamaah** is inappropriate or spam, for an **Admin** to review.
+_English_: Report
+_Avoid_: flag
 
 **Ditahan**:
-Status akun yang unggahannya disembunyikan dari publik sampai ditinjau **Admin**, karena berulang kali unggahannya dihapus.
+Status of an account whose submissions are hidden from the public until an **Admin** reviews it, because its **Usulan** were repeatedly **Ditolak** or its **Foto Jamaah** repeatedly removed.
+_English_: On Hold
 _Avoid_: Banned, suspended
