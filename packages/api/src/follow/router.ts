@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { speakerFollows, placeFollows, speakers, places, type Db } from "@workspace/db";
+import { placeKind, speakerFollows, placeFollows, speakers, places, type Db } from "@workspace/db";
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -16,7 +16,7 @@ const FollowStatusSchema = z.object({ followed: z.boolean(), followerCount: z.nu
 
 export const PlaceSummarySchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  kind: z.enum(placeKind.enumValues),
   name: z.string(),
   address: z.string().nullable(),
   timeZone: TimeZoneSchema,

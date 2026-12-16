@@ -1,27 +1,20 @@
-import type { Day, PrayerName } from "@workspace/schedule";
+import {
+  lectureAudience,
+  speakerGender,
+  placeTimeZone,
+  exceptionKind,
+  lectureKind,
+} from "@workspace/db";
+import { DAYS, PRAYERS } from "@workspace/schedule";
 import { z } from "zod";
 
 export const DateSchema = z.iso.date();
-export const TimeZoneSchema = z.enum(["WIB", "WITA", "WIT"]);
+export const TimeZoneSchema = z.enum(placeTimeZone.enumValues);
 /** Status of publicly visible data (Rejected and Discontinued are never shown). */
 export const VisibilityStatusSchema = z.enum(["proposed", "verified"]);
 export const TimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-export const DaySchema = z.enum([
-  "monday",
-  "tuesday",
-  "wednesday",
-  "thursday",
-  "friday",
-  "saturday",
-  "sunday",
-] as const satisfies readonly Day[]);
-export const PrayerNameSchema = z.enum([
-  "fajr",
-  "dhuhr",
-  "asr",
-  "maghrib",
-  "isha",
-] as const satisfies readonly PrayerName[]);
+export const DaySchema = z.enum(DAYS);
+export const PrayerNameSchema = z.enum(PRAYERS);
 
 /** Shape of `Pattern` from @workspace/schedule. */
 export const PatternSchema = z.discriminatedUnion("kind", [
@@ -45,7 +38,7 @@ export const SpeakerSummarySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   honorific: z.string().nullable(),
-  gender: z.enum(["male", "female"]),
+  gender: z.enum(speakerGender.enumValues),
   status: VisibilityStatusSchema,
 });
 export type SpeakerSummary = z.infer<typeof SpeakerSummarySchema>;
@@ -69,7 +62,7 @@ export const OccurrenceSchema = z.object({
   exceptions: z.array(
     z.object({
       id: z.uuid(),
-      kind: z.enum(["cancelled", "speaker_changed", "time_changed"]),
+      kind: z.enum(exceptionKind.enumValues),
       status: VisibilityStatusSchema,
     }),
   ),
@@ -78,10 +71,10 @@ export type OccurrenceOutput = z.infer<typeof OccurrenceSchema>;
 
 export const LectureWithOccurrencesSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["recurring", "one_off"]),
+  kind: z.enum(lectureKind.enumValues),
   title: z.string(),
   topic: z.string().nullable(),
-  audience: z.enum(["general", "women", "men"]),
+  audience: z.enum(lectureAudience.enumValues),
   livestreamUrl: z.string().nullable(),
   notes: z.string().nullable(),
   status: VisibilityStatusSchema,

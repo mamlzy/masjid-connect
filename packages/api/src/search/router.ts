@@ -1,4 +1,12 @@
-import { lectures, lectureSpeakers, speakers, places, type Db } from "@workspace/db";
+import {
+  placeKind,
+  osmElementType,
+  lectures,
+  lectureSpeakers,
+  speakers,
+  places,
+  type Db,
+} from "@workspace/db";
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -26,7 +34,7 @@ const SpeakerResultSchema = SpeakerSummarySchema.extend({
 
 const PlaceResultSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  kind: z.enum(placeKind.enumValues),
   name: z.string(),
   address: z.string().nullable(),
   location: LocationSchema,
@@ -230,7 +238,7 @@ const combined = publicProcedure
 const MapPlaceResultSchema = PlaceResultSchema.extend({
   distanceMeters: z.number(),
   /** Source OSM object of an imported Place; null for community proposals and sample data. */
-  osm: z.object({ type: z.enum(["node", "way", "relation"]), id: z.number() }).nullable(),
+  osm: z.object({ type: z.enum(osmElementType.enumValues), id: z.number() }).nullable(),
 });
 
 /**

@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { confirmations, type Db, type Tx } from "@workspace/db";
+import { confirmationVerdict, confirmations, type Db, type Tx } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
@@ -7,7 +7,7 @@ import { requireLogin, publicProcedure } from "../procedures.ts";
 import { TARGET_KINDS, CONFIRMATION_TARGETS, type TargetKind } from "./target.ts";
 import { evaluate, countConfirmations } from "./verification.ts";
 
-export const ConfirmationVerdictSchema = z.enum(["correct", "incorrect"]);
+export const ConfirmationVerdictSchema = z.enum(confirmationVerdict.enumValues);
 export const TargetKindSchema = z.enum(TARGET_KINDS);
 
 /** A Proposal's Confirmation state, as seen by the requesting User. */

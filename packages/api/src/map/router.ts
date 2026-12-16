@@ -1,4 +1,4 @@
-import { places, type Db } from "@workspace/db";
+import { placeKind, places, type Db } from "@workspace/db";
 import { addDays, localDate } from "@workspace/schedule";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +16,7 @@ const LocationSchema = z.object({ lng: z.number(), lat: z.number() });
 /** What the pin and the Place summary in the map bottom sheet need. */
 export const PlacePinSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  kind: z.enum(placeKind.enumValues),
   name: z.string(),
   address: z.string().nullable(),
   location: LocationSchema,

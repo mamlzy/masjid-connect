@@ -1,5 +1,14 @@
 import { ORPCError } from "@orpc/server";
-import { lectures, lectureSpeakers, speakers, places, type Db, type Tx } from "@workspace/db";
+import {
+  lectureAudience,
+  speakerGender,
+  lectures,
+  lectureSpeakers,
+  speakers,
+  places,
+  type Db,
+  type Tx,
+} from "@workspace/db";
 import { genderFromHonorific } from "@workspace/db/honorifics";
 import { localDate, type SchedulePlace } from "@workspace/schedule";
 import { and, eq, inArray } from "drizzle-orm";
@@ -53,7 +62,7 @@ export const NewSpeakerSchema = z.object({
     .max(100, "Nama Pemateri terlalu panjang"),
   honorific: z.string().trim().max(40, "Gelar terlalu panjang").optional(),
   /** Only used when the honorific is neutral; otherwise gender is derived from the honorific. */
-  gender: z.enum(["male", "female"]).optional(),
+  gender: z.enum(speakerGender.enumValues).optional(),
   alias: z
     .array(z.string().trim().min(1, "Alias tidak boleh kosong").max(100))
     .max(10, "Maksimal 10 alias")
@@ -70,7 +79,7 @@ export const LectureProposalSchema = z.object({
     .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
     .max(10, "Maksimal 10 Pemateri"),
   topic: z.string().trim().max(200, "Tema terlalu panjang").optional(),
-  audience: z.enum(["general", "women", "men"]).optional(),
+  audience: z.enum(lectureAudience.enumValues).optional(),
   livestreamUrl: z.url({ protocol: /^https?$/, error: "Link live harus berupa URL" }).optional(),
   notes: z.string().trim().max(500, "Catatan terlalu panjang").optional(),
   /** The User has seen similar Lectures and states this is a different Lecture. */

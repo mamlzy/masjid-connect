@@ -1,4 +1,5 @@
 import {
+  placeKind,
   speakerFollows,
   placeFollows,
   lectures,
@@ -13,7 +14,7 @@ import {
   buildMyLectures,
   addDays,
   localDate,
-  type TimeGroup,
+  TIME_GROUPS,
   type LocalDate,
 } from "@workspace/schedule";
 import { and, asc, between, eq, exists, inArray, or, sql } from "drizzle-orm";
@@ -33,20 +34,14 @@ import {
 import { requireLogin } from "../procedures.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../visibility.ts";
 
-export const TimeGroupSchema = z.enum([
-  "fajr",
-  "morning",
-  "asr",
-  "maghrib",
-  "isha",
-] as const satisfies readonly TimeGroup[]);
+export const TimeGroupSchema = z.enum(TIME_GROUPS);
 
 export const MyLecturesOccurrenceSchema = z.object({
   lecture: LectureWithOccurrencesSchema.omit({ occurrences: true }),
   place: z.object({
     id: z.uuid(),
     name: z.string(),
-    kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+    kind: z.enum(placeKind.enumValues),
     location: z.object({ lng: z.number(), lat: z.number() }),
     timeZone: TimeZoneSchema,
   }),

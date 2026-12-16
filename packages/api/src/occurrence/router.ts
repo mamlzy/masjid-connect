@@ -1,4 +1,4 @@
-import { places } from "@workspace/db";
+import { placeKind, places } from "@workspace/db";
 import { CITIES, CITY_IDS } from "@workspace/db/cities";
 import { nextPrayer, localDate } from "@workspace/schedule";
 import { sql } from "drizzle-orm";
@@ -41,7 +41,7 @@ export const NearbyOccurrenceSchema = z.object({
   lecture: LectureSummarySchema,
   place: z.object({
     id: z.uuid(),
-    kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+    kind: z.enum(placeKind.enumValues),
     name: z.string(),
     address: z.string().nullable(),
     location: LocationSchema,

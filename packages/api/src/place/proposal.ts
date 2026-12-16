@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { places } from "@workspace/db";
+import { placeKind, places } from "@workspace/db";
 import { z } from "zod";
 
 import { requireLogin } from "../procedures.ts";
@@ -13,7 +13,7 @@ const LocationSchema = z.object({
 });
 
 export const PlaceProposalSchema = z.object({
-  kind: z.enum(["mosque", "musalla", "building", "open_space"], { error: "Pilih jenis Tempat" }),
+  kind: z.enum(placeKind.enumValues, { error: "Pilih jenis Tempat" }),
   name: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang"),
   /** Address or landmark ("belakang pos ronda"); stored as `address`. */
   landmark: z.string().trim().max(200, "Patokan terlalu panjang").optional(),

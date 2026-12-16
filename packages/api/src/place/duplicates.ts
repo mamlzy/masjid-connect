@@ -1,4 +1,4 @@
-import { places, type Db } from "@workspace/db";
+import { placeKind, places, type Db } from "@workspace/db";
 import { and, asc, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
@@ -13,7 +13,7 @@ export const SIMILAR_NAME_THRESHOLD = 0.6;
 /** A Place similar to the User's input, offered for use or Confirmation. */
 export const SimilarPlaceSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  kind: z.enum(placeKind.enumValues),
   name: z.string(),
   address: z.string().nullable(),
   status: VisibilityStatusSchema,

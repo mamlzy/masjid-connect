@@ -1,5 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import {
+  placeKind,
+  lectureAudience,
   lectures,
   lectureSpeakers,
   speakers,
@@ -50,7 +52,7 @@ export const LectureEditProposalSchema = z.object({
   timing: LectureProposalSchema.shape.timing.optional(),
   title: LectureProposalSchema.shape.title.optional(),
   topic: allowedText(200, "Tema terlalu panjang").optional(),
-  audience: z.enum(["general", "women", "men"]).optional(),
+  audience: z.enum(lectureAudience.enumValues).optional(),
   /** Replacement regular Speakers (the full list, in order). */
   speakers: z
     .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
@@ -61,7 +63,7 @@ export const LectureEditProposalSchema = z.object({
 export const PlaceEditProposalSchema = z.object({
   placeId: z.uuid(),
   name: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang").optional(),
-  kind: z.enum(["mosque", "musalla", "building", "open_space"]).optional(),
+  kind: z.enum(placeKind.enumValues).optional(),
   /** Address or landmark; an empty string clears it. */
   address: allowedText(200, "Patokan terlalu panjang").optional(),
   location: z

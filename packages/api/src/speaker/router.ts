@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { lectures, lectureSpeakers, speakers, exceptions, places } from "@workspace/db";
+import { placeKind, lectures, lectureSpeakers, speakers, exceptions, places } from "@workspace/db";
 import { weekOf, localDate } from "@workspace/schedule";
 import { and, arrayContains, asc, between, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -39,7 +39,7 @@ export const SpeakerProfileSchema = SpeakerSummarySchema.extend({
       place: z.object({
         id: z.uuid(),
         name: z.string(),
-        kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+        kind: z.enum(placeKind.enumValues),
         timeZone: TimeZoneSchema,
         location: z.object({ lng: z.number(), lat: z.number() }),
       }),

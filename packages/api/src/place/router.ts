@@ -1,5 +1,14 @@
 import { ORPCError } from "@orpc/server";
-import { lectures, lectureSpeakers, speakers, places } from "@workspace/db";
+import {
+  placeKind,
+  osmElementType,
+  placeFacility,
+  placeStatus,
+  lectures,
+  lectureSpeakers,
+  speakers,
+  places,
+} from "@workspace/db";
 import { prayerSchedule, weekOf, PRAYERS, nextPrayer, localDate } from "@workspace/schedule";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -26,16 +35,16 @@ import {
 } from "../visibility.ts";
 import { placeProposalRouter } from "./proposal.ts";
 
-export const OsmTypeSchema = z.enum(["node", "way", "relation"]);
+export const OsmTypeSchema = z.enum(osmElementType.enumValues);
 
 export const PlaceSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  kind: z.enum(placeKind.enumValues),
   name: z.string(),
   address: z.string().nullable(),
   location: z.object({ lng: z.number(), lat: z.number() }),
   timeZone: TimeZoneSchema,
-  status: z.enum(["proposed", "verified", "rejected"]),
+  status: z.enum(placeStatus.enumValues),
   /** OpenStreetMap origin, for imported Places. */
   osm: z.object({ type: OsmTypeSchema, id: z.number().int() }).nullable(),
   /** The `wikimedia_commons` tag (File:… or Category:…), source of Archive Photos. */
@@ -44,13 +53,7 @@ export const PlaceSchema = z.object({
 
 export type Place = z.infer<typeof PlaceSchema>;
 
-export const FacilitySchema = z.enum([
-  "motorcycle_parking",
-  "car_parking",
-  "womens_area",
-  "air_conditioning",
-  "ablution_area",
-]);
+export const FacilitySchema = z.enum(placeFacility.enumValues);
 
 export const PlaceDetailSchema = PlaceSchema.extend({
   status: VisibilityStatusSchema,

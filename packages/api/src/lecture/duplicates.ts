@@ -1,4 +1,4 @@
-import { lectures, lectureSpeakers, speakers, type Db } from "@workspace/db";
+import { lectureKind, lectures, lectureSpeakers, speakers, type Db } from "@workspace/db";
 import {
   dayOf,
   prayerSchedule,
@@ -27,7 +27,7 @@ export const DUPLICATE_MINUTES = 30;
 /** Lectures similar to the User's input, offered for Confirmation. */
 export const SimilarLectureSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(["recurring", "one_off"]),
+  kind: z.enum(lectureKind.enumValues),
   title: z.string(),
   status: VisibilityStatusSchema,
   pattern: PatternSchema,

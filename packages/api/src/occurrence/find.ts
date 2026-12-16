@@ -12,11 +12,11 @@ export interface FoundOccurrence {
   lecture: Omit<LectureWithOccurrences, "occurrences">;
   place: {
     id: string;
-    kind: "mosque" | "musalla" | "building" | "open_space";
+    kind: (typeof places.$inferSelect)["kind"];
     name: string;
     address: string | null;
     location: { lat: number; lng: number };
-    timeZone: "WIB" | "WITA" | "WIT";
+    timeZone: (typeof places.$inferSelect)["timeZone"];
     status: "proposed" | "verified";
   };
   /** Straight-line distance from `point`; 0 if there is no point. */
