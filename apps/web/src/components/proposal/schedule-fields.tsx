@@ -1,4 +1,4 @@
-import { PRAYER_LABEL } from "@workspace/db/label";
+import { PATTERN_KIND_LABEL, PRAYER_LABEL, TIMING_KIND_LABEL } from "@workspace/db/label";
 import { DAYS, dayName, PRAYERS, type Day, type PrayerName } from "@workspace/schedule";
 import {
   FieldDescription,
@@ -10,16 +10,10 @@ import { Input } from "@workspace/ui/components/input";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import type { ReactNode } from "react";
 
-import type { LectureFields, PatternKind, FieldErrors } from "@/lib/lecture-proposal";
+import type { LectureFields, FieldErrors } from "@/lib/lecture-proposal";
 
-const PATTERN_KINDS: Record<PatternKind, string> = {
-  weekly: "Mingguan",
-  monthly: "Bulanan",
-  one_off: "Sekali",
-};
-
-const DAY_NAMES = Object.fromEntries(DAYS.map((h) => [h, dayName(h)])) as Record<Day, string>;
-const PRAYER_OPTION_NAMES = Object.fromEntries(PRAYERS.map((s) => [s, PRAYER_LABEL[s]])) as Record<
+const DAY_NAMES = Object.fromEntries(DAYS.map((day) => [day, dayName(day)])) as Record<Day, string>;
+const PRAYER_OPTION_NAMES = Object.fromEntries(PRAYERS.map((prayer) => [prayer, PRAYER_LABEL[prayer]])) as Record<
   PrayerName,
   string
 >;
@@ -62,7 +56,7 @@ export function ScheduleFields({
         <Choice
           label="Jenis jadwal"
           selected={fields.patternKind}
-          options={PATTERN_KINDS}
+          options={PATTERN_KIND_LABEL}
           onChange={(patternKind) => update({ patternKind })}
         />
         {fields.patternKind === "weekly" ? (
@@ -109,7 +103,7 @@ export function ScheduleFields({
         <Choice
           label="Jenis waktu"
           selected={fields.timingKind}
-          options={{ fixed: "Jam pasti", after_prayer: "Ba'da sholat" }}
+          options={TIMING_KIND_LABEL}
           onChange={(timingKind) => update({ timingKind })}
         />
         {fields.timingKind === "fixed" ? (

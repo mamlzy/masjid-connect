@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { STATUS_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Input } from "@workspace/ui/components/input";
 import { Search } from "lucide-react";
@@ -63,7 +64,7 @@ export function LectureSection() {
                   </p>
                 </div>
                 <Badge variant={k.status === "proposed" ? "proposed" : "verified"}>
-                  {k.status === "proposed" ? "Usulan" : "Terverifikasi"}
+                  {STATUS_LABEL[k.status]}
                 </Badge>
               </div>
               <DiscontinueButton lectureId={k.id} className="justify-self-start" />

@@ -3,7 +3,7 @@
  * raw enum value; it goes through these maps. Constants only (type imports) so web can
  * use them. Day names live in @workspace/schedule (`dayName`).
  */
-import type { PrayerName } from "@workspace/schedule";
+import type { LectureTiming, Pattern, PrayerName } from "@workspace/schedule";
 
 import type {
   exceptionKind,
@@ -70,3 +70,14 @@ export const PRAYER_LABEL = {
   maghrib: "Maghrib",
   isha: "Isya",
 } as const satisfies Record<PrayerName, string>;
+
+export const PATTERN_KIND_LABEL = {
+  weekly: "Mingguan",
+  monthly: "Bulanan",
+  one_off: "Sekali",
+} as const satisfies Record<Pattern["kind"], string>;
+
+export const TIMING_KIND_LABEL = {
+  fixed: "Jam pasti",
+  after_prayer: "Ba'da sholat",
+} as const satisfies Record<LectureTiming["kind"], string>;

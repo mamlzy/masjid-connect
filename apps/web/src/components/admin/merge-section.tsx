@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { STATUS_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import { Input } from "@workspace/ui/components/input";
 import { ArrowDown, Merge, Search, X } from "lucide-react";
@@ -193,7 +194,7 @@ function SpeakerPicker({
                   ) : null}
                 </span>
                 <span className="text-muted-foreground text-xs">
-                  {p.status === "proposed" ? "Usulan" : "Terverifikasi"}
+                  {STATUS_LABEL[p.status]}
                 </span>
               </button>
             </li>
