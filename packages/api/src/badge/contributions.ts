@@ -125,9 +125,9 @@ export async function checkBadges(tx: Tx, userIds: (string | null)[], now?: Date
   const ids = [...new Set(userIds.filter((id): id is string => id !== null))];
   const counts = await countContributions(tx, ids);
   const earned = [...counts].flatMap(([userId, j]) =>
-    BADGES.filter((l) => badgeProgress(l.kind, j) >= l.threshold).map((l) => ({
+    BADGES.filter((badge) => badgeProgress(badge.kind, j) >= badge.threshold).map((badge) => ({
       userId,
-      kind: l.kind,
+      kind: badge.kind,
       earnedAt: now ?? sql`now()`,
     })),
   );

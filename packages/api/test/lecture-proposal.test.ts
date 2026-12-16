@@ -44,7 +44,7 @@ describe("lecture.propose", () => {
       timing: { kind: "fixed", time: "19:30" },
       speakers: [],
     });
-    expect(detail.lectures[0]!.occurrences.map((s) => s.date)).toEqual([
+    expect(detail.lectures[0]!.occurrences.map((occurrence) => occurrence.date)).toEqual([
       "2026-12-16",
       "2026-12-18",
     ]);
@@ -63,13 +63,18 @@ describe("lecture.propose", () => {
 
     // Saturday 19 Dec 2026 is the 3rd Saturday; Saturday 2 Jan 2027 is the 1st.
     const thisWeek = await t.anonymous().place.detail({ id: place.id });
-    expect(thisWeek.lectures.map((k) => [k.status, k.occurrences.map((s) => s.date)])).toEqual([
-      ["proposed", ["2026-12-19"]],
-    ]);
+    expect(
+      thisWeek.lectures.map((lecture) => [
+        lecture.status,
+        lecture.occurrences.map((occurrence) => occurrence.date),
+      ]),
+    ).toEqual([["proposed", ["2026-12-19"]]]);
     const nextWeek = await t.anonymous().place.detail({ id: place.id, date: "2026-12-22" });
     expect(nextWeek.lectures).toEqual([]);
     const earlyJanuary = await t.anonymous().place.detail({ id: place.id, date: "2027-01-02" });
-    expect(earlyJanuary.lectures[0]!.occurrences.map((s) => s.date)).toEqual(["2027-01-02"]);
+    expect(earlyJanuary.lectures[0]!.occurrences.map((occurrence) => occurrence.date)).toEqual([
+      "2027-01-02",
+    ]);
     expect(earlyJanuary.lectures[0]!.occurrences[0]!.estimate).toBe(true);
   });
 
@@ -86,7 +91,11 @@ describe("lecture.propose", () => {
 
     const detail = await t.anonymous().place.detail({ id: place.id, date: "2026-12-27" });
     expect(
-      detail.lectures.map((k) => [k.kind, k.status, k.occurrences.map((s) => s.date)]),
+      detail.lectures.map((lecture) => [
+        lecture.kind,
+        lecture.status,
+        lecture.occurrences.map((occurrence) => occurrence.date),
+      ]),
     ).toEqual([["one_off", "proposed", ["2026-12-27"]]]);
   });
 

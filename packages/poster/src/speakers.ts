@@ -71,10 +71,10 @@ function tidyName(name: string): string {
   if (name !== name.toUpperCase() || !name.includes(" ")) return name;
   return name
     .split(" ")
-    .map((k) =>
-      LOWERCASE.test(k)
-        ? k.toLowerCase()
-        : k
+    .map((word) =>
+      LOWERCASE.test(word)
+        ? word.toLowerCase()
+        : word
             .toLowerCase()
             .replace(/(^|[-'])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()),
     )
@@ -87,11 +87,11 @@ function tidyHonorific(honorific: string): string {
   return honorific
     .split(/\s+/)
     .filter(Boolean)
-    .map((g) => {
-      const letters = g.replace(/\W/g, "").toLowerCase();
-      const point = g.endsWith(".") ? "." : "";
+    .map((part) => {
+      const letters = part.replace(/\W/g, "").toLowerCase();
+      const point = part.endsWith(".") ? "." : "";
       if (CAPITALIZED_HONORIFICS[letters]) return CAPITALIZED_HONORIFICS[letters] + point;
-      return g === g.toUpperCase() ? g[0] + g.slice(1).toLowerCase() : g;
+      return part === part.toUpperCase() ? part[0] + part.slice(1).toLowerCase() : part;
     })
     .join(" ");
 }
@@ -151,12 +151,13 @@ function distance(a: string, b: string): number {
 
 const SIMILAR = 0.85;
 
-function nameAndAliases(p: KnownSpeaker): string[] {
-  return [p.name, ...p.alias].map(key).filter(Boolean);
+function nameAndAliases(speaker: KnownSpeaker): string[] {
+  return [speaker.name, ...speaker.alias].map(key).filter(Boolean);
 }
 
 /** Every word of `x` (at least 3 letters) is in `y`: "firanda" ⊂ "firanda andirja". */
-const partsOf = (x: string[], y: string[]) => x.every((k) => k.length >= 3 && y.includes(k));
+const partsOf = (x: string[], y: string[]) =>
+  x.every((word) => word.length >= 3 && y.includes(word));
 
 /** A partial/fuller name, or an OCR misread of a few letters. */
 function similar(a: string, b: string): boolean {
@@ -182,40 +183,44 @@ export function readSpeakers<P extends KnownSpeaker>(
   known: readonly P[],
 ): Column<ReadSpeaker<P>>[] {
   // Names and aliases written in full on the poster, e.g. "UAH" or "Teh Oki".
-  const mention = known.flatMap((p) =>
-    [p.name, ...p.alias].flatMap((s) => {
-      const words = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const mentions = known.flatMap((speaker) =>
+    [speaker.name, ...speaker.alias].flatMap((name) => {
+      const words = name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
       if (words.join("").length < 3) return [];
       const pattern = new RegExp(
         `${START_BOUNDARY}${words.join(String.raw`[\s.'-]+`)}${END_BOUNDARY}`,
         "giu",
       );
-      return [...text.matchAll(pattern)].map((m) => ({ p, start: m.index }));
+      return [...text.matchAll(pattern)].map((m) => ({ speaker, start: m.index }));
     }),
   );
 
   const findings: Finding<P>[] = [];
   const candidates = findCandidates(text);
   for (const c of candidates) {
-    const k = key(c.name);
-    const exact = one(known.filter((p) => nameAndAliases(p).includes(k)));
+    const nameKey = key(c.name);
+    const exact = one(known.filter((speaker) => nameAndAliases(speaker).includes(nameKey)));
     const inside = one(
-      mention.filter((s) => s.start >= c.start && s.start < c.end).map((s) => s.p),
+      mentions
+        .filter((found) => found.start >= c.start && found.start < c.end)
+        .map((found) => found.speaker),
     );
-    const similarMatch = one(known.filter((p) => nameAndAliases(p).some((n) => similar(k, n))));
-    const p = exact ?? inside ?? similarMatch;
+    const similarMatch = one(
+      known.filter((speaker) => nameAndAliases(speaker).some((n) => similar(nameKey, n))),
+    );
+    const speaker = exact ?? inside ?? similarMatch;
     findings.push({
       start: c.start,
-      column: p
-        ? { value: { kind: "existing", speakers: p }, confirmed: p === exact }
+      column: speaker
+        ? { value: { kind: "existing", speakers: speaker }, confirmed: speaker === exact }
         : { value: { kind: "new", name: c.name, honorific: c.honorific }, confirmed: false },
     });
   }
-  for (const s of mention) {
-    if (candidates.some((c) => s.start >= c.start && s.start < c.end)) continue;
+  for (const found of mentions) {
+    if (candidates.some((c) => found.start >= c.start && found.start < c.end)) continue;
     findings.push({
-      start: s.start,
-      column: { value: { kind: "existing", speakers: s.p }, confirmed: true },
+      start: found.start,
+      column: { value: { kind: "existing", speakers: found.speaker }, confirmed: true },
     });
   }
 

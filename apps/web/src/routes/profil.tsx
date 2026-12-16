@@ -118,13 +118,15 @@ function UserProfile({ me }: { me: MyProfile }) {
               className="border-border bg-card h-10 rounded-lg border px-3"
               value={me.city ?? ""}
               onChange={(e) =>
-                update.mutate({ city: CITIES.find((k) => k.id === e.target.value)?.id ?? null })
+                update.mutate({
+                  city: CITIES.find((city) => city.id === e.target.value)?.id ?? null,
+                })
               }
             >
               <option value="">Belum dipilih</option>
-              {CITIES.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {k.name}
+              {CITIES.map((city) => (
+                <option key={city.id} value={city.id}>
+                  {city.name}
                 </option>
               ))}
             </select>
@@ -198,15 +200,15 @@ function ThemePicker({ theme, select }: { theme: Theme; select: (t: Theme) => vo
     <fieldset className="grid gap-1.5">
       <legend className="mb-1.5 text-sm font-bold">Tema</legend>
       <div className="grid grid-cols-3 gap-2">
-        {THEME_CHOICES.map((p) => (
+        {THEME_CHOICES.map((choice) => (
           <Button
-            key={p.theme}
-            variant={p.theme === theme ? "soft" : "outline"}
-            aria-pressed={p.theme === theme}
-            onClick={() => select(p.theme)}
+            key={choice.theme}
+            variant={choice.theme === theme ? "soft" : "outline"}
+            aria-pressed={choice.theme === theme}
+            onClick={() => select(choice.theme)}
           >
-            {p.icon}
-            {p.label}
+            {choice.icon}
+            {choice.label}
           </Button>
         ))}
       </div>

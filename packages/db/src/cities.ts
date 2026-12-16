@@ -13,7 +13,7 @@ export const CITIES = [
 
 export type CityId = (typeof CITIES)[number]["id"];
 
-export const CITY_IDS = CITIES.map((k) => k.id) as [CityId, ...CityId[]];
+export const CITY_IDS = CITIES.map((city) => city.id) as [CityId, ...CityId[]];
 
 export const THEMES = ["system", "light", "dark"] as const;
 

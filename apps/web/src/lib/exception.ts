@@ -35,10 +35,10 @@ export function validateException(fields: ExceptionFields): FieldErrors & { time
     wrong.time = "Isi jam baru";
   }
   if (fields.kind === "speaker_changed") {
-    for (const p of fields.speakers) {
-      if (p.kind !== "new") continue;
-      if (!p.name.trim()) wrong[`speakers.${p.key}.name`] = "Nama Pemateri wajib diisi";
-      if (!newSpeakerGender(p)) wrong[`speakers.${p.key}.gender`] = "Pilih gender";
+    for (const speaker of fields.speakers) {
+      if (speaker.kind !== "new") continue;
+      if (!speaker.name.trim()) wrong[`speakers.${speaker.key}.name`] = "Nama Pemateri wajib diisi";
+      if (!newSpeakerGender(speaker)) wrong[`speakers.${speaker.key}.gender`] = "Pilih gender";
     }
   }
   return wrong;
@@ -59,15 +59,15 @@ export function toExceptionInput(
         lectureId,
         date,
         kind: "speaker_changed",
-        speakers: fields.speakers.map((p) =>
-          p.kind === "existing"
-            ? { id: p.id }
+        speakers: fields.speakers.map((speaker) =>
+          speaker.kind === "existing"
+            ? { id: speaker.id }
             : {
                 new: {
-                  name: p.name.trim(),
-                  honorific: p.honorific.trim() || undefined,
-                  gender: newSpeakerGender(p) ?? undefined,
-                  alias: p.alias
+                  name: speaker.name.trim(),
+                  honorific: speaker.honorific.trim() || undefined,
+                  gender: newSpeakerGender(speaker) ?? undefined,
+                  alias: speaker.alias
                     .split(",")
                     .map((a) => a.trim())
                     .filter(Boolean),

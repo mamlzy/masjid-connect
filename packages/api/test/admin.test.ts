@@ -46,7 +46,7 @@ describe("Admin panel", () => {
   }
 
   const titleAt = async (placeId: string) =>
-    (await t.anonymous().place.detail({ id: placeId })).lectures.map((k) => k.title);
+    (await t.anonymous().place.detail({ id: placeId })).lectures.map((lecture) => lecture.title);
 
   const detailTitle = async (placeId: string) =>
     (await t.anonymous().place.detail({ id: placeId })).lectures;
@@ -54,14 +54,14 @@ describe("Admin panel", () => {
   describe("access", () => {
     it("only an Admin can call Admin procedures", async () => {
       const id = "00000000-0000-4000-8000-000000000000";
-      const call = (k: Client) => [
-        () => k.admin.queue.summary(),
-        () => k.admin.queue.list({ kind: "lecture" }),
-        () => k.admin.queue.decide({ kind: "lecture", id, decision: "approve" }),
-        () => k.admin.lecture.discontinue({ id }),
-        () => k.admin.onHold.list(),
-        () => k.admin.onHold.restore({ userId: "x" }),
-        () => k.admin.onHold.uphold({ userId: "x" }),
+      const call = (client: Client) => [
+        () => client.admin.queue.summary(),
+        () => client.admin.queue.list({ kind: "lecture" }),
+        () => client.admin.queue.decide({ kind: "lecture", id, decision: "approve" }),
+        () => client.admin.lecture.discontinue({ id }),
+        () => client.admin.onHold.list(),
+        () => client.admin.onHold.restore({ userId: "x" }),
+        () => client.admin.onHold.uphold({ userId: "x" }),
       ];
       const anonymous = t.anonymous();
       const user = t.user();
@@ -139,8 +139,8 @@ describe("Admin panel", () => {
       ).toEqual({ status: "verified" });
 
       const detail = await t.anonymous().place.detail({ id: place.id });
-      expect(detail.lectures.map((k) => k.status)).toEqual(["verified"]);
-      expect(detail.speakers.map((p) => p.status)).toEqual(["verified"]);
+      expect(detail.lectures.map((lecture) => lecture.status)).toEqual(["verified"]);
+      expect(detail.speakers.map((speaker) => speaker.status)).toEqual(["verified"]);
       expect(await admin.admin.queue.summary()).toEqual([
         { kind: "lecture", label: "Kajian", count: 0 },
         { kind: "place", label: "Tempat", count: 0 },
@@ -166,7 +166,7 @@ describe("Admin panel", () => {
       const admin = t.admin();
       const title = async () =>
         (await t.anonymous().place.detail({ id: place.id })).lectures
-          .map((k) => k.title)
+          .map((lecture) => lecture.title)
           .toSorted();
 
       await admin.admin.queue.decide({ kind: "lecture", id: rejected[0]!, decision: "reject" });
@@ -221,7 +221,9 @@ describe("Admin panel", () => {
 
       const detail = await t.anonymous().place.detail({ id: place.id });
       expect(detail.speakers).toEqual([]);
-      expect(detail.lectures.map((k) => [k.id, k.speakers])).toEqual([[lectureId, []]]);
+      expect(detail.lectures.map((lecture) => [lecture.id, lecture.speakers])).toEqual([
+        [lectureId, []],
+      ]);
       await expect(t.anonymous().speaker.profile({ id: item!.id })).rejects.toMatchObject({
         code: "NOT_FOUND",
       });
@@ -347,7 +349,7 @@ describe("Admin panel", () => {
       const last = await proposeLecture(client, place.id, "Spam 5");
       await admin.admin.queue.decide({ kind: "lecture", id: last, decision: "reject" });
       expect(await titleAt(place.id)).toEqual([]);
-      expect((await admin.admin.onHold.list()).map((a) => a.id)).toEqual([id]);
+      expect((await admin.admin.onHold.list()).map((account) => account.id)).toEqual([id]);
     });
 
     it("a restored account's Confirmations count again", async () => {
@@ -373,7 +375,9 @@ describe("Admin panel", () => {
       await admin.admin.onHold.uphold({ userId: id });
 
       expect(await titleAt(place.id)).toEqual([]);
-      expect((await admin.admin.onHold.list()).map((a) => [a.displayName, a.upheld])).toEqual([
+      expect(
+        (await admin.admin.onHold.list()).map((account) => [account.displayName, account.upheld]),
+      ).toEqual([
         ["Spammer Kedua", false],
         ["Spammer", true],
       ]);

@@ -38,9 +38,9 @@ export function prayerSchedule(location: PrayerLocation, date: LocalDate): Praye
     new Date(y!, m! - 1, d!),
     parameterKemenag(),
   );
-  const timing = (w: Date): PrayerTime => ({
-    time: instantToLocalTime(w, location.timeZone),
-    at: w,
+  const timing = (at: Date): PrayerTime => ({
+    time: instantToLocalTime(at, location.timeZone),
+    at: at,
   });
   return {
     fajr: timing(pt.fajr),
@@ -61,7 +61,7 @@ export function nextPrayer(location: PrayerLocation, now: Date): NextPrayer {
   const today = localDate(now, location.timeZone);
   for (const date of [today, addDays(today, 1)]) {
     const schedule = prayerSchedule(location, date);
-    const prayer = PRAYERS.find((s) => schedule[s].at > now);
+    const prayer = PRAYERS.find((name) => schedule[name].at > now);
     if (prayer) return { prayer, date, ...schedule[prayer] };
   }
   throw new Error("No prayer in the next two days");

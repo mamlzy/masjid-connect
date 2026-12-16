@@ -103,7 +103,7 @@ export function recurrenceRule(pattern: Pattern, timing: LectureTiming): string 
     case "weekly":
       return pattern.days.length
         ? `FREQ=WEEKLY;WKST=MO;BYDAY=${sortDays(pattern.days)
-            .map((h) => ICS_DAYS[h])
+            .map((day) => ICS_DAYS[day])
             .join(",")}`
         : null;
     case "monthly": {

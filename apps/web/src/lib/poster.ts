@@ -91,7 +91,7 @@ export function fillFromPoster(
     });
     record(
       "speakers",
-      result.speakers.every((p) => p.confirmed),
+      result.speakers.every((speaker) => speaker.confirmed),
     );
   }
   if (result.topic) {

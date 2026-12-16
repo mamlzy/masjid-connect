@@ -58,14 +58,14 @@ export async function sendQueue({ db, clock, pushSender }: NotificationDeps): Pr
         .select({ id: users.id, muted: users.mutedNotificationKinds })
         .from(users)
         .where(inArray(users.id, ids))
-    ).map((p) => [p.id, new Set(p.muted)]),
+    ).map((recipient) => [recipient.id, new Set(recipient.muted)]),
   );
   const devices = new Map<string, (typeof pushSubscriptions.$inferSelect)[]>();
-  for (const l of await db
+  for (const subscription of await db
     .select()
     .from(pushSubscriptions)
     .where(inArray(pushSubscriptions.userId, ids))) {
-    devices.set(l.userId, [...(devices.get(l.userId) ?? []), l]);
+    devices.set(subscription.userId, [...(devices.get(subscription.userId) ?? []), subscription]);
   }
 
   for (const n of queued) {
@@ -82,16 +82,21 @@ export async function sendQueue({ db, clock, pushSender }: NotificationDeps): Pr
     if (!skip) {
       const targets = devices.get(n.userId) ?? [];
       const result = await Promise.all(
-        targets.map(async (l) => {
+        targets.map(async (subscription) => {
           const r = await pushSender.send(
-            { endpoint: l.endpoint, keys: { p256dh: l.p256dh, auth: l.auth } },
+            {
+              endpoint: subscription.endpoint,
+              keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+            },
             { title: n.title, body: n.body, url: n.url, tag: n.dedupeKey },
           );
           if (!r.ok && r.expired) {
-            await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, l.endpoint));
+            await db
+              .delete(pushSubscriptions)
+              .where(eq(pushSubscriptions.endpoint, subscription.endpoint));
             devices.set(
               n.userId,
-              (devices.get(n.userId) ?? []).filter((x) => x.endpoint !== l.endpoint),
+              (devices.get(n.userId) ?? []).filter((x) => x.endpoint !== subscription.endpoint),
             );
           }
           return r.ok;

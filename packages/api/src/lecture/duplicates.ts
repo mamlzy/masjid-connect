@@ -54,12 +54,13 @@ export async function findSimilarLectures(
     .orderBy(asc(lectures.createdAt), asc(lectures.id));
 
   const today = localDate(now, place.timeZone);
-  const similar = candidates.filter((k) => {
-    if (!patternsOverlap(k.pattern, fields.pattern)) return false;
-    const reference = [k.pattern, fields.pattern].find((p) => p.kind === "one_off")?.date ?? today;
+  const similar = candidates.filter((lecture) => {
+    if (!patternsOverlap(lecture.pattern, fields.pattern)) return false;
+    const reference =
+      [lecture.pattern, fields.pattern].find((p) => p.kind === "one_off")?.date ?? today;
     const afterPrayerMinutes = (prayer: keyof ReturnType<typeof prayerSchedule>) =>
       toMinutes(prayerSchedule(place, reference)[prayer].time) + AFTER_PRAYER_MINUTES;
-    return timesClose(k.timing, fields.timing, afterPrayerMinutes);
+    return timesClose(lecture.timing, fields.timing, afterPrayerMinutes);
   });
   if (!similar.length) return [];
 
@@ -71,22 +72,22 @@ export async function findSimilarLectures(
       and(
         inArray(
           lectureSpeakers.lectureId,
-          similar.map((k) => k.id),
+          similar.map((lecture) => lecture.id),
         ),
         VISIBLE_SPEAKER,
       ),
     )
     .orderBy(asc(lectureSpeakers.position));
 
-  return similar.map((k) => ({
-    id: k.id,
-    kind: k.kind,
-    title: k.title,
-    status: visibilityStatus(k.status),
-    pattern: k.pattern,
-    timing: k.timing,
+  return similar.map((lecture) => ({
+    id: lecture.id,
+    kind: lecture.kind,
+    title: lecture.title,
+    status: visibilityStatus(lecture.status),
+    pattern: lecture.pattern,
+    timing: lecture.timing,
     speakers: relations
-      .filter((r) => r.lectureId === k.id)
+      .filter((r) => r.lectureId === lecture.id)
       .map((r) => summarizeSpeaker(r.speakers)),
   }));
 }
@@ -99,7 +100,7 @@ const weeksOfMonth = (date: string) => Math.ceil(Number(date.slice(8, 10)) / 7);
 /** Pattern days and the Nth weeks an Occurrence can fall on. */
 function slot(pattern: Exclude<Pattern, { kind: "one_off" }>): Map<Day, number[]> {
   return pattern.kind === "weekly"
-    ? new Map(pattern.days.map((h) => [h, ALL_WEEKS]))
+    ? new Map(pattern.days.map((day) => [day, ALL_WEEKS]))
     : new Map([[pattern.day, pattern.weeksOfMonth]]);
 }
 
@@ -123,8 +124,8 @@ function timesClose(
   ) => number,
 ): boolean {
   if (a.kind === "after_prayer" && b.kind === "after_prayer") return a.prayer === b.prayer;
-  const minutes = (w: LectureTiming) =>
-    w.kind === "fixed" ? toMinutes(w.time) : afterPrayerMinutes(w.prayer);
+  const minutes = (timing: LectureTiming) =>
+    timing.kind === "fixed" ? toMinutes(timing.time) : afterPrayerMinutes(timing.prayer);
   return Math.abs(minutes(a) - minutes(b)) <= DUPLICATE_MINUTES;
 }
 

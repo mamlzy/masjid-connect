@@ -97,7 +97,8 @@ const nearby = publicProcedure
       point,
     });
     const highlight = found.find(
-      (s) => !s.occurrence.cancelled && new Date(s.occurrence.start) > now,
+      (occurrence) =>
+        !occurrence.occurrence.cancelled && new Date(occurrence.occurrence.start) > now,
     );
 
     return {
@@ -153,15 +154,17 @@ const inArea = publicProcedure
     return {
       ...range,
       count: occurrences.length,
-      occurrences: occurrences
-        .slice(0, MAX_AREA_OCCURRENCES)
-        .map((s) => ({ occurrence: s.occurrence, lecture: s.lecture, place: s.place })),
+      occurrences: occurrences.slice(0, MAX_AREA_OCCURRENCES).map((occurrence) => ({
+        occurrence: occurrence.occurrence,
+        lecture: occurrence.lecture,
+        place: occurrence.place,
+      })),
     };
   });
 
 function centerPoint(from: z.infer<typeof FromSchema>) {
   if (from.kind === "coordinates") return { lat: from.lat, lng: from.lng };
-  const { center } = CITIES.find((k) => k.id === from.city)!;
+  const { center } = CITIES.find((city) => city.id === from.city)!;
   return latLng(center);
 }
 

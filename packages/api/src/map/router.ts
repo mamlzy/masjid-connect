@@ -112,12 +112,12 @@ const mapPlaces = publicProcedure
     }
 
     const groups = await cluster(context.db, visible, input.zoom);
-    const own = groups.filter((k) => k.count === 1).map((k) => k.id);
+    const own = groups.filter((group) => group.count === 1).map((group) => group.id);
     return {
       places: own.length ? await fetchPins(context.db, inArray(places.id, own), now, options) : [],
       clusters: groups
-        .filter((k) => k.count > 1)
-        .map((k) => ({ count: k.count, location: { lng: k.lng, lat: k.lat } })),
+        .filter((group) => group.count > 1)
+        .map((group) => ({ count: group.count, location: { lng: group.lng, lat: group.lat } })),
     };
   });
 
@@ -149,7 +149,7 @@ async function fetchPins(
       range: mapRange(bounds, Boolean(filter?.today), now),
       filter,
     });
-    const ids = new Set(matches.map((s) => s.place.id));
+    const ids = new Set(matches.map((occurrence) => occurrence.place.id));
     for (const row of rows) row.hasLecture = ids.has(row.id);
   }
   return rows.map((row) => ({

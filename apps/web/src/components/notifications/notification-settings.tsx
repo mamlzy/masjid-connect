@@ -156,17 +156,17 @@ export function NotificationSettings() {
 
         {status ? (
           <ul className="border-border grid gap-3 border-t pt-3">
-            {KINDS.map((j) => (
-              <li key={j.kind} className="flex items-center gap-3">
+            {KINDS.map((kind) => (
+              <li key={kind.kind} className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold">{j.label}</p>
-                  <p className="text-muted-foreground text-xs">{j.description}</p>
+                  <p className="text-sm font-bold">{kind.label}</p>
+                  <p className="text-muted-foreground text-xs">{kind.description}</p>
                 </div>
                 <Switch
-                  label={j.label}
-                  on={status.preferences[j.kind]}
+                  label={kind.label}
+                  on={status.preferences[kind.kind]}
                   disabled={update.isPending}
-                  update={(on) => update.mutate({ kind: j.kind, on, endpoint })}
+                  update={(on) => update.mutate({ kind: kind.kind, on, endpoint })}
                 />
               </li>
             ))}

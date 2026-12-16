@@ -84,7 +84,7 @@ describe("Archive Photos", () => {
     const source = commonsHttp({ fetch });
     const sync = () => syncArchivePhotos(t.db, source, { now: t.clock.now() });
     const archive = async () =>
-      (await t.anonymous().photo.place({ placeId: place.id })).archive.map((a) => a.file);
+      (await t.anonymous().photo.place({ placeId: place.id })).archive.map((photo) => photo.file);
 
     expect(await sync()).toEqual({ synced: 1, cleaned: 0, failed: 0 });
     expect(await sync()).toEqual({ synced: 0, cleaned: 0, failed: 0 });

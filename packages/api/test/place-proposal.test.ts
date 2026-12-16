@@ -266,7 +266,7 @@ describe("place.propose", () => {
 
     expect(result.result).toBe("created");
     const detail = await t.anonymous().place.detail({ id: placeId });
-    expect(detail.lectures.map((k) => [k.title, k.status])).toEqual([
+    expect(detail.lectures.map((lecture) => [lecture.title, lecture.status])).toEqual([
       ["Kajian Remaja", "proposed"],
     ]);
   });

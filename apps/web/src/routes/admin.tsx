@@ -22,7 +22,7 @@ interface AdminSearch {
  */
 export const Route = createFileRoute("/admin")({
   validateSearch: (search: Record<string, unknown>): AdminSearch => ({
-    bagian: ADMIN_SECTIONS.find((b) => b.id === search.bagian)?.id,
+    bagian: ADMIN_SECTIONS.find((section) => section.id === search.bagian)?.id,
     jenis: typeof search.jenis === "string" ? search.jenis : undefined,
   }),
   head: () => ({ meta: [{ title: "Panel Admin · Masjid Connect" }] }),
@@ -54,7 +54,8 @@ function AdminPage() {
 
 function Panel() {
   const { bagian: sectionId } = Route.useSearch();
-  const activeSection = ADMIN_SECTIONS.find((b) => b.id === sectionId) ?? ADMIN_SECTIONS[0];
+  const activeSection =
+    ADMIN_SECTIONS.find((section) => section.id === sectionId) ?? ADMIN_SECTIONS[0];
   const badge = useSectionBadge();
 
   return (
@@ -73,14 +74,14 @@ function Panel() {
           className="bg-background/95 sticky top-0 z-10 border-b backdrop-blur md:static md:self-start md:border-0 md:bg-transparent"
         >
           <ul className="flex gap-1 overflow-x-auto px-4 py-2 md:grid md:px-0 md:py-0">
-            {ADMIN_SECTIONS.map((b) => {
-              const active = b.id === activeSection.id;
-              const count = badge[b.id];
+            {ADMIN_SECTIONS.map((section) => {
+              const active = section.id === activeSection.id;
+              const count = badge[section.id];
               return (
-                <li key={b.id} className="shrink-0">
+                <li key={section.id} className="shrink-0">
                   <Link
                     to="/admin"
-                    search={{ bagian: b.id }}
+                    search={{ bagian: section.id }}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-bold whitespace-nowrap transition-colors",
@@ -89,8 +90,8 @@ function Panel() {
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                   >
-                    <b.icon className="size-4" />
-                    {b.label}
+                    <section.icon className="size-4" />
+                    {section.label}
                     {count ? (
                       <span className="bg-primary text-primary-foreground ml-auto min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums">
                         {count}
@@ -125,7 +126,7 @@ function useSectionBadge(): Partial<Record<AdminSectionId, number>> {
     antrean: queue.data?.reduce((n, r) => n + r.count, 0),
     laporan: report.data?.length,
     "foto-pemateri": speakerPhoto.data?.length,
-    ditahan: onHold.data?.filter((a) => !a.upheld).length,
+    ditahan: onHold.data?.filter((account) => !account.upheld).length,
   };
 }
 

@@ -101,26 +101,28 @@ function BadgeList({ badges }: { badges: MyBadge[] }) {
       <CardContent className="grid gap-4">
         <h2 className="text-[15px] font-extrabold tracking-tight">Lencana</h2>
         <ul className="grid gap-4">
-          {badges.map((l) => (
-            <li key={l.kind} className="flex items-center gap-3">
-              <BadgeMedal kind={l.kind} earned={l.earned} />
+          {badges.map((badge) => (
+            <li key={badge.kind} className="flex items-center gap-3">
+              <BadgeMedal kind={badge.kind} earned={badge.earned} />
               <div className="grid min-w-0 flex-1 gap-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className={l.earned ? "font-extrabold" : "text-muted-foreground font-bold"}>
-                    {l.name}
+                  <p
+                    className={badge.earned ? "font-extrabold" : "text-muted-foreground font-bold"}
+                  >
+                    {badge.name}
                   </p>
                   <span className="text-muted-foreground shrink-0 text-xs font-semibold tabular-nums">
-                    {l.earned && l.earnedAt
-                      ? earnedDate(l.earnedAt)
-                      : `${Math.min(l.progress, l.threshold)}/${l.threshold}`}
+                    {badge.earned && badge.earnedAt
+                      ? earnedDate(badge.earnedAt)
+                      : `${Math.min(badge.progress, badge.threshold)}/${badge.threshold}`}
                   </span>
                 </div>
-                <p className="text-muted-foreground text-xs">{l.requirement}</p>
-                {l.earned ? null : (
+                <p className="text-muted-foreground text-xs">{badge.requirement}</p>
+                {badge.earned ? null : (
                   <progress
-                    aria-label={`Progres ${l.name}`}
-                    max={l.threshold}
-                    value={Math.min(l.progress, l.threshold)}
+                    aria-label={`Progres ${badge.name}`}
+                    max={badge.threshold}
+                    value={Math.min(badge.progress, badge.threshold)}
                     className="bg-muted [&::-moz-progress-bar]:bg-gold [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-gold h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
                   />
                 )}

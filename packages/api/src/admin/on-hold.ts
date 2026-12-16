@@ -47,7 +47,7 @@ export type OnHoldAccount = z.infer<typeof OnHoldAccountSchema>;
 
 /** On Hold accounts: unreviewed first, then by name. */
 export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
-  const account = await db
+  const accounts = await db
     .select({
       id: users.id,
       displayName: users.displayName,
@@ -56,21 +56,21 @@ export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
     .from(users)
     .where(eq(users.onHold, true))
     .orderBy(asc(users.holdUpheld), asc(users.displayName), asc(users.id));
-  if (!account.length) return [];
-  const ids = account.map((a) => a.id);
+  if (!accounts.length) return [];
+  const ids = accounts.map((account) => account.id);
 
   const countsByUser = new Map(ids.map((id) => [id, { pending: 0, verified: 0, rejected: 0 }]));
-  for (const t of REJECTED_SOURCES) {
+  for (const source of REJECTED_SOURCES) {
     const rows = await db
-      .select({ id: t.proposerId, status: t.status, n: count() })
-      .from(t)
-      .where(inArray(t.proposerId, ids))
-      .groupBy(t.proposerId, t.status);
+      .select({ id: source.proposerId, status: source.status, n: count() })
+      .from(source)
+      .where(inArray(source.proposerId, ids))
+      .groupBy(source.proposerId, source.status);
     for (const r of rows) {
-      const j = countsByUser.get(r.id!)!;
-      if (r.status === "proposed") j.pending += r.n;
-      else if (r.status === "verified") j.verified += r.n;
-      else if (r.status === "rejected") j.rejected += r.n;
+      const counts = countsByUser.get(r.id!)!;
+      if (r.status === "proposed") counts.pending += r.n;
+      else if (r.status === "verified") counts.verified += r.n;
+      else if (r.status === "rejected") counts.rejected += r.n;
     }
   }
 
@@ -85,7 +85,7 @@ export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
   );
 
   const latest = await Promise.all(
-    account.map(async (a) => {
+    accounts.map(async (account) => {
       const source = await Promise.all([
         db
           .select({
@@ -94,14 +94,14 @@ export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
             createdAt: lectures.createdAt,
           })
           .from(lectures)
-          .where(eq(lectures.proposerId, a.id))
+          .where(eq(lectures.proposerId, account.id))
           .orderBy(desc(lectures.createdAt))
           .limit(RECENT_PROPOSAL_LIMIT)
           .then((r) => r.map((x) => ({ ...x, kind: "lecture" as const }))),
         db
           .select({ title: places.name, status: places.status, createdAt: places.createdAt })
           .from(places)
-          .where(eq(places.proposerId, a.id))
+          .where(eq(places.proposerId, account.id))
           .orderBy(desc(places.createdAt))
           .limit(RECENT_PROPOSAL_LIMIT)
           .then((r) => r.map((x) => ({ ...x, kind: "place" as const }))),
@@ -112,7 +112,7 @@ export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
             createdAt: speakers.createdAt,
           })
           .from(speakers)
-          .where(eq(speakers.proposerId, a.id))
+          .where(eq(speakers.proposerId, account.id))
           .orderBy(desc(speakers.createdAt))
           .limit(RECENT_PROPOSAL_LIMIT)
           .then((r) => r.map((x) => ({ ...x, kind: "speaker" as const }))),
@@ -125,10 +125,10 @@ export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
     }),
   );
 
-  return account.map((a, i) => ({
-    ...a,
-    proposal: countsByUser.get(a.id)!,
-    removedPhotos: removedPhotos.get(a.id) ?? 0,
+  return accounts.map((account, i) => ({
+    ...account,
+    proposal: countsByUser.get(account.id)!,
+    removedPhotos: removedPhotos.get(account.id) ?? 0,
     recentProposals: latest[i]!,
   }));
 }

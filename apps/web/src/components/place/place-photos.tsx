@@ -264,9 +264,9 @@ function PhotoUpload({ place }: { place: PlaceDetail }) {
                 className="bg-card border-border rounded-lg border px-3 py-2 text-sm font-normal"
               >
                 <option value="">Bukan dari kajian tertentu</option>
-                {place.lectures.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {k.title}
+                {place.lectures.map((lecture) => (
+                  <option key={lecture.id} value={lecture.id}>
+                    {lecture.title}
                   </option>
                 ))}
               </select>
@@ -409,15 +409,15 @@ function Report({ photo, placeId }: { photo: CommunityPhoto; placeId: string }) 
     <div className="grid gap-2 border-t pt-2">
       <p className="text-xs font-semibold">Kenapa foto ini dilaporkan?</p>
       <div className="grid grid-cols-2 gap-2">
-        {REPORT_REASONS.map((a) => (
+        {REPORT_REASONS.map((option) => (
           <Button
-            key={a.value}
+            key={option.value}
             size="sm"
-            variant={reason === a.value ? "default" : "outline"}
-            aria-pressed={reason === a.value}
-            onClick={() => setReason(a.value)}
+            variant={reason === option.value ? "default" : "outline"}
+            aria-pressed={reason === option.value}
+            onClick={() => setReason(option.value)}
           >
-            {a.label}
+            {option.label}
           </Button>
         ))}
       </div>

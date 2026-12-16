@@ -68,9 +68,13 @@ const record = requireLogin
       throw new ORPCError("FORBIDDEN", { message: UNTRUSTED_MESSAGE });
     }
     if (input.kind === "speaker_changed") {
-      for (const p of input.speakers) {
-        if ("new" in p && !genderFromHonorific(p.new.honorific) && !p.new.gender) {
-          throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.new.name}` });
+      for (const speaker of input.speakers) {
+        if (
+          "new" in speaker &&
+          !genderFromHonorific(speaker.new.honorific) &&
+          !speaker.new.gender
+        ) {
+          throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${speaker.new.name}` });
         }
       }
     }
@@ -104,7 +108,9 @@ const record = requireLogin
       if (same) return { result: "already_exists" as const, exception: { id: same } };
 
       const newSpeaker =
-        input.kind === "speaker_changed" ? input.speakers.filter((p) => "new" in p).length : 0;
+        input.kind === "speaker_changed"
+          ? input.speakers.filter((speaker) => "new" in speaker).length
+          : 0;
       await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
 
       const [next] = await tx
@@ -138,11 +144,11 @@ const mayRecord = requireLogin
 
 /** The User has ≥1 Verified Proposal of any kind (Lecture, Place, Exception, Speaker). */
 async function hasVerifiedProposal(db: Db, userId: string): Promise<boolean> {
-  for (const t of REJECTED_SOURCES) {
+  for (const source of REJECTED_SOURCES) {
     const [exists] = await db
-      .select({ id: t.id })
-      .from(t)
-      .where(and(eq(t.proposerId, userId), eq(t.status, "verified")))
+      .select({ id: source.id })
+      .from(source)
+      .where(and(eq(source.proposerId, userId), eq(source.status, "verified")))
       .limit(1);
     if (exists) return true;
   }
@@ -165,15 +171,15 @@ async function findSameException(tx: Tx, input: ExceptionFields): Promise<string
         VISIBLE_EXCEPTION,
       ),
     );
-  const matches = exists.find((p) => {
+  const matches = exists.find((exception) => {
     switch (input.kind) {
       case "cancelled":
         return true;
       case "time_changed":
-        return p.time === input.time;
+        return exception.time === input.time;
       case "speaker_changed": {
         const ids = input.speakers.map((x) => ("id" in x ? x.id : null));
-        return ids.every(Boolean) && ids.join() === (p.speakers ?? []).join();
+        return ids.every(Boolean) && ids.join() === (exception.speakers ?? []).join();
       }
     }
   });

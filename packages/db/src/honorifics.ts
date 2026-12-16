@@ -54,8 +54,8 @@ export function genderFromHonorific(honorific: string | null | undefined): Gende
     .toLowerCase()
     .split(/[\s.,]+/)
     .filter(Boolean);
-  const male = words.some((k) => MALE.has(k));
-  const female = words.some((k) => FEMALE.has(k));
+  const male = words.some((word) => MALE.has(word));
+  const female = words.some((word) => FEMALE.has(word));
   if (male === female) return null;
   return male ? "male" : "female";
 }

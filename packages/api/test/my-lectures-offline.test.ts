@@ -102,7 +102,7 @@ describe("myLectures.offline: data to build My Lectures on the client while offl
     expect(data.followedPlaces).toEqual([istiqlal.id]);
     expect(data.followedSpeakers).toEqual([]);
     expect(data.attended).toEqual([]);
-    expect(data.lectures.map((k) => k.lecture.title).toSorted()).toEqual([
+    expect(data.lectures.map((lecture) => lecture.lecture.title).toSorted()).toEqual([
       "Riyadhus Shalihin",
       "Tafsir Juz 'Amma",
     ]);

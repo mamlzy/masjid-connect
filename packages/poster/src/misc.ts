@@ -9,10 +9,10 @@ function tidyCapitals(s: string): string {
     .replace(/(^|[\s(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 }
 
-const line = (text: string) =>
+const lines = (text: string) =>
   text
     .split("\n")
-    .map((b) => b.trim())
+    .map((line) => line.trim())
     .filter(Boolean);
 
 const TITLE_PATTERN =
@@ -27,18 +27,18 @@ export function readTitleAndTopic(original: string): {
 } {
   let title: Column<string> | null = null;
   let topic: Column<string> | null = null;
-  for (const b of line(original)) {
-    const label = LABEL_PATTERN.exec(b);
+  for (const line of lines(original)) {
+    const label = LABEL_PATTERN.exec(line);
     if (label) {
       const value = tidyCapitals(label[2]!.trim());
       if (label[1]!.toLowerCase() === "judul") title = { value, confirmed: true };
       else topic ??= { value, confirmed: true };
       continue;
     }
-    const quote = QUOTE_PATTERN.exec(b);
+    const quote = QUOTE_PATTERN.exec(line);
     if (quote) topic ??= { value: tidyCapitals(quote[1]!.trim()), confirmed: false };
-    else if (!title && b.length <= 80 && TITLE_PATTERN.test(b)) {
-      title = { value: tidyCapitals(b), confirmed: false };
+    else if (!title && line.length <= 80 && TITLE_PATTERN.test(line)) {
+      title = { value: tidyCapitals(line), confirmed: false };
     }
   }
   return { title, topic: topic };

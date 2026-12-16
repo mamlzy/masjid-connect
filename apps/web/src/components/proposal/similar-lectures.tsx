@@ -50,11 +50,11 @@ export function SimilarLecturesPanel({
         </div>
       </div>
       <ul className="grid gap-2">
-        {list.map((k) => (
-          <li key={k.id} className="bg-card grid gap-2 rounded-xl border p-3">
+        {list.map((lecture) => (
+          <li key={lecture.id} className="bg-card grid gap-2 rounded-xl border p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-bold">{k.title}</p>
-              {k.status === "verified" ? (
+              <p className="font-bold">{lecture.title}</p>
+              {lecture.status === "verified" ? (
                 <Badge variant="verified">
                   <BadgeCheck />
                   Terverifikasi
@@ -64,16 +64,18 @@ export function SimilarLecturesPanel({
               )}
             </div>
             <p className="text-muted-foreground text-[13px]">
-              {summarizePattern(k.pattern)} · {summarizeTiming(k.timing)}
-              {k.speakers.length ? ` · ${k.speakers.map(speakerName).join(", ")}` : null}
+              {summarizePattern(lecture.pattern)} · {summarizeTiming(lecture.timing)}
+              {lecture.speakers.length
+                ? ` · ${lecture.speakers.map(speakerName).join(", ")}`
+                : null}
             </p>
-            {k.status === "proposed" ? (
+            {lecture.status === "proposed" ? (
               <Button
                 type="button"
                 size="sm"
                 className="justify-self-start"
                 disabled={give.isPending || sending}
-                onClick={() => confirmation(k.id)}
+                onClick={() => confirmation(lecture.id)}
               >
                 Ya, ini sama · Konfirmasi
               </Button>

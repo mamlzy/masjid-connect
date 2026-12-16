@@ -24,7 +24,7 @@ describe("place.detail: Lectures and a week of Occurrences", () => {
     const detail = await t.anonymous().place.detail({ id: place.id });
 
     expect(detail.today).toBe("2026-12-15");
-    expect(detail.week.map((p) => p.date)).toEqual([
+    expect(detail.week.map((weekDay) => weekDay.date)).toEqual([
       "2026-12-14",
       "2026-12-15",
       "2026-12-16",
@@ -189,7 +189,7 @@ describe("place.detail: Lectures and a week of Occurrences", () => {
 
     const detail = await t.anonymous().place.detail({ id: place.id });
 
-    expect(detail.lectures.map((k) => [k.title, k.status])).toEqual([
+    expect(detail.lectures.map((lecture) => [lecture.title, lecture.status])).toEqual([
       ["Subuh", "verified"],
       ["Usulan Isya", "proposed"],
     ]);
@@ -211,15 +211,22 @@ describe("place.detail: Lectures and a week of Occurrences", () => {
 
     const thisWeek = await t.anonymous().place.detail({ id: place.id });
     // Saturday 19 Dec is the 3rd Saturday of December.
-    expect(thisWeek.lectures.map((k) => [k.title, k.occurrences.map((s) => s.date)])).toEqual([
-      ["Kitab bulanan", ["2026-12-19"]],
-    ]);
+    expect(
+      thisWeek.lectures.map((lecture) => [
+        lecture.title,
+        lecture.occurrences.map((occurrence) => occurrence.date),
+      ]),
+    ).toEqual([["Kitab bulanan", ["2026-12-19"]]]);
 
     const nextWeek = await t.anonymous().place.detail({ id: place.id, date: "2027-01-01" });
     expect(nextWeek.week[0]).toEqual({ date: "2026-12-28", day: "monday" });
     expect(nextWeek.today).toBe("2026-12-15");
     expect(
-      nextWeek.lectures.map((k) => [k.title, k.kind, k.occurrences.map((s) => s.date)]),
+      nextWeek.lectures.map((lecture) => [
+        lecture.title,
+        lecture.kind,
+        lecture.occurrences.map((occurrence) => occurrence.date),
+      ]),
     ).toEqual([
       ["Kitab bulanan", "recurring", ["2027-01-02"]],
       ["Tabligh Akbar", "one_off", ["2027-01-03"]],
@@ -316,7 +323,13 @@ describe("place.detail: today's prayer times", () => {
     const { prayer } = await t.anonymous().place.detail({ id: place.id });
 
     // Kemenag reference for Jakarta, 15 Dec 2026: Isha 19:21; test clock 19:00 WIB.
-    expect(prayer.today.map((s) => s.prayer)).toEqual(["fajr", "dhuhr", "asr", "maghrib", "isha"]);
+    expect(prayer.today.map((prayerTime) => prayerTime.prayer)).toEqual([
+      "fajr",
+      "dhuhr",
+      "asr",
+      "maghrib",
+      "isha",
+    ]);
     expect(prayer.next).toMatchObject({ prayer: "isha", date: "2026-12-15" });
     expect(prayer.today[4]!.time).toBe(prayer.next.time);
   });

@@ -92,27 +92,31 @@ const profile = publicProcedure
           VISIBLE_LECTURE_AND_PLACE,
         ),
       );
-    const line = new Map([...ownOnly, ...replacing].map((b) => [b.lecture.id, b]));
+    const rowsByLecture = new Map(
+      [...ownOnly, ...replacing].map((lectureRow) => [lectureRow.lecture.id, lectureRow]),
+    );
 
-    const theyFilled = (list: { id: string }[] | null) => !!list?.some((p) => p.id === row.id);
+    const theyFilled = (list: { id: string }[] | null) =>
+      !!list?.some((speaker) => speaker.id === row.id);
     const counted = (
       await lectureWithOccurrences(
         context.db,
-        [...line.values()].map((b) => ({
-          lecture: b.lecture,
-          place: { ...latLng(b.place.location), timeZone: b.place.timeZone },
+        [...rowsByLecture.values()].map((lectureRow) => ({
+          lecture: lectureRow.lecture,
+          place: { ...latLng(lectureRow.place.location), timeZone: lectureRow.place.timeZone },
         })),
         range,
       )
     )
       // Occurrences they teach, or were meant to teach but were replaced in (shown struck through).
-      .map((k) => ({
-        ...k,
-        occurrences: k.occurrences.filter(
-          (s) => theyFilled(s.speakers) || theyFilled(s.originalSpeakers),
+      .map((lecture) => ({
+        ...lecture,
+        occurrences: lecture.occurrences.filter(
+          (occurrence) =>
+            theyFilled(occurrence.speakers) || theyFilled(occurrence.originalSpeakers),
         ),
       }))
-      .filter((k) => k.occurrences.length > 0)
+      .filter((lecture) => lecture.occurrences.length > 0)
       .toSorted((a, b) => a.occurrences[0]!.start.localeCompare(b.occurrences[0]!.start));
 
     return {
@@ -126,16 +130,16 @@ const profile = publicProcedure
       photo: (await visiblePhoto(context.db, context.photoStorage, [row.id])).get(row.id) ?? null,
       today,
       week,
-      lectures: counted.map((k) => {
-        const t = line.get(k.id)!.place;
+      lectures: counted.map((lecture) => {
+        const place = rowsByLecture.get(lecture.id)!.place;
         return {
-          ...k,
+          ...lecture,
           place: {
-            id: t.id,
-            name: t.name,
-            kind: t.kind,
-            timeZone: t.timeZone,
-            location: latLng(t.location),
+            id: place.id,
+            name: place.name,
+            kind: place.kind,
+            timeZone: place.timeZone,
+            location: latLng(place.location),
           },
         };
       }),
@@ -161,7 +165,7 @@ const search = publicProcedure
       .where(and(VISIBLE_SPEAKER, sql`(${matches} OR ${score} >= ${THRESHOLD})`))
       .orderBy(desc(matches), desc(score), asc(speakers.name))
       .limit(10);
-    return rows.map((p) => ({ ...summarizeSpeaker(p), alias: p.aliases }));
+    return rows.map((speaker) => ({ ...summarizeSpeaker(speaker), alias: speaker.aliases }));
   });
 
 export const speakerRouter = { profile, search };

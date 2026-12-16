@@ -64,16 +64,18 @@ const osmKey = (osm: { type: string; id: number }) => `${osm.type}/${osm.id}`;
  */
 export function mergeResults(
   places: PlaceSearchResult[],
-  address: AddressResult[],
+  addresses: AddressResult[],
 ): MapSearchResult[] {
   const placeList = places.slice(0, PLACE_LIMIT);
-  const alreadyExists = new Set(placeList.flatMap((t) => (t.osm ? [osmKey(t.osm)] : [])));
-  const addressList = address
-    .filter((a) => !a.osm || !alreadyExists.has(osmKey(a.osm)))
+  const alreadyExists = new Set(
+    placeList.flatMap((place) => (place.osm ? [osmKey(place.osm)] : [])),
+  );
+  const addressList = addresses
+    .filter((address) => !address.osm || !alreadyExists.has(osmKey(address.osm)))
     .slice(0, ADDRESS_LIMIT);
   return [
-    ...placeList.map((t) => ({ kind: "place" as const, place: t })),
-    ...addressList.map((a) => ({ kind: "address" as const, address: a })),
+    ...placeList.map((place) => ({ kind: "place" as const, place })),
+    ...addressList.map((address) => ({ kind: "address" as const, address })),
   ];
 }
 

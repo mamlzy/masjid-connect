@@ -38,7 +38,7 @@ export function OccurrenceCard({
   children?: React.ReactNode;
 }) {
   const proposal = lecture.status === "proposed";
-  const timeChanged = occurrence.exceptions.find((p) => p.kind === "time_changed");
+  const timeChanged = occurrence.exceptions.find((exception) => exception.kind === "time_changed");
   const time = `${occurrence.estimate ? "~" : ""}${formatTime(occurrence.startTime, placeZone, visitorZone)}`;
   const label =
     lecture.timing.kind === "after_prayer" && !timeChanged
@@ -158,7 +158,9 @@ function exceptionStatus(
   kind: PlaceOccurrence["exceptions"][number]["kind"],
 ) {
   // The last applicable Exception decides the label.
-  return occurrence.exceptions.findLast((p) => p.kind === kind)?.status ?? "verified";
+  return (
+    occurrence.exceptions.findLast((exception) => exception.kind === kind)?.status ?? "verified"
+  );
 }
 
 function Notice({
@@ -208,10 +210,10 @@ export function SpeakerRow({
       ) : (
         // Several Speakers: stacked initials avatars, because space is tight.
         <span className="flex -space-x-1">
-          {speakers.slice(0, 3).map((p) => (
+          {speakers.slice(0, 3).map((speaker) => (
             <InitialsAvatar
-              key={p.id}
-              name={p.name}
+              key={speaker.id}
+              name={speaker.name}
               className="ring-card size-7 text-[10px] ring-2"
             />
           ))}

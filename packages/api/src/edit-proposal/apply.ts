@@ -51,7 +51,7 @@ async function applyToLecture(tx: Tx, lectureId: string, value: LectureChanges) 
             .from(speakers)
             .where(inArray(speakers.id, speakerList))
         : []
-      ).map((p) => [p.id, p.mergedIntoId ?? p.id]),
+      ).map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]),
     );
     const ids = [...new Set(speakerList.flatMap((id) => target.get(id) ?? []))];
     await tx.delete(lectureSpeakers).where(eq(lectureSpeakers.lectureId, lectureId));
@@ -90,7 +90,7 @@ async function applyToPlace(tx: Tx, placeId: string, value: PlaceChanges) {
     if (zone) set.timeZone = zone;
   }
   // Fields corrected by a User are not overwritten by the next OSM import.
-  const corrected = CORRECTABLE_FIELDS.filter((k: CorrectableField) => k in value);
+  const corrected = CORRECTABLE_FIELDS.filter((field: CorrectableField) => field in value);
   set.correctedFields = [...new Set([...t.correctedFields, ...corrected])];
   await tx.update(places).set(set).where(eq(places.id, placeId));
 }

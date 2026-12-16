@@ -33,7 +33,9 @@ describe("attendance: record and cancel", () => {
 
     t.clock.set("2026-12-15T19:45:00+07:00"); // Occurrence in progress
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-15" });
-    expect((await aisyah.attendance.history()).map((k) => k.date)).toEqual(["2026-12-15"]);
+    expect((await aisyah.attendance.history()).map((attendance) => attendance.date)).toEqual([
+      "2026-12-15",
+    ]);
   });
 
   it("can be recorded for a past Occurrence, shows in My Lectures, then cancelled", async () => {
@@ -54,9 +56,9 @@ describe("attendance: record and cancel", () => {
     ]);
     const attendInMyLectures = async () =>
       (await aisyah.myLectures.week({})).days
-        .flatMap((h) => h.groups.flatMap((k) => k.occurrences))
-        .filter((s) => s.attended)
-        .map((s) => s.occurrence.date);
+        .flatMap((day) => day.groups.flatMap((group) => group.occurrences))
+        .filter((occurrence) => occurrence.attended)
+        .map((occurrence) => occurrence.occurrence.date);
     expect(await attendInMyLectures()).toEqual(["2026-12-14"]);
 
     await aisyah.attendance.cancel({ lectureId: lecture.id, date: "2026-12-14" });
@@ -72,7 +74,7 @@ describe("attendance: record and cancel", () => {
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" });
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-10" });
 
-    expect((await aisyah.attendance.history()).map((k) => k.date)).toEqual([
+    expect((await aisyah.attendance.history()).map((attendance) => attendance.date)).toEqual([
       "2026-12-14",
       "2026-12-10",
       "2026-12-08",

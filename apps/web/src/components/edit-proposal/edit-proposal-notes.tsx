@@ -28,28 +28,28 @@ export function EditProposalNote({
 }) {
   const confirmation = useConfirmationSummary(
     "edit_proposal",
-    list.map((u) => u.id),
+    list.map((editProposal) => editProposal.id),
   );
   if (!list.length) return null;
   return (
     <div className={cn("grid gap-2", className)}>
-      {list.map((u) => {
-        const summary = confirmation.get(u.id);
+      {list.map((editProposal) => {
+        const summary = confirmation.get(editProposal.id);
         return (
           <section
-            key={u.id}
+            key={editProposal.id}
             aria-label="Usulan perubahan"
             className="border-border bg-muted/60 grid gap-1.5 rounded-xl border border-dashed p-2.5 text-xs"
           >
             <p className="flex items-center gap-1.5 font-bold">
               <PencilLine className="size-3.5 shrink-0" />
-              {u.discontinue
+              {editProposal.discontinue
                 ? "Ada usulan: kajian ini sudah tidak diadakan lagi"
                 : "Ada usulan perubahan:"}
             </p>
-            {u.details.length ? (
+            {editProposal.details.length ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
-                {u.details.map((r) => (
+                {editProposal.details.map((r) => (
                   <div key={r.label} className="contents">
                     <dt className="text-muted-foreground font-semibold">{r.label}</dt>
                     <dd>

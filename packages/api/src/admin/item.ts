@@ -60,23 +60,25 @@ export async function loadProposers(
   const unique = [...new Set(ids.filter((id): id is string => id !== null))];
   const result = new Map<string, QueueProposer>();
   if (!unique.length) return result;
-  for (const p of await db
+  for (const proposer of await db
     .select({ id: users.id, displayName: users.displayName })
     .from(users)
     .where(inArray(users.id, unique))) {
-    result.set(p.id, { ...p, verified: 0, rejected: 0 });
+    result.set(proposer.id, { ...proposer, verified: 0, rejected: 0 });
   }
-  for (const t of REJECTED_SOURCES) {
+  for (const source of REJECTED_SOURCES) {
     const rows = await db
-      .select({ id: t.proposerId, status: t.status, n: count() })
-      .from(t)
-      .where(and(inArray(t.proposerId, unique), inArray(t.status, ["verified", "rejected"])))
-      .groupBy(t.proposerId, t.status);
+      .select({ id: source.proposerId, status: source.status, n: count() })
+      .from(source)
+      .where(
+        and(inArray(source.proposerId, unique), inArray(source.status, ["verified", "rejected"])),
+      )
+      .groupBy(source.proposerId, source.status);
     for (const r of rows) {
-      const p = result.get(r.id!);
-      if (!p) continue;
-      if (r.status === "verified") p.verified += r.n;
-      else p.rejected += r.n;
+      const proposer = result.get(r.id!);
+      if (!proposer) continue;
+      if (r.status === "verified") proposer.verified += r.n;
+      else proposer.rejected += r.n;
     }
   }
   return result;

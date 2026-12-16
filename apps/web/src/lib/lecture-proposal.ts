@@ -74,8 +74,8 @@ export type FormField =
 export type FieldErrors = Partial<Record<FormField, string>>;
 
 /** A new Speaker's gender: from the honorific, or the User's choice when it is neutral. */
-export const newSpeakerGender = (p: Extract<SpeakerField, { kind: "new" }>) =>
-  genderFromHonorific(p.honorific) ?? p.gender;
+export const newSpeakerGender = (speaker: Extract<SpeakerField, { kind: "new" }>) =>
+  genderFromHonorific(speaker.honorific) ?? speaker.gender;
 
 /**
  * Short message per field; same rules as the server (`lecture.propose`), so the User sees
@@ -105,10 +105,10 @@ export function validateFields(fields: LectureFields, today: string): FieldError
     wrong.livestreamUrl = "Link live harus berupa URL";
   }
 
-  for (const p of fields.speakers) {
-    if (p.kind !== "new") continue;
-    if (!p.name.trim()) wrong[`speakers.${p.key}.name`] = "Nama Pemateri wajib diisi";
-    if (!newSpeakerGender(p)) wrong[`speakers.${p.key}.gender`] = "Pilih gender";
+  for (const speaker of fields.speakers) {
+    if (speaker.kind !== "new") continue;
+    if (!speaker.name.trim()) wrong[`speakers.${speaker.key}.name`] = "Nama Pemateri wajib diisi";
+    if (!newSpeakerGender(speaker)) wrong[`speakers.${speaker.key}.gender`] = "Pilih gender";
   }
   return wrong;
 }
@@ -140,15 +140,15 @@ export function toInput(placeId: string, fields: LectureFields): LectureProposal
       fields.timingKind === "fixed"
         ? { kind: "fixed", time: fields.time }
         : { kind: "after_prayer", prayer: fields.prayer! },
-    speakers: fields.speakers.map((p) =>
-      p.kind === "existing"
-        ? { id: p.id }
+    speakers: fields.speakers.map((speaker) =>
+      speaker.kind === "existing"
+        ? { id: speaker.id }
         : {
             new: {
-              name: p.name.trim(),
-              honorific: optional(p.honorific),
-              gender: newSpeakerGender(p) ?? undefined,
-              alias: p.alias
+              name: speaker.name.trim(),
+              honorific: optional(speaker.honorific),
+              gender: newSpeakerGender(speaker) ?? undefined,
+              alias: speaker.alias
                 .split(",")
                 .map((a) => a.trim())
                 .filter(Boolean),

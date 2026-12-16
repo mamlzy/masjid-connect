@@ -45,11 +45,11 @@ export function SimilarPlacesPanel({
         </div>
       </div>
       <ul className="grid gap-2">
-        {list.map((t) => (
-          <li key={t.id} className="bg-card grid gap-2 rounded-xl border p-3">
+        {list.map((place) => (
+          <li key={place.id} className="bg-card grid gap-2 rounded-xl border p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-bold">{t.name}</p>
-              {t.status === "verified" ? (
+              <p className="font-bold">{place.name}</p>
+              {place.status === "verified" ? (
                 <Badge variant="verified">
                   <BadgeCheck />
                   Terverifikasi
@@ -59,26 +59,26 @@ export function SimilarPlacesPanel({
               )}
             </div>
             <p className="text-muted-foreground text-[13px]">
-              {PLACE_KIND_LABEL[t.kind]} · {t.distanceMeters} m dari pin
-              {t.address ? ` · ${t.address}` : null}
+              {PLACE_KIND_LABEL[place.kind]} · {place.distanceMeters} m dari pin
+              {place.address ? ` · ${place.address}` : null}
             </p>
             <div className="flex flex-wrap gap-2">
-              {t.status === "proposed" ? (
+              {place.status === "proposed" ? (
                 <Button
                   type="button"
                   size="sm"
                   disabled={give.isPending || sending}
-                  onClick={() => confirmation(t.id)}
+                  onClick={() => confirmation(place.id)}
                 >
                   Ya, ini sama · Konfirmasi
                 </Button>
               ) : null}
               <Link
                 to="/tempat/$id"
-                params={{ id: t.id }}
+                params={{ id: place.id }}
                 className={buttonVariants({
                   size: "sm",
-                  variant: t.status === "proposed" ? "soft" : "default",
+                  variant: place.status === "proposed" ? "soft" : "default",
                 })}
               >
                 Pakai Tempat ini

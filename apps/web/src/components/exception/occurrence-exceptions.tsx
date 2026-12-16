@@ -42,24 +42,24 @@ export function OccurrenceException({
   today: string;
 }) {
   const now = useNow();
-  const proposals = occurrence.exceptions.filter((p) => p.status === "proposed");
+  const proposals = occurrence.exceptions.filter((exception) => exception.status === "proposed");
   const summary = useConfirmationSummary(
     "exception",
-    proposals.map((p) => p.id),
+    proposals.map((exception) => exception.id),
   );
   // Before hydration there is no device clock yet: the button shows only after it.
   const canRecord = now !== null && occurrenceRecordable(occurrence, today, now);
 
   return (
     <>
-      {proposals.map((p) => {
-        const r = summary.get(p.id);
+      {proposals.map((exception) => {
+        const r = summary.get(exception.id);
         return r ? (
           <ConfirmationButtons
-            key={p.id}
+            key={exception.id}
             kind="exception"
             summary={r}
-            title={`${EXCEPTION_KIND_LABEL[p.kind]}: info ini benar?`}
+            title={`${EXCEPTION_KIND_LABEL[exception.kind]}: info ini benar?`}
             className="mt-1"
           />
         ) : null;

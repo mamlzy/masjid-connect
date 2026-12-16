@@ -71,7 +71,7 @@ describe("Indonesian labels for English enum values", () => {
 
   it("prayers keep their Indonesian names", () => {
     expect(
-      ["fajr", "dhuhr", "asr", "maghrib", "isha"].map((s) => PRAYER_LABEL[s as never]),
+      ["fajr", "dhuhr", "asr", "maghrib", "isha"].map((prayer) => PRAYER_LABEL[prayer as never]),
     ).toEqual(["Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya"]);
   });
 });

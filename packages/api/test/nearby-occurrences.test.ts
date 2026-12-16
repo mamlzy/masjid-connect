@@ -18,7 +18,7 @@ describe("occurrence.nearby", () => {
     t
       .anonymous()
       .occurrence.nearby({ from: { kind: "coordinates", ...MONAS }, filter })
-      .then((h) => h.occurrences.map((s) => s.lecture.title));
+      .then((result) => result.occurrences.map((occurrence) => occurrence.lecture.title));
 
   it("returns today's Occurrences around the coordinates, ordered by time then distance", async () => {
     const near = await seedPlace(t.db, { name: "Masjid Dekat", location: shift(1) });
@@ -61,11 +61,11 @@ describe("occurrence.nearby", () => {
 
     expect(result.date).toBe("2026-12-15");
     expect(
-      result.occurrences.map((s) => [
-        s.occurrence.startTime,
-        s.lecture.title,
-        s.place.name,
-        Math.round(s.distanceMeters / 100) / 10,
+      result.occurrences.map((occurrence) => [
+        occurrence.occurrence.startTime,
+        occurrence.lecture.title,
+        occurrence.place.name,
+        Math.round(occurrence.distanceMeters / 100) / 10,
       ]),
     ).toEqual([
       ["05:30", "Kitab Tauhid", "Masjid Jauh", 5],
@@ -89,7 +89,9 @@ describe("occurrence.nearby", () => {
       .occurrence.nearby({ from: { kind: "city", city: "bandung" } });
 
     expect(result.center).toEqual({ lat: -6.9175, lng: 107.6191, timeZone: "WIB" });
-    expect(result.occurrences.map((s) => s.lecture.title)).toEqual(["Kajian Bandung"]);
+    expect(result.occurrences.map((occurrence) => occurrence.lecture.title)).toEqual([
+      "Kajian Bandung",
+    ]);
     expect(result.occurrences[0]!.distanceMeters).toBeGreaterThan(2000);
     expect(result.occurrences[0]!.distanceMeters).toBeLessThan(2500);
   });
@@ -115,9 +117,12 @@ describe("occurrence.nearby", () => {
 
     expect(result.center.timeZone).toBe("WITA");
     expect(result.date).toBe("2026-12-16");
-    expect(result.occurrences.map((s) => [s.occurrence.date, s.lecture.title])).toEqual([
-      ["2026-12-16", "Kajian Rabu"],
-    ]);
+    expect(
+      result.occurrences.map((occurrence) => [
+        occurrence.occurrence.date,
+        occurrence.lecture.title,
+      ]),
+    ).toEqual([["2026-12-16", "Kajian Rabu"]]);
   });
 
   it("the centre's time zone is derived from its coordinates, even with no Places around", async () => {
@@ -147,9 +152,12 @@ describe("occurrence.nearby", () => {
     });
 
     expect(result.date).toBe("2026-12-18");
-    expect(result.occurrences.map((s) => [s.occurrence.date, s.lecture.title])).toEqual([
-      ["2026-12-18", "Kajian Jumat"],
-    ]);
+    expect(
+      result.occurrences.map((occurrence) => [
+        occurrence.occurrence.date,
+        occurrence.lecture.title,
+      ]),
+    ).toEqual([["2026-12-18", "Kajian Jumat"]]);
   });
 
   it("gives the next prayer at the centre for the countdown", async () => {
@@ -257,7 +265,13 @@ describe("occurrence.nearby", () => {
       .occurrence.nearby({ from: { kind: "coordinates", ...MONAS } });
 
     expect(
-      result.occurrences.map((s) => [s.lecture.title, s.lecture.status, s.place.status]).toSorted(),
+      result.occurrences
+        .map((occurrence) => [
+          occurrence.lecture.title,
+          occurrence.lecture.status,
+          occurrence.place.status,
+        ])
+        .toSorted(),
     ).toEqual([
       ["Di Tempat usulan", "verified", "proposed"],
       ["Usulan", "proposed", "verified"],

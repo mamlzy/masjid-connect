@@ -40,36 +40,40 @@ export async function seedSample(db: Db, now = new Date()) {
   await db
     .insert(speakers)
     .values(
-      SAMPLE_SPEAKERS.map((p) => ({
-        ...p,
-        aliases: "aliases" in p ? [...p.aliases] : [],
-        links: "links" in p ? [...p.links] : [],
+      SAMPLE_SPEAKERS.map((speaker) => ({
+        ...speaker,
+        aliases: "aliases" in speaker ? [...speaker.aliases] : [],
+        links: "links" in speaker ? [...speaker.links] : [],
       })),
     )
     .onConflictDoNothing();
   await db
     .insert(lectures)
     .values(
-      SAMPLE_LECTURES.map((k) => ({
-        id: k.id,
-        placeId: k.placeId,
-        kind: k.kind,
-        pattern: k.pattern,
-        timing: k.timing,
-        title: k.title,
-        topic: k.topic,
-        audience: k.audience,
-        livestreamUrl: k.livestreamUrl,
-        notes: k.notes,
-        status: k.status,
+      SAMPLE_LECTURES.map((lecture) => ({
+        id: lecture.id,
+        placeId: lecture.placeId,
+        kind: lecture.kind,
+        pattern: lecture.pattern,
+        timing: lecture.timing,
+        title: lecture.title,
+        topic: lecture.topic,
+        audience: lecture.audience,
+        livestreamUrl: lecture.livestreamUrl,
+        notes: lecture.notes,
+        status: lecture.status,
       })),
     )
     .onConflictDoNothing();
   await db
     .insert(lectureSpeakers)
     .values(
-      SAMPLE_LECTURES.flatMap((k) =>
-        k.speakerIds.map((speakerId, position) => ({ lectureId: k.id, speakerId, position })),
+      SAMPLE_LECTURES.flatMap((lecture) =>
+        lecture.speakerIds.map((speakerId, position) => ({
+          lectureId: lecture.id,
+          speakerId,
+          position,
+        })),
       ),
     )
     .onConflictDoNothing();
@@ -101,11 +105,14 @@ export async function seedSample(db: Db, now = new Date()) {
       status: "verified" as const,
     },
   ];
-  for (const p of sample) {
+  for (const exception of sample) {
     await db
       .insert(exceptions)
-      .values(p)
-      .onConflictDoUpdate({ target: exceptions.id, set: { occurrenceDate: p.occurrenceDate } });
+      .values(exception)
+      .onConflictDoUpdate({
+        target: exceptions.id,
+        set: { occurrenceDate: exception.occurrenceDate },
+      });
   }
 }
 

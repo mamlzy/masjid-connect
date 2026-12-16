@@ -142,7 +142,7 @@ export const SAMPLE_SPEAKERS = [
   },
 ] as const;
 
-const [FAUZAN, NURUL, RIZAL, DIMAS, SALMA] = SAMPLE_SPEAKERS.map((p) => p.id) as [
+const [FAUZAN, NURUL, RIZAL, DIMAS, SALMA] = SAMPLE_SPEAKERS.map((speaker) => speaker.id) as [
   string,
   string,
   string,

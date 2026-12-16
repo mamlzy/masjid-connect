@@ -93,7 +93,7 @@ const HONORIFICS =
 
 /** The query without honorific words, unless the query is only honorifics. */
 export function withoutHonorific(q: string): string {
-  const words = q.split(/\s+/).filter((k) => !HONORIFICS.test(k));
+  const words = q.split(/\s+/).filter((word) => !HONORIFICS.test(word));
   return words.length ? words.join(" ") : q;
 }
 
@@ -258,7 +258,10 @@ const mapPlaces = publicProcedure
     const result = await withThreshold(context.db, (tx) =>
       searchPlaces(tx, q, center, MAP_BOX_LIMIT),
     );
-    return result.map((t) => ({ ...t, distanceMeters: Math.round(t.distanceMeters ?? 0) }));
+    return result.map((place) => ({
+      ...place,
+      distanceMeters: Math.round(place.distanceMeters ?? 0),
+    }));
   });
 
 export const searchRouter = { combined, places: mapPlaces };

@@ -15,7 +15,7 @@ export const NotificationStatusSchema = z.object({
   thisDevice: z.boolean(),
   /** On/off per kind; all on by default. */
   preferences: z.object(
-    Object.fromEntries(NOTIFICATION_KINDS.map((j) => [j, z.boolean()])) as Record<
+    Object.fromEntries(NOTIFICATION_KINDS.map((kind) => [kind, z.boolean()])) as Record<
       NotificationKind,
       z.ZodBoolean
     >,
@@ -38,7 +38,7 @@ async function readStatus(
     publicKey: context.pushSender.vapidPublicKey,
     thisDevice: endpoint ? await registered(db, me.id, endpoint) : false,
     preferences: Object.fromEntries(
-      NOTIFICATION_KINDS.map((j) => [j, !muted.has(j)]),
+      NOTIFICATION_KINDS.map((kind) => [kind, !muted.has(kind)]),
     ) as NotificationStatus["preferences"],
   };
 }

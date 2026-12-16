@@ -113,7 +113,7 @@ describe("readAddressResult: Photon GeoJSON response to address results", () => 
 
   it("a mosque building without a religion tag (building=mosque) is still guessed as a mosque", () => {
     const result = readAddressResult(mosqueBuilding);
-    expect(result.map((h) => h.kind)).toEqual(Array(8).fill("mosque"));
+    expect(result.map((found) => found.kind)).toEqual(Array(8).fill("mosque"));
     expect(result[6]).toMatchObject({
       name: "Masjid Baiturrahim",
       address: "Jalan Garuda, Beji Timur, Depok, Jawa Barat",
@@ -130,7 +130,7 @@ describe("readAddressResult: Photon GeoJSON response to address results", () => 
   });
 
   it("other places of worship and non-worship objects named masjid are not guessed", () => {
-    expect(readAddressResult(church).map((h) => h.kind)).toEqual(Array(8).fill(null));
+    expect(readAddressResult(church).map((result) => result.kind)).toEqual(Array(8).fill(null));
     const istiqlal = readAddressResult(istiqlalMosque);
     expect(istiqlal[4]).toMatchObject({ name: "MASJID ISTIQLAL", kind: null }); // building=yes
     expect(istiqlal[7]).toMatchObject({ name: "Perpustakaan Masjid Istiqlal", kind: null });
@@ -175,7 +175,7 @@ describe("readAddressResult: Photon GeoJSON response to address results", () => 
     expect(
       readAddressResult({
         features: [{ geometry: null, properties: { name: "X" } }, ...indomaret.features],
-      }).map((h) => h.osm?.id),
+      }).map((result) => result.osm?.id),
     ).toEqual([4_399_084_448, 1_840_967_975]);
   });
 });

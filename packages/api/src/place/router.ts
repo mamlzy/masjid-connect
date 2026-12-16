@@ -131,12 +131,12 @@ const detail = publicProcedure
       week,
       lectures: await lectureWithOccurrences(
         context.db,
-        lectureRow.map((k) => ({ lecture: k, place: placeSchedule })),
+        lectureRow.map((lecture) => ({ lecture, place: placeSchedule })),
         { from: week[0]!.date, until: week[6]!.date },
       ),
       speakers: speakersHere.map((r) => summarizeSpeaker(r.speakers)),
       prayer: {
-        today: PRAYERS.map((s) => ({ prayer: s, time: prayerTimesToday[s].time })),
+        today: PRAYERS.map((prayer) => ({ prayer, time: prayerTimesToday[prayer].time })),
         next: { prayer: next.prayer, date: next.date, time: next.time },
       },
     };

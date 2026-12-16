@@ -20,14 +20,14 @@ export function CityChoice({
       aria-label="Kota"
       className={cn("m-0 flex flex-wrap gap-1.5 border-0 p-0", className)}
     >
-      {CITIES.map((k) => {
-        const active = k.id === city;
+      {CITIES.map((option) => {
+        const active = option.id === city;
         return (
           <button
-            key={k.id}
+            key={option.id}
             type="button"
             aria-pressed={active}
-            onClick={() => select(k.id)}
+            onClick={() => select(option.id)}
             className={cn(
               "rounded-full border px-3 py-1.5 text-xs font-bold",
               active
@@ -35,7 +35,7 @@ export function CityChoice({
                 : "bg-card text-foreground border-border",
             )}
           >
-            {k.name}
+            {option.name}
           </button>
         );
       })}

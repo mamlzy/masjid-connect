@@ -23,7 +23,7 @@ export function AreaOccurrenceCard({
   const proposal = lecture.status === "proposed" || place.status === "proposed";
   const afterPrayer =
     lecture.timing.kind === "after_prayer" &&
-    !occurrence.exceptions.some((p) => p.kind === "time_changed")
+    !occurrence.exceptions.some((exception) => exception.kind === "time_changed")
       ? PRAYER_LABEL[lecture.timing.prayer]
       : null;
   const time = `${occurrence.estimate ? "~" : ""}${occurrence.startTime} ${place.timeZone}`;

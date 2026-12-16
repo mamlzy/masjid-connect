@@ -74,9 +74,9 @@ describe("lecture.propose: Speakers", () => {
       });
 
       const detail = await t.anonymous().place.detail({ id: place.id });
-      expect(detail.speakers.map((p) => [p.honorific, p.gender, p.status])).toEqual([
-        [honorific, gender, "proposed"],
-      ]);
+      expect(
+        detail.speakers.map((speaker) => [speaker.honorific, speaker.gender, speaker.status]),
+      ).toEqual([[honorific, gender, "proposed"]]);
     },
   );
 
@@ -100,7 +100,7 @@ describe("lecture.propose: Speakers", () => {
         speakers: [{ new: { name: "Fulan", honorific, gender: "female" } }],
       });
       const detail = await t.anonymous().place.detail({ id: place.id });
-      expect(detail.speakers.map((p) => p.gender)).toEqual(["female"]);
+      expect(detail.speakers.map((speaker) => speaker.gender)).toEqual(["female"]);
     },
   );
 
@@ -138,9 +138,9 @@ describe("speaker.search", () => {
     };
     expect(await t.anonymous().speaker.search({ q: "uah" })).toEqual([summarizeUah]);
     expect(await t.anonymous().speaker.search({ q: "hidayat" })).toEqual([summarizeUah]);
-    expect((await t.anonymous().speaker.search({ q: "somad" })).map((p) => p.name)).toEqual([
-      "Abdul Somad",
-    ]);
+    expect(
+      (await t.anonymous().speaker.search({ q: "somad" })).map((speaker) => speaker.name),
+    ).toEqual(["Abdul Somad"]);
     expect(await t.anonymous().speaker.search({ q: "zzz" })).toEqual([]);
   });
 
@@ -150,12 +150,12 @@ describe("speaker.search", () => {
     await createTestUser(t.db, onHold);
     await seedSpeaker(t.db, { name: "Khalid Palsu", proposerId: onHold.id });
 
-    expect((await t.anonymous().speaker.search({ q: "basalamh" })).map((p) => p.name)).toEqual([
-      "Khalid Basalamah",
-    ]);
-    expect((await t.anonymous().speaker.search({ q: "khalid" })).map((p) => p.name)).toEqual([
-      "Khalid Basalamah",
-    ]);
+    expect(
+      (await t.anonymous().speaker.search({ q: "basalamh" })).map((speaker) => speaker.name),
+    ).toEqual(["Khalid Basalamah"]);
+    expect(
+      (await t.anonymous().speaker.search({ q: "khalid" })).map((speaker) => speaker.name),
+    ).toEqual(["Khalid Basalamah"]);
   });
 
   it("a new Speaker from a Proposed Lecture is searchable by alias right away", async () => {

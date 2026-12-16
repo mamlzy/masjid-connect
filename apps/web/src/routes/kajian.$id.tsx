@@ -70,7 +70,7 @@ function LectureContent({ data }: { data: LecturePage }) {
   const visitorZone = useVisitorZone();
   const proposal = lecture.status === "proposed";
   const route = directionsLink(place.location);
-  const upcoming = lecture.occurrences.find((s) => s.date >= today);
+  const upcoming = lecture.occurrences.find((occurrence) => occurrence.date >= today);
   const editProposal = useEditProposal({ lectureId: lecture.id });
 
   return (
@@ -111,10 +111,10 @@ function LectureContent({ data }: { data: LecturePage }) {
 
         {lecture.speakers.length ? (
           <ul className="mb-3 grid gap-2">
-            {lecture.speakers.map((p) => (
-              <li key={p.id} className="flex items-center gap-2 text-sm font-bold">
-                <SpeakerAvatar gender={p.gender} />
-                {speakerName(p)}
+            {lecture.speakers.map((speaker) => (
+              <li key={speaker.id} className="flex items-center gap-2 text-sm font-bold">
+                <SpeakerAvatar gender={speaker.gender} />
+                {speakerName(speaker)}
               </li>
             ))}
           </ul>

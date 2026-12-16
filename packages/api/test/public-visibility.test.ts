@@ -33,8 +33,8 @@ async function proposeLecture(
 }
 
 const myLecturesTitle = async (client: Client) =>
-  (await client.myLectures.week({})).days.flatMap((h) =>
-    h.groups.flatMap((k) => k.occurrences.map((s) => s.lecture.title)),
+  (await client.myLectures.week({})).days.flatMap((day) =>
+    day.groups.flatMap((group) => group.occurrences.map((occurrence) => occurrence.lecture.title)),
   );
 /**
  * Every public read path must hide Rejected data and Proposals from On Hold accounts
@@ -59,7 +59,7 @@ describe("public visibility", () => {
   const nearbyTitle = async () =>
     (
       await t.anonymous().occurrence.nearby({ from: NEAR_ISTIQLAL, date: WEDNESDAY })
-    ).occurrences.map((s) => s.lecture.title);
+    ).occurrences.map((occurrence) => occurrence.lecture.title);
   const mapPins = async () =>
     (await t.anonymous().map.places({ bounds: JAKARTA_BOUNDS, zoom: 15 })).places.map((p) => [
       p.name,
@@ -177,7 +177,9 @@ describe("public visibility", () => {
       code: "NOT_FOUND",
     });
     const detail = await t.anonymous().place.detail({ id: place.id });
-    expect(detail.lectures.map((k) => k.title)).toEqual(["Kajian Tafsir Terverifikasi"]);
+    expect(detail.lectures.map((lecture) => lecture.title)).toEqual([
+      "Kajian Tafsir Terverifikasi",
+    ]);
     expect(detail.speakers).toEqual([]);
     expect(await nearbyTitle()).toEqual(["Kajian Tafsir Terverifikasi"]);
     expect(await myLecturesTitle(follower)).toEqual(["Kajian Tafsir Terverifikasi"]);
@@ -206,17 +208,19 @@ describe("public visibility", () => {
     });
 
     const detail = await t.anonymous().place.detail({ id: place.id });
-    expect(detail.speakers.map((p) => p.name)).toEqual(["Abdullah Hakim"]);
-    expect(detail.lectures.flatMap((k) => k.speakers.map((p) => p.name))).toEqual([
-      "Abdullah Hakim",
-    ]);
+    expect(detail.speakers.map((speaker) => speaker.name)).toEqual(["Abdullah Hakim"]);
+    expect(
+      detail.lectures.flatMap((lecture) => lecture.speakers.map((speaker) => speaker.name)),
+    ).toEqual(["Abdullah Hakim"]);
     const nearby = await t.anonymous().occurrence.nearby({ from: NEAR_ISTIQLAL, date: WEDNESDAY });
-    expect(nearby.occurrences.flatMap((s) => s.occurrence.speakers.map((p) => p.name))).toEqual([
-      "Abdullah Hakim",
-    ]);
+    expect(
+      nearby.occurrences.flatMap((occurrence) =>
+        occurrence.occurrence.speakers.map((speaker) => speaker.name),
+      ),
+    ).toEqual(["Abdullah Hakim"]);
     const search = await t.anonymous().search.combined({ q: "Kajian Jujur" });
-    expect(search.lectures.flatMap((k) => k.speakers.map((p) => p.name))).toEqual([
-      "Abdullah Hakim",
-    ]);
+    expect(
+      search.lectures.flatMap((lecture) => lecture.speakers.map((speaker) => speaker.name)),
+    ).toEqual(["Abdullah Hakim"]);
   });
 });

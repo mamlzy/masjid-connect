@@ -88,9 +88,9 @@ export async function syncArchivePhotos(
   let synced = 0;
   let failed = 0;
   for (const { id, reference } of needed) {
-    let file;
+    let files;
     try {
-      file = await source.file(reference!);
+      files = await source.file(reference!);
     } catch (e) {
       failed += 1;
       console.warn(`[archive-photos] ${reference}: ${(e as Error).message}`);
@@ -98,18 +98,18 @@ export async function syncArchivePhotos(
     }
     await db.transaction(async (tx) => {
       await tx.delete(archivePhotos).where(eq(archivePhotos.placeId, id));
-      if (file.length) {
+      if (files.length) {
         await tx.insert(archivePhotos).values(
-          file.map((b, position) => ({
+          files.map((photo, position) => ({
             placeId: id,
             position,
-            fileName: b.file,
-            pageUrl: b.page,
-            author: b.author,
-            license: b.license,
-            licenseUrl: b.licenseUrl,
-            width: b.width,
-            height: b.height,
+            fileName: photo.file,
+            pageUrl: photo.page,
+            author: photo.author,
+            license: photo.license,
+            licenseUrl: photo.licenseUrl,
+            width: photo.width,
+            height: photo.height,
           })),
         );
       }

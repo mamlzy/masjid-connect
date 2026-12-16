@@ -47,12 +47,12 @@ function PublicProfile() {
           <h2 className="text-[15px] font-extrabold tracking-tight">Lencana</h2>
           {profile.badges.length ? (
             <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3">
-              {profile.badges.map((l) => (
-                <li key={l.kind} className="grid justify-items-center gap-1 text-center">
-                  <BadgeMedal kind={l.kind} earned className="size-14" />
-                  <p className="text-sm font-extrabold">{l.name}</p>
+              {profile.badges.map((badge) => (
+                <li key={badge.kind} className="grid justify-items-center gap-1 text-center">
+                  <BadgeMedal kind={badge.kind} earned className="size-14" />
+                  <p className="text-sm font-extrabold">{badge.name}</p>
                   <p className="text-muted-foreground text-[11px]">
-                    Diraih {earnedDate(l.earnedAt)}
+                    Diraih {earnedDate(badge.earnedAt)}
                   </p>
                 </li>
               ))}

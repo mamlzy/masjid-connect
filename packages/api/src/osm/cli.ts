@@ -88,9 +88,9 @@ if (!existsSync(pbf)) {
 const geojsonseq = filterWithOsmium(pbf);
 
 const features: OsmFeature[] = [];
-const line = createInterface({ input: createReadStream(geojsonseq), crlfDelay: Infinity });
-for await (const b of line) {
-  const f = featureFromGeojsonLine(b);
+const lines = createInterface({ input: createReadStream(geojsonseq), crlfDelay: Infinity });
+for await (const line of lines) {
+  const f = featureFromGeojsonLine(line);
   if (f) features.push(f);
 }
 console.log(`[osm] ${features.length} features from ${basename(geojsonseq)}`);

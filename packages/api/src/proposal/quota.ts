@@ -44,11 +44,11 @@ export async function countProposalQuota(
   const since = new Date(now.getTime() - ONE_DAY);
   // Sequential: `db` may be a transaction, which has only one connection.
   let used = 0;
-  for (const t of PROPOSAL_SOURCES) {
+  for (const source of PROPOSAL_SOURCES) {
     const [r] = await db
       .select({ n: count() })
-      .from(t)
-      .where(and(eq(t.proposerId, user.id), gt(t.createdAt, since)));
+      .from(source)
+      .where(and(eq(source.proposerId, user.id), gt(source.createdAt, since)));
     used += r?.n ?? 0;
   }
   const newAccount = now.getTime() - user.createdAt.getTime() < ONE_DAY;

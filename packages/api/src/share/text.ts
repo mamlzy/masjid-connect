@@ -15,9 +15,9 @@ import {
 const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
 /** "Ust. Ahmad Fauzan", same as on the web (`speakerName` in apps/web/src/lib/place.ts). */
-export function speakerName(p: { honorific: string | null; name: string }): string {
-  if (!p.honorific) return p.name;
-  return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
+export function speakerName(speaker: { honorific: string | null; name: string }): string {
+  if (!speaker.honorific) return speaker.name;
+  return `${SHORT_HONORIFICS[speaker.honorific] ?? speaker.honorific} ${speaker.name}`;
 }
 
 const sortDays = (days: Day[]) => DAYS.filter((day) => days.includes(day));

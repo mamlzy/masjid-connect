@@ -88,9 +88,9 @@ const publicProfile = publicProcedure
       .where(eq(users.id, input.id));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pengguna tidak ditemukan" });
     const earned = (await loadBadges(context.db, [row.id])).get(row.id)!;
-    const badges = BADGES.flatMap((l) => {
-      const at = earned.get(l.kind);
-      return at ? [{ kind: l.kind, name: l.name, earnedAt: at.toISOString() }] : [];
+    const badges = BADGES.flatMap((badge) => {
+      const at = earned.get(badge.kind);
+      return at ? [{ kind: badge.kind, name: badge.name, earnedAt: at.toISOString() }] : [];
     });
     return { ...row, badges };
   });

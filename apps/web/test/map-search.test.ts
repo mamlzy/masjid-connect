@@ -73,7 +73,7 @@ const streetAddress = (n: number, partial: Partial<AddressResult> = {}): Address
 });
 
 const compact = (list: MapSearchResult[]) =>
-  list.map((h) => (h.kind === "place" ? h.place.id : h.address.name));
+  list.map((result) => (result.kind === "place" ? result.place.id : result.address.name));
 
 describe("mergeResults: Place results and Photon addresses in one list", () => {
   it("Places first, then addresses", () => {

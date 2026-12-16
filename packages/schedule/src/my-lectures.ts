@@ -58,19 +58,19 @@ export type MyLecturesOccurrence<P> = {
 
 /** Occurrence from `computeOccurrences` to the API's JSON output form. */
 export function occurrenceToJson<P>(
-  s: Occurrence<P, RecordedException<P>>,
+  occurrence: Occurrence<P, RecordedException<P>>,
 ): MyLecturesOccurrence<P> {
   return {
-    date: s.date,
-    day: s.day,
-    startTime: s.startTime,
-    start: s.start.toISOString(),
-    estimate: s.estimate,
-    cancelled: s.cancelled,
-    changed: s.changed,
-    speakers: s.speakers,
-    originalSpeakers: s.originalSpeakers ?? null,
-    exceptions: s.exceptions.map(({ id, kind, status }) => ({ id, kind, status })),
+    date: occurrence.date,
+    day: occurrence.day,
+    startTime: occurrence.startTime,
+    start: occurrence.start.toISOString(),
+    estimate: occurrence.estimate,
+    cancelled: occurrence.cancelled,
+    changed: occurrence.changed,
+    speakers: occurrence.speakers,
+    originalSpeakers: occurrence.originalSpeakers ?? null,
+    exceptions: occurrence.exceptions.map(({ id, kind, status }) => ({ id, kind, status })),
   };
 }
 
@@ -109,7 +109,9 @@ export function buildMyLectures<
   const today = localDate(now, "WIB");
   const weekDays = weekOf(date ?? today);
   const range = { from: weekDays[0]!.date, until: weekDays[6]!.date };
-  const attended = new Set(data.attended.map((h) => `${h.lectureId}|${h.date}`));
+  const attended = new Set(
+    data.attended.map((attendance) => `${attendance.lectureId}|${attendance.date}`),
+  );
 
   const all = followedOccurrences(data, range).map(({ lecture, place, occurrence: s }) => ({
     timing: timeGroup({ ...place.location, timeZone: place.timeZone }, s.date, s.startTime),
@@ -161,9 +163,13 @@ export function followedOccurrences<
   const placeId = new Set(data.followedPlaces);
   return data.lectures.flatMap(({ lecture, place, exceptions }) => {
     const location = { ...place.location, timeZone: place.timeZone };
-    const followAll = placeId.has(place.id) || lecture.speakers.some((p) => speakerId.has(p.id));
+    const followAll =
+      placeId.has(place.id) || lecture.speakers.some((speaker) => speakerId.has(speaker.id));
     return computeOccurrences({ lecture, exceptions, place: location, range })
-      .filter((s) => followAll || s.speakers.some((p) => speakerId.has(p.id)))
+      .filter(
+        (occurrence) =>
+          followAll || occurrence.speakers.some((speaker) => speakerId.has(speaker.id)),
+      )
       .map((occurrence) => ({ lecture, place, occurrence }));
   });
 }

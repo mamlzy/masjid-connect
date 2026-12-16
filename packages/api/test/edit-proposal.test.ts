@@ -25,7 +25,7 @@ describe("Lecture Edit Proposal", () => {
 
   const lectureAt = async (placeId: string, lectureId: string, date = WEDNESDAY) =>
     (await t.anonymous().place.detail({ id: placeId, date })).lectures.find(
-      (k) => k.id === lectureId,
+      (lecture) => lecture.id === lectureId,
     );
 
   it("does not change data before it is Verified; the old data shows with a summary of the proposal", async () => {
@@ -40,7 +40,9 @@ describe("Lecture Edit Proposal", () => {
 
     const old = await lectureAt(place.id, lecture.id);
     expect(old?.pattern).toEqual({ kind: "weekly", days: ["wednesday"] });
-    expect(old?.occurrences.map((s) => [s.date, s.startTime])).toEqual([[WEDNESDAY, "19:30"]]);
+    expect(old?.occurrences.map((occurrence) => [occurrence.date, occurrence.startTime])).toEqual([
+      [WEDNESDAY, "19:30"],
+    ]);
 
     const proposals = await t.anonymous().editProposal.list({ placeId: place.id });
     expect(proposals).toEqual([
@@ -87,7 +89,9 @@ describe("Lecture Edit Proposal", () => {
       audience: "men",
       speakers: [expect.objectContaining({ id: replacement.id })],
     });
-    expect(updated?.occurrences.map((s) => [s.date, s.startTime])).toEqual([[THURSDAY, "20:00"]]);
+    expect(
+      updated?.occurrences.map((occurrence) => [occurrence.date, occurrence.startTime]),
+    ).toEqual([[THURSDAY, "20:00"]]);
     expect(await t.anonymous().editProposal.list({ placeId: place.id })).toEqual([]);
   });
 
@@ -171,7 +175,7 @@ describe("Lecture Edit Proposal", () => {
       const { place, lecture } = await prepare();
       t.clock.advance(400 * 24 * 60 * 60_000);
       const detail = await t.anonymous().place.detail({ id: place.id });
-      expect(detail.lectures.map((k) => k.id)).toEqual([lecture.id]);
+      expect(detail.lectures.map((listed) => listed.id)).toEqual([lecture.id]);
     });
   });
 });
@@ -256,15 +260,15 @@ describe("Place Edit Proposal", () => {
 
   it("rejects a position outside Indonesia and a proposal with no changes", async () => {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
-    const p = t.user();
+    const user = t.user();
     await expect(
-      p.editProposal.proposePlace({ placeId: place.id, location: { lat: 1.29, lng: 103.85 } }),
+      user.editProposal.proposePlace({ placeId: place.id, location: { lat: 1.29, lng: 103.85 } }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: "Titik ini di luar wilayah Indonesia",
     });
     await expect(
-      p.editProposal.proposePlace({ placeId: place.id, name: "Masjid Al Ikhlas" }),
+      user.editProposal.proposePlace({ placeId: place.id, name: "Masjid Al Ikhlas" }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: "Tidak ada yang berubah dari data sekarang",
@@ -338,13 +342,15 @@ describe("Edit Proposal: Proposal rules", () => {
       }
     }
     const detail = await t.anonymous().place.detail({ id: place.id });
-    expect(detail.lectures.map((k) => k.title)).toEqual(["Tafsir Juz 'Amma"]);
+    expect(detail.lectures.map((listed) => listed.title)).toEqual(["Tafsir Juz 'Amma"]);
 
     // On Hold: later Edit Proposals are shown neither publicly nor in the Admin queue.
     await proposer.editProposal.proposeLecture({ lectureId: lecture.id, title: "Spam 4" });
     expect(await t.anonymous().editProposal.list({ placeId: place.id })).toEqual([]);
     expect(await t.admin().admin.queue.list({ kind: "edit_proposal" })).toEqual([]);
-    expect((await t.admin().admin.onHold.list()).map((a) => a.proposal.rejected)).toEqual([3]);
+    expect(
+      (await t.admin().admin.onHold.list()).map((account) => account.proposal.rejected),
+    ).toEqual([3]);
   });
 
   it("an Admin can mark it Discontinued directly; its Edit Proposals go too", async () => {

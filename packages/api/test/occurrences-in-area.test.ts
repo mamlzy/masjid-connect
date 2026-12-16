@@ -11,8 +11,8 @@ const IN_AREA = { x: 106.8313, y: -6.1702 };
 const OUTSIDE = { x: 106.7972, y: -6.5944 }; // Bogor
 const tuesday: Pattern = { kind: "weekly", days: ["tuesday"] };
 const wednesday: Pattern = { kind: "weekly", days: ["wednesday"] };
-const occurrenceTitle = (h: { occurrences: { lecture: { title: string } }[] }) =>
-  h.occurrences.map((s) => s.lecture.title);
+const occurrenceTitle = (result: { occurrences: { lecture: { title: string } }[] }) =>
+  result.occurrences.map((occurrence) => occurrence.lecture.title);
 
 describe("occurrence.inArea: Map bottom sheet", () => {
   const t = useSeam1();
@@ -87,7 +87,12 @@ describe("occurrence.inArea: Map bottom sheet", () => {
 
     expect(result.from).toBe("2026-12-15");
     expect(result.until).toBe("2026-12-21");
-    expect(result.occurrences.map((s) => [s.occurrence.date, s.lecture.title])).toEqual([
+    expect(
+      result.occurrences.map((occurrence) => [
+        occurrence.occurrence.date,
+        occurrence.lecture.title,
+      ]),
+    ).toEqual([
       ["2026-12-15", "Selasa"],
       ["2026-12-16", "Rabu"],
     ]);

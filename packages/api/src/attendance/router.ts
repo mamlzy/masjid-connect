@@ -111,11 +111,11 @@ const history = requireLogin
       .innerJoin(places, eq(lectures.placeId, places.id))
       .where(eq(attendances.userId, context.user.id))
       .orderBy(desc(attendances.occurrenceDate), desc(attendances.createdAt));
-    return rows.map((b) => ({
-      date: b.date,
-      lecture: { id: b.lectureId, title: b.title },
-      place: { id: b.placeId, name: b.name },
-      recordedAt: b.recordedAt.toISOString(),
+    return rows.map((row) => ({
+      date: row.date,
+      lecture: { id: row.lectureId, title: row.title },
+      place: { id: row.placeId, name: row.name },
+      recordedAt: row.recordedAt.toISOString(),
     }));
   });
 

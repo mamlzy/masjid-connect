@@ -142,10 +142,10 @@ const rtRw = (x: unknown) => /^r[tw]\.?\s*\d+$/i.test(text(x) ?? "");
 function addressLine(name: string, sections: (string | null)[]): string {
   const seen = new Set([name.toLowerCase()]);
   const result: string[] = [];
-  for (const b of sections) {
-    if (!b || seen.has(b.toLowerCase())) continue;
-    seen.add(b.toLowerCase());
-    result.push(b);
+  for (const section of sections) {
+    if (!section || seen.has(section.toLowerCase())) continue;
+    seen.add(section.toLowerCase());
+    result.push(section);
   }
   return result.join(", ");
 }

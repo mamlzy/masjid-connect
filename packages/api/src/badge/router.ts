@@ -35,14 +35,14 @@ const summary = requireLogin
     const earned = (await loadBadges(context.db, [id])).get(id)!;
     return {
       count,
-      badges: BADGES.map((l) => ({
-        kind: l.kind,
-        name: l.name,
-        requirement: l.requirement,
-        threshold: l.threshold,
-        progress: badgeProgress(l.kind, count),
-        earned: earned.has(l.kind),
-        earnedAt: earned.get(l.kind)?.toISOString() ?? null,
+      badges: BADGES.map((badge) => ({
+        kind: badge.kind,
+        name: badge.name,
+        requirement: badge.requirement,
+        threshold: badge.threshold,
+        progress: badgeProgress(badge.kind, count),
+        earned: earned.has(badge.kind),
+        earnedAt: earned.get(badge.kind)?.toISOString() ?? null,
       })),
     };
   });

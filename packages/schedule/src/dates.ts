@@ -93,7 +93,7 @@ export function joinList(list: readonly string[]): string {
 /** All dates from `from` to `until`, both inclusive. */
 export function datesWithin(from: LocalDate, until: LocalDate): LocalDate[] {
   const result: LocalDate[] = [];
-  for (let t = from; t <= until; t = addDays(t, 1)) result.push(t);
+  for (let date = from; date <= until; date = addDays(date, 1)) result.push(date);
   return result;
 }
 

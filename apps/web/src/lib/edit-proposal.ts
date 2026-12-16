@@ -5,11 +5,11 @@ export type EditProposalSummary = Outputs["editProposal"]["list"][number];
 type CurrentLecture = Outputs["share"]["lecture"]["lecture"];
 
 /** Lecture form fields prefilled with the Lecture's current data, for an Edit Proposal. */
-export function fieldsFromLecture(k: CurrentLecture): LectureFields {
-  const { pattern, timing } = k;
+export function fieldsFromLecture(lecture: CurrentLecture): LectureFields {
+  const { pattern, timing } = lecture;
   return {
     ...INITIAL_FIELDS,
-    title: k.title,
+    title: lecture.title,
     patternKind: pattern.kind,
     weeklyDays: pattern.kind === "weekly" ? pattern.days : [],
     monthlyDay: pattern.kind === "monthly" ? pattern.day : null,
@@ -18,15 +18,15 @@ export function fieldsFromLecture(k: CurrentLecture): LectureFields {
     timingKind: timing.kind,
     time: timing.kind === "fixed" ? timing.time : "",
     prayer: timing.kind === "after_prayer" ? timing.prayer : null,
-    speakers: k.speakers.map((p) => ({
+    speakers: lecture.speakers.map((speaker) => ({
       kind: "existing",
-      id: p.id,
-      name: p.name,
-      honorific: p.honorific,
-      gender: p.gender,
+      id: speaker.id,
+      name: speaker.name,
+      honorific: speaker.honorific,
+      gender: speaker.gender,
     })),
-    topic: k.topic ?? "",
-    audience: k.audience,
+    topic: lecture.topic ?? "",
+    audience: lecture.audience,
   };
 }
 

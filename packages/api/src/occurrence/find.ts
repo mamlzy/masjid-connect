@@ -51,33 +51,33 @@ export async function findOccurrences(
     .innerJoin(places, eq(lectures.placeId, places.id))
     .where(and(VISIBLE_LECTURE_AND_PLACE, filterConditions(filter), atPlace));
 
-  const perLecture = new Map(rows.map((b) => [b.lecture.id, b]));
+  const perLecture = new Map(rows.map((row) => [row.lecture.id, row]));
   const list = await lectureWithOccurrences(
     db,
-    rows.map((b) => ({
-      lecture: b.lecture,
-      place: { ...latLng(b.place.location), timeZone: b.place.timeZone },
+    rows.map((row) => ({
+      lecture: row.lecture,
+      place: { ...latLng(row.place.location), timeZone: row.place.timeZone },
     })),
     range,
   );
 
   const occurrences = list.flatMap(({ occurrences: all, ...k }) => {
-    const b = perLecture.get(k.id)!;
+    const row = perLecture.get(k.id)!;
     return all
-      .filter((s) => matchesOccurrenceFilter(s, filter))
-      .map((s) => ({
-        occurrence: s,
+      .filter((occurrence) => matchesOccurrenceFilter(occurrence, filter))
+      .map((occurrence) => ({
+        occurrence,
         lecture: k,
         place: {
-          id: b.place.id,
-          kind: b.place.kind,
-          name: b.place.name,
-          address: b.place.address,
-          location: latLng(b.place.location),
-          timeZone: b.place.timeZone,
-          status: visibilityStatus(b.place.status),
+          id: row.place.id,
+          kind: row.place.kind,
+          name: row.place.name,
+          address: row.place.address,
+          location: latLng(row.place.location),
+          timeZone: row.place.timeZone,
+          status: visibilityStatus(row.place.status),
         },
-        distanceMeters: Number(b.distance),
+        distanceMeters: Number(row.distance),
       }));
   });
   return occurrences.toSorted(

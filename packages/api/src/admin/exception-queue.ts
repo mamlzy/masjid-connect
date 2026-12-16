@@ -50,7 +50,10 @@ export const exceptionQueue: QueueKind = {
       (speakerId.length
         ? await db.select().from(speakers).where(inArray(speakers.id, speakerId))
         : []
-      ).map((p) => [p.id, speakerName(p) + (p.status === "proposed" ? " (baru)" : "")]),
+      ).map((speaker) => [
+        speaker.id,
+        speakerName(speaker) + (speaker.status === "proposed" ? " (baru)" : ""),
+      ]),
     );
 
     const confirmation = await countConfirmations(db, "exception", ids);

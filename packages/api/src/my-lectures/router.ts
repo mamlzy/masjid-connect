@@ -196,14 +196,14 @@ export async function myLecturesData(db: Db, userId: string, range: Range) {
     range,
     lectures: await loadLecture(
       db,
-      rows.map((b) => ({
-        lecture: b.lecture,
+      rows.map((row) => ({
+        lecture: row.lecture,
         place: {
-          id: b.place.id,
-          name: b.place.name,
-          kind: b.place.kind,
-          location: latLng(b.place.location),
-          timeZone: b.place.timeZone,
+          id: row.place.id,
+          name: row.place.name,
+          kind: row.place.kind,
+          location: latLng(row.place.location),
+          timeZone: row.place.timeZone,
         },
       })),
       range,

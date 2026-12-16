@@ -62,7 +62,7 @@ describe("computeOccurrences: weekly pattern", () => {
       place: BANDUNG_MOSQUE,
       range: { from, until },
     });
-    expect(occurrences.map((s) => s.date)).toEqual(dates);
+    expect(occurrences.map((occurrence) => occurrence.date)).toEqual(dates);
   });
 
   it("a fixed-time Occurrence uses Place local time and is not marked as an estimate", () => {
@@ -126,7 +126,7 @@ describe("computeOccurrences: monthly Nth-week pattern", () => {
       place: BANDUNG_MOSQUE,
       range: { from, until },
     });
-    expect(occurrences.map((s) => s.date)).toEqual(dates);
+    expect(occurrences.map((occurrence) => occurrence.date)).toEqual(dates);
   });
 });
 
@@ -151,7 +151,7 @@ describe("computeOccurrences: One-off Lecture", () => {
       place: BANDUNG_MOSQUE,
       range: { from, until },
     });
-    expect(occurrences.map((s) => s.date)).toEqual(dates);
+    expect(occurrences.map((occurrence) => occurrence.date)).toEqual(dates);
   });
 });
 
@@ -174,7 +174,9 @@ describe("computeOccurrences: Exceptions", () => {
 
   it("without Exceptions every Occurrence runs as usual", () => {
     const occurrences = occurrenceWith([]);
-    expect(occurrences.map((s) => [s.date, s.cancelled, s.changed])).toEqual([
+    expect(
+      occurrences.map((occurrence) => [occurrence.date, occurrence.cancelled, occurrence.changed]),
+    ).toEqual([
       ["2026-12-15", false, false],
       ["2026-12-22", false, false],
       ["2026-12-29", false, false],
@@ -249,7 +251,9 @@ describe("computeOccurrences: Exceptions", () => {
 
   it("an Exception on a date without an Occurrence is ignored", () => {
     const occurrences = occurrenceWith([{ date: "2026-12-23", kind: "cancelled" }]);
-    expect(occurrences.every((s) => !s.cancelled && !s.changed)).toBe(true);
+    expect(occurrences.every((occurrence) => !occurrence.cancelled && !occurrence.changed)).toBe(
+      true,
+    );
   });
 
   it("extra fields on an Exception (e.g. status) are returned too", () => {
@@ -306,7 +310,7 @@ describe("computeOccurrences: ba'da sholat", () => {
       place: CITIES.Makassar,
       range: { from: "2026-06-01", until: "2026-12-31" },
     });
-    const time = new Set(occurrences.map((s) => s.startTime));
+    const time = new Set(occurrences.map((occurrence) => occurrence.startTime));
     expect(time.size).toBeGreaterThan(5);
   });
 

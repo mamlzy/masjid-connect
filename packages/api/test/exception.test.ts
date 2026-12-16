@@ -49,8 +49,8 @@ describe("exception.record", () => {
   const occurrenceAt = async (placeId: string, lectureId: string, date = WEDNESDAY) => {
     const detail = await t.anonymous().place.detail({ id: placeId, date });
     return detail.lectures
-      .find((k) => k.id === lectureId)
-      ?.occurrences.find((s) => s.date === date);
+      .find((lecture) => lecture.id === lectureId)
+      ?.occurrences.find((occurrence) => occurrence.date === date);
   };
 
   it("rejects a User with no Verified Proposal yet", async () => {
@@ -137,11 +137,11 @@ describe("exception.record", () => {
       speakers: [{ id: replacement.id }, { new: { name: "Hasan", honorific: "Ustadz" } }],
     });
     const occurrence = await occurrenceAt(place.id, lecture.id);
-    expect(occurrence?.speakers.map((p) => [p.name, p.status])).toEqual([
+    expect(occurrence?.speakers.map((speaker) => [speaker.name, speaker.status])).toEqual([
       ["Budi Santoso", "verified"],
       ["Hasan", "proposed"],
     ]);
-    expect(occurrence?.originalSpeakers?.map((p) => p.id)).toEqual([ustadz.id]);
+    expect(occurrence?.originalSpeakers?.map((speaker) => speaker.id)).toEqual([ustadz.id]);
     expect(occurrence?.exceptions).toMatchObject([{ kind: "speaker_changed", status: "proposed" }]);
   });
 
@@ -267,7 +267,7 @@ describe("Confirmation and Admin queue for Exceptions", () => {
   const wednesdayOccurrence = async (placeId: string) =>
     (
       await t.anonymous().place.detail({ id: placeId, date: WEDNESDAY })
-    ).lectures[0]?.occurrences.find((s) => s.date === WEDNESDAY);
+    ).lectures[0]?.occurrences.find((occurrence) => occurrence.date === WEDNESDAY);
 
   it("correct Confirmations make it Verified", async () => {
     const { place, exception } = await prepareCancellation();

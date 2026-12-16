@@ -12,8 +12,8 @@ const KNOWN: KnownSpeaker[] = [UAH, UAS, KHALID, SYAFIQ, OKI, FIRANDA];
 
 const speakers = (text: string) =>
   readPoster(text, { today: "2026-12-15", speakers: KNOWN }).speakers;
-const exists = (p: KnownSpeaker, confirmed = true) => ({
-  value: { kind: "existing", speakers: p },
+const exists = (speaker: KnownSpeaker, confirmed = true) => ({
+  value: { kind: "existing", speakers: speaker },
   confirmed,
 });
 

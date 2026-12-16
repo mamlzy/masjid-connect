@@ -16,18 +16,20 @@ export type NearbyResult = Outputs["occurrence"]["nearby"];
 export type NearbyOccurrence = NearbyResult["occurrences"][number];
 
 /** The Lecture or its Place is still Proposed: shown dimmed. */
-const stillProposed = (s: NearbyOccurrence) =>
-  s.lecture.status === "proposed" || s.place.status === "proposed";
+const stillProposed = (occurrence: NearbyOccurrence) =>
+  occurrence.lecture.status === "proposed" || occurrence.place.status === "proposed";
 
-const timeChanged = (s: NearbyOccurrence) =>
-  s.occurrence.exceptions.some((p) => p.kind === "time_changed");
-const afterPrayer = (s: NearbyOccurrence) =>
-  s.lecture.timing.kind === "after_prayer" && !timeChanged(s) ? s.lecture.timing.prayer : null;
+const timeChanged = (occurrence: NearbyOccurrence) =>
+  occurrence.occurrence.exceptions.some((exception) => exception.kind === "time_changed");
+const afterPrayer = (occurrence: NearbyOccurrence) =>
+  occurrence.lecture.timing.kind === "after_prayer" && !timeChanged(occurrence)
+    ? occurrence.lecture.timing.prayer
+    : null;
 
 /** "BA'DA MAGHRIB · ~18:15 WIB" or "19:30 WITA (18:30 WIB)". */
-function timeLabel(s: NearbyOccurrence, visitorZone: TimeZone | null) {
-  const time = `${s.occurrence.estimate ? "~" : ""}${formatTime(s.occurrence.startTime, s.place.timeZone, visitorZone)}`;
-  const prayer = afterPrayer(s);
+function timeLabel(occurrence: NearbyOccurrence, visitorZone: TimeZone | null) {
+  const time = `${occurrence.occurrence.estimate ? "~" : ""}${formatTime(occurrence.occurrence.startTime, occurrence.place.timeZone, visitorZone)}`;
+  const prayer = afterPrayer(occurrence);
   return prayer ? `Ba'da ${PRAYER_LABEL[prayer]} · ${time}` : time;
 }
 

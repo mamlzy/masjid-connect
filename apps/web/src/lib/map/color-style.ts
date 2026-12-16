@@ -14,15 +14,15 @@ const POI = new Set(["poi_r1", "poi_r7", "poi_r20", "poi_transit"]);
  * The built-in mosque icons are hidden because Places are drawn as their own layer.
  * Used as `transformStyle`, so the original colors never flash.
  */
-export function colorStyle(style: Style, w: MapColors): Style {
-  return { ...style, layers: style.layers.map((layer) => colorLayer(layer, w)) };
+export function colorStyle(style: Style, colors: MapColors): Style {
+  return { ...style, layers: style.layers.map((layer) => colorLayer(layer, colors)) };
 }
 
-function colorLayer(layer: Layer, w: MapColors): Layer {
+function colorLayer(layer: Layer, colors: MapColors): Layer {
   const id = layer.id;
   switch (layer.type) {
     case "background":
-      return { ...layer, paint: { ...layer.paint, "background-color": w.background } };
+      return { ...layer, paint: { ...layer.paint, "background-color": colors.background } };
     case "raster":
       // Natural Earth relief at low zoom: keep it faint so it doesn't look dirty.
       return {
@@ -30,16 +30,16 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
         paint: { ...layer.paint, "raster-opacity": 0.08, "raster-saturation": -1 },
       };
     case "fill":
-      return { ...layer, paint: { ...layer.paint, "fill-color": fillColor(id, w) } };
+      return { ...layer, paint: { ...layer.paint, "fill-color": fillColor(id, colors) } };
     case "fill-extrusion":
-      return { ...layer, paint: { ...layer.paint, "fill-extrusion-color": w.building } };
+      return { ...layer, paint: { ...layer.paint, "fill-extrusion-color": colors.building } };
     case "line":
-      return { ...layer, paint: { ...layer.paint, "line-color": lineColor(id, w) } };
+      return { ...layer, paint: { ...layer.paint, "line-color": lineColor(id, colors) } };
     case "symbol": {
       const paint = {
         ...layer.paint,
-        "text-color": id.startsWith("water") ? w.waterLabel : w.label,
-        "text-halo-color": w.labelHalo,
+        "text-color": id.startsWith("water") ? colors.waterLabel : colors.label,
+        "text-halo-color": colors.labelHalo,
       };
       if (!POI.has(id)) return { ...layer, paint };
       return {
@@ -49,7 +49,7 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
           layer.filter ?? true,
           ["!=", ["get", "class"], "place_of_worship"],
         ] as Filter,
-        paint: { ...paint, "icon-opacity": 0.35, "text-opacity": 0.5, "text-color": w.muted },
+        paint: { ...paint, "icon-opacity": 0.35, "text-opacity": 0.5, "text-color": colors.muted },
       };
     }
     default:
@@ -57,23 +57,24 @@ function colorLayer(layer: Layer, w: MapColors): Layer {
   }
 }
 
-function fillColor(id: string, w: MapColors): string {
-  if (id === "water") return w.water;
-  if (id.startsWith("building")) return w.building;
-  if (id === "park" || id === "landcover_grass" || id.startsWith("landuse_pitch")) return w.park;
+function fillColor(id: string, colors: MapColors): string {
+  if (id === "water") return colors.water;
+  if (id.startsWith("building")) return colors.building;
+  if (id === "park" || id === "landcover_grass" || id.startsWith("landuse_pitch"))
+    return colors.park;
   if (id === "landcover_wood" || id === "landuse_cemetery" || id === "landcover_wetland") {
-    return w.forest;
+    return colors.forest;
   }
-  if (id === "road_area_pattern") return w.road;
-  return w.area;
+  if (id === "road_area_pattern") return colors.road;
+  return colors.area;
 }
 
-function lineColor(id: string, w: MapColors): string {
-  if (id.startsWith("waterway")) return w.water;
-  if (id.startsWith("boundary")) return w.boundary;
-  if (id === "park_outline") return w.park;
-  if (id.includes("rail")) return w.rail;
-  if (id.includes("casing")) return w.roadCasing;
-  if (/motorway|trunk|primary|secondary|tertiary|link/.test(id)) return w.majorRoad;
-  return w.road;
+function lineColor(id: string, colors: MapColors): string {
+  if (id.startsWith("waterway")) return colors.water;
+  if (id.startsWith("boundary")) return colors.boundary;
+  if (id === "park_outline") return colors.park;
+  if (id.includes("rail")) return colors.rail;
+  if (id.includes("casing")) return colors.roadCasing;
+  if (/motorway|trunk|primary|secondary|tertiary|link/.test(id)) return colors.majorRoad;
+  return colors.road;
 }

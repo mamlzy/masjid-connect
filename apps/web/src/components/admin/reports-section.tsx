@@ -9,7 +9,9 @@ import { useRefreshAfterAction, timeAgo, type PhotoReport } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 import { REPORT_REASONS } from "@/lib/photos";
 
-const REASON_LABELS = Object.fromEntries(REPORT_REASONS.map((a) => [a.value, a.label]));
+const REASON_LABELS = Object.fromEntries(
+  REPORT_REASONS.map((reason) => [reason.value, reason.label]),
+);
 
 /** Reported Community Photos: delete the photo or dismiss the Report. */
 export function ReportSection() {
@@ -70,15 +72,15 @@ function ReportCard({ item }: { item: PhotoReport }) {
         </div>
 
         <ul className="divide-border grid divide-y rounded-lg border text-sm">
-          {item.reports.map((l) => (
-            <li key={l.id} className="grid gap-0.5 px-3 py-2">
+          {item.reports.map((report) => (
+            <li key={report.id} className="grid gap-0.5 px-3 py-2">
               <p className="flex items-center gap-2">
-                <Badge variant="outline">{REASON_LABELS[l.reason]}</Badge>
+                <Badge variant="outline">{REASON_LABELS[report.reason]}</Badge>
                 <span className="text-muted-foreground min-w-0 truncate text-xs">
-                  {l.reporter.displayName} · {timeAgo(l.createdAt)}
+                  {report.reporter.displayName} · {timeAgo(report.createdAt)}
                 </span>
               </p>
-              {l.note ? <p className="text-[13px]">{l.note}</p> : null}
+              {report.note ? <p className="text-[13px]">{report.note}</p> : null}
             </li>
           ))}
         </ul>

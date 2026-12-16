@@ -36,7 +36,8 @@ export interface EditProposalSummary {
 
 type EditProposalRow = typeof editProposals.$inferSelect;
 
-const coordinates = (l: { lat: number; lng: number }) => `${l.lat.toFixed(6)}, ${l.lng.toFixed(6)}`;
+const coordinates = (location: { lat: number; lng: number }) =>
+  `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`;
 
 /** Rough distance in meters between two points (good enough for "dipindah ±120 m"). */
 function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -84,7 +85,7 @@ export async function summarizeEditProposal(
   );
   const placeList = new Map(
     (placeId.length ? await db.select().from(places).where(inArray(places.id, placeId)) : []).map(
-      (t) => [t.id, t],
+      (place) => [place.id, place],
     ),
   );
 
@@ -111,18 +112,21 @@ export async function summarizeEditProposal(
     (speakerId.length
       ? await db.select().from(speakers).where(inArray(speakers.id, speakerId))
       : []
-    ).map((p) => [p.id, speakerName(p) + (p.status === "proposed" ? " (baru)" : "")]),
+    ).map((speaker) => [
+      speaker.id,
+      speakerName(speaker) + (speaker.status === "proposed" ? " (baru)" : ""),
+    ]),
   );
 
   for (const r of rows) {
     if (r.lectureId) {
-      const k = lectureList.get(r.lectureId);
-      if (!k) continue;
+      const lecture = lectureList.get(r.lectureId);
+      if (!lecture) continue;
       const proposed = r.changes as LectureChanges;
       const base = {
-        target: { kind: "lecture" as const, id: k.lecture.id },
-        targetName: k.lecture.title,
-        place: { id: k.place.id, name: k.place.name },
+        target: { kind: "lecture" as const, id: lecture.lecture.id },
+        targetName: lecture.lecture.title,
+        place: { id: lecture.place.id, name: lecture.place.name },
       };
       if (proposed.discontinue) {
         result.set(r.id, { ...base, discontinue: true, detailList: [] });
@@ -130,21 +134,21 @@ export async function summarizeEditProposal(
       }
       const detailList: EditProposalDetails[] = [];
       if (proposed.title !== undefined) {
-        detailList.push({ label: "Judul", old: k.lecture.title, new: proposed.title });
+        detailList.push({ label: "Judul", old: lecture.lecture.title, new: proposed.title });
       }
       if (proposed.pattern || proposed.timing) {
         detailList.push({
           label: "Jadwal",
-          old: scheduleText(k.lecture.pattern, k.lecture.timing, k.place.zone),
+          old: scheduleText(lecture.lecture.pattern, lecture.lecture.timing, lecture.place.zone),
           new: scheduleText(
-            proposed.pattern ?? k.lecture.pattern,
-            proposed.timing ?? k.lecture.timing,
-            k.place.zone,
+            proposed.pattern ?? lecture.lecture.pattern,
+            proposed.timing ?? lecture.lecture.timing,
+            lecture.place.zone,
           ),
         });
       }
       if (proposed.speakerIds) {
-        const old = currentSpeakers.get(k.lecture.id) ?? [];
+        const old = currentSpeakers.get(lecture.lecture.id) ?? [];
         const newNames = proposed.speakerIds.map((id) => proposedSpeakerName.get(id) ?? "?");
         detailList.push({
           label: "Pemateri",
@@ -153,12 +157,12 @@ export async function summarizeEditProposal(
         });
       }
       if (proposed.topic !== undefined) {
-        detailList.push({ label: "Tema", old: k.lecture.topic, new: proposed.topic });
+        detailList.push({ label: "Tema", old: lecture.lecture.topic, new: proposed.topic });
       }
       if (proposed.audience) {
         detailList.push({
           label: "Audiens",
-          old: AUDIENCE_LABEL[k.lecture.audience],
+          old: AUDIENCE_LABEL[lecture.lecture.audience],
           new: AUDIENCE_LABEL[proposed.audience],
         });
       }
@@ -166,21 +170,21 @@ export async function summarizeEditProposal(
       continue;
     }
 
-    const t = r.placeId ? placeList.get(r.placeId) : undefined;
-    if (!t) continue;
+    const place = r.placeId ? placeList.get(r.placeId) : undefined;
+    if (!place) continue;
     const proposedChanges = r.changes as PlaceChanges;
     const detailRows: EditProposalDetails[] = [];
     if (proposedChanges.name !== undefined)
-      detailRows.push({ label: "Nama", old: t.name, new: proposedChanges.name });
+      detailRows.push({ label: "Nama", old: place.name, new: proposedChanges.name });
     if (proposedChanges.kind) {
       detailRows.push({
         label: "Jenis",
-        old: PLACE_KIND_LABEL[t.kind],
+        old: PLACE_KIND_LABEL[place.kind],
         new: PLACE_KIND_LABEL[proposedChanges.kind],
       });
     }
     if (proposedChanges.location) {
-      const old = latLng(t.location);
+      const old = latLng(place.location);
       detailRows.push({
         label: "Posisi",
         old: coordinates(old),
@@ -188,19 +192,19 @@ export async function summarizeEditProposal(
       });
     }
     if (proposedChanges.address !== undefined) {
-      detailRows.push({ label: "Patokan", old: t.address, new: proposedChanges.address });
+      detailRows.push({ label: "Patokan", old: place.address, new: proposedChanges.address });
     }
     if (proposedChanges.facilities) {
       detailRows.push({
         label: "Fasilitas",
-        old: facilityList(t.facilities),
+        old: facilityList(place.facilities),
         new: facilityList(proposedChanges.facilities),
       });
     }
     result.set(r.id, {
-      target: { kind: "place", id: t.id },
-      targetName: t.name,
-      place: { id: t.id, name: t.name },
+      target: { kind: "place", id: place.id },
+      targetName: place.name,
+      place: { id: place.id, name: place.name },
       discontinue: false,
       detailList: detailRows,
     });

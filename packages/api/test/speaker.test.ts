@@ -61,10 +61,12 @@ describe("speaker.profile", () => {
       week: expect.arrayContaining([{ date: "2026-12-14", day: "monday" }]),
     });
     expect(
-      profile.lectures.map((k) => ({
-        id: k.id,
-        place: k.place.name,
-        occurrences: k.occurrences.map((s) => `${s.date} ${s.startTime}`),
+      profile.lectures.map((lecture) => ({
+        id: lecture.id,
+        place: lecture.place.name,
+        occurrences: lecture.occurrences.map(
+          (occurrence) => `${occurrence.date} ${occurrence.startTime}`,
+        ),
       })),
     ).toEqual([
       { id: tafsir.id, place: "Masjid Istiqlal", occurrences: ["2026-12-17 19:30"] },
@@ -125,13 +127,13 @@ describe("speaker.profile", () => {
     const profile = await t.anonymous().speaker.profile({ id: uah.id });
 
     expect(
-      profile.lectures.flatMap((k) =>
-        k.occurrences.map((s) => ({
-          title: k.title,
-          date: s.date,
-          cancelled: s.cancelled,
-          speakers: s.speakers.map((p) => p.name),
-          original: s.originalSpeakers?.map((p) => p.name) ?? null,
+      profile.lectures.flatMap((lecture) =>
+        lecture.occurrences.map((occurrence) => ({
+          title: lecture.title,
+          date: occurrence.date,
+          cancelled: occurrence.cancelled,
+          speakers: occurrence.speakers.map((speaker) => speaker.name),
+          original: occurrence.originalSpeakers?.map((speaker) => speaker.name) ?? null,
         })),
       ),
     ).toEqual([
@@ -222,7 +224,7 @@ describe("speaker.profile: hidden data", () => {
 
     const profile = await t.anonymous().speaker.profile({ id: uah.id });
 
-    expect(profile.lectures.map((k) => k.id)).toEqual([visible.id]);
+    expect(profile.lectures.map((lecture) => lecture.id)).toEqual([visible.id]);
     expect(profile.lectures[0]!.occurrences).toEqual([
       expect.objectContaining({ date: "2026-12-15", cancelled: false, exceptions: [] }),
     ]);

@@ -14,7 +14,7 @@ describe("search.combined: Speakers", () => {
 
     const result = await t.anonymous().search.combined({ q: "adi hidayt" });
 
-    expect(result.speakers.map((p) => p.id)).toEqual([uah.id]);
+    expect(result.speakers.map((speaker) => speaker.id)).toEqual([uah.id]);
   });
 
   it("accepts two-letter queries, as sent by the Search tab and admin", async () => {
@@ -22,7 +22,7 @@ describe("search.combined: Speakers", () => {
 
     const result = await t.anonymous().search.combined({ q: "aa" });
 
-    expect(result.speakers.map((p) => p.id)).toEqual([aa.id]);
+    expect(result.speakers.map((speaker) => speaker.id)).toEqual([aa.id]);
   });
 
   it.each(["UAH", "uah", "adi hidayat", "ustadz adi hidayat"])(

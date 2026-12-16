@@ -168,7 +168,8 @@ describe("On Hold because of photos removed by an Admin", () => {
     }
     const gallery = async () =>
       (await t.anonymous().photo.place({ placeId: place.id })).community.map((f) => f.id);
-    const onHold = async () => (await t.admin().admin.onHold.list()).some((a) => a.id === id);
+    const onHold = async () =>
+      (await t.admin().admin.onHold.list()).some((account) => account.id === id);
     return { id, photos, gallery, onHold };
   }
 

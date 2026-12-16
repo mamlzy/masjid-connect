@@ -39,24 +39,28 @@ export const editProposalQueue: QueueKind = {
     );
 
     return rows.flatMap((r) => {
-      const u = summary.get(r.id);
-      if (!u) return [];
-      const lecture = u.target.kind === "lecture";
-      const action = u.discontinue ? "Berhenti" : lecture ? "Edit Kajian" : "Edit Tempat";
+      const editProposal = summary.get(r.id);
+      if (!editProposal) return [];
+      const lecture = editProposal.target.kind === "lecture";
+      const action = editProposal.discontinue
+        ? "Berhenti"
+        : lecture
+          ? "Edit Kajian"
+          : "Edit Tempat";
       return [
         {
           id: r.id,
-          title: `${action} · ${u.targetName}`,
-          subtitle: lecture ? u.place.name : null,
-          details: u.discontinue
+          title: `${action} · ${editProposal.targetName}`,
+          subtitle: lecture ? editProposal.place.name : null,
+          details: editProposal.discontinue
             ? [{ label: "Usulan", value: "Kajian ini sudah tidak diadakan lagi" }]
-            : u.detailList.map((x) => ({
+            : editProposal.detailList.map((x) => ({
                 label: x.label,
                 value: `${empty(x.old)} → ${empty(x.new)}`,
               })),
           link: lecture
-            ? { label: "Lihat Kajian", href: `/kajian/${u.target.id}` }
-            : { label: "Lihat Tempat", href: `/tempat/${u.target.id}` },
+            ? { label: "Lihat Kajian", href: `/kajian/${editProposal.target.id}` }
+            : { label: "Lihat Tempat", href: `/tempat/${editProposal.target.id}` },
           proposer: (r.proposerId && proposer.get(r.proposerId)) || null,
           confirmation: confirmation.get(r.id)!,
           createdAt: r.createdAt.toISOString(),

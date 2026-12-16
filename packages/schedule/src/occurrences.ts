@@ -72,9 +72,9 @@ export function computeOccurrences<P, C extends Exception<P> = Exception<P>>({
   range,
 }: ComputeOccurrencesInput<P, C>): Occurrence<P, C>[] {
   return datesWithin(range.from, range.until)
-    .filter((t) => matchesPattern(lecture.pattern, t))
+    .filter((date) => matchesPattern(lecture.pattern, date))
     .map((date) => {
-      const appliesOn = exceptions.filter((p) => p.date === date);
+      const appliesOn = exceptions.filter((exception) => exception.date === date);
       const occurrence: Occurrence<P, C> = {
         date,
         day: dayOf(date),
@@ -84,18 +84,18 @@ export function computeOccurrences<P, C extends Exception<P> = Exception<P>>({
         changed: appliesOn.length > 0,
         exceptions: appliesOn,
       };
-      for (const p of appliesOn) {
-        switch (p.kind) {
+      for (const exception of appliesOn) {
+        switch (exception.kind) {
           case "cancelled":
             occurrence.cancelled = true;
             break;
           case "speaker_changed":
             occurrence.originalSpeakers = lecture.speakers;
-            occurrence.speakers = p.speakers;
+            occurrence.speakers = exception.speakers;
             break;
           case "time_changed":
-            occurrence.startTime = p.time;
-            occurrence.start = localTimeToInstant(date, p.time, place.timeZone);
+            occurrence.startTime = exception.time;
+            occurrence.start = localTimeToInstant(date, exception.time, place.timeZone);
             occurrence.estimate = false;
             break;
         }

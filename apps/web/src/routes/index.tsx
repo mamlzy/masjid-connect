@@ -28,8 +28,9 @@ export const Route = createFileRoute("/")({ component: Home });
 /** Occurrences that started less than this ago count as ongoing; older ones are collapsed. */
 const STILL_RUNNING_MS = 90 * 60_000;
 
-const key = (s: NearbyOccurrence) => `${s.lecture.id}:${s.occurrence.date}`;
-const start = (s: NearbyOccurrence) => Date.parse(s.occurrence.start);
+const key = (occurrence: NearbyOccurrence) =>
+  `${occurrence.lecture.id}:${occurrence.occurrence.date}`;
+const start = (occurrence: NearbyOccurrence) => Date.parse(occurrence.occurrence.start);
 
 function Home() {
   const location = useActiveLocation();
@@ -151,12 +152,12 @@ function Home() {
   );
 }
 
-function toDisplay(s: {
+function toDisplay(prayerTime: {
   prayer: DisplayedPrayer["prayer"];
   time: string;
   at: Date;
 }): DisplayedPrayer {
-  return { prayer: s.prayer, time: s.time, at: s.at.getTime() };
+  return { prayer: prayerTime.prayer, time: prayerTime.time, at: prayerTime.at.getTime() };
 }
 
 /** Home chips, in display order. */
@@ -191,7 +192,7 @@ function HomeContent({
   const visitorZone = useVisitorZone();
   const [viewPast, setViewPast] = useState(false);
   const days = dayChoices(today);
-  const selected = days.find((h) => h.date === (date ?? today)) ?? days[0]!;
+  const selected = days.find((day) => day.date === (date ?? today)) ?? days[0]!;
   const otherDay = selected.date !== today;
 
   // The server's highlight is used until the client clock runs; then it is recomputed so an
@@ -199,11 +200,17 @@ function HomeContent({
   const highlight = otherDay
     ? null
     : now
-      ? (data.occurrences.find((s) => !s.occurrence.cancelled && start(s) > now) ?? null)
+      ? (data.occurrences.find(
+          (occurrence) => !occurrence.occurrence.cancelled && start(occurrence) > now,
+        ) ?? null)
       : data.highlight;
-  const other = data.occurrences.filter((s) => !highlight || key(s) !== key(highlight));
-  const alreadyPast = now ? other.filter((s) => start(s) <= now - STILL_RUNNING_MS) : [];
-  const list = viewPast ? other : other.filter((s) => !alreadyPast.includes(s));
+  const other = data.occurrences.filter(
+    (occurrence) => !highlight || key(occurrence) !== key(highlight),
+  );
+  const alreadyPast = now
+    ? other.filter((occurrence) => start(occurrence) <= now - STILL_RUNNING_MS)
+    : [];
+  const list = viewPast ? other : other.filter((occurrence) => !alreadyPast.includes(occurrence));
 
   return (
     <>
@@ -225,13 +232,13 @@ function HomeContent({
       </SectionTitle>
       <div className="grid gap-2 pb-2.5">
         <ChipRow label="Pilih hari">
-          {days.map((h) => (
+          {days.map((day) => (
             <ChipButton
-              key={h.date}
-              active={h.date === selected.date}
-              onClick={() => selectDate(h.date === today ? null : h.date)}
+              key={day.date}
+              active={day.date === selected.date}
+              onClick={() => selectDate(day.date === today ? null : day.date)}
             >
-              {h.label}
+              {day.label}
             </ChipButton>
           ))}
         </ChipRow>
@@ -256,15 +263,15 @@ function HomeContent({
               : `Lihat ${alreadyPast.length} kajian yang sudah lewat`}
           </button>
         ) : null}
-        {list.map((s) => (
+        {list.map((occurrence) => (
           <NearbyOccurrenceCard
-            key={key(s)}
-            item={s}
+            key={key(occurrence)}
+            item={occurrence}
             inProgress={
               now !== null &&
-              !s.occurrence.cancelled &&
-              start(s) <= now &&
-              start(s) > now - STILL_RUNNING_MS
+              !occurrence.occurrence.cancelled &&
+              start(occurrence) <= now &&
+              start(occurrence) > now - STILL_RUNNING_MS
             }
           />
         ))}

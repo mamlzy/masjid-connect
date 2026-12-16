@@ -70,11 +70,14 @@ function SpeakerContent({ profile }: { profile: SpeakerProfile }) {
 
   // This week's Occurrences across all Places, grouped by date (Place local time).
   const occurrences = profile.lectures
-    .flatMap((lecture) => lecture.occurrences.map((s) => ({ lecture, occurrence: s })))
+    .flatMap((lecture) => lecture.occurrences.map((occurrence) => ({ lecture, occurrence })))
     .toSorted((a, b) => a.occurrence.start.localeCompare(b.occurrence.start));
   const perDay = profile.week
-    .map((p) => ({ ...p, occurrences: occurrences.filter((s) => s.occurrence.date === p.date) }))
-    .filter((p) => p.occurrences.length);
+    .map((weekDay) => ({
+      ...weekDay,
+      occurrences: occurrences.filter((occurrence) => occurrence.occurrence.date === weekDay.date),
+    }))
+    .filter((weekDay) => weekDay.occurrences.length);
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6">

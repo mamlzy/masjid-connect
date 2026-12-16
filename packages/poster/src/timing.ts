@@ -66,7 +66,7 @@ export function readTime(text: string): Column<LectureTiming> | null {
   }
   const [first] = findings;
   if (!first) return null;
-  const differs = new Set(findings.map((t) => t.time)).size > 1;
+  const differs = new Set(findings.map((finding) => finding.time)).size > 1;
   return { value: { kind: "fixed", time: first.time }, confirmed: first.confirmed && !differs };
 }
 

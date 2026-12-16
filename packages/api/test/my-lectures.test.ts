@@ -13,11 +13,14 @@ type Week = InferRouterOutputs<AppRouter>["myLectures"]["week"];
 function compact(week: Week) {
   return Object.fromEntries(
     week.days
-      .filter((h) => h.groups.length)
-      .map((h) => [
-        h.date,
-        h.groups.flatMap((k) =>
-          k.occurrences.map((s) => [k.timing, `${s.lecture.title} @ ${s.place.name}`]),
+      .filter((day) => day.groups.length)
+      .map((day) => [
+        day.date,
+        day.groups.flatMap((group) =>
+          group.occurrences.map((occurrence) => [
+            group.timing,
+            `${occurrence.lecture.title} @ ${occurrence.place.name}`,
+          ]),
         ),
       ]),
   );
@@ -70,7 +73,7 @@ describe("myLectures.week: Occurrences from followed Speakers and Places", () =>
     const week = await aisyah.myLectures.week({});
 
     expect(week.today).toBe("2026-12-15");
-    expect(week.days.map((h) => `${h.day} ${h.date}`)).toEqual([
+    expect(week.days.map((day) => `${day.day} ${day.date}`)).toEqual([
       "monday 2026-12-14",
       "tuesday 2026-12-15",
       "wednesday 2026-12-16",

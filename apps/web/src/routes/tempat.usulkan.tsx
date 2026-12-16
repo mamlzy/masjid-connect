@@ -244,7 +244,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
               if (send.data || send.error) send.reset();
             }}
             onSelect={(id) =>
-              setSelected(id ? (nearby?.places.find((t) => t.id === id) ?? null) : null)
+              setSelected(id ? (nearby?.places.find((place) => place.id === id) ?? null) : null)
             }
           />
           {/* Pin in the middle: the map moves, the pin's tip points at the center. */}
@@ -324,9 +324,9 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
             value={fields.kind ? [fields.kind] : []}
             onValueChange={([kind]) => kind && update({ kind })}
           >
-            {(Object.keys(PLACE_KIND_LABEL) as PlaceKind[]).map((j) => (
-              <ToggleGroupItem key={j} value={j}>
-                {PLACE_KIND_LABEL[j]}
+            {(Object.keys(PLACE_KIND_LABEL) as PlaceKind[]).map((kind) => (
+              <ToggleGroupItem key={kind} value={kind}>
+                {PLACE_KIND_LABEL[kind]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

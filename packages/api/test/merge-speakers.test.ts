@@ -44,7 +44,7 @@ describe("admin.speaker.merge", () => {
     await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const profile = await t.anonymous().speaker.profile({ id: target.id });
-    expect(profile.lectures.map((k) => k.id)).toEqual([lecture.id]);
+    expect(profile.lectures.map((listed) => listed.id)).toEqual([lecture.id]);
     expect(profile.alias).toEqual(["Adi Hidayat Lc", "UAH", "Ustadz Adi"]);
     expect(profile.links).toEqual(["https://www.youtube.com/@AdiHidayatOfficial"]);
   });
@@ -56,7 +56,7 @@ describe("admin.speaker.merge", () => {
 
     const profile = await t.anonymous().speaker.profile({ id: source.id });
     expect(profile.id).toBe(target.id);
-    expect(profile.lectures.map((k) => k.id)).toEqual([lecture.id]);
+    expect(profile.lectures.map((listed) => listed.id)).toEqual([lecture.id]);
   });
 
   it("following the old Speaker after the merge means following the target", async () => {
@@ -69,7 +69,7 @@ describe("admin.speaker.merge", () => {
       followed: true,
       followerCount: 1,
     });
-    expect((await aisyah.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
+    expect((await aisyah.follow.list()).speakers.map((speaker) => speaker.id)).toEqual([target.id]);
 
     expect(await aisyah.follow.remove({ kind: "speaker", id: source.id })).toEqual({
       followed: false,
@@ -84,10 +84,10 @@ describe("admin.speaker.merge", () => {
     await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const result = await t.anonymous().search.combined({ q: "UAH" });
-    expect(result.speakers.map((p) => p.id)).toEqual([target.id]);
-    expect((await t.anonymous().speaker.search({ q: "UAH" })).map((p) => p.id)).toEqual([
-      target.id,
-    ]);
+    expect(result.speakers.map((speaker) => speaker.id)).toEqual([target.id]);
+    expect((await t.anonymous().speaker.search({ q: "UAH" })).map((speaker) => speaker.id)).toEqual(
+      [target.id],
+    );
   });
 
   it("moves followers without duplicating those who already followed both", async () => {
@@ -100,8 +100,8 @@ describe("admin.speaker.merge", () => {
 
     await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
-    expect((await aisyah.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
-    expect((await budi.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
+    expect((await aisyah.follow.list()).speakers.map((speaker) => speaker.id)).toEqual([target.id]);
+    expect((await budi.follow.list()).speakers.map((speaker) => speaker.id)).toEqual([target.id]);
     // Follow status of the target: two followers.
     expect(await aisyah.follow.add({ kind: "speaker", id: target.id })).toEqual({
       followed: true,
@@ -136,10 +136,15 @@ describe("admin.speaker.merge", () => {
 
     const detail = await t.anonymous().place.detail({ id: place.id });
     const speakerAt = (id: string) =>
-      detail.lectures.find((k) => k.id === id)!.occurrences[0]!.speakers.map((p) => p.name);
+      detail.lectures
+        .find((lecture) => lecture.id === id)!
+        .occurrences[0]!.speakers.map((speaker) => speaker.name);
     expect(speakerAt(shared.id)).toEqual(["Adi Hidayat"]);
     expect(speakerAt(recurring.id)).toEqual(["Adi Hidayat"]);
-    expect(detail.speakers.map((p) => p.name).toSorted()).toEqual(["Adi Hidayat", "Budi"]);
+    expect(detail.speakers.map((speaker) => speaker.name).toSorted()).toEqual([
+      "Adi Hidayat",
+      "Budi",
+    ]);
   });
 
   it("the target becomes Verified when the source is Verified", async () => {
@@ -167,8 +172,8 @@ describe("admin.speaker.merge", () => {
     });
     expect(result.result).toBe("created");
     const detail = await t.anonymous().place.detail({ id: place.id });
-    const fajr = detail.lectures.find((k) => k.title === "Kajian Subuh")!;
-    expect(fajr.speakers.map((p) => p.id)).toEqual([target.id]);
+    const fajr = detail.lectures.find((lecture) => lecture.title === "Kajian Subuh")!;
+    expect(fajr.speakers.map((speaker) => speaker.id)).toEqual([target.id]);
   });
 
   it("pending photos from the same User on both Speakers: the source's is rejected, the target's stays pending", async () => {

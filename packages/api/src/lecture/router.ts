@@ -113,9 +113,9 @@ const propose = requireLogin
     const now = context.clock.now();
     const proposerId = context.user.id;
 
-    for (const p of input.speakers) {
-      if ("new" in p && !genderFromHonorific(p.new.honorific) && !p.new.gender) {
-        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.new.name}` });
+    for (const speaker of input.speakers) {
+      if ("new" in speaker && !genderFromHonorific(speaker.new.honorific) && !speaker.new.gender) {
+        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${speaker.new.name}` });
       }
     }
 
@@ -131,7 +131,7 @@ const propose = requireLogin
         const duplicates = await findSimilarLectures(tx, input, location, now);
         if (duplicates.length) return { result: "duplicate" as const, duplicates };
       }
-      const newSpeaker = input.speakers.filter((p) => "new" in p).length;
+      const newSpeaker = input.speakers.filter((speaker) => "new" in speaker).length;
       await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
 
       const speakerIds = await prepareSpeakers(tx, input.speakers, { proposerId, now });
@@ -184,24 +184,24 @@ export async function prepareSpeakers(
   list: ({ id: string } | { new: z.infer<typeof NewSpeakerSchema> })[],
   { proposerId, now }: { proposerId: string; now: Date },
 ): Promise<string[]> {
-  const existingIds = list.flatMap((p) => ("id" in p ? [p.id] : []));
+  const existingIds = list.flatMap((speaker) => ("id" in speaker ? [speaker.id] : []));
   const exists = existingIds.length
     ? await tx
         .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
         .from(speakers)
         .where(and(inArray(speakers.id, existingIds), VISIBLE_OR_MERGED_SPEAKER))
     : [];
-  const target = new Map(exists.map((p) => [p.id, p.mergedIntoId ?? p.id]));
+  const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
 
   const result: string[] = [];
-  for (const p of list) {
-    if ("id" in p) {
-      const id = target.get(p.id);
+  for (const speaker of list) {
+    if ("id" in speaker) {
+      const id = target.get(speaker.id);
       if (!id) throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
       result.push(id);
       continue;
     }
-    const { name, honorific, gender, alias } = p.new;
+    const { name, honorific, gender, alias } = speaker.new;
     const [next] = await tx
       .insert(speakers)
       .values({

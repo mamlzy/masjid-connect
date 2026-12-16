@@ -128,10 +128,10 @@ export function useActiveLocation() {
 
 /** "Jakarta" for a chosen city; for coordinates, the nearest selectable city within 30 km. */
 export function locationName(location: ActiveLocation): string {
-  if (location.kind === "city") return CITIES.find((k) => k.id === location.city)!.name;
-  const nearest = CITIES.map((k) => ({
-    name: k.name,
-    distance: distanceMeters(location, { lat: k.center.y, lng: k.center.x }),
+  if (location.kind === "city") return CITIES.find((city) => city.id === location.city)!.name;
+  const nearest = CITIES.map((city) => ({
+    name: city.name,
+    distance: distanceMeters(location, { lat: city.center.y, lng: city.center.x }),
   })).toSorted((a, b) => a.distance - b.distance)[0]!;
   return nearest.distance <= 30_000 ? `Sekitar ${nearest.name}` : "Lokasimu saat ini";
 }

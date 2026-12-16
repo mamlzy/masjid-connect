@@ -54,8 +54,8 @@ export function MergeSection() {
       <SpeakerPicker
         label="Sumber (dihapus dari pencarian)"
         selected={source}
-        onSelect={(p) => {
-          setSource(p);
+        onSelect={(speaker) => {
+          setSource(speaker);
           setConfirmed(false);
           setDone(null);
         }}
@@ -64,8 +64,8 @@ export function MergeSection() {
       <SpeakerPicker
         label="Tujuan (yang dipertahankan)"
         selected={target}
-        onSelect={(p) => {
-          setTarget(p);
+        onSelect={(speaker) => {
+          setTarget(speaker);
           setConfirmed(false);
           setDone(null);
         }}
@@ -116,7 +116,7 @@ function SpeakerPicker({
 }: {
   label: string;
   selected: SelectedSpeaker | null;
-  onSelect: (p: SelectedSpeaker | null) => void;
+  onSelect: (speaker: SelectedSpeaker | null) => void;
 }) {
   const id = useId();
   const [q, setQ] = useState("");
@@ -174,26 +174,28 @@ function SpeakerPicker({
         <div className="bg-secondary h-12 animate-pulse rounded-xl" />
       ) : result.data.length ? (
         <ul className="divide-border bg-card grid divide-y rounded-xl border">
-          {result.data.map((p) => (
-            <li key={p.id}>
+          {result.data.map((speaker) => (
+            <li key={speaker.id}>
               <button
                 type="button"
                 className="hover:bg-secondary flex w-full items-center gap-3 px-3 py-2 text-left"
                 onClick={() => {
-                  onSelect(p);
+                  onSelect(speaker);
                   setQ("");
                 }}
               >
-                <SpeakerAvatar gender={p.gender} className="size-8" />
+                <SpeakerAvatar gender={speaker.gender} className="size-8" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold">{fullName(p)}</span>
-                  {p.alias.length ? (
+                  <span className="block truncate text-sm font-bold">{fullName(speaker)}</span>
+                  {speaker.alias.length ? (
                     <span className="text-muted-foreground block truncate text-xs">
-                      {p.alias.join(", ")}
+                      {speaker.alias.join(", ")}
                     </span>
                   ) : null}
                 </span>
-                <span className="text-muted-foreground text-xs">{STATUS_LABEL[p.status]}</span>
+                <span className="text-muted-foreground text-xs">
+                  {STATUS_LABEL[speaker.status]}
+                </span>
               </button>
             </li>
           ))}

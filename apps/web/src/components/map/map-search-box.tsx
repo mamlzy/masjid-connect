@@ -48,11 +48,12 @@ const sameQuery = (a: Query | null, b: Query | null) =>
   a.center.lat === b.center.lat &&
   a.center.lng === b.center.lng;
 
-const resultName = (h: MapSearchResult) => (h.kind === "place" ? h.place.name : h.address.name);
-const resultKey = (h: MapSearchResult) => {
-  if (h.kind === "place") return `tempat-${h.place.id}`;
-  const { osm, point } = h.address;
-  return osm ? `osm-${osm.type}-${osm.id}` : `titik-${point.lat},${point.lng}`;
+const resultName = (result: MapSearchResult) =>
+  result.kind === "place" ? result.place.name : result.address.name;
+const resultKey = (result: MapSearchResult) => {
+  if (result.kind === "place") return `place-${result.place.id}`;
+  const { osm, point } = result.address;
+  return osm ? `osm-${osm.type}-${osm.id}` : `point-${point.lat},${point.lng}`;
 };
 
 interface Props {

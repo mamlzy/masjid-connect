@@ -32,19 +32,22 @@ export const placeQueue: QueueKind = {
       rows.map((r) => r.proposerId),
     );
 
-    return rows.map((t) => ({
-      id: t.id,
-      title: t.name,
-      subtitle: PLACE_KIND_LABEL[t.kind],
+    return rows.map((place) => ({
+      id: place.id,
+      title: place.name,
+      subtitle: PLACE_KIND_LABEL[place.kind],
       details: [
-        ...(t.address ? [{ label: "Patokan", value: t.address }] : []),
-        { label: "Koordinat", value: `${t.location.y.toFixed(6)}, ${t.location.x.toFixed(6)}` },
-        { label: "Zona waktu", value: t.timeZone },
+        ...(place.address ? [{ label: "Patokan", value: place.address }] : []),
+        {
+          label: "Koordinat",
+          value: `${place.location.y.toFixed(6)}, ${place.location.x.toFixed(6)}`,
+        },
+        { label: "Zona waktu", value: place.timeZone },
       ],
-      link: { label: "Lihat Tempat", href: `/tempat/${t.id}` },
-      proposer: (t.proposerId && proposer.get(t.proposerId)) || null,
-      confirmation: confirmation.get(t.id)!,
-      createdAt: t.createdAt.toISOString(),
+      link: { label: "Lihat Tempat", href: `/tempat/${place.id}` },
+      proposer: (place.proposerId && proposer.get(place.proposerId)) || null,
+      confirmation: confirmation.get(place.id)!,
+      createdAt: place.createdAt.toISOString(),
     }));
   },
 

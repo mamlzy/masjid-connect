@@ -42,7 +42,7 @@ describe("share.lecture", () => {
     });
     expect(result.today).toBe("2026-12-15");
     // Four weeks ahead from today (WITA Place): Thursday 17 to Monday 11 Jan.
-    expect(result.lecture.occurrences.map((s) => s.date)).toEqual([
+    expect(result.lecture.occurrences.map((occurrence) => occurrence.date)).toEqual([
       "2026-12-17",
       "2026-12-21",
       "2026-12-24",
@@ -174,9 +174,11 @@ describe("share.lecture", () => {
         address: null,
       });
       expect(result.og.description).toBe(`${schedule} · Aula Contoh`);
-      expect(result.lecture.occurrences.map((s) => s.date).slice(0, occurrences.length)).toEqual(
-        occurrences,
-      );
+      expect(
+        result.lecture.occurrences
+          .map((occurrence) => occurrence.date)
+          .slice(0, occurrences.length),
+      ).toEqual(occurrences);
     },
   );
 
@@ -184,9 +186,9 @@ describe("share.lecture", () => {
     { testCase: "a Rejected Lecture", lecture: { status: "rejected" }, place: {} },
     { testCase: "a Discontinued Lecture", lecture: { status: "discontinued" }, place: {} },
     { testCase: "a Rejected Place", lecture: {}, place: { status: "rejected" } },
-  ] as const)("$testCase cannot be shared", async (k) => {
-    const place = await seedPlace(t.db, k.place);
-    const lecture = await seedLecture(t.db, { placeId: place.id, ...k.lecture });
+  ] as const)("$testCase cannot be shared", async (example) => {
+    const place = await seedPlace(t.db, example.place);
+    const lecture = await seedLecture(t.db, { placeId: place.id, ...example.lecture });
 
     await expect(t.anonymous().share.lecture({ id: lecture.id })).rejects.toMatchObject({
       code: "NOT_FOUND",

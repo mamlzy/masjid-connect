@@ -65,18 +65,22 @@ export async function countConfirmations(
     )
     .groupBy(confirmations.targetId, confirmations.verdict);
   for (const r of rows) {
-    const h = result.get(r.id)!;
-    if (r.value === "correct") h.correct = r.n;
-    else h.incorrect = r.n;
+    const counts = result.get(r.id)!;
+    if (r.value === "correct") counts.correct = r.n;
+    else counts.incorrect = r.n;
   }
   return result;
 }
 
 /** The status a Proposal reaches with these counts, or null if no threshold is met yet. */
-export function statusFromCounts(h: ConfirmationCounts, a: Thresholds): ProposalStatus | null {
-  const score = h.correct - h.incorrect;
-  if (h.correct >= a.confirmationThreshold && score >= a.scoreThreshold) return "verified";
-  if (score <= -a.scoreThreshold) return "rejected";
+export function statusFromCounts(
+  counts: ConfirmationCounts,
+  thresholds: Thresholds,
+): ProposalStatus | null {
+  const score = counts.correct - counts.incorrect;
+  if (counts.correct >= thresholds.confirmationThreshold && score >= thresholds.scoreThreshold)
+    return "verified";
+  if (score <= -thresholds.scoreThreshold) return "rejected";
   return null;
 }
 
@@ -125,11 +129,11 @@ export async function setStatus(
 /** Number of this User's Rejected Proposals, all kinds, all time. */
 export async function rejectedCount(db: Db | Tx, userId: string): Promise<number> {
   let total = 0;
-  for (const t of REJECTED_SOURCES) {
+  for (const source of REJECTED_SOURCES) {
     const [r] = await db
       .select({ n: count() })
-      .from(t)
-      .where(and(eq(t.proposerId, userId), eq(t.status, "rejected")));
+      .from(source)
+      .where(and(eq(source.proposerId, userId), eq(source.status, "rejected")));
     total += r?.n ?? 0;
   }
   return total;

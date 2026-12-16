@@ -70,7 +70,7 @@ export function OccurrenceActions({
             className={buttonClass}
             aria-expanded={open}
             aria-controls={idPanel}
-            onClick={() => setOpen((b) => !b)}
+            onClick={() => setOpen((wasOpen) => !wasOpen)}
           >
             <CalendarPlus />
             Kalender

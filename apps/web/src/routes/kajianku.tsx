@@ -128,8 +128,8 @@ function Timeline({
     : followedOnline;
   const thisWeek = !date;
   const day =
-    data.days.find((h) => h.date === choice) ??
-    data.days.find((h) => h.date === data.today) ??
+    data.days.find((weekDay) => weekDay.date === choice) ??
+    data.days.find((weekDay) => weekDay.date === data.today) ??
     data.days[0]!;
   const empty = followed && !followed.speakers.length && !followed.places.length;
   const start = data.days[0]!.date;
@@ -173,29 +173,29 @@ function Timeline({
         </div>
         {fromStorage ? <OfflineMarker createdAt={fromStorage.createdAt} /> : null}
         <div role="tablist" aria-label="Hari" className="relative mt-3 grid grid-cols-7 gap-1">
-          {data.days.map((h) => {
-            const active = h.date === day.date;
-            const hasOccurrence = h.groups.length > 0;
+          {data.days.map((weekDay) => {
+            const active = weekDay.date === day.date;
+            const hasOccurrence = weekDay.groups.length > 0;
             return (
               <button
-                key={h.date}
+                key={weekDay.date}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                aria-label={`${dayName(h.day)} ${formatShortDate(h.date)}`}
-                onClick={() => setChoice(h.date)}
+                aria-label={`${dayName(weekDay.day)} ${formatShortDate(weekDay.date)}`}
+                onClick={() => setChoice(weekDay.date)}
                 className={cn(
                   "text-muted-foreground relative grid justify-items-center gap-0.5 rounded-[14px] py-1.5 text-[10.5px] font-semibold",
                   active && "bg-primary text-primary-foreground",
                 )}
               >
-                {SHORT_DAYS[h.day]}
+                {SHORT_DAYS[weekDay.day]}
                 <b
                   className={cn("text-foreground text-[15px]", active && "text-primary-foreground")}
                 >
-                  {Number(h.date.slice(8))}
+                  {Number(weekDay.date.slice(8))}
                 </b>
-                {h.date === data.today ? <span className="sr-only">(hari ini)</span> : null}
+                {weekDay.date === data.today ? <span className="sr-only">(hari ini)</span> : null}
                 {hasOccurrence && !active ? (
                   <span aria-hidden className="bg-primary absolute bottom-1 size-1 rounded-full" />
                 ) : null}
@@ -236,7 +236,7 @@ const PRAYER_GROUPS: Record<TimeGroup, PrayerName | null> = {
   isha: "isha",
 };
 
-const startMs = (s: MyLecturesOccurrence) => Date.parse(s.occurrence.start);
+const startMs = (occurrence: MyLecturesOccurrence) => Date.parse(occurrence.occurrence.start);
 
 function TimelineDay({
   day,
@@ -253,31 +253,37 @@ function TimelineDay({
   // Next group: the first with an Occurrence that hasn't started, for today only.
   const next =
     day.date === today
-      ? day.groups.find((k) => k.occurrences.some((s) => startMs(s) > nowInstant))
+      ? day.groups.find((group) =>
+          group.occurrences.some((occurrence) => startMs(occurrence) > nowInstant),
+        )
       : undefined;
 
   return (
     <>
-      {day.groups.map((k) => {
-        const past = k.occurrences.every((s) => startMs(s) <= nowInstant);
-        const continues = k === next;
+      {day.groups.map((group) => {
+        const past = group.occurrences.every((occurrence) => startMs(occurrence) <= nowInstant);
+        const continues = group === next;
         const nextOccurrence = continues
-          ? k.occurrences.find((s) => startMs(s) > nowInstant)
+          ? group.occurrences.find((occurrence) => startMs(occurrence) > nowInstant)
           : undefined;
         return (
-          <section key={k.timing} className="mx-4 mb-4" aria-label={timeGroupName(k.timing)}>
+          <section
+            key={group.timing}
+            className="mx-4 mb-4"
+            aria-label={timeGroupName(group.timing)}
+          >
             <div className="mb-2 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-[13.5px] font-extrabold">
                 <i
                   aria-hidden
                   className={cn("size-2 rounded-full", past ? "bg-border" : "bg-primary")}
                 />
-                {timeGroupName(k.timing)}
+                {timeGroupName(group.timing)}
               </h2>
               {nextOccurrence ? (
                 <Badge>{timeLeft(startMs(nextOccurrence) - nowInstant)}</Badge>
               ) : (
-                <PrayerTimeRow group={k} date={day.date} visitorZone={visitorZone} />
+                <PrayerTimeRow group={group} date={day.date} visitorZone={visitorZone} />
               )}
             </div>
             <div
@@ -286,24 +292,24 @@ function TimelineDay({
                 continues ? "border-primary" : "border-border",
               )}
             >
-              {k.occurrences.map((s) => (
+              {group.occurrences.map((occurrence) => (
                 <OccurrenceCard
-                  key={`${s.lecture.id}-${s.occurrence.date}`}
-                  lecture={s.lecture}
-                  occurrence={s.occurrence}
-                  placeZone={s.place.timeZone}
+                  key={`${occurrence.lecture.id}-${occurrence.occurrence.date}`}
+                  lecture={occurrence.lecture}
+                  occurrence={occurrence.occurrence}
+                  placeZone={occurrence.place.timeZone}
                   visitorZone={visitorZone}
-                  place={s.place}
+                  place={occurrence.place}
                   className={cn(past && "opacity-75")}
                 >
                   {offline ? (
-                    s.attended ? (
+                    occurrence.attended ? (
                       <Badge variant="outline" className="mt-1">
                         <Check /> Hadir
                       </Badge>
                     ) : null
-                  ) : startMs(s) <= nowInstant && !s.occurrence.cancelled ? (
-                    <AttendButton occurrence={s} />
+                  ) : startMs(occurrence) <= nowInstant && !occurrence.occurrence.cancelled ? (
+                    <AttendButton occurrence={occurrence} />
                   ) : null}
                 </OccurrenceCard>
               ))}
@@ -402,26 +408,28 @@ function FollowingList({ followed }: { followed: Outputs["follow"]["list"] }) {
     <section className="mx-4 mt-6 grid gap-2.5">
       <h2 className="text-[15px] font-extrabold tracking-tight">Yang kamu ikuti</h2>
       <ul className="bg-card shadow-soft divide-border divide-y rounded-xl border">
-        {followed.places.map((t) => (
-          <li key={t.id} className="flex items-center gap-2.5 px-3 py-2.5">
+        {followed.places.map((place) => (
+          <li key={place.id} className="flex items-center gap-2.5 px-3 py-2.5">
             <span className="bg-primary-soft text-primary-ink grid size-8 shrink-0 place-items-center rounded-full">
               <MapPin className="size-4" />
             </span>
             <Link
               to="/tempat/$id"
-              params={{ id: t.id }}
+              params={{ id: place.id }}
               className="min-w-0 flex-1 truncate text-sm font-bold hover:underline"
             >
-              {t.name}
+              {place.name}
             </Link>
-            <FollowButton kind="place" id={t.id} size="sm" />
+            <FollowButton kind="place" id={place.id} size="sm" />
           </li>
         ))}
-        {followed.speakers.map((p) => (
-          <li key={p.id} className="flex items-center gap-2.5 px-3 py-2.5">
-            <SpeakerAvatar gender={p.gender} className="size-8" />
-            <span className="min-w-0 flex-1 truncate text-sm font-bold">{speakerName(p)}</span>
-            <FollowButton kind="speaker" id={p.id} size="sm" />
+        {followed.speakers.map((speaker) => (
+          <li key={speaker.id} className="flex items-center gap-2.5 px-3 py-2.5">
+            <SpeakerAvatar gender={speaker.gender} className="size-8" />
+            <span className="min-w-0 flex-1 truncate text-sm font-bold">
+              {speakerName(speaker)}
+            </span>
+            <FollowButton kind="speaker" id={speaker.id} size="sm" />
           </li>
         ))}
       </ul>

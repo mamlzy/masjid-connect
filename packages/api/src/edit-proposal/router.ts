@@ -109,9 +109,9 @@ const proposeLecture = requireLogin
         message: "Usulan berhenti tidak bisa digabung dengan perubahan lain",
       });
     }
-    for (const p of input.speakers ?? []) {
-      if ("new" in p && !genderFromHonorific(p.new.honorific) && !p.new.gender) {
-        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.new.name}` });
+    for (const speaker of input.speakers ?? []) {
+      if ("new" in speaker && !genderFromHonorific(speaker.new.honorific) && !speaker.new.gender) {
+        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${speaker.new.name}` });
       }
     }
 
@@ -122,11 +122,11 @@ const proposeLecture = requireLogin
         .innerJoin(places, eq(lectures.placeId, places.id))
         .where(and(eq(lectures.id, lectureId), VISIBLE_LECTURE_AND_PLACE));
       if (!row) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
-      const k = row.lecture;
-      requireVerified(k.status);
+      const lecture = row.lecture;
+      requireVerified(lecture.status);
 
       let changes: LectureChanges;
-      const newSpeaker = (column.speakers ?? []).filter((p) => "new" in p).length;
+      const newSpeaker = (column.speakers ?? []).filter((speaker) => "new" in speaker).length;
       if (discontinue) {
         changes = { discontinue: true };
       } else {
@@ -137,7 +137,7 @@ const proposeLecture = requireLogin
           await tx
             .select({ id: lectureSpeakers.speakerId })
             .from(lectureSpeakers)
-            .where(eq(lectureSpeakers.lectureId, k.id))
+            .where(eq(lectureSpeakers.lectureId, lecture.id))
             .orderBy(asc(lectureSpeakers.position))
         ).map((r) => r.id);
         const existingSpeakers = newSpeaker
@@ -145,11 +145,15 @@ const proposeLecture = requireLogin
           : await existingSpeakerIds(tx, (column.speakers ?? []) as { id: string }[]);
         // Fixed key order, so identical Edit Proposals can be recognised.
         changes = {
-          ...(column.pattern && !same(column.pattern, k.pattern) && { pattern: column.pattern }),
-          ...(column.timing && !same(column.timing, k.timing) && { timing: column.timing }),
-          ...(column.title !== undefined && column.title !== k.title && { title: column.title }),
-          ...(column.topic !== undefined && column.topic !== k.topic && { topic: column.topic }),
-          ...(column.audience && column.audience !== k.audience && { audience: column.audience }),
+          ...(column.pattern &&
+            !same(column.pattern, lecture.pattern) && { pattern: column.pattern }),
+          ...(column.timing && !same(column.timing, lecture.timing) && { timing: column.timing }),
+          ...(column.title !== undefined &&
+            column.title !== lecture.title && { title: column.title }),
+          ...(column.topic !== undefined &&
+            column.topic !== lecture.topic && { topic: column.topic }),
+          ...(column.audience &&
+            column.audience !== lecture.audience && { audience: column.audience }),
           ...(column.speakers &&
             (existingSpeakers === null || !same(existingSpeakers, currentSpeakers)) && {
               speakerIds: existingSpeakers ?? [],
@@ -161,7 +165,7 @@ const proposeLecture = requireLogin
       }
 
       if (!newSpeaker) {
-        const exists = await findSameProposal(tx, eq(editProposals.lectureId, k.id), changes);
+        const exists = await findSameProposal(tx, eq(editProposals.lectureId, lecture.id), changes);
         if (exists) return { result: "already_exists" as const, editProposal: { id: exists } };
       }
       await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
@@ -169,7 +173,7 @@ const proposeLecture = requireLogin
         changes.speakerIds = await prepareSpeakers(tx, column.speakers!, { proposerId, now });
       }
       const id = await save(tx, {
-        lectureId: k.id,
+        lectureId: lecture.id,
         changes,
         proposerId,
         createdAt: now,
@@ -240,16 +244,16 @@ async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<strin
       and(
         inArray(
           speakers.id,
-          list.map((p) => p.id),
+          list.map((speaker) => speaker.id),
         ),
         VISIBLE_OR_MERGED_SPEAKER,
       ),
     );
-  const target = new Map(exists.map((p) => [p.id, p.mergedIntoId ?? p.id]));
+  const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
   return [
     ...new Set(
-      list.map((p) => {
-        const id = target.get(p.id);
+      list.map((speaker) => {
+        const id = target.get(speaker.id);
         if (!id) throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
         return id;
       }),

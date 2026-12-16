@@ -240,10 +240,15 @@ function toGeoJson(places: MapPin[], clusters: MapCluster[]): DataGeoJson {
         geometry: { type: "Point" as const, coordinates: [c.location.lng, c.location.lat] },
         properties: { count: c.count },
       })),
-      ...places.map((t) => ({
+      ...places.map((place) => ({
         type: "Feature" as const,
-        geometry: { type: "Point" as const, coordinates: [t.location.lng, t.location.lat] },
-        properties: { id: t.id, name: t.name, status: t.status, hasLecture: t.hasLecture },
+        geometry: { type: "Point" as const, coordinates: [place.location.lng, place.location.lat] },
+        properties: {
+          id: place.id,
+          name: place.name,
+          status: place.status,
+          hasLecture: place.hasLecture,
+        },
       })),
     ],
   };
@@ -251,7 +256,7 @@ function toGeoJson(places: MapPin[], clusters: MapCluster[]): DataGeoJson {
 
 /** The recolored base style, plus the Places source and layers on top. */
 function addPlaceLayers(style: Style, p: Props): Style {
-  const w = MAP_COLORS[p.theme];
+  const colors = MAP_COLORS[p.theme];
   const proposal = ["==", ["get", "status"], "proposed"];
   const hasLecture = ["==", ["get", "hasLecture"], true];
   const layers: Layer[] = [
@@ -261,9 +266,9 @@ function addPlaceLayers(style: Style, p: Props): Style {
       source: SOURCE,
       filter: ["has", "count"],
       paint: {
-        "circle-color": w.primary,
+        "circle-color": colors.primary,
         "circle-radius": ["step", ["get", "count"], 17, 10, 21, 100, 26, 1000, 31],
-        "circle-stroke-color": w.surface,
+        "circle-stroke-color": colors.surface,
         "circle-stroke-width": 3,
       },
     },
@@ -278,14 +283,14 @@ function addPlaceLayers(style: Style, p: Props): Style {
         "text-size": 13,
         "text-allow-overlap": true,
       },
-      paint: { "text-color": w.onPrimary },
+      paint: { "text-color": colors.onPrimary },
     },
     {
       id: "selected-place",
       type: "circle",
       source: SOURCE,
       filter: selectedFilter(p.selected),
-      paint: { "circle-color": w.primary, "circle-opacity": 0.25, "circle-radius": 20 },
+      paint: { "circle-color": colors.primary, "circle-opacity": 0.25, "circle-radius": 20 },
     },
     {
       id: "place-pin",
@@ -297,7 +302,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
       paint: {
         // Proposed: surface fill and a thin outline, dimmer than Verified.
         // Places with an active Lecture are bigger; without one, smaller and faded.
-        "circle-color": ["case", proposal, w.surface, w.primary],
+        "circle-color": ["case", proposal, colors.surface, colors.primary],
         "circle-radius": [
           "interpolate",
           ["linear"],
@@ -307,7 +312,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
           16,
           ["case", hasLecture, 12, 7.5],
         ],
-        "circle-stroke-color": ["case", proposal, w.primary, w.surface],
+        "circle-stroke-color": ["case", proposal, colors.primary, colors.surface],
         "circle-stroke-width": ["case", proposal, 2, hasLecture, 3, 2],
         "circle-opacity": ["case", proposal, 0.85, hasLecture, 1, 0.7],
         "circle-stroke-opacity": ["case", proposal, 0.55, 1],
@@ -329,14 +334,14 @@ function addPlaceLayers(style: Style, p: Props): Style {
         "text-optional": true,
       },
       paint: {
-        "text-color": ["case", proposal, w.muted, w.primaryInk],
-        "text-halo-color": w.background,
+        "text-color": ["case", proposal, colors.muted, colors.primaryInk],
+        "text-halo-color": colors.background,
         "text-halo-width": 1.5,
       },
     },
   ] as Layer[];
 
-  const base = colorStyle(style, w);
+  const base = colorStyle(style, colors);
   return {
     ...base,
     sources: {

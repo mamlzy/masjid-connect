@@ -65,14 +65,14 @@ function AccountCard({ account }: { account: OnHoldAccount }) {
 
       {account.recentProposals.length ? (
         <ul className="divide-border grid divide-y rounded-lg border text-sm">
-          {account.recentProposals.map((u, i) => (
+          {account.recentProposals.map((proposal, i) => (
             <li key={i} className="flex items-center gap-2 px-3 py-2">
               <span className="text-muted-foreground w-16 shrink-0 text-xs">
-                {KIND_LABELS[u.kind]}
+                {KIND_LABELS[proposal.kind]}
               </span>
-              <span className="min-w-0 flex-1 truncate font-semibold">{u.title}</span>
-              <Badge variant={u.status === "rejected" ? "destructive" : "outline"}>
-                {STATUS_LABEL[u.status]}
+              <span className="min-w-0 flex-1 truncate font-semibold">{proposal.title}</span>
+              <Badge variant={proposal.status === "rejected" ? "destructive" : "outline"}>
+                {STATUS_LABEL[proposal.status]}
               </Badge>
             </li>
           ))}

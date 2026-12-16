@@ -101,7 +101,7 @@ function MapPage() {
   // The summary is stored on selection, so it stays even when the pin leaves the screen.
   const [selected, setSelected] = useState<SummaryContent | null>(null);
   const select = (id: string | null) =>
-    setSelected(id ? (places.find((t) => t.id === id) ?? null) : null);
+    setSelected(id ? (places.find((place) => place.id === id) ?? null) : null);
 
   // Search results: a Place opens like a tapped pin (even if its pin isn't loaded yet), an
   // address only moves the map. Filter chips are left alone.
@@ -204,9 +204,12 @@ function MapPage() {
             ) : null}
             {area.data?.occurrences.length ? (
               <ul className="flex [scrollbar-width:none] gap-2.5 overflow-x-auto px-4 pt-3 pb-1">
-                {area.data.occurrences.map((s) => (
-                  <li key={`${s.lecture.id}:${s.occurrence.date}`} className="flex shrink-0">
-                    <AreaOccurrenceCard item={s} showDate={!chip.today} />
+                {area.data.occurrences.map((occurrence) => (
+                  <li
+                    key={`${occurrence.lecture.id}:${occurrence.occurrence.date}`}
+                    className="flex shrink-0"
+                  >
+                    <AreaOccurrenceCard item={occurrence} showDate={!chip.today} />
                   </li>
                 ))}
               </ul>

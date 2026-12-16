@@ -14,7 +14,9 @@ type Client = RouterClient<AppRouter>;
 // Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 const earnedBadges = async (client: Client) =>
-  (await client.myContributions.summary()).badges.filter((l) => l.earned).map((l) => l.kind);
+  (await client.myContributions.summary()).badges
+    .filter((badge) => badge.earned)
+    .map((badge) => badge.kind);
 
 async function proposePlace(proposer: Client, name: string, lng: number) {
   const result = await proposer.place.propose({
@@ -27,7 +29,7 @@ async function proposePlace(proposer: Client, name: string, lng: number) {
 }
 
 const watchfulEye = async (client: Client) =>
-  (await client.myContributions.summary()).badges.find((l) => l.kind === "watchful_eye")!;
+  (await client.myContributions.summary()).badges.find((badge) => badge.kind === "watchful_eye")!;
 
 const file = () =>
   new File([readFileSync(new URL("./fixtures/photos/small.webp", import.meta.url))], "f.webp", {
@@ -78,7 +80,15 @@ describe("Badges & My Contributions", () => {
       confirmation: 0,
       photo: 0,
     });
-    expect(me.badges.map((l) => [l.kind, l.name, l.threshold, l.progress, l.earned])).toEqual([
+    expect(
+      me.badges.map((badge) => [
+        badge.kind,
+        badge.name,
+        badge.threshold,
+        badge.progress,
+        badge.earned,
+      ]),
+    ).toEqual([
       ["first_step", "Langkah Pertama", 1, 0, false],
       ["pathfinder", "Penunjuk Jalan", 1, 0, false],
       ["watchful_eye", "Mata Jamaah", 10, 0, false],
@@ -86,7 +96,7 @@ describe("Badges & My Contributions", () => {
       ["photographer", "Juru Foto", 10, 0, false],
       ["news_keeper", "Penjaga Kabar", 5, 0, false],
     ]);
-    expect(me.badges.every((l) => l.earnedAt === null)).toBe(true);
+    expect(me.badges.every((badge) => badge.earnedAt === null)).toBe(true);
   });
 
   it("anonymous visitors must sign in to see My Contributions", async () => {
@@ -159,7 +169,7 @@ describe("Badges & My Contributions", () => {
 
       let contributions = await me.myContributions.summary();
       expect(contributions.count.lecture).toBe(9);
-      expect(contributions.badges.find((l) => l.kind === "scribe")).toMatchObject({
+      expect(contributions.badges.find((badge) => badge.kind === "scribe")).toMatchObject({
         progress: 9,
         earned: false,
       });

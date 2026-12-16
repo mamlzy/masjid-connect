@@ -45,7 +45,7 @@ function mentionedDays(text: string): MentionedDays[] {
   });
 }
 
-const sortDays = (days: Day[]) => DAYS.filter((h) => days.includes(h));
+const sortDays = (days: Day[]) => DAYS.filter((day) => days.includes(day));
 
 const WEEK_NUMBER: Record<string, number | null> = {
   pertama: 1,
@@ -101,10 +101,11 @@ const NUMERIC_DATE_PATTERN = /(?<![\d.:/-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-function validDate(t: number, b: number, th: number): LocalDate | null {
-  const d = new Date(Date.UTC(th, b - 1, t));
-  if (d.getUTCFullYear() !== th || d.getUTCMonth() !== b - 1 || d.getUTCDate() !== t) return null;
-  return `${th}-${two(b)}-${two(t)}`;
+function validDate(day: number, month: number, year: number): LocalDate | null {
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day)
+    return null;
+  return `${year}-${two(month)}-${two(day)}`;
 }
 
 interface MentionedDate {
@@ -147,17 +148,17 @@ const RECURRING_PATTERN = new RegExp(
  */
 export function readPattern(text: string, today: LocalDate): Column<Pattern> | null {
   const dayList = mentionedDays(text);
-  const hasNight = dayList.some((h) => h.night);
+  const hasNight = dayList.some((day) => day.night);
 
-  for (const h of dayList) {
-    const week = weekAfter(text, h.end);
+  for (const dayMention of dayList) {
+    const week = weekAfter(text, dayMention.end);
     if (!week) continue;
     const weeksOfMonth = [...new Set(week.filter((n): n is number => n !== null))].toSorted(
       (a, b) => a - b,
     );
     return {
-      value: { kind: "monthly", day: h.day, weeksOfMonth },
-      confirmed: !h.night && week.every((n) => n !== null),
+      value: { kind: "monthly", day: dayMention.day, weeksOfMonth },
+      confirmed: !dayMention.night && week.every((n) => n !== null),
     };
   }
 
@@ -166,9 +167,9 @@ export function readPattern(text: string, today: LocalDate): Column<Pattern> | n
   if (recurring && dayList.length) {
     const lineEnd = text.indexOf("\n", recurring.index);
     const inline = dayList.filter(
-      (h) => h.start > recurring.index && (lineEnd < 0 || h.start < lineEnd),
+      (day) => day.start > recurring.index && (lineEnd < 0 || day.start < lineEnd),
     );
-    const days = sortDays((inline.length ? inline : dayList).map((h) => h.day));
+    const days = sortDays((inline.length ? inline : dayList).map((dayMention) => dayMention.day));
     return {
       value: { kind: "weekly", days: days },
       confirmed: !hasNight && !dateList.length,
@@ -177,8 +178,8 @@ export function readPattern(text: string, today: LocalDate): Column<Pattern> | n
 
   const [first] = dateList;
   if (first) {
-    const dayMatches = !dayList.length || dayList.some((h) => h.day === dayOf(first.date));
-    const singleDate = dateList.every((t) => t.date === first.date);
+    const dayMatches = !dayList.length || dayList.some((day) => day.day === dayOf(first.date));
+    const singleDate = dateList.every((dateMention) => dateMention.date === first.date);
     return {
       value: { kind: "one_off", date: first.date },
       confirmed: dayMatches && singleDate,
@@ -187,7 +188,7 @@ export function readPattern(text: string, today: LocalDate): Column<Pattern> | n
 
   if (dayList.length) {
     return {
-      value: { kind: "weekly", days: sortDays(dayList.map((h) => h.day)) },
+      value: { kind: "weekly", days: sortDays(dayList.map((day) => day.day)) },
       confirmed: false,
     };
   }

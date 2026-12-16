@@ -48,7 +48,9 @@ export function FillFromPoster({
               .catch(() => []),
           ),
       );
-      const speakers = [...new Map(searchResults.flat().map((p) => [p.id, p])).values()];
+      const speakers = [
+        ...new Map(searchResults.flat().map((speaker) => [speaker.id, speaker])).values(),
+      ];
       setState({ kind: "done", ...onResult(readPoster(text, { today, speakers })) });
     } catch {
       setState({ kind: "failed", message: "Poster gagal dibaca. Coba foto lain atau isi manual." });

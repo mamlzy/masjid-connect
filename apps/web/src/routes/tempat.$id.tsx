@@ -101,25 +101,27 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
   const proposal = place.status !== "verified";
   const route = directionsLink(place.location);
 
-  const todayInWeek = place.week.find((p) => p.date === place.today);
+  const todayInWeek = place.week.find((weekDay) => weekDay.date === place.today);
   const [day, setDay] = useState<Day>(todayInWeek?.day ?? "monday");
-  const selectedDate = place.week.find((p) => p.day === day)!.date;
+  const selectedDate = place.week.find((weekDay) => weekDay.day === day)!.date;
 
   const dayOccurrences = place.lectures
     .flatMap((lecture) =>
       lecture.occurrences
-        .filter((s) => s.date === selectedDate)
+        .filter((occurrence) => occurrence.date === selectedDate)
         .map((occurrence) => ({ lecture, occurrence })),
     )
     .toSorted((a, b) => a.occurrence.start.localeCompare(b.occurrence.start));
   const confirmation = useConfirmationSummary(
     "lecture",
-    place.lectures.filter((k) => k.status === "proposed").map((k) => k.id),
+    place.lectures.filter((lecture) => lecture.status === "proposed").map((lecture) => lecture.id),
   );
   const editProposal = useEditProposal({ placeId: place.id });
   const lectureEditProposal = (id: string) =>
-    editProposal.filter((u) => u.target.kind === "lecture" && u.target.id === id);
-  const hasOccurrence = new Set(place.lectures.flatMap((k) => k.occurrences.map((s) => s.date)));
+    editProposal.filter((edit) => edit.target.kind === "lecture" && edit.target.id === id);
+  const hasOccurrence = new Set(
+    place.lectures.flatMap((lecture) => lecture.occurrences.map((occurrence) => occurrence.date)),
+  );
 
   const description = [
     place.address,
@@ -162,7 +164,7 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
         ) : null}
         {proposal ? <PlaceConfirmation id={place.id} /> : null}
         <EditProposalNote
-          list={editProposal.filter((u) => u.target.kind === "place")}
+          list={editProposal.filter((edit) => edit.target.kind === "place")}
           className="mt-3"
         />
 
@@ -209,15 +211,15 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
           aria-label="Hari"
           className="-mx-4 my-2.5 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4"
         >
-          {place.week.map((p) => {
-            const active = p.day === day;
+          {place.week.map((weekDay) => {
+            const active = weekDay.day === day;
             return (
               <button
-                key={p.day}
+                key={weekDay.day}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setDay(p.day)}
+                onClick={() => setDay(weekDay.day)}
                 className={cn(
                   "relative shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap",
                   active
@@ -225,9 +227,9 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
                     : "bg-card border-border",
                 )}
               >
-                {dayName(p.day)}
-                {p.date === place.today ? <span className="sr-only"> (hari ini)</span> : null}
-                {hasOccurrence.has(p.date) && !active ? (
+                {dayName(weekDay.day)}
+                {weekDay.date === place.today ? <span className="sr-only"> (hari ini)</span> : null}
+                {hasOccurrence.has(weekDay.date) && !active ? (
                   <span
                     aria-hidden
                     className="bg-primary absolute top-1 right-1.5 size-1.5 rounded-full"
@@ -287,20 +289,20 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
           <section className="mt-5">
             <h2 className="mb-2.5 text-[15px] font-extrabold tracking-tight">Pemateri di sini</h2>
             <ul className="-mx-4 flex [scrollbar-width:none] gap-3.5 overflow-x-auto px-4">
-              {place.speakers.map((p) => (
+              {place.speakers.map((speaker) => (
                 <li
-                  key={p.id}
+                  key={speaker.id}
                   className="grid w-[72px] shrink-0 justify-items-center gap-1.5 text-center text-[11px] leading-tight font-semibold"
                 >
                   <Link
                     to="/pemateri/$id"
-                    params={{ id: p.id }}
+                    params={{ id: speaker.id }}
                     className="grid justify-items-center gap-1.5"
                   >
-                    <SpeakerAvatar gender={p.gender} className="size-14" />
-                    {speakerName(p)}
+                    <SpeakerAvatar gender={speaker.gender} className="size-14" />
+                    {speakerName(speaker)}
                   </Link>
-                  <FollowButton kind="speaker" id={p.id} size="sm" />
+                  <FollowButton kind="speaker" id={speaker.id} size="sm" />
                 </li>
               ))}
             </ul>
@@ -355,20 +357,20 @@ function PrayerSchedule({ place }: { place: PlaceDetail }) {
   return (
     <section aria-label={`Jadwal sholat hari ini (${place.timeZone})`} className="mt-3.5">
       <ol className="bg-card shadow-soft grid grid-cols-5 gap-1 rounded-xl border p-1.5">
-        {today.map((s) => {
-          const isNext = s.prayer === next.prayer;
+        {today.map((prayerTime) => {
+          const isNext = prayerTime.prayer === next.prayer;
           return (
             <li
-              key={s.prayer}
+              key={prayerTime.prayer}
               aria-current={isNext ? "time" : undefined}
               className={cn(
                 "text-muted-foreground grid rounded-xl py-1.5 text-center text-[11px] font-semibold",
                 isNext && "bg-primary text-primary-foreground",
               )}
             >
-              {PRAYER_LABEL[s.prayer]}
+              {PRAYER_LABEL[prayerTime.prayer]}
               <b className={cn("text-foreground text-[13px]", isNext && "text-primary-foreground")}>
-                {s.time}
+                {prayerTime.time}
               </b>
             </li>
           );

@@ -105,7 +105,7 @@ const lectureProcedure = publicProcedure
     if (!detail) throw lectureNotFound();
 
     const speakers = detail.speakers
-      .map((p) => speakerName({ honorific: p.honorific, name: p.name }))
+      .map((speaker) => speakerName({ honorific: speaker.honorific, name: speaker.name }))
       .join(", ");
     const schedule = scheduleText(k.pattern, k.timing, t.timeZone);
     const card: OgCard = {
@@ -160,10 +160,13 @@ const placeProcedure = publicProcedure
         .orderBy(asc(lectures.title), asc(lectures.id))
     )
       // Past One-off Lectures are left out.
-      .filter((k) => k.pattern.kind !== "one_off" || k.pattern.date >= today)
+      .filter((lecture) => lecture.pattern.kind !== "one_off" || lecture.pattern.date >= today)
       .toSorted((a, b) => Number(b.status === "verified") - Number(a.status === "verified"));
 
-    const lines = list.map((k) => `${k.title} · ${scheduleText(k.pattern, k.timing, t.timeZone)}`);
+    const lines = list.map(
+      (lecture) =>
+        `${lecture.title} · ${scheduleText(lecture.pattern, lecture.timing, t.timeZone)}`,
+    );
     const card: OgCard = {
       label: PLACE_KIND_LABEL[t.kind],
       title: t.name,

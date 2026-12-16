@@ -71,9 +71,9 @@ export async function mergeSpeakers(
     .select({ id: exceptions.id, speakers: exceptions.speakerIds })
     .from(exceptions)
     .where(arrayContains(exceptions.speakerIds, [sourceId]));
-  for (const p of speakerChanged) {
-    const merged = [...new Set(p.speakers!.map((id) => (id === sourceId ? targetId : id)))];
-    await tx.update(exceptions).set({ speakerIds: merged }).where(eq(exceptions.id, p.id));
+  for (const exception of speakerChanged) {
+    const merged = [...new Set(exception.speakers!.map((id) => (id === sourceId ? targetId : id)))];
+    await tx.update(exceptions).set({ speakerIds: merged }).where(eq(exceptions.id, exception.id));
   }
 
   await tx.execute(sql`

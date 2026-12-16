@@ -42,9 +42,9 @@ export async function announceNewLecture(tx: Tx, lectureId: string): Promise<voi
     .where(and(eq(lectureSpeakers.lectureId, lectureId), VISIBLE_SPEAKER))
     .orderBy(asc(lectureSpeakers.position));
   const followed = new Map<string, string>();
-  for (const b of rows) {
-    if (b.userId === k.proposerId || followed.has(b.userId)) continue;
-    followed.set(b.userId, speakerName(b.speakers));
+  for (const row of rows) {
+    if (row.userId === k.proposerId || followed.has(row.userId)) continue;
+    followed.set(row.userId, speakerName(row.speakers));
   }
 
   const content = `${k.title} · ${scheduleText(k.pattern, k.timing, k.zone)} · ${k.place}`;

@@ -56,22 +56,24 @@ export const speakerQueue: QueueKind = {
       rows.map((r) => r.proposerId),
     );
 
-    return rows.map((p) => {
-      const lectureList = thisSpeakersLectures.get(p.id);
+    return rows.map((speaker) => {
+      const lectureList = thisSpeakersLectures.get(speaker.id);
       return {
-        id: p.id,
-        title: p.honorific ? `${p.honorific} ${p.name}` : p.name,
+        id: speaker.id,
+        title: speaker.honorific ? `${speaker.honorific} ${speaker.name}` : speaker.name,
         subtitle: null,
         details: [
-          { label: "Gender", value: p.gender === "male" ? "Pria" : "Wanita" },
-          ...(p.aliases.length ? [{ label: "Alias", value: p.aliases.join(", ") }] : []),
-          ...(p.links.length ? [{ label: "Link", value: p.links.join(", ") }] : []),
+          { label: "Gender", value: speaker.gender === "male" ? "Pria" : "Wanita" },
+          ...(speaker.aliases.length
+            ? [{ label: "Alias", value: speaker.aliases.join(", ") }]
+            : []),
+          ...(speaker.links.length ? [{ label: "Link", value: speaker.links.join(", ") }] : []),
           ...(lectureList ? [{ label: "Kajian", value: lectureList.join("; ") }] : []),
         ],
-        link: { label: "Lihat profil", href: `/pemateri/${p.id}` },
-        proposer: (p.proposerId && proposer.get(p.proposerId)) || null,
+        link: { label: "Lihat profil", href: `/pemateri/${speaker.id}` },
+        proposer: (speaker.proposerId && proposer.get(speaker.proposerId)) || null,
         confirmation: null,
-        createdAt: p.createdAt.toISOString(),
+        createdAt: speaker.createdAt.toISOString(),
       };
     });
   },

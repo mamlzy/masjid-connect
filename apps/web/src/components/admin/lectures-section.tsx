@@ -48,26 +48,26 @@ export function LectureSection() {
         <div className="bg-secondary h-24 animate-pulse rounded-xl" />
       ) : result.data.lectures.length ? (
         <ul className="grid gap-3">
-          {result.data.lectures.map((k) => (
-            <li key={k.id} className="bg-card shadow-soft grid gap-2 rounded-xl border p-4">
+          {result.data.lectures.map((lecture) => (
+            <li key={lecture.id} className="bg-card shadow-soft grid gap-2 rounded-xl border p-4">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <Link
                     to="/kajian/$id"
-                    params={{ id: k.id }}
+                    params={{ id: lecture.id }}
                     className="font-extrabold hover:underline"
                   >
-                    {k.title}
+                    {lecture.title}
                   </Link>
                   <p className="text-muted-foreground text-sm">
-                    {[k.place.name, ...k.speakers.map(speakerName)].join(" · ")}
+                    {[lecture.place.name, ...lecture.speakers.map(speakerName)].join(" · ")}
                   </p>
                 </div>
-                <Badge variant={k.status === "proposed" ? "proposed" : "verified"}>
-                  {STATUS_LABEL[k.status]}
+                <Badge variant={lecture.status === "proposed" ? "proposed" : "verified"}>
+                  {STATUS_LABEL[lecture.status]}
                 </Badge>
               </div>
-              <DiscontinueButton lectureId={k.id} className="justify-self-start" />
+              <DiscontinueButton lectureId={lecture.id} className="justify-self-start" />
             </li>
           ))}
         </ul>

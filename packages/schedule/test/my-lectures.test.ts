@@ -99,11 +99,15 @@ function compact(result: {
 }) {
   return Object.fromEntries(
     result.days
-      .filter((h) => h.groups.length)
-      .map((h) => [
-        h.date,
-        h.groups.flatMap((k) =>
-          k.occurrences.map((s) => [k.timing, s.lecture.title, s.occurrence.startTime]),
+      .filter((day) => day.groups.length)
+      .map((day) => [
+        day.date,
+        day.groups.flatMap((group) =>
+          group.occurrences.map((occurrence) => [
+            group.timing,
+            occurrence.lecture.title,
+            occurrence.occurrence.startTime,
+          ]),
         ),
       ]),
   );
@@ -115,7 +119,7 @@ describe("buildMyLectures: one-week timeline from followed data", () => {
 
     expect(result.today).toBe("2026-12-15");
     expect(result.now).toBe("2026-12-15T12:00:00.000Z");
-    expect(result.days.map((h) => `${h.day} ${h.date}`)).toEqual([
+    expect(result.days.map((day) => `${day.day} ${day.date}`)).toEqual([
       "monday 2026-12-14",
       "tuesday 2026-12-15",
       "wednesday 2026-12-16",
@@ -135,7 +139,7 @@ describe("buildMyLectures: one-week timeline from followed data", () => {
   it("Occurrences in API output form: ISO, compact Exceptions, Attendance", () => {
     const result = buildMyLectures(data, { nowInstant: new Date("2026-12-15T19:00:00+07:00") });
     const occurrence = (date: string) =>
-      result.days.find((h) => h.date === date)!.groups[0]!.occurrences[0]!;
+      result.days.find((day) => day.date === date)!.groups[0]!.occurrences[0]!;
 
     expect(occurrence("2026-12-15")).toMatchObject({
       place: istiqlal,

@@ -8,9 +8,9 @@ export type SpeakerSummary = PlaceDetail["speakers"][number];
 const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
 /** "Ust. Ahmad Fauzan"; known honorifics are abbreviated as on posters. */
-export function speakerName(p: Pick<SpeakerSummary, "honorific" | "name">): string {
-  if (!p.honorific) return p.name;
-  return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
+export function speakerName(speaker: Pick<SpeakerSummary, "honorific" | "name">): string {
+  if (!speaker.honorific) return speaker.name;
+  return `${SHORT_HONORIFICS[speaker.honorific] ?? speaker.honorific} ${speaker.name}`;
 }
 
 /** Directions deep link to the Place's coordinates. */

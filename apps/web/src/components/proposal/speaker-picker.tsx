@@ -35,33 +35,39 @@ export function SpeakerPicker({
     enabled: q.length >= 2,
     staleTime: 30_000,
   });
-  const selectedIds = new Set(value.flatMap((p) => (p.kind === "existing" ? [p.id] : [])));
-  const choice = (result.data ?? []).filter((p) => !selectedIds.has(p.id));
+  const selectedIds = new Set(
+    value.flatMap((speaker) => (speaker.kind === "existing" ? [speaker.id] : [])),
+  );
+  const choice = (result.data ?? []).filter((speaker) => !selectedIds.has(speaker.id));
   const updateNew = (key: string, update: Partial<NewSpeaker>) =>
-    onChange(value.map((p) => (p.kind === "new" && p.key === key ? { ...p, ...update } : p)));
+    onChange(
+      value.map((speaker) =>
+        speaker.kind === "new" && speaker.key === key ? { ...speaker, ...update } : speaker,
+      ),
+    );
 
   return (
     <div className="grid gap-2.5">
       {value.length ? (
         <ul className="grid gap-2">
-          {value.map((p) => {
-            const key = p.kind === "existing" ? p.id : p.key;
+          {value.map((speaker) => {
+            const key = speaker.kind === "existing" ? speaker.id : speaker.key;
             const remove = () =>
               onChange(value.filter((x) => (x.kind === "existing" ? x.id : x.key) !== key));
-            return p.kind === "existing" ? (
+            return speaker.kind === "existing" ? (
               <li
                 key={key}
                 className="bg-card flex items-center gap-2.5 rounded-xl border px-3 py-2"
               >
-                <SpeakerAvatar gender={p.gender} className="size-8" />
-                <span className="flex-1 text-sm font-bold">{speakerName(p)}</span>
-                <RemoveButton onClick={remove} name={p.name} />
+                <SpeakerAvatar gender={speaker.gender} className="size-8" />
+                <span className="flex-1 text-sm font-bold">{speakerName(speaker)}</span>
+                <RemoveButton onClick={remove} name={speaker.name} />
               </li>
             ) : (
               <NewSpeakerFields
                 key={key}
-                speakers={p}
-                onChange={(update) => updateNew(p.key, update)}
+                speakers={speaker}
+                onChange={(update) => updateNew(speaker.key, update)}
                 onRemove={remove}
                 errors={errors}
               />
@@ -83,8 +89,8 @@ export function SpeakerPicker({
       </div>
       {q.length >= 2 ? (
         <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border">
-          {choice.map((p) => (
-            <li key={p.id}>
+          {choice.map((speaker) => (
+            <li key={speaker.id}>
               <button
                 type="button"
                 className="hover:bg-secondary flex w-full items-center gap-2.5 px-3 py-2 text-left"
@@ -93,23 +99,25 @@ export function SpeakerPicker({
                     ...value,
                     {
                       kind: "existing",
-                      id: p.id,
-                      name: p.name,
-                      honorific: p.honorific,
-                      gender: p.gender,
+                      id: speaker.id,
+                      name: speaker.name,
+                      honorific: speaker.honorific,
+                      gender: speaker.gender,
                     },
                   ]);
                   setSearch("");
                 }}
               >
-                <SpeakerAvatar gender={p.gender} className="size-8" />
+                <SpeakerAvatar gender={speaker.gender} className="size-8" />
                 <span className="grid flex-1">
-                  <span className="text-sm font-bold">{speakerName(p)}</span>
-                  {p.alias.length ? (
-                    <span className="text-muted-foreground text-xs">{p.alias.join(", ")}</span>
+                  <span className="text-sm font-bold">{speakerName(speaker)}</span>
+                  {speaker.alias.length ? (
+                    <span className="text-muted-foreground text-xs">
+                      {speaker.alias.join(", ")}
+                    </span>
                   ) : null}
                 </span>
-                {p.status === "proposed" ? <Badge variant="proposed">Usulan</Badge> : null}
+                {speaker.status === "proposed" ? <Badge variant="proposed">Usulan</Badge> : null}
               </button>
             </li>
           ))}
@@ -186,9 +194,9 @@ function NewSpeakerFields({
             onValueChange={(honorific) => onChange({ honorific })}
           />
           <datalist id={`${id}-honorific-list`}>
-            {COMMON_HONORIFICS.map((g) => (
-              <option key={g} value={g}>
-                {g}
+            {COMMON_HONORIFICS.map((honorific) => (
+              <option key={honorific} value={honorific}>
+                {honorific}
               </option>
             ))}
           </datalist>

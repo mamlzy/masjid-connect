@@ -41,7 +41,7 @@ export async function enqueueReminders({ db, clock }: NotificationDeps): Promise
         const minutes = Math.round((occurrence.start.getTime() - now.getTime()) / 60_000);
         const time = `${occurrence.estimate ? "~" : ""}${occurrence.startTime} ${place.timeZone}`;
         const speakers = occurrence.speakers
-          .map((p) => speakerName({ honorific: p.honorific, name: p.name }))
+          .map((speaker) => speakerName({ honorific: speaker.honorific, name: speaker.name }))
           .join(", ");
         return {
           userId,

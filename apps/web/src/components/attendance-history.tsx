@@ -35,17 +35,24 @@ export function AttendanceHistory() {
           </p>
         ) : (
           <ul className="grid gap-2.5">
-            {visible.map((k) => (
-              <li key={`${k.lecture.id}-${k.date}`} className="flex items-start gap-2.5">
+            {visible.map((attendance) => (
+              <li
+                key={`${attendance.lecture.id}-${attendance.date}`}
+                className="flex items-start gap-2.5"
+              >
                 <span className="bg-primary-soft text-primary-ink grid size-8 shrink-0 place-items-center rounded-full">
                   <CalendarCheck className="size-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">{k.lecture.title}</p>
+                  <p className="truncate text-sm font-bold">{attendance.lecture.title}</p>
                   <p className="text-muted-foreground truncate text-xs">
-                    {dayName(dayOf(k.date))}, {formatShortDate(k.date)} ·{" "}
-                    <Link to="/tempat/$id" params={{ id: k.place.id }} className="hover:underline">
-                      {k.place.name}
+                    {dayName(dayOf(attendance.date))}, {formatShortDate(attendance.date)} ·{" "}
+                    <Link
+                      to="/tempat/$id"
+                      params={{ id: attendance.place.id }}
+                      className="hover:underline"
+                    >
+                      {attendance.place.name}
                     </Link>
                   </p>
                 </div>

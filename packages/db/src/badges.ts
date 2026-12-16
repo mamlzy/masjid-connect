@@ -43,4 +43,4 @@ export const BADGES = [
 
 export type BadgeKind = (typeof BADGES)[number]["kind"];
 
-export const BADGE_KINDS = BADGES.map((l) => l.kind) as [BadgeKind, ...BadgeKind[]];
+export const BADGE_KINDS = BADGES.map((badge) => badge.kind) as [BadgeKind, ...BadgeKind[]];

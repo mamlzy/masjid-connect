@@ -53,7 +53,7 @@ export async function lectureWithOccurrences(
         occurrenceToJson,
       ),
     }))
-    .filter((k) => k.occurrences.length > 0)
+    .filter((lecture) => lecture.occurrences.length > 0)
     .toSorted((a, b) => a.occurrences[0]!.start.localeCompare(b.occurrences[0]!.start));
 }
 
@@ -105,23 +105,23 @@ export async function loadLecture<T>(
 
   // Substitute Speakers not already loaded through the Lecture relation.
   const known = new Map(relations.map((r) => [r.speakers.id, summarizeSpeaker(r.speakers)]));
-  const notYet = [...new Set(exceptionRow.flatMap((p) => p.speakerIds ?? []))].filter(
-    (id) => !known.has(id),
-  );
+  const notYet = [
+    ...new Set(exceptionRow.flatMap((exception) => exception.speakerIds ?? [])),
+  ].filter((id) => !known.has(id));
   if (notYet.length) {
-    for (const p of await db
+    for (const speaker of await db
       .select()
       .from(speakers)
       .where(and(inArray(speakers.id, notYet), VISIBLE_SPEAKER))) {
-      known.set(p.id, summarizeSpeaker(p));
+      known.set(speaker.id, summarizeSpeaker(speaker));
     }
   }
 
   const lectureExceptions = new Map<string, OccurrenceException[]>();
-  for (const p of exceptionRow) {
-    const list = lectureExceptions.get(p.lectureId) ?? [];
-    list.push(toOccurrenceException(p, known));
-    lectureExceptions.set(p.lectureId, list);
+  for (const exception of exceptionRow) {
+    const list = lectureExceptions.get(exception.lectureId) ?? [];
+    list.push(toOccurrenceException(exception, known));
+    lectureExceptions.set(exception.lectureId, list);
   }
 
   return entries.map(({ lecture: k, location }) => ({
@@ -143,33 +143,39 @@ export async function loadLecture<T>(
   }));
 }
 
-export function summarizeSpeaker(p: typeof speakers.$inferSelect): SpeakerSummary {
+export function summarizeSpeaker(speaker: typeof speakers.$inferSelect): SpeakerSummary {
   // Rejected Speakers are never loaded for the public (VISIBLE_SPEAKER).
-  const status = visibilityStatus(p.status);
-  return { id: p.id, name: p.name, honorific: p.honorific, gender: p.gender, status };
+  const status = visibilityStatus(speaker.status);
+  return {
+    id: speaker.id,
+    name: speaker.name,
+    honorific: speaker.honorific,
+    gender: speaker.gender,
+    status,
+  };
 }
 
 export type OccurrenceException = RecordedException<SpeakerSummary>;
 
 function toOccurrenceException(
-  p: typeof exceptions.$inferSelect,
+  exception: typeof exceptions.$inferSelect,
   known: Map<string, SpeakerSummary>,
 ): OccurrenceException {
   const info = {
-    id: p.id,
-    date: p.occurrenceDate,
-    status: visibilityStatus(p.status),
+    id: exception.id,
+    date: exception.occurrenceDate,
+    status: visibilityStatus(exception.status),
   } as const;
-  switch (p.kind) {
+  switch (exception.kind) {
     case "cancelled":
       return { ...info, kind: "cancelled" };
     case "speaker_changed":
       return {
         ...info,
         kind: "speaker_changed",
-        speakers: (p.speakerIds ?? []).flatMap((id) => known.get(id) ?? []),
+        speakers: (exception.speakerIds ?? []).flatMap((id) => known.get(id) ?? []),
       };
     case "time_changed":
-      return { ...info, kind: "time_changed", time: p.time! };
+      return { ...info, kind: "time_changed", time: exception.time! };
   }
 }

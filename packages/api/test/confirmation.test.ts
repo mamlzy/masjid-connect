@@ -92,7 +92,7 @@ describe("confirmation", () => {
     expect(await give()).toMatchObject({ status: "verified", correct: 3, incorrect: 0 });
 
     const detail = await t.anonymous().place.detail({ id: place.id });
-    expect(detail.lectures.map((k) => k.status)).toEqual(["verified"]);
+    expect(detail.lectures.map((lecture) => lecture.status)).toEqual(["verified"]);
   });
 
   it("Verified also needs a net score ≥ +3", async () => {
@@ -165,7 +165,7 @@ describe("confirmation", () => {
       await t.admin().settings.updateThresholds({ confirmationThreshold: 2, scoreThreshold: 1 });
 
       const detail = await t.anonymous().place.detail({ id: place.id });
-      expect(detail.lectures.map((k) => k.status)).toEqual(["verified"]);
+      expect(detail.lectures.map((lecture) => lecture.status)).toEqual(["verified"]);
       const rejected = await t.anonymous().place.detail({ id: other.place.id });
       expect(rejected.lectures).toEqual([]);
     });
@@ -182,7 +182,9 @@ describe("confirmation", () => {
     });
     if (result.result !== "created") throw new Error("duplicate");
     const speakerStatus = async () =>
-      (await t.anonymous().place.detail({ id: place.id })).speakers.map((p) => p.status);
+      (await t.anonymous().place.detail({ id: place.id })).speakers.map(
+        (speaker) => speaker.status,
+      );
 
     for (let i = 0; i < 2; i++) {
       await t
@@ -200,7 +202,7 @@ describe("confirmation", () => {
       const remaining = await lectureProposal(proposer);
       const rejected = [await lectureProposal(proposer), await lectureProposal(proposer)];
       const third = await lectureProposal(proposer);
-      for (const u of rejected) await reject(u.lectureId);
+      for (const proposal of rejected) await reject(proposal.lectureId);
 
       // Two Rejected: not On Hold yet, other Proposals still shown.
       expect((await t.anonymous().place.detail({ id: remaining.place.id })).lectures).toHaveLength(

@@ -32,7 +32,7 @@ function useSearchLocation() {
   const gps = useVisitorLocation();
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
   if (gps) return gps;
-  const city = CITIES.find((k) => k.id === me?.city);
+  const city = CITIES.find((option) => option.id === me?.city);
   return city ? { lng: city.center.x, lat: city.center.y } : undefined;
 }
 
@@ -154,65 +154,65 @@ function ResultList({
     >
       {result.speakers.length ? (
         <Group title="Pemateri">
-          {result.speakers.map((p) => (
+          {result.speakers.map((speaker) => (
             <ResultRow
-              key={p.id}
+              key={speaker.id}
               to="/pemateri/$id"
-              id={p.id}
-              icon={<SpeakerAvatar gender={p.gender} className="size-10" />}
-              title={speakerName(p)}
+              id={speaker.id}
+              icon={<SpeakerAvatar gender={speaker.gender} className="size-10" />}
+              title={speakerName(speaker)}
               description={[
-                p.alias.length ? p.alias.join(", ") : null,
-                p.distanceMeters == null ? null : formatDistance(p.distanceMeters),
+                speaker.alias.length ? speaker.alias.join(", ") : null,
+                speaker.distanceMeters == null ? null : formatDistance(speaker.distanceMeters),
               ]}
-              proposal={p.status === "proposed"}
+              proposal={speaker.status === "proposed"}
             />
           ))}
         </Group>
       ) : null}
       {result.places.length ? (
         <Group title="Tempat">
-          {result.places.map((t) => (
+          {result.places.map((place) => (
             <ResultRow
-              key={t.id}
+              key={place.id}
               to="/tempat/$id"
-              id={t.id}
+              id={place.id}
               icon={
                 <RoundIcon>
                   <MapPin />
                 </RoundIcon>
               }
-              title={t.name}
+              title={place.name}
               description={[
-                PLACE_KIND_LABEL[t.kind],
-                t.address,
-                t.distanceMeters == null ? null : formatDistance(t.distanceMeters),
+                PLACE_KIND_LABEL[place.kind],
+                place.address,
+                place.distanceMeters == null ? null : formatDistance(place.distanceMeters),
               ]}
-              proposal={t.status === "proposed"}
+              proposal={place.status === "proposed"}
             />
           ))}
         </Group>
       ) : null}
       {result.lectures.length ? (
         <Group title="Kajian">
-          {result.lectures.map((k) => (
+          {result.lectures.map((lecture) => (
             <ResultRow
-              key={k.id}
+              key={lecture.id}
               to="/tempat/$id"
-              id={k.place.id}
+              id={lecture.place.id}
               icon={
                 <RoundIcon>
                   <BookOpen />
                 </RoundIcon>
               }
-              title={k.title}
+              title={lecture.title}
               description={[
-                k.topic,
-                k.speakers.map(speakerName).join(", ") || null,
-                k.place.name,
-                k.distanceMeters == null ? null : formatDistance(k.distanceMeters),
+                lecture.topic,
+                lecture.speakers.map(speakerName).join(", ") || null,
+                lecture.place.name,
+                lecture.distanceMeters == null ? null : formatDistance(lecture.distanceMeters),
               ]}
-              proposal={k.status === "proposed"}
+              proposal={lecture.status === "proposed"}
             />
           ))}
         </Group>

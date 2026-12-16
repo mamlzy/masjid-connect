@@ -5,8 +5,8 @@ export type SpeakerLecture = SpeakerProfile["lectures"][number];
 export type SearchResult = Outputs["search"]["combined"];
 
 /** "Ustadz Adi Hidayat": the honorific in full, for the profile heading. */
-export function fullName(p: { honorific: string | null; name: string }): string {
-  return p.honorific ? `${p.honorific} ${p.name}` : p.name;
+export function fullName(speaker: { honorific: string | null; name: string }): string {
+  return speaker.honorific ? `${speaker.honorific} ${speaker.name}` : speaker.name;
 }
 
 const SITE_LABELS: [RegExp, string][] = [

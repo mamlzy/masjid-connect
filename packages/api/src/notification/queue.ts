@@ -37,7 +37,7 @@ export async function enqueue(db: Db | Tx, list: NotificationCandidate[]): Promi
         ),
       ),
     );
-  const muted = new Map(recipients.map((p) => [p.id, new Set(p.muted)]));
+  const muted = new Map(recipients.map((recipient) => [recipient.id, new Set(recipient.muted)]));
   const rows = list.filter((n) => muted.get(n.userId)?.has(n.kind) === false);
   if (!rows.length) return;
   await db

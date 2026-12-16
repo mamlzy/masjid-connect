@@ -103,10 +103,10 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
     if (alreadyTried) setErrors(validateFields(next, today));
     setSimilar(null);
     const changed = Object.keys(partial).map(
-      (k) => POSTER_COLUMN_FROM_FIELD[k as keyof LectureFields],
+      (field) => POSTER_COLUMN_FROM_FIELD[field as keyof LectureFields],
     );
-    if (changed.some((k) => k && uncertain.has(k))) {
-      setUncertain(new Set([...uncertain].filter((k) => !changed.includes(k))));
+    if (changed.some((column) => column && uncertain.has(column))) {
+      setUncertain(new Set([...uncertain].filter((column) => !changed.includes(column))));
     }
   };
 

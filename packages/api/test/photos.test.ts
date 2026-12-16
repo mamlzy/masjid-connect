@@ -150,8 +150,8 @@ describe("photo.upload", () => {
     const place = await seedPlace(t.db);
     const me = t.user();
 
-    for (const b of [file("photo.jpg", "image/webp"), file("photo.jpg", "image/jpeg")]) {
-      await expect(me.photo.upload({ placeId: place.id, file: b })).rejects.toMatchObject({
+    for (const upload of [file("photo.jpg", "image/webp"), file("photo.jpg", "image/jpeg")]) {
+      await expect(me.photo.upload({ placeId: place.id, file: upload })).rejects.toMatchObject({
         code: "BAD_REQUEST",
         message: "Foto harus berformat WebP",
       });

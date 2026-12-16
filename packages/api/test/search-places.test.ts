@@ -9,7 +9,7 @@ const JAKARTA = { lng: 106.8313, lat: -6.1702 };
 const BANDUNG = { lng: 107.6098, lat: -6.9218 };
 const DEPOK = { lng: 106.8186, lat: -6.4025 };
 
-const point = (l: { lng: number; lat: number }) => ({ x: l.lng, y: l.lat });
+const point = (location: { lng: number; lat: number }) => ({ x: location.lng, y: location.lat });
 
 describe("search.places: map search box", () => {
   const t = useSeam1();

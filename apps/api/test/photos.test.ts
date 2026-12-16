@@ -27,11 +27,11 @@ describe("Community Photos over HTTP", () => {
   }
 
   it("a multipart upload is stored on disk and served as a static file", async () => {
-    const t = await seedPlace();
+    const place = await seedPlace();
     const { cookie } = await s.signIn({ email: "a@contoh.test", name: "Abdullah" });
 
     const photo = await s.client(cookie).photo.upload({
-      placeId: t.id,
+      placeId: place.id,
       file: new File([SMALL], "foto.webp", { type: "image/webp" }),
     });
 

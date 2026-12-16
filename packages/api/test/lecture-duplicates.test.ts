@@ -22,9 +22,9 @@ const tuesday1930: { pattern: Pattern; timing: LectureTiming } = {
 };
 
 /** Pattern/timing as `lectures` columns, for arranging rows directly. */
-const column = (j: { pattern: Pattern; timing: LectureTiming }) => ({
-  pattern: j.pattern,
-  timing: j.timing,
+const column = (schedule: { pattern: Pattern; timing: LectureTiming }) => ({
+  pattern: schedule.pattern,
+  timing: schedule.timing,
 });
 
 const testCase: TestCase[] = [
@@ -142,7 +142,7 @@ describe("lecture.checkDuplicates", () => {
 
     const result = await t.user().lecture.checkDuplicates({ placeId: place.id, ...proposal });
 
-    expect(result.map((k) => k.id)).toEqual(duplicates ? [old.id] : []);
+    expect(result.map((lecture) => lecture.id)).toEqual(duplicates ? [old.id] : []);
   });
 
   it("only compares Lectures at the same Place that are still visible", async () => {

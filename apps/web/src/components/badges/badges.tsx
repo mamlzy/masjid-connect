@@ -65,7 +65,7 @@ export const earnedDate = (iso: string) => formatDate.format(new Date(iso));
 /** Compact card on Profile: all six medals and a link to My Contributions. */
 export function ContributionSummary() {
   const { data } = useQuery(orpc.myContributions.summary.queryOptions());
-  const earned = data?.badges.filter((l) => l.earned).length ?? 0;
+  const earned = data?.badges.filter((badge) => badge.earned).length ?? 0;
 
   return (
     <Card className="py-0">
@@ -79,8 +79,13 @@ export function ContributionSummary() {
             </span>
           </div>
           <div className="flex justify-between gap-1.5">
-            {(data?.badges ?? []).map((l) => (
-              <BadgeMedal key={l.kind} kind={l.kind} earned={l.earned} className="size-10" />
+            {(data?.badges ?? []).map((badge) => (
+              <BadgeMedal
+                key={badge.kind}
+                kind={badge.kind}
+                earned={badge.earned}
+                className="size-10"
+              />
             ))}
           </div>
         </Link>
