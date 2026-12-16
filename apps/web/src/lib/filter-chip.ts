@@ -3,7 +3,7 @@ import { dayOf, dayName, addDays, type DateOption } from "@workspace/schedule";
 /** Discovery chips on Map and Home. */
 export type Chip = "verified" | "today" | "women" | "morning" | "afternoon" | "evening" | "live";
 
-/** Occurrence filter taken by `occurrence.nearby`, `occurrence.inArea` and `map.place`. */
+/** Occurrence filter taken by `occurrence.nearby`, `occurrence.inArea` and `map.places`. */
 export interface OccurrenceFilter {
   verifiedOnly?: boolean;
   womenOnly?: boolean;

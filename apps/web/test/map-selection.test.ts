@@ -4,7 +4,7 @@ import type { PlaceSearchResult } from "../src/lib/map-search.ts";
 import { mapSelection } from "../src/lib/map-selection.ts";
 import type { AddressResult } from "../src/lib/photon.ts";
 
-// A community-Proposed Place far from the current view: not in the `map.place` layer yet.
+// A community-Proposed Place far from the current view: not in the `map.places` layer yet.
 const farProposal: PlaceSearchResult = {
   id: "t-depok",
   kind: "musalla",

@@ -373,7 +373,7 @@ function AttendButton({ occurrence }: { occurrence: MyLecturesOccurrence }) {
       queryClient.invalidateQueries({ queryKey: orpc.attendance.key() }),
     ]);
   const record = useMutation(orpc.attendance.record.mutationOptions({ onSuccess: refresh }));
-  const cancelled = useMutation(orpc.attendance.cancelled.mutationOptions({ onSuccess: refresh }));
+  const cancelled = useMutation(orpc.attendance.cancel.mutationOptions({ onSuccess: refresh }));
   const input = { lectureId: occurrence.lecture.id, date: occurrence.occurrence.date };
   const failed = record.error ?? cancelled.error;
 

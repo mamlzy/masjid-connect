@@ -5,7 +5,7 @@ import type { MapFocus } from "./map/focus";
 
 /** Content of the Place summary sheet on the Map: from a tapped pin, or a search result. */
 export type SummaryContent = Pick<
-  Outputs["map"]["place"]["places"][number],
+  Outputs["map"]["places"]["places"][number],
   "id" | "kind" | "name" | "address" | "location" | "status"
 >;
 

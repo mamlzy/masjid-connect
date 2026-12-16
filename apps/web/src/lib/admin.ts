@@ -5,7 +5,7 @@ import { orpc, type Outputs } from "@/lib/orpc";
 export type QueueKind = Outputs["admin"]["queue"]["summary"][number]["kind"];
 export type QueueItem = Outputs["admin"]["queue"]["list"][number];
 export type OnHoldAccount = Outputs["admin"]["onHold"]["list"][number];
-export type PhotoReport = Outputs["admin"]["report"]["list"][number];
+export type PhotoReport = Outputs["admin"]["reports"]["list"][number];
 export type PendingSpeakerPhoto = Outputs["admin"]["speakerPhoto"]["list"][number];
 
 /**

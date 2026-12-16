@@ -148,7 +148,7 @@ describe("Lecture Edit Proposal", () => {
       await correctConfirmation(editProposal.id);
 
       expect(await lectureAt(place.id, lecture.id)).toBeUndefined();
-      const map = await t.anonymous().map.place({
+      const map = await t.anonymous().map.places({
         bounds: { west: 106.8, south: -6.2, east: 106.9, north: -6.1 },
         zoom: 16,
       });

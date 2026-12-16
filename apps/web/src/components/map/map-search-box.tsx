@@ -24,7 +24,7 @@ type Query = NonNullable<ReturnType<typeof searchQuery>>;
 const SAVE_MS = 60 * 60_000;
 
 const placeOptions = (query: Query) =>
-  orpc.search.place.queryOptions({ input: query, staleTime: SAVE_MS, retry: 1 });
+  orpc.search.places.queryOptions({ input: query, staleTime: SAVE_MS, retry: 1 });
 
 /** Address search is off when `VITE_GEOCODER_URL` is empty. */
 const ADDRESS_ENABLED = GEOCODER_URL.trim() !== "";

@@ -7,8 +7,8 @@ import { MAX_BOUNDS_ZOOM, type MapFocus, type Point } from "./map/focus";
 import type { AddressResult } from "./photon";
 import { formatDistance } from "./place";
 
-/** One `search.place` result: a Place already in Masjid Connect. */
-export type PlaceSearchResult = Outputs["search"]["place"][number];
+/** One `search.places` result: a Place already in Masjid Connect. */
+export type PlaceSearchResult = Outputs["search"]["places"][number];
 
 /** A result selectable in the search box: one of our Places, or an address from Photon. */
 export type MapSearchResult =
@@ -17,7 +17,7 @@ export type MapSearchResult =
 
 /**
  * Search starts after this many characters (after trim). Copy of the `q` input minimum of
- * `search.place` (`packages/api/src/search/router.ts`); web uses `@workspace/api` for types only.
+ * `search.places` (`packages/api/src/search/router.ts`); web uses `@workspace/api` for types only.
  */
 export const MIN_CHARS = 3;
 
@@ -33,7 +33,7 @@ const round = (x: number) => Math.round(x * MIDDLE_DECIMALS) / MIDDLE_DECIMALS;
  * Search input from the box text and the map center, or null while the text is too short.
  * The center is rounded so a small map pan reuses the same cached results.
  */
-export function searchQuery(text: string, center: Point): Inputs["search"]["place"] | null {
+export function searchQuery(text: string, center: Point): Inputs["search"]["places"] | null {
   const q = text.trim();
   if (q.length < MIN_CHARS) return null;
   return { q, center: { lat: round(center.lat), lng: round(center.lng) } };

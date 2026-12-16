@@ -68,7 +68,7 @@ const record = requireLogin
   });
 
 /** Cancels the User's own Attendance. No error if none was recorded. */
-const cancelled = requireLogin
+const cancel = requireLogin
   .input(OccurrenceInputSchema)
   .output(AttendanceStatusSchema)
   .handler(async ({ input, context }) => {
@@ -119,4 +119,4 @@ const history = requireLogin
     }));
   });
 
-export const attendanceRouter = { record, cancelled, history };
+export const attendanceRouter = { record, cancel, history };

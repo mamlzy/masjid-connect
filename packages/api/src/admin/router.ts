@@ -163,8 +163,8 @@ const merge = adminOnly
 export const adminRouter = {
   queue: { summary, list, decide },
   lecture: { discontinue },
-  speakers: { merge },
+  speaker: { merge },
   onHold: { list: listOnHold, restore, uphold },
-  report: { list: listReports, remove: removePhoto, dismiss: dismissPhoto },
+  reports: { list: listReports, remove: removePhoto, dismiss: dismissPhoto },
   speakerPhoto: { list: listPendingSpeakerPhotos, decide: decidePhoto },
 };

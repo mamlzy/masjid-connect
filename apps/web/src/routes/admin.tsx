@@ -119,7 +119,7 @@ function Panel() {
 function useSectionBadge(): Partial<Record<AdminSectionId, number>> {
   const queue = useQuery(orpc.admin.queue.summary.queryOptions());
   const onHold = useQuery(orpc.admin.onHold.list.queryOptions());
-  const report = useQuery(orpc.admin.report.list.queryOptions());
+  const report = useQuery(orpc.admin.reports.list.queryOptions());
   const speakerPhoto = useQuery(orpc.admin.speakerPhoto.list.queryOptions());
   return {
     antrean: queue.data?.reduce((n, r) => n + r.count, 0),

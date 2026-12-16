@@ -42,9 +42,9 @@ const FILTER: { id: Chip; label: string; icon?: React.ReactNode }[] = [
   { id: "live", label: "Live", icon: <Radio /> },
 ];
 
-type PlacePin = Outputs["map"]["place"]["places"][number];
+type PlacePin = Outputs["map"]["places"]["places"][number];
 const NO_PLACE: PlacePin[] = [];
-const NO_CLUSTER: Outputs["map"]["place"]["clusters"] = [];
+const NO_CLUSTER: Outputs["map"]["places"]["clusters"] = [];
 
 const EMPTY_VIEW: View = {
   bounds: { west: 0, south: 0, east: 1, north: 1 },
@@ -72,7 +72,7 @@ function MapPage() {
   };
 
   const { data, isError } = useQuery(
-    orpc.map.place.queryOptions({
+    orpc.map.places.queryOptions({
       input: {
         ...(view ?? EMPTY_VIEW),
         filter:

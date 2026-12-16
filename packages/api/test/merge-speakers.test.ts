@@ -12,7 +12,7 @@ const file = () =>
     type: "image/webp",
   });
 
-describe("admin.speakers.merge", () => {
+describe("admin.speaker.merge", () => {
   const t = useSeam1();
 
   async function duplicated() {
@@ -41,7 +41,7 @@ describe("admin.speakers.merge", () => {
   it("moves Lectures, aliases and links to the target Speaker", async () => {
     const { target, source, lecture } = await duplicated();
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const profile = await t.anonymous().speaker.profile({ id: target.id });
     expect(profile.lectures.map((k) => k.id)).toEqual([lecture.id]);
@@ -52,7 +52,7 @@ describe("admin.speakers.merge", () => {
   it("the old Speaker's profile returns the target's profile, so old links keep working", async () => {
     const { target, source, lecture } = await duplicated();
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const profile = await t.anonymous().speaker.profile({ id: source.id });
     expect(profile.id).toBe(target.id);
@@ -63,7 +63,7 @@ describe("admin.speakers.merge", () => {
     const { target, source } = await duplicated();
     const aisyah = t.user();
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     expect(await aisyah.follow.add({ kind: "speaker", id: source.id })).toEqual({
       followed: true,
@@ -81,7 +81,7 @@ describe("admin.speakers.merge", () => {
   it("the source Speaker disappears from search, and its name still finds the target by alias", async () => {
     const { target, source } = await duplicated();
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const result = await t.anonymous().search.combined({ q: "UAH" });
     expect(result.speakers.map((p) => p.id)).toEqual([target.id]);
@@ -98,7 +98,7 @@ describe("admin.speakers.merge", () => {
     await budi.follow.add({ kind: "speaker", id: source.id });
     await budi.follow.add({ kind: "speaker", id: target.id });
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     expect((await aisyah.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
     expect((await budi.follow.list()).speakers.map((p) => p.id)).toEqual([target.id]);
@@ -132,7 +132,7 @@ describe("admin.speakers.merge", () => {
       status: "verified",
     });
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const detail = await t.anonymous().place.detail({ id: place.id });
     const speakerAt = (id: string) =>
@@ -146,7 +146,7 @@ describe("admin.speakers.merge", () => {
     const target = await seedSpeaker(t.db, { name: "Adi Hidayat", status: "proposed" });
     const source = await seedSpeaker(t.db, { name: "UAH", status: "verified" });
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     expect((await t.anonymous().speaker.profile({ id: target.id })).status).toBe("verified");
   });
@@ -155,7 +155,7 @@ describe("admin.speakers.merge", () => {
     const { target, source, place } = await duplicated();
     const old = await seedSpeaker(t.db, { name: "Ust Adi", mergedIntoId: source.id });
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     // A Proposal form still holding the old id still reaches the target.
     const result = await t.user().lecture.propose({
@@ -185,7 +185,7 @@ describe("admin.speakers.merge", () => {
     });
     const othersOwn = await other.photo.proposeSpeaker({ speakerId: source.id, file: file() });
 
-    await t.admin().admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await t.admin().admin.speaker.merge({ sourceId: source.id, targetId: target.id });
 
     const queue = await t.admin().admin.speakerPhoto.list();
     expect(queue.map((f) => [f.id, f.speakers.id]).toSorted()).toEqual(
@@ -201,19 +201,19 @@ describe("admin.speakers.merge", () => {
     const { target, source } = await duplicated();
     const admin = t.admin();
     await expect(
-      admin.admin.speakers.merge({ sourceId: target.id, targetId: target.id }),
+      admin.admin.speaker.merge({ sourceId: target.id, targetId: target.id }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Pilih dua Pemateri yang berbeda" });
     await expect(
-      admin.admin.speakers.merge({ sourceId: crypto.randomUUID(), targetId: target.id }),
+      admin.admin.speaker.merge({ sourceId: crypto.randomUUID(), targetId: target.id }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri sumber tidak ditemukan" });
 
-    await admin.admin.speakers.merge({ sourceId: source.id, targetId: target.id });
+    await admin.admin.speaker.merge({ sourceId: source.id, targetId: target.id });
     const other = await seedSpeaker(t.db, { name: "Budi" });
     await expect(
-      admin.admin.speakers.merge({ sourceId: other.id, targetId: source.id }),
+      admin.admin.speaker.merge({ sourceId: other.id, targetId: source.id }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri tujuan tidak ditemukan" });
     await expect(
-      t.user().admin.speakers.merge({ sourceId: other.id, targetId: target.id }),
+      t.user().admin.speaker.merge({ sourceId: other.id, targetId: target.id }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

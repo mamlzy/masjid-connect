@@ -39,8 +39,8 @@ describe("push notifications", () => {
     it("is sent to every device of the proposer, after commit, only once", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
-      await proposer.notification.subscription(devices("phone"));
-      await proposer.notification.subscription(devices("laptop"));
+      await proposer.notification.subscribe(devices("phone"));
+      await proposer.notification.subscribe(devices("laptop"));
       const lectureId = await proposeLecture(proposer, place.id);
 
       await t.admin().admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
@@ -65,7 +65,7 @@ describe("push notifications", () => {
 
     it("also for a Place Verified through community Confirmations", async () => {
       const proposer = t.user();
-      await proposer.notification.subscription(devices("phone"));
+      await proposer.notification.subscribe(devices("phone"));
       const result = await proposer.place.propose({
         kind: "building",
         name: "Aula RW 05",
@@ -89,7 +89,7 @@ describe("push notifications", () => {
       const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
       const lecture = await seedLecture(t.db, { placeId: place.id, title: "Tafsir Juz 'Amma" });
       const proposer = t.user();
-      await proposer.notification.subscription(devices("phone"));
+      await proposer.notification.subscribe(devices("phone"));
       const { editProposal } = await proposer.editProposal.proposeLecture({
         lectureId: lecture.id,
         title: "Tafsir Al-Mulk",
@@ -124,14 +124,14 @@ describe("push notifications", () => {
         thisDevice: false,
         preferences: { exception: true, reminder: true, verified: true, new_lecture: true },
       });
-      await me.notification.subscription(devices("phone"));
-      await me.notification.subscription(devices("phone"));
-      await me.notification.subscription(devices("laptop"));
+      await me.notification.subscribe(devices("phone"));
+      await me.notification.subscribe(devices("phone"));
+      await me.notification.subscribe(devices("laptop"));
       expect(await me.notification.status({ endpoint: devices("phone").endpoint })).toMatchObject({
         thisDevice: true,
       });
 
-      const status = await me.notification.discontinue({ endpoint: devices("laptop").endpoint });
+      const status = await me.notification.unsubscribe({ endpoint: devices("laptop").endpoint });
       expect(status.thisDevice).toBe(false);
       await approveProposalFrom(me);
       await tick();
@@ -141,8 +141,8 @@ describe("push notifications", () => {
     it("a device used by another account moves to the account that subscribed last", async () => {
       const ani = t.user();
       const budi = t.user();
-      await ani.notification.subscription(devices("phone"));
-      await budi.notification.subscription(devices("phone"));
+      await ani.notification.subscribe(devices("phone"));
+      await budi.notification.subscribe(devices("phone"));
       expect(
         (await ani.notification.status({ endpoint: devices("phone").endpoint })).thisDevice,
       ).toBe(false);
@@ -154,8 +154,8 @@ describe("push notifications", () => {
 
     it("subscriptions rejected by the push service are deleted", async () => {
       const me = t.user();
-      await me.notification.subscription(devices("phone"));
-      await me.notification.subscription(devices("old"));
+      await me.notification.subscribe(devices("phone"));
+      await me.notification.subscribe(devices("old"));
       t.pushSender.expiredEndpoints.add(devices("old").endpoint);
 
       await approveProposalFrom(me);
@@ -167,18 +167,16 @@ describe("push notifications", () => {
     });
 
     it("only for signed-in Users", async () => {
-      await expect(t.anonymous().notification.subscription(devices("phone"))).rejects.toMatchObject(
-        {
-          code: "UNAUTHORIZED",
-        },
-      );
+      await expect(t.anonymous().notification.subscribe(devices("phone"))).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
     });
   });
 
   describe("preferences per kind", () => {
     it("kinds turned off are not sent, including those already queued", async () => {
       const me = t.user();
-      await me.notification.subscription(devices("phone"));
+      await me.notification.subscribe(devices("phone"));
       const status = await me.notification.updatePreferences({ kind: "verified", on: false });
       expect(status.preferences).toEqual({
         exception: true,
@@ -209,7 +207,7 @@ describe("push notifications", () => {
   /** A User with one active push subscription, following the given Speakers/Places. */
   async function follower(follow: { kind: "speaker" | "place"; id: string }[], name: string) {
     const client = t.user({ displayName: name });
-    await client.notification.subscription(devices(name));
+    await client.notification.subscribe(devices(name));
     for (const target of follow) await client.follow.add(target);
     return client;
   }
@@ -244,7 +242,7 @@ describe("push notifications", () => {
       await follower([{ kind: "speaker", id: replacement.id }], "follows-fill-in");
       await follower([], "not-following");
       const recorder = await trustedUser(place.id);
-      await recorder.notification.subscription(devices("recorder"));
+      await recorder.notification.subscribe(devices("recorder"));
       await recorder.follow.add({ kind: "place", id: place.id });
       await tick();
       t.pushSender.sent.length = 0;

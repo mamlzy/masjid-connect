@@ -101,7 +101,7 @@ function ProposePlacePage() {
   );
 }
 
-type PlacePin = Outputs["map"]["place"]["places"][number];
+type PlacePin = Outputs["map"]["places"]["places"][number];
 const NO_PLACE: PlacePin[] = [];
 /** Place for the "sudah ada di peta" card: from a `nearby` pin or from a search result. */
 type SelectedPlace = Pick<PlacePin, "id" | "name">;
@@ -132,7 +132,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
 
   // Places already around the pin, so the User sees the neighbours.
   const { data: nearby } = useQuery(
-    orpc.map.place.queryOptions({
+    orpc.map.places.queryOptions({
       input: view ?? { bounds: { west: 0, south: 0, east: 1, north: 1 }, zoom: 0 },
       enabled: view !== null && zoomEnough,
       placeholderData: keepPreviousData,

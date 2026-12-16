@@ -49,7 +49,7 @@ const LectureResultSchema = z.object({
 export const THRESHOLD = 0.4;
 /** Results per group. */
 const LIMIT = 8;
-/** Results of `search.place` (the map search box). */
+/** Results of `search.places` (the map search box). */
 const MAP_BOX_LIMIT = 3;
 
 /** Distance penalty: every 50 km takes 1 off the score, at most 0.3 (see `order`). */
@@ -221,7 +221,7 @@ const combined = publicProcedure
   .handler(({ input: { q, location }, context }) =>
     withThreshold(context.db, async (tx) => ({
       speakers: await searchSpeakers(tx, q, location),
-      // `osm` is only for `search.place`; the output schema above strips it.
+      // `osm` is only for `search.places`; the output schema above strips it.
       places: await searchPlaces(tx, q, location),
       lectures: await searchLectures(tx, q, location),
     })),
@@ -253,4 +253,4 @@ const mapPlaces = publicProcedure
     return result.map((t) => ({ ...t, distanceMeters: Math.round(t.distanceMeters ?? 0) }));
   });
 
-export const searchRouter = { combined, place: mapPlaces };
+export const searchRouter = { combined, places: mapPlaces };

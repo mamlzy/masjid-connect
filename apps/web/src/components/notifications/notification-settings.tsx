@@ -72,8 +72,8 @@ export function NotificationSettings() {
     queryClient.setQueryData(orpc.notification.status.queryKey({ input: { endpoint: ep } }), s);
   };
 
-  const subscription = useMutation(orpc.notification.subscription.mutationOptions());
-  const discontinue = useMutation(orpc.notification.discontinue.mutationOptions());
+  const subscription = useMutation(orpc.notification.subscribe.mutationOptions());
+  const discontinue = useMutation(orpc.notification.unsubscribe.mutationOptions());
   const update = useMutation(
     orpc.notification.updatePreferences.mutationOptions({
       onSuccess: (s) => saveStatus(s, endpoint),

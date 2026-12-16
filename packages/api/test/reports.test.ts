@@ -31,7 +31,7 @@ describe("photo.report", () => {
       reason: "inappropriate",
     });
 
-    const queue = await t.admin().admin.report.list();
+    const queue = await t.admin().admin.reports.list();
     expect(queue).toEqual([
       {
         photo: expect.objectContaining({
@@ -65,7 +65,7 @@ describe("photo.report", () => {
       reporter.photo.report({ photoId: photo.id, reason: "inappropriate" }),
     ).rejects.toMatchObject({ code: "CONFLICT", message: "Kamu sudah melaporkan foto ini" });
 
-    const [item] = await t.admin().admin.report.list();
+    const [item] = await t.admin().admin.reports.list();
     expect(item!.reports).toHaveLength(1);
     // The Report button can mark photos already reported.
     const gallery = await reporter.photo.place({ placeId: place.id });
@@ -94,15 +94,15 @@ describe("photo.report", () => {
     await expect(
       t.anonymous().photo.report({ photoId: photo.id, reason: "spam" }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    expect(await t.admin().admin.report.list()).toEqual([]);
+    expect(await t.admin().admin.reports.list()).toEqual([]);
   });
 
   it("the Report queue is Admin-only", async () => {
-    await expect(t.user().admin.report.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(t.user().admin.reports.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 
-describe("admin.report: remove and dismiss", () => {
+describe("admin.reports: remove and dismiss", () => {
   const t = useSeam1();
 
   async function reportedPhoto(uploader = t.user({ displayName: "Pengunggah" })) {
@@ -116,12 +116,12 @@ describe("admin.report: remove and dismiss", () => {
     const { place, photo } = await reportedPhoto();
     expect(t.photoStorage.files.size).toBe(1);
 
-    await t.admin().admin.report.remove({ photoId: photo.id });
+    await t.admin().admin.reports.remove({ photoId: photo.id });
 
     expect((await t.anonymous().photo.place({ placeId: place.id })).community).toEqual([]);
     expect(t.photoStorage.files.size).toBe(0);
-    expect(await t.admin().admin.report.list()).toEqual([]);
-    await expect(t.admin().admin.report.remove({ photoId: photo.id })).rejects.toMatchObject({
+    expect(await t.admin().admin.reports.list()).toEqual([]);
+    await expect(t.admin().admin.reports.remove({ photoId: photo.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
@@ -129,12 +129,12 @@ describe("admin.report: remove and dismiss", () => {
   it("dismissing Reports: the photo stays visible and leaves the queue", async () => {
     const { place, photo } = await reportedPhoto();
 
-    await t.admin().admin.report.dismiss({ photoId: photo.id });
+    await t.admin().admin.reports.dismiss({ photoId: photo.id });
 
-    expect(await t.admin().admin.report.list()).toEqual([]);
+    expect(await t.admin().admin.reports.list()).toEqual([]);
     expect((await t.anonymous().photo.place({ placeId: place.id })).community).toHaveLength(1);
     expect(t.photoStorage.files.size).toBe(1);
-    await expect(t.admin().admin.report.dismiss({ photoId: photo.id })).rejects.toMatchObject({
+    await expect(t.admin().admin.reports.dismiss({ photoId: photo.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
@@ -142,10 +142,10 @@ describe("admin.report: remove and dismiss", () => {
   it("remove and dismiss are Admin-only", async () => {
     const { photo } = await reportedPhoto();
     const regular = t.user();
-    await expect(regular.admin.report.remove({ photoId: photo.id })).rejects.toMatchObject({
+    await expect(regular.admin.reports.remove({ photoId: photo.id })).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
-    await expect(regular.admin.report.dismiss({ photoId: photo.id })).rejects.toMatchObject({
+    await expect(regular.admin.reports.dismiss({ photoId: photo.id })).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
   });
@@ -176,11 +176,11 @@ describe("On Hold because of photos removed by an Admin", () => {
     const { photos, gallery, onHold } = await uploaderWithPhoto(3);
     const admin = t.admin();
 
-    await admin.admin.report.remove({ photoId: photos[0]!.id });
+    await admin.admin.reports.remove({ photoId: photos[0]!.id });
     expect(await onHold()).toBe(false);
     expect(await gallery()).toHaveLength(2);
 
-    await admin.admin.report.remove({ photoId: photos[1]!.id });
+    await admin.admin.reports.remove({ photoId: photos[1]!.id });
     expect(await onHold()).toBe(true);
     expect(await gallery()).toEqual([]);
     // The Admin sees the reason when reviewing the account.
@@ -192,22 +192,22 @@ describe("On Hold because of photos removed by an Admin", () => {
   it("photos removed before the account was restored no longer count", async () => {
     const { id, photos, gallery, onHold } = await uploaderWithPhoto(5);
     const admin = t.admin();
-    await admin.admin.report.remove({ photoId: photos[0]!.id });
-    await admin.admin.report.remove({ photoId: photos[1]!.id });
+    await admin.admin.reports.remove({ photoId: photos[0]!.id });
+    await admin.admin.reports.remove({ photoId: photos[1]!.id });
     await admin.admin.onHold.restore({ userId: id });
     expect(await gallery()).toHaveLength(3);
 
-    await admin.admin.report.remove({ photoId: photos[2]!.id });
+    await admin.admin.reports.remove({ photoId: photos[2]!.id });
     expect(await onHold()).toBe(false);
-    await admin.admin.report.remove({ photoId: photos[3]!.id });
+    await admin.admin.reports.remove({ photoId: photos[3]!.id });
     expect(await onHold()).toBe(true);
   });
 
   it("dismissing Reports does not count", async () => {
     const { photos, onHold } = await uploaderWithPhoto(2);
     const admin = t.admin();
-    await admin.admin.report.dismiss({ photoId: photos[0]!.id });
-    await admin.admin.report.remove({ photoId: photos[1]!.id });
+    await admin.admin.reports.dismiss({ photoId: photos[0]!.id });
+    await admin.admin.reports.remove({ photoId: photos[1]!.id });
     expect(await onHold()).toBe(false);
   });
 });

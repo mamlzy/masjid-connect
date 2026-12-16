@@ -21,7 +21,7 @@ export function MergeSection() {
   const [done, setDone] = useState<{ source: string; target: SelectedSpeaker } | null>(null);
   const refresh = useRefreshAfterAction();
   const merge = useMutation(
-    orpc.admin.speakers.merge.mutationOptions({
+    orpc.admin.speaker.merge.mutationOptions({
       onSuccess: async () => {
         setDone({ source: fullName(source!), target: target! });
         setSource(null);

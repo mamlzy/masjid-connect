@@ -7,11 +7,11 @@ import { useState } from "react";
 import { useRefreshAfterAction } from "@/lib/admin";
 import { orpc, type Outputs } from "@/lib/orpc";
 
-type Thresholds = Outputs["settings"]["threshold"];
+type Thresholds = Outputs["settings"]["thresholds"];
 
 /** Verification thresholds (ADR 0005). Proposals meeting a new threshold change status at once. */
 export function SettingsSection() {
-  const threshold = useQuery(orpc.settings.threshold.queryOptions());
+  const threshold = useQuery(orpc.settings.thresholds.queryOptions());
   if (threshold.isError)
     return <p className="text-destructive text-sm">Gagal memuat pengaturan.</p>;
   if (threshold.isPending) return <div className="bg-secondary h-56 animate-pulse rounded-xl" />;

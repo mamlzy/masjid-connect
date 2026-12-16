@@ -192,4 +192,4 @@ async function cluster(db: Db, where: SQL, zoom: number) {
   return rows.map((r) => ({ ...r, lng: Number(r.lng), lat: Number(r.lat) }));
 }
 
-export const mapRouter = { place: mapPlaces };
+export const mapRouter = { places: mapPlaces };

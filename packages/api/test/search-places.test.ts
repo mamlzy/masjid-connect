@@ -11,7 +11,7 @@ const DEPOK = { lng: 106.8186, lat: -6.4025 };
 
 const point = (l: { lng: number; lat: number }) => ({ x: l.lng, y: l.lat });
 
-describe("search.place: map search box", () => {
+describe("search.places: map search box", () => {
   const t = useSeam1();
 
   it("finds a Place despite a typo in the name, with the distance from the map centre", async () => {
@@ -24,7 +24,7 @@ describe("search.place: map search box", () => {
     });
     await seedPlace(t.db, { name: "Masjid Cut Meutia" });
 
-    const result = await t.anonymous().search.place({ q: "istiklal", center: JAKARTA });
+    const result = await t.anonymous().search.places({ q: "istiklal", center: JAKARTA });
 
     expect(result).toEqual([
       {
@@ -46,7 +46,7 @@ describe("search.place: map search box", () => {
 
     const result = await t
       .anonymous()
-      .search.place({ q: "masjid jami nurul ikhwan depok", center: JAKARTA });
+      .search.places({ q: "masjid jami nurul ikhwan depok", center: JAKARTA });
 
     expect(result[0]?.id).toBe(nurulIkhwan.id);
   });
@@ -62,7 +62,7 @@ describe("search.place: map search box", () => {
         bandung: (await seedPlace(t.db, { name: "Masjid Al-Ikhlas", location: point(BANDUNG) })).id,
       };
 
-      const result = await t.anonymous().search.place({ q: "al ikhlas", center });
+      const result = await t.anonymous().search.places({ q: "al ikhlas", center });
 
       expect(result.map((x) => x.id)).toEqual([id[near], id[far]]);
       // Jakarta–Bandung is about 120 km as the crow flies.
@@ -75,19 +75,19 @@ describe("search.place: map search box", () => {
       await seedPlace(t.db, { name: "Masjid Al-Ikhlas", location: point(location) });
     }
 
-    const result = await t.anonymous().search.place({ q: "al ikhlas", center: JAKARTA });
+    const result = await t.anonymous().search.places({ q: "al ikhlas", center: JAKARTA });
 
     expect(result).toHaveLength(3);
   });
 
   it.each(["", "  ", "al", " al  "])("rejects text shorter than 3 characters: %j", async (q) => {
-    await expect(t.anonymous().search.place({ q, center: JAKARTA })).rejects.toMatchObject({
+    await expect(t.anonymous().search.places({ q, center: JAKARTA })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
   });
 });
 
-describe("search.place: visibility rules and OSM reference", () => {
+describe("search.places: visibility rules and OSM reference", () => {
   const t = useSeam1();
 
   it("Proposed Places appear; Rejected, hidden and On Hold accounts' Proposals do not", async () => {
@@ -110,7 +110,7 @@ describe("search.place: visibility rules and OSM reference", () => {
       proposerId: onHold.id,
     });
 
-    const result = await t.anonymous().search.place({ q: "nurul", center: JAKARTA });
+    const result = await t.anonymous().search.places({ q: "nurul", center: JAKARTA });
 
     expect(result.map((x) => ({ id: x.id, status: x.status }))).toEqual(
       expect.arrayContaining([
@@ -137,7 +137,7 @@ describe("search.place: visibility rules and OSM reference", () => {
       location: point(DEPOK),
     });
 
-    const result = await t.anonymous().search.place({ q: "baitul makmur", center: JAKARTA });
+    const result = await t.anonymous().search.places({ q: "baitul makmur", center: JAKARTA });
 
     expect(result.map((x) => ({ id: x.id, osm: x.osm }))).toEqual([
       { id: runImport.id, osm: { type: "node", id: 4_201_337_001 } },

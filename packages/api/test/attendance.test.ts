@@ -59,7 +59,7 @@ describe("attendance: record and cancel", () => {
         .map((s) => s.occurrence.date);
     expect(await attendInMyLectures()).toEqual(["2026-12-14"]);
 
-    await aisyah.attendance.cancelled({ lectureId: lecture.id, date: "2026-12-14" });
+    await aisyah.attendance.cancel({ lectureId: lecture.id, date: "2026-12-14" });
     expect(await aisyah.attendance.history()).toEqual([]);
     expect(await attendInMyLectures()).toEqual([]);
   });
@@ -129,7 +129,7 @@ describe("attendance: history only for its owner", () => {
     const aisyah = t.user();
     await aisyah.attendance.record({ lectureId: lecture.id, date: "2026-12-14" });
 
-    await t.user().attendance.cancelled({ lectureId: lecture.id, date: "2026-12-14" });
+    await t.user().attendance.cancel({ lectureId: lecture.id, date: "2026-12-14" });
 
     expect(await aisyah.attendance.history()).toHaveLength(1);
   });

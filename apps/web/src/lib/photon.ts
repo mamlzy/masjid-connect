@@ -9,7 +9,7 @@ import { islamicWorshipPlaceName, guessOsmKind, type OsmKind } from "@workspace/
 
 import type { Bounds, Point } from "./map/focus";
 
-/** Same query as `search.place` (see `searchQuery`), so the cache keys match. */
+/** Same query as `search.places` (see `searchQuery`), so the cache keys match. */
 export interface AddressQuery {
   q: string;
   center: Point;

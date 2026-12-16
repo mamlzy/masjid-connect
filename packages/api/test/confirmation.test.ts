@@ -127,7 +127,7 @@ describe("confirmation", () => {
 
   describe("thresholds in Settings", () => {
     it("defaults to 3 Confirmations and score +3, only an Admin can change them", async () => {
-      expect(await t.anonymous().settings.threshold()).toEqual({
+      expect(await t.anonymous().settings.thresholds()).toEqual({
         confirmationThreshold: 3,
         scoreThreshold: 3,
       });
@@ -142,7 +142,7 @@ describe("confirmation", () => {
     it("new thresholds apply immediately to the next Confirmation", async () => {
       const { lectureId } = await lectureProposal();
       await t.admin().settings.updateThresholds({ confirmationThreshold: 2, scoreThreshold: 2 });
-      expect(await t.anonymous().settings.threshold()).toEqual({
+      expect(await t.anonymous().settings.thresholds()).toEqual({
         confirmationThreshold: 2,
         scoreThreshold: 2,
       });

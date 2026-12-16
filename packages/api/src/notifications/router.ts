@@ -61,7 +61,7 @@ const status = requireLogin
  * Saves this device's push subscription (from `PushSubscription.toJSON()`). One row per
  * device; a device used by another account moves to this User.
  */
-const subscription = requireLogin
+const subscribe = requireLogin
   .input(
     z.object({
       endpoint: EndpointSchema,
@@ -83,7 +83,7 @@ const subscription = requireLogin
   });
 
 /** Removes this device's push subscription. */
-const discontinue = requireLogin
+const unsubscribe = requireLogin
   .input(z.object({ endpoint: EndpointSchema }))
   .output(NotificationStatusSchema)
   .handler(async ({ input, context }) => {
@@ -119,4 +119,4 @@ const updatePreferences = requireLogin
     return readStatus(context, input.endpoint);
   });
 
-export const notificationRouter = { status, subscription, discontinue, updatePreferences };
+export const notificationRouter = { status, subscribe, unsubscribe, updatePreferences };

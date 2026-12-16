@@ -34,7 +34,7 @@ export const client: RouterClient<AppRouter> = createORPCClient(getLink());
 /** TanStack Query helpers: `useQuery(orpc.place.detail.queryOptions({ input }))`. */
 export const orpc = createTanstackQueryUtils(client);
 
-/** Output types per procedure: `Outputs["map"]["place"]`. */
+/** Output types per procedure: `Outputs["map"]["places"]`. */
 export type Outputs = InferRouterOutputs<AppRouter>;
 
 /** Input types per procedure: `Inputs["lecture"]["propose"]`. */

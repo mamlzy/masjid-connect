@@ -61,7 +61,7 @@ describe("public visibility", () => {
       await t.anonymous().occurrence.nearby({ from: NEAR_ISTIQLAL, date: WEDNESDAY })
     ).occurrences.map((s) => s.lecture.title);
   const mapPins = async () =>
-    (await t.anonymous().map.place({ bounds: JAKARTA_BOUNDS, zoom: 15 })).places.map((p) => [
+    (await t.anonymous().map.places({ bounds: JAKARTA_BOUNDS, zoom: 15 })).places.map((p) => [
       p.name,
       p.hasLecture,
     ]);

@@ -51,7 +51,7 @@ describe("place.propose", () => {
       status: "proposed",
     });
 
-    const map = await t.anonymous().map.place(nearby(HALL));
+    const map = await t.anonymous().map.places(nearby(HALL));
     expect(map.places.map((p) => [p.id, p.status])).toEqual([[id, "proposed"]]);
   });
 
@@ -109,7 +109,7 @@ describe("place.propose", () => {
       });
       if (result.result !== "duplicate") return;
       expect(result.duplicates[0]!.distanceMeters).toBeCloseTo(30, 0);
-      const map = await t.anonymous().map.place(nearby(HALL));
+      const map = await t.anonymous().map.places(nearby(HALL));
       expect(map.places.map((p) => p.id)).toEqual([exists.id]);
     });
 
@@ -172,7 +172,7 @@ describe("place.propose", () => {
       });
 
       expect(result.result).toBe("created");
-      const map = await t.anonymous().map.place(nearby(HALL));
+      const map = await t.anonymous().map.places(nearby(HALL));
       expect(map.places).toHaveLength(2);
       expect(map.places.map((p) => p.id)).toContain(exists.id);
     });
@@ -195,7 +195,7 @@ describe("place.propose", () => {
       expect(await give()).toMatchObject({ status: "verified", correct: 3 });
 
       expect((await t.anonymous().place.detail({ id })).status).toBe("verified");
-      const map = await t.anonymous().map.place(nearby(HALL));
+      const map = await t.anonymous().map.places(nearby(HALL));
       expect(map.places.map((p) => p.status)).toEqual(["verified"]);
     });
 
@@ -208,7 +208,7 @@ describe("place.propose", () => {
       expect(await give()).toMatchObject({ status: "rejected" });
 
       await expect(t.anonymous().place.detail({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
-      expect((await t.anonymous().map.place(nearby(HALL))).places).toEqual([]);
+      expect((await t.anonymous().map.places(nearby(HALL))).places).toEqual([]);
     });
 
     it("the proposer cannot confirm their own Proposed Place", async () => {

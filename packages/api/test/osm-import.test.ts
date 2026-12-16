@@ -266,8 +266,8 @@ describe("OSM import", () => {
     await runImport([unchanged]);
 
     const bounds = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
-    const near = await t.anonymous().map.place({ bounds, zoom: 15 });
-    const far = await t.anonymous().map.place({ bounds, zoom: 5 });
+    const near = await t.anonymous().map.places({ bounds, zoom: 15 });
+    const far = await t.anonymous().map.places({ bounds, zoom: 5 });
 
     expect(near.places.map((p) => p.name)).toEqual(["Masjid Tetap"]);
     expect(far).toMatchObject({ clusters: [], places: [{ name: "Masjid Tetap" }] });

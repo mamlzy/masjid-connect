@@ -20,7 +20,7 @@ const ThresholdSchema = z.object({
 });
 
 /** The verification thresholds currently in effect. */
-const threshold = publicProcedure
+const thresholds = publicProcedure
   .output(ThresholdSchema)
   .handler(({ context }) => readThresholds(context.db));
 
@@ -44,4 +44,4 @@ const updateThresholds = adminOnly
     }),
   );
 
-export const settingsRouter = { threshold, updateThresholds };
+export const settingsRouter = { thresholds, updateThresholds };

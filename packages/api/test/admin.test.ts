@@ -263,7 +263,7 @@ describe("Admin panel", () => {
       });
 
       expect((await anonymous.place.detail({ id: place.id })).lectures).toEqual([]);
-      expect((await anonymous.map.place({ bounds: BOUNDS, zoom: 15 })).places).toMatchObject([
+      expect((await anonymous.map.places({ bounds: BOUNDS, zoom: 15 })).places).toMatchObject([
         { name: "Masjid Al Ikhlas", hasLecture: false },
       ]);
       expect(

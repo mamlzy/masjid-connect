@@ -29,7 +29,7 @@ const oneOff = (date: string) => ({ kind: "one_off", date }) as const;
 // Around Central Jakarta.
 const CENTRAL_JAKARTA = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
 
-describe("map.place", () => {
+describe("map.places", () => {
   const t = useSeam1();
 
   it("only returns Places inside the bounding box", async () => {
@@ -39,7 +39,7 @@ describe("map.place", () => {
       { name: "Masjid Raya Bogor", location: { x: 106.7972, y: -6.5944 } },
     );
 
-    const result = await t.anonymous().map.place({ bounds: CENTRAL_JAKARTA, zoom: 15 });
+    const result = await t.anonymous().map.places({ bounds: CENTRAL_JAKARTA, zoom: 15 });
 
     expect(result.clusters).toEqual([]);
     expect(result.places).toEqual([
@@ -63,7 +63,7 @@ describe("map.place", () => {
       { name: "Masjid Palsu", location: { x: 106.83, y: -6.18 }, status: "rejected" },
     );
 
-    const result = await t.anonymous().map.place({ bounds: CENTRAL_JAKARTA, zoom: 15 });
+    const result = await t.anonymous().map.places({ bounds: CENTRAL_JAKARTA, zoom: 15 });
 
     expect(result.places.map(({ name, status }) => ({ name, status }))).toEqual(
       expect.arrayContaining([
@@ -91,7 +91,7 @@ describe("map.place", () => {
     await seedLecture(t.db, { placeId: discontinue!.id, status: "discontinued" });
     void empty;
 
-    const result = await t.anonymous().map.place({ bounds: CENTRAL_JAKARTA, zoom: 15 });
+    const result = await t.anonymous().map.places({ bounds: CENTRAL_JAKARTA, zoom: 15 });
 
     const hasLecture = Object.fromEntries(result.places.map((p) => [p.name, p.hasLecture]));
     expect(hasLecture).toEqual({
@@ -115,7 +115,7 @@ describe("map.place", () => {
     await seedLecture(t.db, { placeId: proposedOnly!.id, status: "proposed" });
     await seedLecture(t.db, { placeId: proposedPlace!.id });
 
-    const result = await t.anonymous().map.place({
+    const result = await t.anonymous().map.places({
       bounds: CENTRAL_JAKARTA,
       zoom: 15,
       filter: { verifiedOnly: true },
@@ -125,7 +125,7 @@ describe("map.place", () => {
       "Kajian Terverifikasi": true,
       "Kajian Usulan saja": false,
     });
-    const cluster = await t.anonymous().map.place({
+    const cluster = await t.anonymous().map.places({
       bounds: CENTRAL_JAKARTA,
       zoom: 5,
       filter: { verifiedOnly: true },
@@ -169,7 +169,7 @@ describe("map.place", () => {
     void empty;
 
     const prominent = async (filter: object) =>
-      (await t.anonymous().map.place({ bounds: CENTRAL_JAKARTA, zoom: 15, filter })).places
+      (await t.anonymous().map.places({ bounds: CENTRAL_JAKARTA, zoom: 15, filter })).places
         .filter((p) => p.hasLecture)
         .map((p) => p.name)
         .toSorted();
@@ -188,14 +188,14 @@ describe("map.place", () => {
       (
         await t
           .anonymous()
-          .map.place({ bounds: CENTRAL_JAKARTA, zoom: 15, filter: { today: true } })
+          .map.places({ bounds: CENTRAL_JAKARTA, zoom: 15, filter: { today: true } })
       ).places,
     ).toHaveLength(5);
   });
 
   it("rejects inverted map bounds with BAD_REQUEST", async () => {
     await expect(
-      t.anonymous().map.place({
+      t.anonymous().map.places({
         bounds: { west: 106.85, south: -6.2, east: 106.8, north: -6.15 },
         zoom: 15,
       }),
@@ -216,7 +216,7 @@ describe("map.place", () => {
     it("merges nearby Places into a numbered cluster", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
 
-      const result = await t.anonymous().map.place({ bounds: JABODETABEK, zoom: 10 });
+      const result = await t.anonymous().map.places({ bounds: JABODETABEK, zoom: 10 });
 
       expect(result.clusters).toHaveLength(1);
       const [cluster] = result.clusters;
@@ -230,7 +230,7 @@ describe("map.place", () => {
     it("splits a cluster into pins when zoomed in", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
 
-      const result = await t.anonymous().map.place({ bounds: JABODETABEK, zoom: 16 });
+      const result = await t.anonymous().map.places({ bounds: JABODETABEK, zoom: 16 });
 
       expect(result.clusters).toEqual([]);
       expect(result.places).toHaveLength(4);
@@ -243,7 +243,7 @@ describe("map.place", () => {
         status: "rejected",
       });
 
-      const result = await t.anonymous().map.place({ bounds: JABODETABEK, zoom: 10 });
+      const result = await t.anonymous().map.places({ bounds: JABODETABEK, zoom: 10 });
 
       expect(result.clusters.map((c) => c.count)).toEqual([3]);
     });
