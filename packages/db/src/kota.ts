@@ -15,6 +15,6 @@ export type KotaId = (typeof KOTA)[number]["id"];
 
 export const KOTA_IDS = KOTA.map((k) => k.id) as [KotaId, ...KotaId[]];
 
-export const TEMA = ["sistem", "terang", "gelap"] as const;
+export const TEMA = ["system", "light", "dark"] as const;
 
 export type Tema = (typeof TEMA)[number];

@@ -4,43 +4,43 @@
  */
 export const LENCANA = [
   {
-    jenis: "langkah_pertama",
+    kind: "first_step",
     nama: "Langkah Pertama",
     syarat: "1 Kajian usulanmu Terverifikasi",
     ambang: 1,
   },
   {
-    jenis: "penunjuk_jalan",
+    kind: "pathfinder",
     nama: "Penunjuk Jalan",
     syarat: "1 Tempat baru usulanmu Terverifikasi",
     ambang: 1,
   },
   {
-    jenis: "mata_jamaah",
+    kind: "watchful_eye",
     nama: "Mata Jamaah",
     syarat: "10 Konfirmasi yang sejalan dengan hasil akhir",
     ambang: 10,
   },
   {
-    jenis: "pencatat_majelis",
+    kind: "scribe",
     nama: "Pencatat Majelis",
     syarat: "10 Kajian usulanmu Terverifikasi",
     ambang: 10,
   },
   {
-    jenis: "juru_foto",
+    kind: "photographer",
     nama: "Juru Foto",
     syarat: "10 Foto Jamaah yang tidak dihapus",
     ambang: 10,
   },
   {
-    jenis: "penjaga_kabar",
+    kind: "news_keeper",
     nama: "Penjaga Kabar",
     syarat: "5 Perubahan catatanmu Terverifikasi",
     ambang: 5,
   },
 ] as const;
 
-export type JenisLencana = (typeof LENCANA)[number]["jenis"];
+export type JenisLencana = (typeof LENCANA)[number]["kind"];
 
-export const JENIS_LENCANA = LENCANA.map((l) => l.jenis) as [JenisLencana, ...JenisLencana[]];
+export const JENIS_LENCANA = LENCANA.map((l) => l.kind) as [JenisLencana, ...JenisLencana[]];

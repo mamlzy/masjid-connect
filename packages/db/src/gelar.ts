@@ -3,7 +3,7 @@
  * (tanpa import) supaya web boleh memakainya untuk memutuskan kapan form menanyakan gender.
  */
 
-export type Gender = "pria" | "wanita";
+export type Gender = "male" | "female";
 
 /** Saran gelar di form. Gelar tetap teks bebas. */
 export const GELAR_UMUM = [
@@ -45,7 +45,7 @@ const WANITA = new Set([
 ]);
 
 /**
- * Gender dari gelar: Ustadz/Syaikh/Kyai/Habib → pria, Ustadzah/Syaikhah/Nyai → wanita.
+ * Gender dari gelar: Ustadz/Syaikh/Kyai/Habib → male, Ustadzah/Syaikhah/Nyai → female.
  * `null` bila gelarnya netral ("Dr.", tanpa gelar) atau saling bertentangan; saat itu
  * gender harus diisi Pengguna.
  */
@@ -57,5 +57,5 @@ export function genderDariGelar(gelar: string | null | undefined): Gender | null
   const pria = kata.some((k) => PRIA.has(k));
   const wanita = kata.some((k) => WANITA.has(k));
   if (pria === wanita) return null;
-  return pria ? "pria" : "wanita";
+  return pria ? "male" : "female";
 }

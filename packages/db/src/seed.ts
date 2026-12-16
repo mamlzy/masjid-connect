@@ -8,66 +8,66 @@ import {
   TEMPAT_CONTOH_PETA,
 } from "./contoh.ts";
 import {
-  fotoArsip,
-  kajian,
-  kajianPemateri,
-  pemateri,
-  perubahan,
-  sinkronFotoArsip,
-  tempat,
+  archivePhotos,
+  archivePhotoSyncs,
+  exceptions,
+  lectures,
+  lectureSpeakers,
+  places,
+  speakers,
 } from "./schema/index.ts";
 
 /** Idempotent: menanam data contoh untuk pengembangan lokal. */
 export async function seedContoh(db: Db, sekarang = new Date()) {
   await db
-    .insert(tempat)
-    .values([{ ...TEMPAT_CONTOH, fasilitas: [...FASILITAS_CONTOH] }, ...TEMPAT_CONTOH_PETA])
+    .insert(places)
+    .values([{ ...TEMPAT_CONTOH, facilities: [...FASILITAS_CONTOH] }, ...TEMPAT_CONTOH_PETA])
     .onConflictDoNothing();
   await db
-    .insert(fotoArsip)
-    .values(FOTO_ARSIP_CONTOH.map((f, urutan) => ({ ...f, tempatId: TEMPAT_CONTOH.id, urutan })))
+    .insert(archivePhotos)
+    .values(FOTO_ARSIP_CONTOH.map((f, position) => ({ ...f, placeId: TEMPAT_CONTOH.id, position })))
     .onConflictDoNothing();
   await db
-    .insert(sinkronFotoArsip)
+    .insert(archivePhotoSyncs)
     .values({
-      tempatId: TEMPAT_CONTOH.id,
-      referensi: TEMPAT_CONTOH.referensiCommons,
-      disinkronPada: sekarang,
+      placeId: TEMPAT_CONTOH.id,
+      commonsRef: TEMPAT_CONTOH.commonsRef,
+      syncedAt: sekarang,
     })
     .onConflictDoNothing();
   await db
-    .insert(pemateri)
+    .insert(speakers)
     .values(
       PEMATERI_CONTOH.map((p) => ({
         ...p,
-        alias: "alias" in p ? [...p.alias] : [],
-        link: "link" in p ? [...p.link] : [],
+        aliases: "aliases" in p ? [...p.aliases] : [],
+        links: "links" in p ? [...p.links] : [],
       })),
     )
     .onConflictDoNothing();
   await db
-    .insert(kajian)
+    .insert(lectures)
     .values(
       KAJIAN_CONTOH.map((k) => ({
         id: k.id,
-        tempatId: k.tempatId,
-        jenis: k.jenis,
-        pola: k.pola,
-        waktu: k.waktu,
-        judul: k.judul,
-        tema: k.tema,
-        audiens: k.audiens,
-        linkLive: k.linkLive,
-        catatan: k.catatan,
+        placeId: k.placeId,
+        kind: k.kind,
+        pattern: k.pattern,
+        timing: k.timing,
+        title: k.title,
+        topic: k.topic,
+        audience: k.audience,
+        livestreamUrl: k.livestreamUrl,
+        notes: k.notes,
         status: k.status,
       })),
     )
     .onConflictDoNothing();
   await db
-    .insert(kajianPemateri)
+    .insert(lectureSpeakers)
     .values(
       KAJIAN_CONTOH.flatMap((k) =>
-        k.pemateri.map((pemateriId, urutan) => ({ kajianId: k.id, pemateriId, urutan })),
+        k.speakerIds.map((speakerId, position) => ({ lectureId: k.id, speakerId, position })),
       ),
     )
     .onConflictDoNothing();
@@ -82,28 +82,28 @@ export async function seedContoh(db: Db, sekarang = new Date()) {
   const contoh = [
     {
       id: "9e4f0a2b-3c5d-4e6f-8a7b-000000000001",
-      kajianId: tafsir.id,
-      tanggal: pekan.rabu,
-      jenis: "ganti_pemateri" as const,
-      pemateri: [PEMATERI_CONTOH[3].id],
-      jam: null,
-      status: "usulan" as const,
+      lectureId: tafsir.id,
+      occurrenceDate: pekan.rabu,
+      kind: "speaker_changed" as const,
+      speakerIds: [PEMATERI_CONTOH[3].id],
+      time: null,
+      status: "proposed" as const,
     },
     {
       id: "9e4f0a2b-3c5d-4e6f-8a7b-000000000002",
-      kajianId: muslimah.id,
-      tanggal: pekan.kamis,
-      jenis: "libur" as const,
-      pemateri: null,
-      jam: null,
-      status: "terverifikasi" as const,
+      lectureId: muslimah.id,
+      occurrenceDate: pekan.kamis,
+      kind: "cancelled" as const,
+      speakerIds: null,
+      time: null,
+      status: "verified" as const,
     },
   ];
   for (const p of contoh) {
     await db
-      .insert(perubahan)
+      .insert(exceptions)
       .values(p)
-      .onConflictDoUpdate({ target: perubahan.id, set: { tanggal: p.tanggal } });
+      .onConflictDoUpdate({ target: exceptions.id, set: { occurrenceDate: p.occurrenceDate } });
   }
 }
 

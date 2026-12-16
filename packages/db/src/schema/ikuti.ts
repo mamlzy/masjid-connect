@@ -1,61 +1,61 @@
 import type { Tanggal } from "@workspace/jadwal";
 import { date, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-import { kajian, pemateri } from "./kajian.ts";
-import { pengguna } from "./pengguna.ts";
-import { tempat } from "./tempat.ts";
+import { lectures, speakers } from "./kajian.ts";
+import { users } from "./pengguna.ts";
+import { places } from "./tempat.ts";
 
-const waktu = (name: string) => timestamp(name, { withTimezone: true });
+const at = (name: string) => timestamp(name, { withTimezone: true });
 
-/** Ikuti Pemateri: Sesi-nya muncul di Kajianku. */
-export const ikutiPemateri = pgTable(
-  "ikuti_pemateri",
+/** Follow Speaker: their Occurrences show up in Kajianku. */
+export const speakerFollows = pgTable(
+  "speaker_follows",
   {
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
-    pemateriId: uuid("pemateri_id")
+      .references(() => users.id, { onDelete: "cascade" }),
+    speakerId: uuid("speaker_id")
       .notNull()
-      .references(() => pemateri.id, { onDelete: "cascade" }),
-    dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
+      .references(() => speakers.id, { onDelete: "cascade" }),
+    createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [
-    primaryKey({ columns: [t.penggunaId, t.pemateriId] }),
-    index("ikuti_pemateri_pemateri_idx").on(t.pemateriId),
+    primaryKey({ columns: [t.userId, t.speakerId] }),
+    index("speaker_follows_speaker_idx").on(t.speakerId),
   ],
 );
 
-/** Ikuti Tempat: Sesi di Tempat itu muncul di Kajianku. */
-export const ikutiTempat = pgTable(
-  "ikuti_tempat",
+/** Follow Place: Occurrences at that Place show up in Kajianku. */
+export const placeFollows = pgTable(
+  "place_follows",
   {
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
-    tempatId: uuid("tempat_id")
+      .references(() => users.id, { onDelete: "cascade" }),
+    placeId: uuid("place_id")
       .notNull()
-      .references(() => tempat.id, { onDelete: "cascade" }),
-    dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
+      .references(() => places.id, { onDelete: "cascade" }),
+    createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [
-    primaryKey({ columns: [t.penggunaId, t.tempatId] }),
-    index("ikuti_tempat_tempat_idx").on(t.tempatId),
+    primaryKey({ columns: [t.userId, t.placeId] }),
+    index("place_follows_place_idx").on(t.placeId),
   ],
 );
 
-/** Kehadiran: catatan pribadi bahwa Pengguna menghadiri satu Sesi. Tidak pernah publik. */
-export const kehadiran = pgTable(
-  "kehadiran",
+/** Attendance: a User's private record of attending one Occurrence. Never public. */
+export const attendances = pgTable(
+  "attendances",
   {
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
-    kajianId: uuid("kajian_id")
+      .references(() => users.id, { onDelete: "cascade" }),
+    lectureId: uuid("lecture_id")
       .notNull()
-      .references(() => kajian.id, { onDelete: "cascade" }),
-    /** Tanggal Sesi, lokal Tempat. */
-    tanggal: date("tanggal", { mode: "string" }).$type<Tanggal>().notNull(),
-    dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
+      .references(() => lectures.id, { onDelete: "cascade" }),
+    /** Occurrence date, Place-local. */
+    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<Tanggal>().notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.penggunaId, t.kajianId, t.tanggal] })],
+  (t) => [primaryKey({ columns: [t.userId, t.lectureId, t.occurrenceDate] })],
 );

@@ -1,65 +1,65 @@
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
 import { JENIS_NOTIFIKASI } from "../notifikasi.ts";
-import { pengguna } from "./pengguna.ts";
+import { users } from "./pengguna.ts";
 
-const waktu = (name: string) => timestamp(name, { withTimezone: true });
+const at = (name: string) => timestamp(name, { withTimezone: true });
 
-export const jenisNotifikasi = pgEnum("jenis_notifikasi", JENIS_NOTIFIKASI);
-export const statusNotifikasi = pgEnum("status_notifikasi", [
-  /** Menunggu dikirim oleh penjadwal. */
-  "antre",
-  /** Sampai ke minimal satu perangkat; dihitung untuk batas harian. */
-  "terkirim",
-  /** Tidak dikirim: batas harian, jenisnya dimatikan, atau sudah tidak relevan. */
-  "dilewati",
-  /** Semua perangkat menolak atau tidak bisa dihubungi. */
-  "gagal",
+export const notificationKind = pgEnum("notification_kind", JENIS_NOTIFIKASI);
+export const notificationStatus = pgEnum("notification_status", [
+  /** Waiting for the scheduler to send it. */
+  "queued",
+  /** Reached at least one device; counts towards the daily limit. */
+  "sent",
+  /** Not sent: daily limit, kind turned off, or no longer relevant. */
+  "skipped",
+  /** Every device refused or could not be reached. */
+  "failed",
 ]);
 
-/** Langganan Web Push satu perangkat (browser) milik Pengguna. */
-export const langgananPush = pgTable(
-  "langganan_push",
+/** Web Push subscription of one device (browser) owned by a User. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
   {
     endpoint: text("endpoint").primaryKey(),
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     p256dh: text("p256dh").notNull(),
     auth: text("auth").notNull(),
-    dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
+    createdAt: at("created_at").notNull().defaultNow(),
   },
-  (t) => [index("langganan_push_pengguna_idx").on(t.penggunaId)],
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
 );
 
 /**
- * Notifikasi untuk satu Pengguna: antrean kirim (outbox) sekaligus log untuk batas
- * harian. Ditulis di dalam transaksi peristiwanya, dikirim penjadwal setelah commit.
- * `kunci` mencegah notifikasi yang sama dua kali (misal pengingat satu Sesi).
+ * Notification for one User: the send queue (outbox) and the log for the daily limit.
+ * Written inside its event's transaction, sent by the scheduler after commit.
+ * `dedupeKey` stops the same notification twice (e.g. the reminder for one Occurrence).
  */
-export const notifikasi = pgTable(
-  "notifikasi",
+export const notifications = pgTable(
+  "notifications",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
-    jenis: jenisNotifikasi("jenis").notNull(),
-    kunci: text("kunci").notNull(),
-    judul: text("judul").notNull(),
-    isi: text("isi").notNull(),
-    /** Path di web, misal `/kajian/<id>`. */
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: notificationKind("kind").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    /** Web path, e.g. `/kajian/<id>`. */
     url: text("url").notNull(),
-    status: statusNotifikasi("status").notNull().default("antre"),
-    /** Setelah waktu ini notifikasi tidak berguna lagi (misal Sesi sudah mulai). */
-    berlakuSampai: waktu("berlaku_sampai"),
-    /** Hanya untuk urutan antrean; batas harian memakai `diprosesPada` (jam konteks). */
-    dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
-    diprosesPada: waktu("diproses_pada"),
+    status: notificationStatus("status").notNull().default("queued"),
+    /** After this time the notification is useless (e.g. the Occurrence has started). */
+    expiresAt: at("expires_at"),
+    /** Only for queue order; the daily limit uses `processedAt` (context clock). */
+    createdAt: at("created_at").notNull().defaultNow(),
+    processedAt: at("processed_at"),
   },
   (t) => [
-    unique("notifikasi_pengguna_kunci").on(t.penggunaId, t.kunci),
-    index("notifikasi_status_idx").on(t.status),
-    index("notifikasi_pengguna_diproses_idx").on(t.penggunaId, t.diprosesPada),
+    unique("notifications_user_dedupe_key").on(t.userId, t.dedupeKey),
+    index("notifications_status_idx").on(t.status),
+    index("notifications_user_processed_idx").on(t.userId, t.processedAt),
   ],
 );

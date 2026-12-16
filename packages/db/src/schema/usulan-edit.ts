@@ -2,61 +2,70 @@ import type { Pola, WaktuKajian } from "@workspace/jadwal";
 import { sql } from "drizzle-orm";
 import { check, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-import { kajian } from "./kajian.ts";
-import { pengguna } from "./pengguna.ts";
-import { tempat } from "./tempat.ts";
+import { lectures } from "./kajian.ts";
+import { users } from "./pengguna.ts";
+import { places } from "./tempat.ts";
 
-export const statusUsulanEdit = pgEnum("status_usulan_edit", [
-  "usulan",
-  "terverifikasi",
-  "ditolak",
+export const editProposalStatus = pgEnum("edit_proposal_status", [
+  "proposed",
+  "verified",
+  "rejected",
 ]);
 
-/** Kolom Kajian yang diusulkan berubah. `berhenti` berdiri sendiri (Kajian sudah tidak ada). */
-export type NilaiBaruKajian =
-  | { berhenti: true }
+/**
+ * Lecture fields proposed to change, keyed like the `lectures` columns. `discontinue`
+ * stands alone (the Lecture no longer takes place).
+ */
+export type LectureChanges =
+  | { discontinue: true }
   | {
-      berhenti?: never;
-      pola?: Pola;
-      waktu?: WaktuKajian;
-      judul?: string;
-      tema?: string | null;
-      audiens?: "umum" | "muslimah" | "ikhwan";
-      /** Pemateri tetap pengganti, urut (id Pemateri). */
-      pemateri?: string[];
+      discontinue?: never;
+      pattern?: Pola;
+      timing?: WaktuKajian;
+      title?: string;
+      topic?: string | null;
+      audience?: "general" | "women" | "men";
+      /** Replacement regular Speakers, ordered (Speaker ids). */
+      speakerIds?: string[];
     };
 
-/** Kolom Tempat yang diusulkan berubah. */
-export interface NilaiBaruTempat {
-  nama?: string;
-  jenis?: "masjid" | "musholla" | "gedung" | "ruang_terbuka";
-  /** Alamat atau patokan; null = dikosongkan. */
-  alamat?: string | null;
-  lokasi?: { lng: number; lat: number };
-  fasilitas?: ("parkir_motor" | "parkir_mobil" | "area_akhwat" | "ac" | "tempat_wudhu")[];
+/** Place fields proposed to change, keyed like the `places` columns. */
+export interface PlaceChanges {
+  name?: string;
+  kind?: "mosque" | "musalla" | "building" | "open_space";
+  /** Address or landmark; null = cleared. */
+  address?: string | null;
+  location?: { lng: number; lat: number };
+  facilities?: (
+    | "motorcycle_parking"
+    | "car_parking"
+    | "womens_area"
+    | "air_conditioning"
+    | "ablution_area"
+  )[];
 }
 
-export type NilaiBaru = NilaiBaruKajian | NilaiBaruTempat;
+export type ProposedChanges = LectureChanges | PlaceChanges;
 
 /**
- * Usulan Edit: usulan perubahan permanen pada satu Kajian atau satu Tempat. Data lama
- * tetap berlaku sampai Usulan Edit ini Terverifikasi; saat itu `nilaiBaru` diterapkan.
+ * Edit Proposal: a proposed permanent change to one Lecture or one Place. The old data
+ * stays in effect until this Edit Proposal is Verified; then `changes` is applied.
  */
-export const usulanEdit = pgTable(
-  "usulan_edit",
+export const editProposals = pgTable(
+  "edit_proposals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    /** Tepat satu dari `kajianId`/`tempatId` terisi. */
-    kajianId: uuid("kajian_id").references(() => kajian.id, { onDelete: "cascade" }),
-    tempatId: uuid("tempat_id").references(() => tempat.id, { onDelete: "cascade" }),
-    nilaiBaru: jsonb("nilai_baru").$type<NilaiBaru>().notNull(),
-    status: statusUsulanEdit("status").notNull().default("usulan"),
-    pengusulId: text("pengusul_id").references(() => pengguna.id),
-    dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
+    /** Exactly one of `lectureId`/`placeId` is set. */
+    lectureId: uuid("lecture_id").references(() => lectures.id, { onDelete: "cascade" }),
+    placeId: uuid("place_id").references(() => places.id, { onDelete: "cascade" }),
+    changes: jsonb("changes").$type<ProposedChanges>().notNull(),
+    status: editProposalStatus("status").notNull().default("proposed"),
+    proposerId: text("proposer_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("usulan_edit_kajian_idx").on(t.kajianId),
-    index("usulan_edit_tempat_idx").on(t.tempatId),
-    check("usulan_edit_satu_target", sql`(${t.kajianId} IS NULL) <> (${t.tempatId} IS NULL)`),
+    index("edit_proposals_lecture_idx").on(t.lectureId),
+    index("edit_proposals_place_idx").on(t.placeId),
+    check("edit_proposals_one_target", sql`(${t.lectureId} IS NULL) <> (${t.placeId} IS NULL)`),
   ],
 );

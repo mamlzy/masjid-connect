@@ -4,99 +4,99 @@ import { boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizz
 import { KOTA_IDS, TEMA } from "../kota.ts";
 import type { JenisNotifikasi } from "../notifikasi.ts";
 
-export const kota = pgEnum("kota", KOTA_IDS);
-export const tema = pgEnum("tema", TEMA);
+export const userCity = pgEnum("user_city", KOTA_IDS);
+export const userTheme = pgEnum("user_theme", TEMA);
 
-const waktu = (name: string) => timestamp(name, { withTimezone: true });
+const at = (name: string) => timestamp(name, { withTimezone: true });
 
 /**
- * Pengguna (lihat GLOSSARY.md). Ini tabel `user` milik better-auth: apps/api memetakan
- * nama kolom bawaannya (name, image, createdAt, updatedAt) ke kolom di sini.
- * Peran Admin tidak disimpan; ditentukan dari daftar email di konfigurasi server.
+ * User (see GLOSSARY.md). This is better-auth's `users` table with its native columns
+ * (name, image, created_at, updated_at); the rest are ours. The Admin role is not stored;
+ * it comes from the email list in the server config.
  */
-export const pengguna = pgTable("pengguna", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(),
-  /** Nama lengkap dari Google. Tidak pernah tampil publik; pakai `namaTampilan`. */
-  nama: text("nama").notNull(),
+  /** Full name from Google. Never shown publicly; use `displayName`. */
+  name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
-  /** Foto profil Google. Tidak pernah dikembalikan oleh prosedur mana pun. */
-  fotoGoogle: text("foto_google"),
-  namaTampilan: text("nama_tampilan").notNull(),
-  ditahan: boolean("ditahan").notNull().default(false),
-  /** Admin sudah meninjau akun Ditahan ini dan mempertahankan statusnya. */
-  ditahanDipertahankan: boolean("ditahan_dipertahankan").notNull().default(false),
+  /** Google profile photo. Never returned by any procedure. */
+  image: text("image"),
+  displayName: text("display_name").notNull(),
+  onHold: boolean("on_hold").notNull().default(false),
+  /** An Admin reviewed this On Hold account and kept it on hold. */
+  holdUpheld: boolean("hold_upheld").notNull().default(false),
   /**
-   * Jumlah Usulan Ditolak saat Admin terakhir memulihkan akun ini. Ditolak sebelum
-   * dipulihkan tidak dihitung lagi untuk aturan Ditahan.
+   * Number of Rejected proposals when an Admin last restored this account. Rejections
+   * before the restore no longer count towards the On Hold rule.
    */
-  ditolakSaatDipulihkan: integer("ditolak_saat_dipulihkan").notNull().default(0),
-  /** Jumlah Foto Jamaah yang dihapus Admin saat akun ini terakhir dipulihkan (sama seperti di atas). */
-  fotoDihapusSaatDipulihkan: integer("foto_dihapus_saat_dipulihkan").notNull().default(0),
-  kota: kota("kota"),
-  tema: tema("tema").notNull().default("sistem"),
-  /** Jenis notifikasi push yang dimatikan Pengguna; defaultnya semua nyala. */
-  notifikasiMati: text("notifikasi_mati")
+  rejectedCountAtRestore: integer("rejected_count_at_restore").notNull().default(0),
+  /** Number of Community Photos removed by an Admin when this account was last restored (as above). */
+  removedPhotoCountAtRestore: integer("removed_photo_count_at_restore").notNull().default(0),
+  city: userCity("city"),
+  theme: userTheme("theme").notNull().default("system"),
+  /** Push notification kinds the User turned off; all are on by default. */
+  mutedNotificationKinds: text("muted_notification_kinds")
     .$type<JenisNotifikasi>()
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
-  /** Waktu pembuatan akun, untuk batas akun baru (< 24 jam). */
-  dibuatPada: waktu("dibuat_pada").notNull().defaultNow(),
-  diubahPada: waktu("diubah_pada").notNull().defaultNow(),
+  /** Account creation time, for the new-account limit (< 24 hours). */
+  createdAt: at("created_at").notNull().defaultNow(),
+  updatedAt: at("updated_at").notNull().defaultNow(),
 });
 
-/** Sesi login better-auth (infrastruktur). */
-export const session = pgTable(
-  "session",
+/** better-auth login session (infrastructure). */
+export const sessions = pgTable(
+  "sessions",
   {
     id: text("id").primaryKey(),
-    expiresAt: waktu("expires_at").notNull(),
+    expiresAt: at("expires_at").notNull(),
     token: text("token").notNull().unique(),
-    createdAt: waktu("created_at").notNull().defaultNow(),
-    updatedAt: waktu("updated_at").notNull().defaultNow(),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
     userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
   },
-  (t) => [index("session_user_id_idx").on(t.userId)],
+  (t) => [index("sessions_user_id_idx").on(t.userId)],
 );
 
-/** Akun penyedia login (Google) milik better-auth (infrastruktur). */
-export const account = pgTable(
-  "account",
+/** better-auth login provider account (Google) (infrastructure). */
+export const accounts = pgTable(
+  "accounts",
   {
     id: text("id").primaryKey(),
     accountId: text("account_id").notNull(),
     providerId: text("provider_id").notNull(),
     userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
+      .references(() => users.id, { onDelete: "cascade" }),
     accessToken: text("access_token"),
     refreshToken: text("refresh_token"),
     idToken: text("id_token"),
-    accessTokenExpiresAt: waktu("access_token_expires_at"),
-    refreshTokenExpiresAt: waktu("refresh_token_expires_at"),
+    accessTokenExpiresAt: at("access_token_expires_at"),
+    refreshTokenExpiresAt: at("refresh_token_expires_at"),
     scope: text("scope"),
     password: text("password"),
-    createdAt: waktu("created_at").notNull().defaultNow(),
-    updatedAt: waktu("updated_at").notNull().defaultNow(),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("account_user_id_idx").on(t.userId)],
+  (t) => [index("accounts_user_id_idx").on(t.userId)],
 );
 
-/** Token sementara better-auth, misalnya state OAuth (infrastruktur). */
-export const verification = pgTable(
-  "verification",
+/** better-auth short-lived tokens, e.g. OAuth state (infrastructure). */
+export const verifications = pgTable(
+  "verifications",
   {
     id: text("id").primaryKey(),
     identifier: text("identifier").notNull(),
     value: text("value").notNull(),
-    expiresAt: waktu("expires_at").notNull(),
-    createdAt: waktu("created_at").notNull().defaultNow(),
-    updatedAt: waktu("updated_at").notNull().defaultNow(),
+    expiresAt: at("expires_at").notNull(),
+    createdAt: at("created_at").notNull().defaultNow(),
+    updatedAt: at("updated_at").notNull().defaultNow(),
   },
-  (t) => [index("verification_identifier_idx").on(t.identifier)],
+  (t) => [index("verifications_identifier_idx").on(t.identifier)],
 );

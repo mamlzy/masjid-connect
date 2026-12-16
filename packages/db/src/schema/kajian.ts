@@ -15,128 +15,133 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
-import { pengguna } from "./pengguna.ts";
-import { tempat } from "./tempat.ts";
+import { users } from "./pengguna.ts";
+import { places } from "./tempat.ts";
 
-export const jenisKajian = pgEnum("jenis_kajian", ["rutin", "sekali"]);
-export const audiensKajian = pgEnum("audiens_kajian", ["umum", "muslimah", "ikhwan"]);
-export const statusKajian = pgEnum("status_kajian", [
-  "usulan",
-  "terverifikasi",
-  "ditolak",
-  "berhenti",
+export const lectureKind = pgEnum("lecture_kind", ["recurring", "one_off"]);
+export const lectureAudience = pgEnum("lecture_audience", ["general", "women", "men"]);
+export const lectureStatus = pgEnum("lecture_status", [
+  "proposed",
+  "verified",
+  "rejected",
+  "discontinued",
 ]);
-export const genderPemateri = pgEnum("gender_pemateri", ["pria", "wanita"]);
-export const statusPemateri = pgEnum("status_pemateri", ["usulan", "terverifikasi", "ditolak"]);
-export const jenisPerubahan = pgEnum("jenis_perubahan", ["libur", "ganti_pemateri", "ganti_jam"]);
-export const statusPerubahan = pgEnum("status_perubahan", ["usulan", "terverifikasi", "ditolak"]);
+export const speakerGender = pgEnum("speaker_gender", ["male", "female"]);
+export const speakerStatus = pgEnum("speaker_status", ["proposed", "verified", "rejected"]);
+export const exceptionKind = pgEnum("exception_kind", [
+  "cancelled",
+  "speaker_changed",
+  "time_changed",
+]);
+export const exceptionStatus = pgEnum("exception_status", ["proposed", "verified", "rejected"]);
 
 /**
- * Kajian: pola dalam waktu lokal Tempat (ADR 0004). `pola` dan `waktu` memakai bentuk
- * `Pola`/`WaktuKajian` dari @workspace/jadwal apa adanya; Sesi dihitung, tidak disimpan.
+ * Lecture: its pattern is in the Place's local time (ADR 0004). `pattern` and `timing` store
+ * the `Pola`/`WaktuKajian` shapes from @workspace/jadwal as they are; Occurrences are
+ * computed, never stored.
  */
-export const kajian = pgTable(
-  "kajian",
+export const lectures = pgTable(
+  "lectures",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    tempatId: uuid("tempat_id")
+    placeId: uuid("place_id")
       .notNull()
-      .references(() => tempat.id),
-    /** Rutin atau Sekali. Selalu sejalan dengan `pola.jenis` (dijaga constraint). */
-    jenis: jenisKajian("jenis").notNull(),
-    pola: jsonb("pola").$type<Pola>().notNull(),
-    waktu: jsonb("waktu").$type<WaktuKajian>().notNull(),
-    judul: text("judul").notNull(),
-    /** Tema atau kitab yang dibahas. */
-    tema: text("tema"),
-    audiens: audiensKajian("audiens").notNull().default("umum"),
-    linkLive: text("link_live"),
-    catatan: text("catatan"),
-    status: statusKajian("status").notNull().default("usulan"),
-    /** Pengguna pengusul (null untuk data contoh/impor). */
-    pengusulId: text("pengusul_id").references(() => pengguna.id),
-    dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
+      .references(() => places.id),
+    /** Recurring or one-off. Always agrees with `pattern.kind` (enforced by a check). */
+    kind: lectureKind("kind").notNull(),
+    pattern: jsonb("pattern").$type<Pola>().notNull(),
+    timing: jsonb("timing").$type<WaktuKajian>().notNull(),
+    title: text("title").notNull(),
+    /** Topic or book being studied. */
+    topic: text("topic"),
+    audience: lectureAudience("audience").notNull().default("general"),
+    livestreamUrl: text("livestream_url"),
+    notes: text("notes"),
+    status: lectureStatus("status").notNull().default("proposed"),
+    /** Proposing User (null for sample/imported data). */
+    proposerId: text("proposer_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("kajian_tempat_idx").on(t.tempatId),
+    index("lectures_place_idx").on(t.placeId),
     check(
-      "kajian_jenis_sesuai_pola",
-      sql`(${t.jenis} = 'sekali') = (${t.pola}->>'jenis' = 'sekali')`,
+      "lectures_kind_matches_pattern",
+      sql`(${t.kind} = 'one_off') = (${t.pattern}->>'kind' = 'one_off')`,
     ),
   ],
 );
 
-/** Pemateri: orang yang mengisi Kajian (lihat GLOSSARY.md). */
-export const pemateri = pgTable(
-  "pemateri",
+/** Speaker: a person who teaches Lectures (see GLOSSARY.md). */
+export const speakers = pgTable(
+  "speakers",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    nama: text("nama").notNull(),
-    /** Misal "Ustadz", "Ustadzah", "Syaikh", "Dr."; null bila tanpa gelar. */
-    gelar: text("gelar"),
-    /** Diturunkan dari gelar, atau diisi bila gelarnya netral. Menentukan placeholder avatar. */
-    gender: genderPemateri("gender").notNull(),
-    alias: text("alias")
+    name: text("name").notNull(),
+    /** E.g. "Ustadz", "Ustadzah", "Syaikh", "Dr."; null without one. */
+    honorific: text("honorific"),
+    /** Derived from the honorific, or filled in when it is neutral. Picks the avatar placeholder. */
+    gender: speakerGender("gender").notNull(),
+    aliases: text("aliases")
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    /** Link resmi (YouTube, Instagram, ...). */
-    link: text("link")
+    /** Official links (YouTube, Instagram, ...). */
+    links: text("links")
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
-    status: statusPemateri("status").notNull().default("usulan"),
-    pengusulId: text("pengusul_id").references(() => pengguna.id),
-    /** Hasil penggabungan Admin: Pemateri ini sudah dilebur ke Pemateri lain. */
-    digabungKe: uuid("digabung_ke").references((): AnyPgColumn => pemateri.id),
-    dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
+    status: speakerStatus("status").notNull().default("proposed"),
+    proposerId: text("proposer_id").references(() => users.id),
+    /** Set by an Admin merge: this Speaker was merged into another one. */
+    mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => speakers.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("pemateri_nama_trgm").using("gin", t.nama.op("gin_trgm_ops"))],
+  (t) => [index("speakers_name_trgm").using("gin", t.name.op("gin_trgm_ops"))],
 );
 
-/** Pemateri tetap sebuah Kajian (nol, satu, atau beberapa), urut sesuai `urutan`. */
-export const kajianPemateri = pgTable(
-  "kajian_pemateri",
+/** A Lecture's regular Speakers (zero, one or more), ordered by `position`. */
+export const lectureSpeakers = pgTable(
+  "lecture_speakers",
   {
-    kajianId: uuid("kajian_id")
+    lectureId: uuid("lecture_id")
       .notNull()
-      .references(() => kajian.id, { onDelete: "cascade" }),
-    pemateriId: uuid("pemateri_id")
+      .references(() => lectures.id, { onDelete: "cascade" }),
+    speakerId: uuid("speaker_id")
       .notNull()
-      .references(() => pemateri.id),
-    urutan: integer("urutan").notNull().default(0),
+      .references(() => speakers.id),
+    position: integer("position").notNull().default(0),
   },
   (t) => [
-    primaryKey({ columns: [t.kajianId, t.pemateriId] }),
-    index("kajian_pemateri_pemateri_idx").on(t.pemateriId),
+    primaryKey({ columns: [t.lectureId, t.speakerId] }),
+    index("lecture_speakers_speaker_idx").on(t.speakerId),
   ],
 );
 
-/** Perubahan: pengecualian untuk satu Sesi (libur, ganti Pemateri, ganti jam). */
-export const perubahan = pgTable(
-  "perubahan",
+/** Exception: a change to one Occurrence (cancelled, speaker changed, time changed). */
+export const exceptions = pgTable(
+  "exceptions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    kajianId: uuid("kajian_id")
+    lectureId: uuid("lecture_id")
       .notNull()
-      .references(() => kajian.id, { onDelete: "cascade" }),
-    /** Tanggal Sesi, lokal Tempat. */
-    tanggal: date("tanggal", { mode: "string" }).$type<Tanggal>().notNull(),
-    jenis: jenisPerubahan("jenis").notNull(),
-    /** Pemateri pengganti, urut; hanya untuk ganti_pemateri. */
-    pemateri: uuid("pemateri").array(),
-    /** Jam baru `HH:MM`; hanya untuk ganti_jam. */
-    jam: text("jam").$type<Jam>(),
-    status: statusPerubahan("status").notNull().default("usulan"),
-    pengusulId: text("pengusul_id").references(() => pengguna.id),
-    dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
+      .references(() => lectures.id, { onDelete: "cascade" }),
+    /** Occurrence date, Place-local. */
+    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<Tanggal>().notNull(),
+    kind: exceptionKind("kind").notNull(),
+    /** Replacement Speakers, ordered; only for speaker_changed. */
+    speakerIds: uuid("speaker_ids").array(),
+    /** New start time `HH:MM`; only for time_changed. */
+    time: text("time").$type<Jam>(),
+    status: exceptionStatus("status").notNull().default("proposed"),
+    proposerId: text("proposer_id").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    index("perubahan_kajian_tanggal_idx").on(t.kajianId, t.tanggal),
+    index("exceptions_lecture_date_idx").on(t.lectureId, t.occurrenceDate),
     check(
-      "perubahan_nilai_sesuai_jenis",
-      sql`(${t.jenis} = 'ganti_pemateri') = (${t.pemateri} IS NOT NULL)
-        AND (${t.jenis} = 'ganti_jam') = (${t.jam} IS NOT NULL)`,
+      "exceptions_values_match_kind",
+      sql`(${t.kind} = 'speaker_changed') = (${t.speakerIds} IS NOT NULL)
+        AND (${t.kind} = 'time_changed') = (${t.time} IS NOT NULL)`,
     ),
   ],
 );

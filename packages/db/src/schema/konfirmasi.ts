@@ -12,56 +12,59 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { pengguna } from "./pengguna.ts";
+import { users } from "./pengguna.ts";
 
-/** Jenis data yang bisa diberi Konfirmasi (ADR 0005). */
-export const jenisTargetKonfirmasi = pgEnum("jenis_target_konfirmasi", [
-  "kajian",
-  "tempat",
-  "pemateri",
-  "perubahan",
-  "usulan_edit",
+/** Kinds of data that can receive a Confirmation (ADR 0005). */
+export const confirmationTargetKind = pgEnum("confirmation_target_kind", [
+  "lecture",
+  "place",
+  "speaker",
+  "exception",
+  "edit_proposal",
 ]);
-export const nilaiKonfirmasi = pgEnum("nilai_konfirmasi", ["benar", "tidak_sesuai"]);
+export const confirmationVerdict = pgEnum("confirmation_verdict", ["correct", "incorrect"]);
 
 /**
- * Konfirmasi: suara satu Pengguna atas satu Usulan. Satu baris per Pengguna per target
- * (bisa diubah). Targetnya generik (`jenis` + `targetId`), jadi tanpa FK ke tabel target.
+ * Confirmation: one User's vote on one proposal. One row per User per target (can be
+ * changed). The target is generic (`targetKind` + `targetId`), so there is no FK to it.
  */
-export const konfirmasi = pgTable(
-  "konfirmasi",
+export const confirmations = pgTable(
+  "confirmations",
   {
-    jenis: jenisTargetKonfirmasi("jenis").notNull(),
+    targetKind: confirmationTargetKind("target_kind").notNull(),
     targetId: uuid("target_id").notNull(),
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
-    nilai: nilaiKonfirmasi("nilai").notNull(),
-    dibuatPada: timestamp("dibuat_pada", { withTimezone: true }).notNull().defaultNow(),
-    diubahPada: timestamp("diubah_pada", { withTimezone: true }).notNull().defaultNow(),
+      .references(() => users.id, { onDelete: "cascade" }),
+    verdict: confirmationVerdict("verdict").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    primaryKey({ columns: [t.jenis, t.targetId, t.penggunaId] }),
-    index("konfirmasi_pengguna_idx").on(t.penggunaId),
+    primaryKey({ columns: [t.targetKind, t.targetId, t.userId] }),
+    index("confirmations_user_idx").on(t.userId),
   ],
 );
 
 /**
- * Pengaturan yang bisa diubah Admin. Satu baris saja (`id` selalu true); bila belum ada
- * baris, nilai default di kolom berlaku.
+ * Settings an Admin can change. A single row (`id` is always true); without a row the
+ * column defaults apply.
  */
-export const pengaturan = pgTable(
-  "pengaturan",
+export const settings = pgTable(
+  "settings",
   {
     id: boolean("id").primaryKey().default(true),
-    /** Terverifikasi butuh minimal sekian Konfirmasi benar ... */
-    ambangKonfirmasi: integer("ambang_konfirmasi").notNull().default(3),
-    /** ... dan skor bersih (benar − tidak sesuai) minimal sekian. Ditolak pada skor ≤ −ambang. */
-    ambangSkor: integer("ambang_skor").notNull().default(3),
-    diubahPada: timestamp("diubah_pada", { withTimezone: true }).notNull().defaultNow(),
+    /** Verified needs at least this many correct Confirmations ... */
+    confirmationThreshold: integer("confirmation_threshold").notNull().default(3),
+    /** ... and a net score (correct − incorrect) of at least this. Rejected at score ≤ −threshold. */
+    scoreThreshold: integer("score_threshold").notNull().default(3),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("pengaturan_satu_baris", sql`${t.id}`),
-    check("pengaturan_ambang_positif", sql`${t.ambangKonfirmasi} >= 1 AND ${t.ambangSkor} >= 1`),
+    check("settings_single_row", sql`${t.id}`),
+    check(
+      "settings_thresholds_positive",
+      sql`${t.confirmationThreshold} >= 1 AND ${t.scoreThreshold} >= 1`,
+    ),
   ],
 );

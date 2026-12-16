@@ -12,10 +12,13 @@
     "./gelar": "./src/gelar.ts",
     "./notifikasi": "./src/notifikasi.ts",
     "./lencana": "./src/lencana.ts",
-    "./osm": "./src/osm.ts"
+    "./osm": "./src/osm.ts",
+    "./label": "./src/label.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "db:up": "tsx src/dev/cli.ts up",
     "db:setup": "tsx src/dev/cli.ts setup",
     "db:reset": "tsx src/dev/cli.ts reset",
@@ -32,6 +35,7 @@
     "@types/pg": "8.23.1",
     "drizzle-kit": "1.0.0-rc.6",
     "tsx": "4.23.16",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

@@ -1,23 +1,22 @@
 import { pgEnum, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
 import { JENIS_LENCANA } from "../lencana.ts";
-import { pengguna } from "./pengguna.ts";
+import { users } from "./pengguna.ts";
 
-export const jenisLencana = pgEnum("jenis_lencana", JENIS_LENCANA);
+export const badgeKind = pgEnum("badge_kind", JENIS_LENCANA);
 
 /**
- * Lencana yang sudah diraih. Ditulis sekali saat syaratnya terpenuhi dan tidak pernah
- * dihapus, jadi Lencana tetap ada walau kontribusinya kemudian berkurang (foto dihapus,
- * Kajian Berhenti).
+ * Badges earned. Written once when the requirement is met and never deleted, so a Badge
+ * stays even if the contributions later shrink (photo removed, Lecture discontinued).
  */
-export const lencana = pgTable(
-  "lencana",
+export const badges = pgTable(
+  "badges",
   {
-    penggunaId: text("pengguna_id")
+    userId: text("user_id")
       .notNull()
-      .references(() => pengguna.id, { onDelete: "cascade" }),
-    jenis: jenisLencana("jenis").notNull(),
-    diraihPada: timestamp("diraih_pada", { withTimezone: true }).notNull(),
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: badgeKind("kind").notNull(),
+    earnedAt: timestamp("earned_at", { withTimezone: true }).notNull(),
   },
-  (t) => [primaryKey({ columns: [t.penggunaId, t.jenis] })],
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
 );
