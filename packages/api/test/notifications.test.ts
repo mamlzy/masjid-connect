@@ -1,7 +1,7 @@
 import type { RouterClient } from "@orpc/server";
 import { describe, expect, it } from "vitest";
 
-import { runScheduler } from "../src/notifications/scheduler.ts";
+import { runScheduler } from "../src/notification/scheduler.ts";
 import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
 import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/seed.ts";

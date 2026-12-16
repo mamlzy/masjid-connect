@@ -13,7 +13,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { applyEditProposal } from "../edit-proposal/apply.ts";
 import { VISIBLE_EDIT_PROPOSAL } from "../edit-proposal/visibility.ts";
 import { announceException } from "../exception/announce.ts";
-import { announceNewLecture } from "../notifications/new-lecture.ts";
+import { announceNewLecture } from "../notification/new-lecture.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_PLACE, VISIBLE_EXCEPTION } from "../visibility.ts";
 
 export type ProposalStatus = "proposed" | "verified" | "rejected";

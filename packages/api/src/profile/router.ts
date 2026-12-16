@@ -6,8 +6,8 @@ import { CITY_IDS, THEMES } from "@workspace/db/cities";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { loadBadges } from "../badges/contributions.ts";
-import { BadgeKindSchema } from "../badges/router.ts";
+import { loadBadges } from "../badge/contributions.ts";
+import { BadgeKindSchema } from "../badge/router.ts";
 import type { User } from "../context.ts";
 import { requireLogin, publicProcedure } from "../procedures.ts";
 

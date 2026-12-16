@@ -20,7 +20,7 @@ export const Route = createFileRoute("/profil_/kontribusiku")({
 
 function MyContributionsPage() {
   const { data: me, isPending: loadingOccurrences } = useQuery(orpc.profile.me.queryOptions());
-  const contributions = useQuery({ ...orpc.contributions.me.queryOptions(), enabled: !!me });
+  const contributions = useQuery({ ...orpc.myContributions.summary.queryOptions(), enabled: !!me });
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-6 pb-6">

@@ -16,7 +16,7 @@ import {
 
 import { orpc, type Outputs } from "@/lib/orpc";
 
-export type MyContributions = Outputs["contributions"]["me"];
+export type MyContributions = Outputs["myContributions"]["summary"];
 export type MyBadge = MyContributions["badges"][number];
 
 export const BADGE_ICONS: Record<BadgeKind, LucideIcon> = {
@@ -64,7 +64,7 @@ export const earnedDate = (iso: string) => formatDate.format(new Date(iso));
 
 /** Compact card on Profile: all six medals and a link to My Contributions. */
 export function ContributionSummary() {
-  const { data } = useQuery(orpc.contributions.me.queryOptions());
+  const { data } = useQuery(orpc.myContributions.summary.queryOptions());
   const earned = data?.badges.filter((l) => l.earned).length ?? 0;
 
   return (

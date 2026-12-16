@@ -1,6 +1,6 @@
 import { adminRouter } from "./admin/router.ts";
 import { attendanceRouter } from "./attendance/router.ts";
-import { contributionRouter } from "./badges/router.ts";
+import { myContributionsRouter } from "./badge/router.ts";
 import { confirmationRouter } from "./confirmation/router.ts";
 import { editProposalRouter } from "./edit-proposal/router.ts";
 import { exceptionRouter } from "./exception/router.ts";
@@ -8,7 +8,7 @@ import { followRouter } from "./follow/router.ts";
 import { lectureRouter } from "./lecture/router.ts";
 import { mapRouter } from "./map/router.ts";
 import { myLecturesRouter } from "./my-lectures/router.ts";
-import { notificationRouter } from "./notifications/router.ts";
+import { notificationRouter } from "./notification/router.ts";
 import { occurrenceRouter } from "./occurrence/router.ts";
 import { osmRouter } from "./osm/router.ts";
 import { photoRouter } from "./photo/router.ts";
@@ -41,7 +41,7 @@ export const router = {
   notification: notificationRouter,
   editProposal: editProposalRouter,
   photo: photoRouter,
-  contributions: contributionRouter,
+  myContributions: myContributionsRouter,
 };
 
 export type AppRouter = typeof router;

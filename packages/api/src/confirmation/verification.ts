@@ -1,8 +1,8 @@
 import { communityPhotos, confirmations, settings, users, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 
-import { checkTargetBadges } from "../badges/contributions.ts";
-import { announceVerified } from "../notifications/verified.ts";
+import { checkTargetBadges } from "../badge/contributions.ts";
+import { announceVerified } from "../notification/verified.ts";
 import {
   TARGET_KINDS,
   REJECTED_SOURCES,

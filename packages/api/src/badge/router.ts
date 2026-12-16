@@ -27,7 +27,7 @@ export const MyBadgeSchema = z.object({
 });
 
 /** My Contributions: Verified contribution counts and all six Badges, in display order. */
-const me = requireLogin
+const summary = requireLogin
   .output(z.object({ count: CountsSchema, badges: z.array(MyBadgeSchema) }))
   .handler(async ({ context }) => {
     const id = context.user.id;
@@ -47,4 +47,4 @@ const me = requireLogin
     };
   });
 
-export const contributionRouter = { me };
+export const myContributionsRouter = { summary };

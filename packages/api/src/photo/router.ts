@@ -13,7 +13,7 @@ import {
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { checkBadges } from "../badges/contributions.ts";
+import { checkBadges } from "../badge/contributions.ts";
 import type { PhotoStorage } from "../context.ts";
 import { requireLogin, publicProcedure } from "../procedures.ts";
 import { VISIBLE_COMMUNITY_PHOTOS, VISIBLE_LECTURE, VISIBLE_PLACE } from "../visibility.ts";

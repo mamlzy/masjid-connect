@@ -14,7 +14,7 @@ type Client = RouterClient<AppRouter>;
 // Default test clock: Tuesday 2026-12-15 19:00 WIB.
 
 const earnedBadges = async (client: Client) =>
-  (await client.contributions.me()).badges.filter((l) => l.earned).map((l) => l.kind);
+  (await client.myContributions.summary()).badges.filter((l) => l.earned).map((l) => l.kind);
 
 async function proposePlace(proposer: Client, name: string, lng: number) {
   const result = await proposer.place.propose({
@@ -27,7 +27,7 @@ async function proposePlace(proposer: Client, name: string, lng: number) {
 }
 
 const watchfulEye = async (client: Client) =>
-  (await client.contributions.me()).badges.find((l) => l.kind === "watchful_eye")!;
+  (await client.myContributions.summary()).badges.find((l) => l.kind === "watchful_eye")!;
 
 const file = () =>
   new File([readFileSync(new URL("./fixtures/photos/small.webp", import.meta.url))], "f.webp", {
@@ -68,7 +68,7 @@ describe("Badges & My Contributions", () => {
     t.admin().admin.queue.decide({ kind, id, decision: "reject" });
 
   it("a new User has no contributions or Badges yet", async () => {
-    const me = await t.user().contributions.me();
+    const me = await t.user().myContributions.summary();
 
     expect(me.count).toEqual({
       lecture: 0,
@@ -90,7 +90,9 @@ describe("Badges & My Contributions", () => {
   });
 
   it("anonymous visitors must sign in to see My Contributions", async () => {
-    await expect(t.anonymous().contributions.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(t.anonymous().myContributions.summary()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
   });
 
   describe("first_step", () => {
@@ -103,7 +105,7 @@ describe("Badges & My Contributions", () => {
         await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
       }
 
-      const contributions = await me.contributions.me();
+      const contributions = await me.myContributions.summary();
       expect(contributions.count.lecture).toBe(1);
       expect(await earnedBadges(me)).toEqual(["first_step"]);
       expect(contributions.badges[0]!.earnedAt).not.toBeNull();
@@ -121,7 +123,7 @@ describe("Badges & My Contributions", () => {
       await proposeLecture(me);
       await reject("lecture", await proposeLecture(me));
 
-      const contributions = await me.contributions.me();
+      const contributions = await me.myContributions.summary();
       expect(contributions.count.lecture).toBe(0);
       expect(await earnedBadges(me)).toEqual([]);
     });
@@ -135,7 +137,7 @@ describe("Badges & My Contributions", () => {
 
       await approve("place", placeId);
 
-      expect((await me.contributions.me()).count.place).toBe(1);
+      expect((await me.myContributions.summary()).count.place).toBe(1);
       expect(await earnedBadges(me)).toEqual(["pathfinder"]);
     });
 
@@ -143,7 +145,7 @@ describe("Badges & My Contributions", () => {
       const me = t.user();
       await reject("place", await proposePlace(me, "Aula Palsu", 106.82));
 
-      expect((await me.contributions.me()).count.place).toBe(0);
+      expect((await me.myContributions.summary()).count.place).toBe(0);
       expect(await earnedBadges(me)).toEqual([]);
     });
   });
@@ -155,7 +157,7 @@ describe("Badges & My Contributions", () => {
       for (let i = 0; i < 10; i++) ids.push(await proposeLecture(me));
       for (const id of ids.slice(0, 9)) await approve("lecture", id);
 
-      let contributions = await me.contributions.me();
+      let contributions = await me.myContributions.summary();
       expect(contributions.count.lecture).toBe(9);
       expect(contributions.badges.find((l) => l.kind === "scribe")).toMatchObject({
         progress: 9,
@@ -166,7 +168,7 @@ describe("Badges & My Contributions", () => {
       expect(await earnedBadges(me)).toEqual(["first_step", "scribe"]);
 
       await t.admin().admin.lecture.discontinue({ id: ids[0]! });
-      contributions = await me.contributions.me();
+      contributions = await me.myContributions.summary();
       expect(contributions.count.lecture).toBe(9);
       expect(await earnedBadges(me)).toEqual(["first_step", "scribe"]);
     });
@@ -199,7 +201,7 @@ describe("Badges & My Contributions", () => {
       await approve("lecture", incorrect2);
       await correct(await proposeLecture(proposer));
 
-      expect((await me.contributions.me()).count.confirmation).toBe(9);
+      expect((await me.myContributions.summary()).count.confirmation).toBe(9);
       expect(await watchfulEye(me)).toMatchObject({ progress: 9, earned: false });
 
       // The 10th agreeing Confirmation, on a Proposed Place that then becomes Verified.
@@ -275,7 +277,7 @@ describe("Badges & My Contributions", () => {
       t.clock.advance(25 * 60 * 60_000);
       await uploadFive();
 
-      expect((await me.contributions.me()).count.photo).toBe(10);
+      expect((await me.myContributions.summary()).count.photo).toBe(10);
       expect(await earnedBadges(me)).toEqual(["photographer"]);
 
       // An Admin removes the photo (#19 has no procedure for it yet): straight to the table.
@@ -283,7 +285,7 @@ describe("Badges & My Contributions", () => {
         .update(communityPhotos)
         .set({ status: "removed" })
         .where(eq(communityPhotos.id, photoIds[0]!));
-      expect((await me.contributions.me()).count.photo).toBe(9);
+      expect((await me.myContributions.summary()).count.photo).toBe(9);
       expect(await earnedBadges(me)).toEqual(["photographer"]);
     });
   });
@@ -315,12 +317,12 @@ describe("Badges & My Contributions", () => {
       await reject("exception", await cancelled(thursday.id, "2026-12-24"));
       for (const id of wednesdayIds.slice(0, 4)) await approve("exception", id);
 
-      expect((await me.contributions.me()).count.exception).toBe(4);
+      expect((await me.myContributions.summary()).count.exception).toBe(4);
       expect(await earnedBadges(me)).toEqual(["first_step"]);
 
       await approve("exception", wednesdayIds[4]!);
 
-      expect((await me.contributions.me()).count.exception).toBe(5);
+      expect((await me.myContributions.summary()).count.exception).toBe(5);
       expect(await earnedBadges(me)).toEqual(["first_step", "news_keeper"]);
     });
   });
@@ -334,11 +336,11 @@ describe("Badges & My Contributions", () => {
       title: "Kajian Baru",
     });
     if (edit.result !== "created") throw new Error("already exists");
-    expect((await me.contributions.me()).count.editProposal).toBe(0);
+    expect((await me.myContributions.summary()).count.editProposal).toBe(0);
 
     await approve("edit_proposal", edit.editProposal.id);
 
-    expect((await me.contributions.me()).count.editProposal).toBe(1);
+    expect((await me.myContributions.summary()).count.editProposal).toBe(1);
   });
 
   describe("public profile", () => {

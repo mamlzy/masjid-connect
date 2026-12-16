@@ -165,6 +165,6 @@ export const adminRouter = {
   lecture: { discontinue },
   speaker: { merge },
   onHold: { list: listOnHold, restore, uphold },
-  reports: { list: listReports, remove: removePhoto, dismiss: dismissPhoto },
+  report: { list: listReports, remove: removePhoto, dismiss: dismissPhoto },
   speakerPhoto: { list: listPendingSpeakerPhotos, decide: decidePhoto },
 };

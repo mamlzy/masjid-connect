@@ -3,8 +3,8 @@ import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
 import { computeOccurrences, formatDate, localTimeToInstant } from "@workspace/schedule";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { followersOf } from "../notifications/followers.ts";
-import { enqueue } from "../notifications/queue.ts";
+import { followersOf } from "../notification/followers.ts";
+import { enqueue } from "../notification/queue.ts";
 import { speakerName } from "../share/text.ts";
 import {
   VISIBLE_LECTURE_AND_PLACE,

@@ -13,7 +13,7 @@ const REASON_LABELS = Object.fromEntries(REPORT_REASONS.map((a) => [a.value, a.l
 
 /** Reported Community Photos: delete the photo or dismiss the Report. */
 export function ReportSection() {
-  const list = useQuery(orpc.admin.reports.list.queryOptions());
+  const list = useQuery(orpc.admin.report.list.queryOptions());
 
   if (list.isError) return <p className="text-destructive text-sm">Gagal memuat Laporan.</p>;
   if (list.isPending) return <div className="bg-secondary h-40 animate-pulse rounded-xl" />;
@@ -34,8 +34,8 @@ export function ReportSection() {
 
 function ReportCard({ item }: { item: PhotoReport }) {
   const refresh = useRefreshAfterAction();
-  const remove = useMutation(orpc.admin.reports.remove.mutationOptions({ onSuccess: refresh }));
-  const dismiss = useMutation(orpc.admin.reports.dismiss.mutationOptions({ onSuccess: refresh }));
+  const remove = useMutation(orpc.admin.report.remove.mutationOptions({ onSuccess: refresh }));
+  const dismiss = useMutation(orpc.admin.report.dismiss.mutationOptions({ onSuccess: refresh }));
   const busy = remove.isPending || dismiss.isPending;
   const error = remove.error ?? dismiss.error;
   const { photo } = item;
