@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CITIES } from "@workspace/db/kota";
+import { CITIES } from "@workspace/db/cities";
 import { THEME_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -8,14 +8,14 @@ import { Card, CardContent } from "@workspace/ui/components/card";
 import { LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { InitialsAvatar } from "@/components/avatar-inisial";
-import { ContributionSummary } from "@/components/lencana/lencana";
-import { NotificationSettings } from "@/components/notifikasi/pengaturan-notifikasi";
-import { AttendanceHistory } from "@/components/riwayat-kehadiran";
+import { AttendanceHistory } from "@/components/attendance-history";
+import { ContributionSummary } from "@/components/badges/badges";
+import { InitialsAvatar } from "@/components/initials-avatar";
+import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
 import { clearUserData } from "@/lib/offline-store";
 import { orpc } from "@/lib/orpc";
-import { saveTheme, type MyProfile, type Theme } from "@/lib/tema";
+import { saveTheme, type MyProfile, type Theme } from "@/lib/theme";
 
 export const Route = createFileRoute("/profil")({
   // ?gagal=1 is where better-auth sends us back when Google login fails.

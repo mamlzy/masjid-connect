@@ -1,4 +1,4 @@
-import { pushMessage } from "./pesan-push.ts";
+import { pushMessage } from "./push-message.ts";
 
 /** Notifikasi push (tiket #22): tampilkan, dan buka halamannya saat diketuk. */
 export function installPush(sw: ServiceWorkerGlobalScope) {

@@ -33,7 +33,7 @@ export class WebPushSender implements PushSender {
       if (error instanceof WebPushError && (error.statusCode === 404 || error.statusCode === 410)) {
         return { ok: false, expired: true };
       }
-      console.warn(`[push] gagal mengirim ke ${new URL(target.endpoint).host}`, error);
+      console.warn(`[push] failed to send to ${new URL(target.endpoint).host}`, error);
       return { ok: false, expired: false };
     }
   }

@@ -8,19 +8,19 @@ import { BadgeCheck, ChevronRight, MapPin, MapPinPlus, Navigation, Radio, X } fr
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
-import { AreaOccurrenceCard } from "@/components/peta/kartu-sesi-area";
-import { MapSearchBox } from "@/components/peta/kotak-cari-peta";
-import { PlaceMap, type View } from "@/components/peta/peta-tempat";
-import { mapSelection, type SummaryContent } from "@/lib/cari-di-peta";
-import type { MapSearchResult, PlaceSearchResult } from "@/lib/cari-peta";
+import { AreaOccurrenceCard } from "@/components/map/area-occurrence-card";
+import { MapSearchBox } from "@/components/map/map-search-box";
+import { PlaceMap, type View } from "@/components/map/place-map";
 import { filterFromChip, type Chip } from "@/lib/filter-chip";
-import { useVerifiedOnly } from "@/lib/hanya-terverifikasi";
+import type { MapSearchResult, PlaceSearchResult } from "@/lib/map-search";
+import { mapSelection, type SummaryContent } from "@/lib/map-selection";
+import { INITIAL_CENTER } from "@/lib/map/config";
+import type { MapFocus } from "@/lib/map/focus";
+import { useTheme } from "@/lib/map/use-map-theme";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
-import { INITIAL_CENTER } from "@/lib/peta/config";
-import type { MapFocus } from "@/lib/peta/fokus";
-import { useTheme } from "@/lib/peta/use-tema";
-import { directionsLink } from "@/lib/tempat";
+import { directionsLink } from "@/lib/place";
+import { useVerifiedOnly } from "@/lib/verified-only";
 
 import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 

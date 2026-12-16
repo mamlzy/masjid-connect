@@ -3,7 +3,7 @@ import { users, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { REJECTED_SOURCES, type ProposalSource } from "../konfirmasi/target.ts";
+import { REJECTED_SOURCES, type ProposalSource } from "../confirmation/target.ts";
 
 /**
  * Antrean verifikasi Admin, generik per jenis Usulan. Halaman /admin hanya membaca

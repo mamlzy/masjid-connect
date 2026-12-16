@@ -1,7 +1,7 @@
 import type { PosterResult } from "@workspace/poster";
 
+import type { LectureFields, SpeakerField } from "@/lib/lecture-proposal";
 import type { Outputs } from "@/lib/orpc";
-import type { LectureFields, SpeakerField } from "@/lib/usulan-kajian";
 
 /** Pemateri yang dikenal pembaca poster: hasil `pemateri.cari`. */
 export type SpeakerSearch = Outputs["speaker"]["search"][number];

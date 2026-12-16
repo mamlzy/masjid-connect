@@ -16,10 +16,10 @@ import { Input } from "@workspace/ui/components/input";
 import { ChevronLeft, LocateFixed } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { Choice, MultiChoice } from "@/components/usulan/isian-jadwal";
-import { SignInFirst } from "@/components/usulan/masuk-dulu";
+import { Choice, MultiChoice } from "@/components/proposal/schedule-fields";
+import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { orpc } from "@/lib/orpc";
-import { formatDistance, distanceMeters, type PlaceDetail } from "@/lib/tempat";
+import { formatDistance, distanceMeters, type PlaceDetail } from "@/lib/place";
 
 const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
 

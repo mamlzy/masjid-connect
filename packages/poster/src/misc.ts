@@ -1,0 +1,70 @@
+import type { Column } from "./read.ts";
+import { END, START } from "./text.ts";
+
+/** "KAJIAN RUTIN AHAD PAGI" → "Kajian Rutin Ahad Pagi"; teks yang tidak kapital semua dibiarkan. */
+function tidyCapitals(s: string): string {
+  if (s !== s.toUpperCase()) return s;
+  return s
+    .toLowerCase()
+    .replace(/(^|[\s(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
+}
+
+const line = (text: string) =>
+  text
+    .split("\n")
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+const TITLE_PATTERN =
+  /^(?:kajian|tabligh?|tablig|daurah|dauroh|majelis|majlis|ngaji|pengajian|kuliah|halaqah|tausiyah|tausiah)(?![\p{L}])/iu;
+const LABEL_PATTERN = /^(judul|tema|kitab|materi|pembahasan)\s*:\s*(.{2,100})$/iu;
+const QUOTE_PATTERN = /^"([^"]{3,100})"$/u;
+
+/** Judul dan tema: dari baris berlabel ("Tema: …", yakin) atau tebakan baris (kurang yakin). */
+export function readTitleAndTopic(original: string): {
+  title: Column<string> | null;
+  topic: Column<string> | null;
+} {
+  let title: Column<string> | null = null;
+  let topic: Column<string> | null = null;
+  for (const b of line(original)) {
+    const label = LABEL_PATTERN.exec(b);
+    if (label) {
+      const value = tidyCapitals(label[2]!.trim());
+      if (label[1]!.toLowerCase() === "judul") title = { value, confirmed: true };
+      else topic ??= { value, confirmed: true };
+      continue;
+    }
+    const quote = QUOTE_PATTERN.exec(b);
+    if (quote) topic ??= { value: tidyCapitals(quote[1]!.trim()), confirmed: false };
+    else if (!title && b.length <= 80 && TITLE_PATTERN.test(b)) {
+      title = { value: tidyCapitals(b), confirmed: false };
+    }
+  }
+  return { title, topic: topic };
+}
+
+export type PosterAudience = "women" | "men";
+
+const AUDIENCE_PATTERN = new RegExp(
+  `${START}khusus\\s+(?:(muslimah|akhwat|wanita|perempuan|ibu-ibu|ibu|putri)|(ikhwan|pria|laki-laki|bapak-bapak|bapak|putra))${END}`,
+  "u",
+);
+
+/** Audiens hanya diisi bila poster menulis "khusus …"; selain itu tetap Umum (bawaan form). */
+export function readAudience(t: string): Column<PosterAudience> | null {
+  const m = AUDIENCE_PATTERN.exec(t);
+  if (!m) return null;
+  return { value: m[1] ? "women" : "men", confirmed: true };
+}
+
+const LINK_PATTERN =
+  /(?:https?:\/\/\S+|(?<![\w.@/])(?:www\.)?(?:youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com|zoom\.us)\/\S+)/iu;
+
+/** Link live; hasil OCR sering salah satu huruf, jadi selalu kurang yakin. */
+export function readLivestreamUrl(original: string): Column<string> | null {
+  const m = LINK_PATTERN.exec(original);
+  if (!m) return null;
+  const link = m[0].replace(/[).,;"]+$/u, "");
+  return { value: /^https?:\/\//i.test(link) ? link : `https://${link}`, confirmed: false };
+}

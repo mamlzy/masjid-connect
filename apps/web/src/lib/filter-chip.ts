@@ -1,4 +1,4 @@
-import { dayOf, dayName, addDays, type DateOption } from "@workspace/jadwal";
+import { dayOf, dayName, addDays, type DateOption } from "@workspace/schedule";
 
 /** Chip penemuan di Peta dan Beranda. */
 export type Chip = "verified" | "today" | "women" | "morning" | "afternoon" | "evening" | "live";

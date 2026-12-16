@@ -21,8 +21,8 @@
     "db:migrate": "pnpm --filter @workspace/db db:migrate",
     "db:generate": "pnpm --filter @workspace/db db:generate",
     "db:down": "docker compose stop",
-    "osm:impor": "pnpm --filter @workspace/api osm:impor",
-    "foto:arsip": "pnpm --filter @workspace/api foto:arsip",
+    "osm:import": "pnpm --filter @workspace/api osm:import",
+    "archive-photos:sync": "pnpm --filter @workspace/api archive-photos:sync",
     "test:watch": "vitest"
   },
   "devDependencies": {

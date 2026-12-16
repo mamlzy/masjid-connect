@@ -1,0 +1,94 @@
+import { useNavigate } from "@tanstack/react-router";
+import { Badge } from "@workspace/ui/components/badge";
+import { Button } from "@workspace/ui/components/button";
+import { BadgeCheck, CopyCheck } from "lucide-react";
+
+import { useGiveConfirmation } from "@/components/confirmation/confirm-buttons";
+import { summarizePattern, summarizeTiming } from "@/lib/lecture-proposal";
+import type { Outputs } from "@/lib/orpc";
+import { speakerName } from "@/lib/place";
+
+export type SimilarLectures = Outputs["lecture"]["checkDuplicates"][number];
+
+/**
+ * Isian Pengguna mirip Kajian yang sudah ada: tawarkan Konfirmasi benar atas Kajian
+ * itu alih-alih membuat entri baru (GLOSSARY: mengisi data yang sama = Konfirmasi benar). "Bukan, ini kajian lain" mengirim ulang dengan
+ * `bukanDuplikat`.
+ */
+export function SimilarLecturesPanel({
+  placeId,
+  list,
+  onNotDuplicate,
+  sending,
+}: {
+  placeId: string;
+  list: SimilarLectures[];
+  onNotDuplicate: () => void;
+  sending: boolean;
+}) {
+  const navigate = useNavigate();
+  const give = useGiveConfirmation();
+  const confirmation = (id: string) =>
+    give.mutate(
+      { kind: "lecture", id, value: "correct" },
+      { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: placeId } }) },
+    );
+  return (
+    <section
+      aria-labelledby="judul-kajian-mirip"
+      className="border-primary bg-primary-soft/40 grid gap-3 rounded-xl border p-3.5"
+    >
+      <div className="flex gap-2">
+        <CopyCheck className="text-primary-ink mt-0.5 size-5 shrink-0" />
+        <div>
+          <h2 id="judul-kajian-mirip" className="font-extrabold">
+            Sepertinya kajian ini sudah ada
+          </h2>
+          <p className="text-muted-foreground text-[13px]">
+            Bila sama, beri Konfirmasi saja agar cepat terverifikasi.
+          </p>
+        </div>
+      </div>
+      <ul className="grid gap-2">
+        {list.map((k) => (
+          <li key={k.id} className="bg-card grid gap-2 rounded-xl border p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-bold">{k.title}</p>
+              {k.status === "verified" ? (
+                <Badge variant="verified">
+                  <BadgeCheck />
+                  Terverifikasi
+                </Badge>
+              ) : (
+                <Badge variant="proposed">Belum terverifikasi</Badge>
+              )}
+            </div>
+            <p className="text-muted-foreground text-[13px]">
+              {summarizePattern(k.pattern)} · {summarizeTiming(k.timing)}
+              {k.speakers.length ? ` · ${k.speakers.map(speakerName).join(", ")}` : null}
+            </p>
+            {k.status === "proposed" ? (
+              <Button
+                type="button"
+                size="sm"
+                className="justify-self-start"
+                disabled={give.isPending || sending}
+                onClick={() => confirmation(k.id)}
+              >
+                Ya, ini sama · Konfirmasi
+              </Button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {give.isError ? (
+        <p role="alert" className="text-destructive text-[13px] font-semibold">
+          {give.error.message}
+        </p>
+      ) : null}
+      <Button type="button" variant="outline" disabled={sending} onClick={onNotDuplicate}>
+        Bukan, ini kajian lain
+      </Button>
+    </section>
+  );
+}

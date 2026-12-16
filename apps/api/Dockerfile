@@ -34,17 +34,17 @@ WORKDIR /app
 COPY --from=deps /app .
 COPY pnpm-workspace.yaml package.json ./
 COPY packages/db packages/db
-COPY packages/jadwal packages/jadwal
+COPY packages/schedule packages/schedule
 COPY packages/api packages/api
 COPY apps/api apps/api
 COPY --chmod=755 apps/api/docker/mc /usr/local/bin/mc
 # /data is the persistent volume: Foto Jamaah and the share-image cache. .cache holds the
 # OSM extract while importing (re-downloaded every month, so not on the volume).
-RUN mkdir -p /data/foto /data/og /app/.cache \
+RUN mkdir -p /data/photos /data/og /app/.cache \
   && chown -R node:node /data /app/.cache
 ENV NODE_ENV=production \
   PORT=3001 \
-  PHOTO_DIR=/data/foto \
+  PHOTO_DIR=/data/photos \
   OG_DIR=/data/og
 USER node
 EXPOSE 3001

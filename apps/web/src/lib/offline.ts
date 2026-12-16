@@ -1,4 +1,4 @@
-import { weekOf, type DateOption } from "@workspace/jadwal";
+import { weekOf, type DateOption } from "@workspace/schedule";
 
 /**
  * Rules for offline Kajianku data (pure; the browser side is in `offline-store.ts`).

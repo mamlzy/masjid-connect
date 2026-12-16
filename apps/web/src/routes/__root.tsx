@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { AppBottomNav } from "@/components/app-bottom-nav";
 import { orpc } from "@/lib/orpc";
 import { usePwa } from "@/lib/pwa";
-import { themeClass, saveTheme, THEME_SCRIPT } from "@/lib/tema";
+import { themeClass, saveTheme, THEME_SCRIPT } from "@/lib/theme";
 
 import appCss from "@workspace/ui/globals.css?url";
 

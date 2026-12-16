@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, inject } from "vitest";
 import { DiskPhotoStorage } from "../../src/adapters/disk-photo-storage.ts";
 import { createApp } from "../../src/app.ts";
 import { authOptions, type AuthConfig } from "../../src/auth.ts";
-import { OgImage, type CardImage } from "../../src/og/gambar-og.ts";
+import { OgImage, type CardImage } from "../../src/og/og-image.ts";
 
 export const WEB_ORIGIN = "http://web.test";
 export const API_URL = "http://api.test";
@@ -52,7 +52,7 @@ export function useServer(
       {
         db,
         clock: { now: () => new Date() },
-        photoStorage: new DiskPhotoStorage(photoDir, `${API_URL}/foto`),
+        photoStorage: new DiskPhotoStorage(photoDir, `${API_URL}/photos`),
         pushSender: { vapidPublicKey: null, send: unused },
       },
       {

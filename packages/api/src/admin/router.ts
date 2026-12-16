@@ -8,22 +8,22 @@ import {
   listPhotoReports,
   removeReportedPhoto,
   PhotoReportSchema,
-} from "../foto/laporan.ts";
+} from "../photo/reports.ts";
 import {
   listSpeakerPhotos,
   PendingSpeakerPhotoSchema,
   decideSpeakerPhoto,
-} from "../foto/pemateri.ts";
+} from "../photo/speaker-photos.ts";
 import { adminOnly } from "../procedures.ts";
-import { QUEUE, QUEUE_KINDS } from "./antrean.ts";
+import { QueueItemSchema } from "./item.ts";
+import { mergeSpeakers } from "./merge-speakers.ts";
 import {
   OnHoldAccountSchema,
   listOnHoldAccounts,
   upholdAccount,
   restoreAccount,
-} from "./ditahan.ts";
-import { mergeSpeakers } from "./gabung-pemateri.ts";
-import { QueueItemSchema } from "./item.ts";
+} from "./on-hold.ts";
+import { QUEUE, QUEUE_KINDS } from "./queue.ts";
 
 /** Batas item per jenis dalam satu daftar antrean. */
 const LIST_LIMIT = 50;

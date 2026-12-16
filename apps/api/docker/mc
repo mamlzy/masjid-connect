@@ -1,18 +1,18 @@
 #!/bin/sh
 # Commands inside the API container (Coolify > API > Terminal):
-#   mc migrate     apply database migrations (also runs on every start)
-#   mc osm-impor   full OpenStreetMap import now, fresh download (also monthly)
-#   mc foto-arsip  fetch Foto Arsip attribution from Wikimedia Commons
-#   mc start       migrate, then start the API (the container's command)
-# Extra arguments are passed on, e.g. `mc osm-impor --bantuan`.
+#   mc migrate              apply database migrations (also runs on every start)
+#   mc osm-import           full OpenStreetMap import now, fresh download (also monthly)
+#   mc archive-photos-sync  fetch Archive Photo attribution from Wikimedia Commons
+#   mc start                migrate, then start the API (the container's command)
+# Extra arguments are passed on, e.g. `mc osm-import --help`.
 set -e
 cd /app/apps/api
-perintah="${1:-}"
+command="${1:-}"
 [ $# -gt 0 ] && shift
-case "$perintah" in
+case "$command" in
   migrate) exec node --import tsx ../../packages/db/src/migrate-cli.ts "$@" ;;
-  osm-impor) exec node --import tsx ../../packages/api/src/osm/cli.ts --unduh-ulang "$@" ;;
-  foto-arsip) exec node --import tsx ../../packages/api/src/foto/cli.ts "$@" ;;
+  osm-import) exec node --import tsx ../../packages/api/src/osm/cli.ts --redownload "$@" ;;
+  archive-photos-sync) exec node --import tsx ../../packages/api/src/photo/cli.ts "$@" ;;
   start)
     node --import tsx ../../packages/db/src/migrate-cli.ts
     exec node --import tsx src/main.ts

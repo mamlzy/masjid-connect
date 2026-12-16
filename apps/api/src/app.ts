@@ -3,12 +3,12 @@ import { mkdirSync } from "node:fs";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { createRouterClient, onError, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import { BATAS_UKURAN_FOTO, router, type AppContext } from "@workspace/api";
+import { PHOTO_SIZE_LIMIT, router, type AppContext } from "@workspace/api";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
 import { userFromSession, type AuthServer } from "./auth.ts";
-import type { OgImage } from "./og/gambar-og.ts";
+import type { OgImage } from "./og/og-image.ts";
 
 export type Deps = Omit<AppContext, "user">;
 
@@ -19,12 +19,12 @@ export interface AppOptions {
   adminEmails: string[];
   /** Gambar preview share dengan cache di disk. */
   og: OgImage;
-  /** Folder DiskPhotoStorage, disajikan sebagai file statis di `/foto/*`. */
+  /** Folder DiskPhotoStorage, disajikan sebagai file statis di `/photos/*`. */
   photoDir: string;
 }
 
 /** Batas badan permintaan unggah foto: berkas plus sedikit ruang untuk isian lain. */
-const PHOTO_REQUEST_LIMIT = BATAS_UKURAN_FOTO + 64 * 1024;
+const PHOTO_REQUEST_LIMIT = PHOTO_SIZE_LIMIT + 64 * 1024;
 
 export function createApp(deps: Deps, options: AppOptions) {
   const rpc = new RPCHandler(router, {
@@ -47,10 +47,10 @@ export function createApp(deps: Deps, options: AppOptions) {
   // Foto Jamaah (DiskPhotoStorage). Nama berkas berisi id acak, jadi isinya tidak berubah.
   mkdirSync(options.photoDir, { recursive: true });
   app.use(
-    "/foto/*",
+    "/photos/*",
     serveStatic({
       root: options.photoDir,
-      rewriteRequestPath: (path) => path.replace(/^\/foto/, ""),
+      rewriteRequestPath: (path) => path.replace(/^\/photos/, ""),
       onFound: (_path, c) => {
         c.header("cache-control", "public, max-age=31536000, immutable");
       },
@@ -88,7 +88,7 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   // Tolak unggahan raksasa dari header saja, sebelum badannya dibaca. Prosedur tetap
   // memeriksa ukuran berkasnya sendiri.
-  for (const path of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
+  for (const path of ["/rpc/photo/upload", "/rpc/photo/proposeSpeaker"]) {
     app.use(path, async (c, next) => {
       if (Number(c.req.header("content-length") ?? 0) > PHOTO_REQUEST_LIMIT) {
         return c.json({ message: "Foto terlalu besar. Ukuran maksimal 1 MB." }, 413);

@@ -1,27 +1,27 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { nextPrayer, localDate } from "@workspace/jadwal";
+import { nextPrayer, localDate } from "@workspace/schedule";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, LocateFixed, Radio } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 
+import { HomeHeader, type DisplayedPrayer } from "@/components/home/home-header";
+import { LocationBanner, AskLocation, CityChoice } from "@/components/home/location-picker";
 import {
   NearbyOccurrenceCard,
   OccurrenceHighlight,
   type NearbyResult,
   type NearbyOccurrence,
-} from "@/components/beranda/kartu-sesi-sekitar";
-import { HomeHeader, type DisplayedPrayer } from "@/components/beranda/kepala-beranda";
-import { LocationBanner, AskLocation, CityChoice } from "@/components/beranda/pilih-lokasi";
+} from "@/components/home/nearby-occurrence-card";
 import { Ornament } from "@/components/ornamen";
+import { locationBannerVisible, locationName, useActiveLocation } from "@/lib/active-location";
 import { filterFromChip, dayChoices, type Chip } from "@/lib/filter-chip";
-import { useVerifiedOnly } from "@/lib/hanya-terverifikasi";
-import { locationBannerVisible, locationName, useActiveLocation } from "@/lib/lokasi-aktif";
 import { orpc } from "@/lib/orpc";
-import { useVisitorZone } from "@/lib/use-lokasi";
-import { useNow } from "@/lib/use-sekarang";
+import { useVisitorZone } from "@/lib/use-location";
+import { useNow } from "@/lib/use-now";
+import { useVerifiedOnly } from "@/lib/verified-only";
 
 export const Route = createFileRoute("/")({ component: Home });
 

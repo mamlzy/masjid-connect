@@ -9,8 +9,8 @@ import {
   earnedDate,
   type MyContributions,
   type MyBadge,
-} from "@/components/lencana/lencana";
-import { SignInFirst } from "@/components/usulan/masuk-dulu";
+} from "@/components/badges/badges";
+import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { orpc } from "@/lib/orpc";
 
 export const Route = createFileRoute("/profil_/kontribusiku")({

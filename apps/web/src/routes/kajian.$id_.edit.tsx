@@ -15,17 +15,17 @@ import { Input } from "@workspace/ui/components/input";
 import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { ScheduleFields, Choice } from "@/components/usulan/isian-jadwal";
-import { SignInFirst } from "@/components/usulan/masuk-dulu";
-import { SpeakerPicker } from "@/components/usulan/pilih-pemateri";
-import { orpc, type Outputs } from "@/lib/orpc";
-import { fieldsFromLecture, toEditInput } from "@/lib/usulan-edit";
+import { ScheduleFields, Choice } from "@/components/proposal/schedule-fields";
+import { SignInFirst } from "@/components/proposal/sign-in-first";
+import { SpeakerPicker } from "@/components/proposal/speaker-picker";
+import { fieldsFromLecture, toEditInput } from "@/lib/edit-proposal";
 import {
   validateFields,
   type Audience,
   type LectureFields,
   type FieldErrors,
-} from "@/lib/usulan-kajian";
+} from "@/lib/lecture-proposal";
+import { orpc, type Outputs } from "@/lib/orpc";
 
 type LecturePage = Outputs["share"]["lecture"];
 

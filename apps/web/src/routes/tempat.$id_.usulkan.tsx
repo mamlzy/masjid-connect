@@ -15,13 +15,11 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 
-import { FillFromPoster, CheckMark } from "@/components/usulan/isi-dari-poster";
-import { ScheduleFields, Choice } from "@/components/usulan/isian-jadwal";
-import { SimilarLecturesPanel, type SimilarLectures } from "@/components/usulan/kajian-mirip";
-import { SignInFirst } from "@/components/usulan/masuk-dulu";
-import { SpeakerPicker } from "@/components/usulan/pilih-pemateri";
-import { orpc } from "@/lib/orpc";
-import { fillFromPoster, POSTER_COLUMN_FROM_FIELD, type PosterColumn } from "@/lib/poster";
+import { FillFromPoster, CheckMark } from "@/components/proposal/fill-from-poster";
+import { ScheduleFields, Choice } from "@/components/proposal/schedule-fields";
+import { SignInFirst } from "@/components/proposal/sign-in-first";
+import { SimilarLecturesPanel, type SimilarLectures } from "@/components/proposal/similar-lectures";
+import { SpeakerPicker } from "@/components/proposal/speaker-picker";
 import {
   INITIAL_FIELDS,
   toInput,
@@ -29,7 +27,9 @@ import {
   type Audience,
   type LectureFields,
   type FieldErrors,
-} from "@/lib/usulan-kajian";
+} from "@/lib/lecture-proposal";
+import { orpc } from "@/lib/orpc";
+import { fillFromPoster, POSTER_COLUMN_FROM_FIELD, type PosterColumn } from "@/lib/poster";
 
 const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
 const myOccurrences = orpc.profile.me.queryOptions();

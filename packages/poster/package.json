@@ -12,7 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@workspace/jadwal": "workspace:*"
+    "@workspace/schedule": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

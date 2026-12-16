@@ -36,7 +36,7 @@ export class FakePhotoStorage implements PhotoStorage {
     this.files.delete(key);
   }
   publicUrl(key: string) {
-    return `https://foto.test/${key}`;
+    return `https://photos.test/${key}`;
   }
 }
 

@@ -6,7 +6,7 @@ import {
   SAMPLE_SPEAKERS,
   SAMPLE_PLACE,
   SAMPLE_MAP_PLACES,
-} from "./contoh.ts";
+} from "./samples.ts";
 import {
   archivePhotos,
   archivePhotoSyncs,

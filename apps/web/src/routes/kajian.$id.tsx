@@ -13,18 +13,18 @@ import {
   PencilLine,
 } from "lucide-react";
 
-import { DiscontinueButton } from "@/components/admin/tombol-berhenti";
-import { SpeakerAvatar } from "@/components/avatar-pemateri";
-import { OccurrenceActions } from "@/components/bagikan/aksi-sesi";
-import { ShareButton } from "@/components/bagikan/tombol-bagikan";
-import { OccurrenceException } from "@/components/perubahan/perubahan-sesi";
-import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
-import { EditProposalNote, useEditProposal } from "@/components/usulan-edit/catatan-usulan-edit";
-import { metaOg, occurrenceDate, pageUrl } from "@/lib/bagikan";
-import { canRepeat, downloadRecurringIcs } from "@/lib/kalender";
+import { DiscontinueButton } from "@/components/admin/discontinue-button";
+import { EditProposalNote, useEditProposal } from "@/components/edit-proposal/edit-proposal-notes";
+import { OccurrenceException } from "@/components/exception/occurrence-exceptions";
+import { OccurrenceCard } from "@/components/place/occurrence-card";
+import { OccurrenceActions } from "@/components/share/occurrence-actions";
+import { ShareButton } from "@/components/share/share-button";
+import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { canRepeat, downloadRecurringIcs } from "@/lib/calendar";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { directionsLink, speakerName } from "@/lib/tempat";
-import { useVisitorZone } from "@/lib/use-lokasi";
+import { directionsLink, speakerName } from "@/lib/place";
+import { metaOg, occurrenceDate, pageUrl } from "@/lib/share";
+import { useVisitorZone } from "@/lib/use-location";
 
 type LecturePage = Outputs["share"]["lecture"];
 

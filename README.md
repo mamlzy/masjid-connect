@@ -30,7 +30,7 @@ and every visitor is anonim. `ADMIN_EMAILS` lists the emails that get peran Admi
 them) and the service worker (`VITE_SW_DEV=true` in `apps/web/.env` in dev). The API
 process runs the notification scheduler itself, every minute.
 
-**Pencarian alamat** in the map search box calls public Photon (`photon.komoot.io`) straight
+**Address search** in the map search box calls public Photon (`photon.komoot.io`) straight
 from the browser, so dev needs no geocoder of its own. `VITE_GEOCODER_URL` in
 `apps/web/.env` points it at another Photon (self-host, ADR 0001); set it empty to turn
 address search off. Tests never call Photon: they read the fixtures in
@@ -38,15 +38,15 @@ address search off. Tests never call Photon: they read the fixtures in
 
 ## Layout
 
-| Path              | Package                 | What                                                  |
-| ----------------- | ----------------------- | ----------------------------------------------------- |
-| `apps/web`        | `@workspace/web`        | TanStack Start + React, mobile-first UI               |
-| `apps/api`        | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters        |
-| `packages/api`    | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests     |
-| `packages/db`     | `@workspace/db`         | Drizzle schema + migrations, local DB tooling         |
-| `packages/jadwal` | `@workspace/jadwal`     | Pure schedule module: Sesi, prayer times, time format |
-| `packages/poster` | `@workspace/poster`     | Pure poster-text reader (seam 3) for the Usulan form  |
-| `packages/ui`     | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens  |
+| Path                | Package                 | What                                                         |
+| ------------------- | ----------------------- | ------------------------------------------------------------ |
+| `apps/web`          | `@workspace/web`        | TanStack Start + React, mobile-first UI                      |
+| `apps/api`          | `@workspace/api-server` | Hono server: oRPC handler, CORS, real adapters               |
+| `packages/api`      | `@workspace/api`        | oRPC router (all procedures) and the seam 1 tests            |
+| `packages/db`       | `@workspace/db`         | Drizzle schema + migrations, local DB tooling                |
+| `packages/schedule` | `@workspace/schedule`   | Pure schedule module: Occurrences, prayer times, time format |
+| `packages/poster`   | `@workspace/poster`     | Pure poster-text reader (seam 3) for the proposal form       |
+| `packages/ui`       | `@workspace/ui`         | shadcn components on the UI SDK base, project tokens         |
 
 ## Commands
 
@@ -65,8 +65,8 @@ address search off. Tests never call Photon: they read the fixtures in
 | `pnpm db:migrate`                   | apply migrations only (no seed) to `DATABASE_URL` or the dev DB    |
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
-| `pnpm osm:impor`                    | import masjid & musholla from OpenStreetMap (see below)            |
-| `pnpm foto:arsip`                   | fetch Foto Arsip attribution from Wikimedia Commons (see below)    |
+| `pnpm osm:import`                   | import mosques and musallas from OpenStreetMap (see below)         |
+| `pnpm archive-photos:sync`          | fetch Archive Photo attribution from Wikimedia Commons (see below) |
 
 `apps/web/src/routeTree.gen.ts` is committed. Only the TanStack Start Vite plugin writes it,
 during `pnpm dev` or `vite build`. After adding or renaming a route, run one of them and
@@ -100,36 +100,36 @@ Test strategy is in spec #1 ("Testing Decisions"). Router tests (seam 1) live in
 `useSeam1()` from `packages/api/test/support/seam1.ts`. Its fake sessions skip
 better-auth entirely.
 
-The better-auth wiring (cookies, CORS, origin checks, session to Pengguna) is tested
+The better-auth wiring (cookies, CORS, origin checks, session to User) is tested
 over HTTP against the real Hono app in `apps/api/test/`, with sessions from
 better-auth's `testUtils` plugin (`useServer()` in `apps/api/test/support/server.ts`).
 
 ## OpenStreetMap import
 
-`pnpm osm:impor` downloads the Geofabrik Indonesia extract (~1.7 GB, cached in
+`pnpm osm:import` downloads the Geofabrik Indonesia extract (~1.7 GB, cached in
 `.cache/osm/`), filters `amenity=place_of_worship` + `religion=muslim` with osmium, and
-upserts the result as Terverifikasi Tempat into this worktree's database (or
+upserts the result as Verified Places into this worktree's database (or
 `DATABASE_URL`). Afterwards it prints counts and samples for Jabodetabek and Bandung Raya.
-Tempat that disappeared from OSM are hidden unless they have a Kajian.
+Places that disappeared from OSM are hidden unless they have a Lecture.
 
 - osmium-tool is used from `PATH` if installed, otherwise through Docker (the image
   `masjid-connect-osmium` is built on first use).
-- `--wilayah java` imports one island's extract only and hides nothing.
-- `--berkas <file.osm.pbf>` uses an extract you already have. Add `--sebagian` if it does
+- `--region java` imports one island's extract only and hides nothing.
+- `--file <file.osm.pbf>` uses an extract you already have. Add `--partial` if it does
   not cover all of Indonesia.
-- Run `pnpm db:setup` first. `pnpm osm:impor --bantuan` lists every option.
+- Run `pnpm db:setup` first. `pnpm osm:import --help` lists every option.
 
-The data is ODbL: `osm.atribusi` returns the attribution the map must show.
+The data is ODbL: `osm.attribution` returns the attribution the map must show.
 
 ## Photos
 
-Foto Jamaah are stored through `PhotoStorage`. The API writes them to `PHOTO_DIR`
-(default `apps/api/data/foto`) and serves them at `/foto/*`; `PHOTO_BASE_URL` is the
+Community Photos are stored through `PhotoStorage`. The API writes them to `PHOTO_DIR`
+(default `apps/api/data/photos`) and serves them at `/photos/*`; `PHOTO_BASE_URL` is the
 public URL of that path. Keep `PHOTO_DIR` on a persistent volume in production.
 
-Foto Arsip are never downloaded. After the OSM import, `pnpm osm:impor` looks up each
-Tempat's `wikimedia_commons` tag on the Commons API and stores only the title, author and
-licence. `pnpm foto:arsip` runs that step on its own (only new or changed references).
+Archive Photos are never downloaded. After the OSM import, `pnpm osm:import` looks up each
+Place's `wikimedia_commons` tag on the Commons API and stores only the title, author and
+licence. `pnpm archive-photos:sync` runs that step on its own (only new or changed references).
 
 ## Deploy
 

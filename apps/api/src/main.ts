@@ -9,9 +9,9 @@ import { WebPushSender } from "./adapters/web-push-sender.ts";
 import { createApp } from "./app.ts";
 import { createAuth } from "./auth.ts";
 import { loadConfig } from "./config.ts";
-import { runImportCli, startMonthlyImport } from "./impor-bulanan.ts";
-import { OgImage } from "./og/gambar-og.ts";
-import { startScheduler } from "./penjadwal.ts";
+import { runImportCli, startMonthlyImport } from "./monthly-import.ts";
+import { OgImage } from "./og/og-image.ts";
+import { startScheduler } from "./scheduler.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 

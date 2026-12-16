@@ -5,7 +5,7 @@ import { cn } from "@workspace/ui/lib/utils";
 import { ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { ADMIN_SECTIONS, type AdminSectionId } from "@/components/admin/bagian";
+import { ADMIN_SECTIONS, type AdminSectionId } from "@/components/admin/section";
 import { Ornament } from "@/components/ornamen";
 import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";

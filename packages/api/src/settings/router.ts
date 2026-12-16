@@ -1,0 +1,47 @@
+import { settings } from "@workspace/db";
+import { z } from "zod";
+
+import { readThresholds, reevaluateAll } from "../confirmation/verification.ts";
+import { adminOnly, publicProcedure } from "../procedures.ts";
+
+const ThresholdSchema = z.object({
+  /** Terverifikasi butuh minimal sekian Konfirmasi benar dari akun berbeda ... */
+  confirmationThreshold: z
+    .number()
+    .int()
+    .min(1, "Ambang Konfirmasi minimal 1")
+    .max(50, "Ambang Konfirmasi maksimal 50"),
+  /** ... dan skor bersih ≥ ambangSkor. Ditolak pada skor ≤ −ambangSkor. */
+  scoreThreshold: z
+    .number()
+    .int()
+    .min(1, "Ambang skor minimal 1")
+    .max(50, "Ambang skor maksimal 50"),
+});
+
+/** Ambang verifikasi yang sedang berlaku. */
+const threshold = publicProcedure
+  .output(ThresholdSchema)
+  .handler(({ context }) => readThresholds(context.db));
+
+/** Ubah ambang verifikasi. Usulan yang sudah memenuhi ambang baru langsung berpindah status. */
+const updateThresholds = adminOnly
+  .input(ThresholdSchema)
+  .output(ThresholdSchema)
+  .handler(({ input, context }) =>
+    context.db.transaction(async (tx) => {
+      const value = {
+        confirmationThreshold: input.confirmationThreshold,
+        scoreThreshold: input.scoreThreshold,
+        updatedAt: context.clock.now(),
+      };
+      await tx
+        .insert(settings)
+        .values({ id: true, ...value })
+        .onConflictDoUpdate({ target: settings.id, set: value });
+      await reevaluateAll(tx, input);
+      return input;
+    }),
+  );
+
+export const settingsRouter = { threshold, updateThresholds };

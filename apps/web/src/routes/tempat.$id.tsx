@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { FACILITY_LABEL, PLACE_KIND_LABEL, PRAYER_LABEL } from "@workspace/db/label";
-import { dayName, type Day } from "@workspace/jadwal";
+import { dayName, type Day } from "@workspace/schedule";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -20,19 +20,18 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { SpeakerAvatar } from "@/components/avatar-pemateri";
-import { OccurrenceActions } from "@/components/bagikan/aksi-sesi";
-import { ShareButton } from "@/components/bagikan/tombol-bagikan";
 import {
   ConfirmationButtons,
   useConfirmationSummary,
-} from "@/components/konfirmasi/tombol-konfirmasi";
-import { OccurrenceException } from "@/components/perubahan/perubahan-sesi";
-import { PhotoSection, placeGallery, PlaceHero } from "@/components/tempat/foto-tempat";
-import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
-import { FollowButton } from "@/components/tombol-ikuti";
-import { EditProposalNote, useEditProposal } from "@/components/usulan-edit/catatan-usulan-edit";
-import { metaOg, pageUrl } from "@/lib/bagikan";
+} from "@/components/confirmation/confirm-buttons";
+import { EditProposalNote, useEditProposal } from "@/components/edit-proposal/edit-proposal-notes";
+import { OccurrenceException } from "@/components/exception/occurrence-exceptions";
+import { FollowButton } from "@/components/follow-button";
+import { OccurrenceCard } from "@/components/place/occurrence-card";
+import { PhotoSection, placeGallery, PlaceHero } from "@/components/place/place-photos";
+import { OccurrenceActions } from "@/components/share/occurrence-actions";
+import { ShareButton } from "@/components/share/share-button";
+import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { orpc } from "@/lib/orpc";
 import {
   formatDistance,
@@ -40,8 +39,9 @@ import {
   directionsLink,
   speakerName,
   type PlaceDetail,
-} from "@/lib/tempat";
-import { useVisitorLocation, useVisitorZone } from "@/lib/use-lokasi";
+} from "@/lib/place";
+import { metaOg, pageUrl } from "@/lib/share";
+import { useVisitorLocation, useVisitorZone } from "@/lib/use-location";
 
 const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
 const placeOg = (id: string) => orpc.share.place.queryOptions({ input: { id } });

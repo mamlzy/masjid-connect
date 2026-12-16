@@ -1,0 +1,58 @@
+import { pushSubscriptions, users } from "@workspace/db";
+import { followedOccurrences, addDays, localDate } from "@workspace/schedule";
+import { eq, sql } from "drizzle-orm";
+
+import { myLecturesData } from "../my-lectures/router.ts";
+import { speakerName } from "../share/text.ts";
+import { enqueue, type NotificationCandidate } from "./queue.ts";
+import type { NotificationDeps } from "./send.ts";
+
+/** Pengingat dikirim untuk Sesi yang mulai dalam sekian menit ke depan. */
+export const REMINDER_MINUTES = 60;
+
+/**
+ * Antrekan pengingat untuk Sesi (tidak libur) dari Tempat atau Pemateri yang diikuti,
+ * yang mulai dalam {@link REMINDER_MINUTES} menit ke depan. Dijalankan penjadwal tiap
+ * menit; `kunci` per Sesi menjamin satu Sesi diingatkan sekali saja.
+ */
+export async function enqueueReminders({ db, clock }: NotificationDeps): Promise<void> {
+  const now = clock.now();
+  const deadline = now.getTime() + REMINDER_MINUTES * 60_000;
+  // Tanggal lokal Tempat bisa berbeda sehari dari WIB (WITA/WIT, lewat tengah malam).
+  const today = localDate(now, "WIB");
+  const range = { from: addDays(today, -1), until: addDays(today, 1) };
+
+  const recipients = await db
+    .selectDistinct({ id: pushSubscriptions.userId })
+    .from(pushSubscriptions)
+    .innerJoin(users, eq(pushSubscriptions.userId, users.id))
+    .where(sql`NOT ('reminder' = ANY(${users.mutedNotificationKinds}))`);
+
+  for (const { id: userId } of recipients) {
+    const data = await myLecturesData(db, userId, range);
+    const candidates: NotificationCandidate[] = followedOccurrences(data, range)
+      .filter(
+        ({ occurrence }) =>
+          !occurrence.cancelled &&
+          occurrence.start.getTime() > now.getTime() &&
+          occurrence.start.getTime() <= deadline,
+      )
+      .map(({ lecture, place, occurrence }) => {
+        const minutes = Math.round((occurrence.start.getTime() - now.getTime()) / 60_000);
+        const time = `${occurrence.estimate ? "~" : ""}${occurrence.startTime} ${place.timeZone}`;
+        const speakers = occurrence.speakers
+          .map((p) => speakerName({ honorific: p.honorific, name: p.name }))
+          .join(", ");
+        return {
+          userId,
+          kind: "reminder",
+          key: `pengingat:${lecture.id}:${occurrence.date}`,
+          title: `${minutes >= 55 ? "1 jam" : `${minutes} menit`} lagi: ${lecture.title}`,
+          content: `${time} di ${place.name}${speakers ? ` · ${speakers}` : ""}`,
+          url: `/kajian/${lecture.id}`,
+          expiresAt: occurrence.start,
+        };
+      });
+    await enqueue(db, candidates);
+  }
+}

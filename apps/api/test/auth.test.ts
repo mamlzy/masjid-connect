@@ -96,7 +96,7 @@ describe("CORS", () => {
   const s = useServer();
 
   const preflight = (origin: string) =>
-    s.app.request(`${API_URL}/rpc/profil/saya`, {
+    s.app.request(`${API_URL}/rpc/profile/me`, {
       method: "OPTIONS",
       headers: { origin, "access-control-request-method": "POST" },
     });

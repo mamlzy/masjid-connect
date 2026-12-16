@@ -7,7 +7,7 @@
 
 import { islamicWorshipPlaceName, guessOsmKind, type OsmKind } from "@workspace/db/osm";
 
-import type { Bounds, Point } from "./peta/fokus";
+import type { Bounds, Point } from "./map/focus";
 
 /** Kueri yang sama dengan `cari.tempat` (lihat `kueriCari`), supaya kunci cache-nya sama. */
 export interface AddressQuery {

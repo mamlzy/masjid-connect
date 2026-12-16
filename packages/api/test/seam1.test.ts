@@ -1,5 +1,5 @@
-import { seedContoh } from "@workspace/db";
-import { SAMPLE_PLACE } from "@workspace/db/contoh";
+import { seedSample } from "@workspace/db";
+import { SAMPLE_PLACE } from "@workspace/db/samples";
 import { describe, expect, it } from "vitest";
 
 import { requireLogin, adminOnly, publicProcedure } from "../src/procedures.ts";
@@ -47,7 +47,7 @@ describe("seam 1 harness", () => {
 
   describe("database bersih per test", () => {
     it("data dari satu test ...", async () => {
-      await seedContoh(t.db);
+      await seedSample(t.db);
       await expect(t.anonymous().place.detail({ id: SAMPLE_PLACE.id })).resolves.toBeDefined();
     });
 

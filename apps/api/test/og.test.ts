@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 
-import type { KartuOg } from "@workspace/api";
+import type { OgCard } from "@workspace/api";
 import { lectures, places, type Db } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -59,7 +59,7 @@ describe("gambar preview share (renderer sungguhan)", () => {
 });
 
 describe("cache gambar preview di disk", () => {
-  const drawn: KartuOg[] = [];
+  const drawn: OgCard[] = [];
   // Renderer palsu: "gambar"-nya adalah judul kartu, agar isinya bisa diperiksa.
   const s = useServer({}, undefined, async (card) => {
     drawn.push(card);

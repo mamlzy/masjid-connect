@@ -1,0 +1,87 @@
+import { lectures, places, type Db } from "@workspace/db";
+import type { DateOption } from "@workspace/schedule";
+import { and, eq, sql, type SQL } from "drizzle-orm";
+
+import { lectureWithOccurrences } from "../lecture/occurrences.ts";
+import type { LectureWithOccurrences } from "../lecture/schema.ts";
+import { VISIBLE_LECTURE_AND_PLACE, latLng, visibilityStatus } from "../visibility.ts";
+import { matchesOccurrenceFilter, filterConditions, type OccurrenceFilter } from "./filter.ts";
+
+export interface FoundOccurrence {
+  occurrence: LectureWithOccurrences["occurrences"][number];
+  lecture: Omit<LectureWithOccurrences, "occurrences">;
+  place: {
+    id: string;
+    kind: "mosque" | "musalla" | "building" | "open_space";
+    name: string;
+    address: string | null;
+    location: { lat: number; lng: number };
+    timeZone: "WIB" | "WITA" | "WIT";
+    status: "proposed" | "verified";
+  };
+  /** Jarak garis lurus dari `titik`; 0 bila tidak ada titik. */
+  distanceMeters: number;
+}
+
+/**
+ * Sesi publik di Tempat yang memenuhi `diTempat` (syarat SQL atas `tempat`, misal radius
+ * atau bounding box), dalam `rentang` (tanggal lokal Tempat), setelah filter penemuan.
+ * Urut jam mulai, lalu jarak dari `titik`. Dipakai Beranda (`sesi.sekitar`) dan Peta.
+ */
+export async function findOccurrences(
+  db: Db,
+  {
+    atPlace,
+    range,
+    filter,
+    point,
+  }: {
+    atPlace: SQL;
+    range: { from: DateOption; until: DateOption };
+    filter?: OccurrenceFilter;
+    point?: SQL;
+  },
+): Promise<FoundOccurrence[]> {
+  const distance = point
+    ? sql<number>`ST_Distance(${places.location}::geography, ${point})`
+    : sql<number>`0`;
+  const rows = await db
+    .select({ lecture: lectures, place: places, distance })
+    .from(lectures)
+    .innerJoin(places, eq(lectures.placeId, places.id))
+    .where(and(VISIBLE_LECTURE_AND_PLACE, filterConditions(filter), atPlace));
+
+  const perLecture = new Map(rows.map((b) => [b.lecture.id, b]));
+  const list = await lectureWithOccurrences(
+    db,
+    rows.map((b) => ({
+      lecture: b.lecture,
+      place: { ...latLng(b.place.location), timeZone: b.place.timeZone },
+    })),
+    range,
+  );
+
+  const occurrences = list.flatMap(({ occurrences: all, ...k }) => {
+    const b = perLecture.get(k.id)!;
+    return all
+      .filter((s) => matchesOccurrenceFilter(s, filter))
+      .map((s) => ({
+        occurrence: s,
+        lecture: k,
+        place: {
+          id: b.place.id,
+          kind: b.place.kind,
+          name: b.place.name,
+          address: b.place.address,
+          location: latLng(b.place.location),
+          timeZone: b.place.timeZone,
+          status: visibilityStatus(b.place.status),
+        },
+        distanceMeters: Number(b.distance),
+      }));
+  });
+  return occurrences.toSorted(
+    (a, b) =>
+      a.occurrence.start.localeCompare(b.occurrence.start) || a.distanceMeters - b.distanceMeters,
+  );
+}

@@ -7,19 +7,19 @@ import {
   useCanGoBack,
   useRouter,
 } from "@tanstack/react-router";
-import { dayName } from "@workspace/jadwal";
+import { dayName } from "@workspace/schedule";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, ChevronLeft, ChevronRight, ExternalLink, MapPin } from "lucide-react";
 
-import { SpeakerAvatar } from "@/components/avatar-pemateri";
-import { ProposeSpeakerPhoto } from "@/components/pemateri/usulkan-foto";
-import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
+import { OccurrenceCard } from "@/components/place/occurrence-card";
+import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { ProposeSpeakerPhoto } from "@/components/speaker/propose-photo";
 import { orpc } from "@/lib/orpc";
-import { labelLink, fullName, type SpeakerProfile } from "@/lib/pemateri";
-import { formatDistance, formatShortDate, distanceMeters } from "@/lib/tempat";
-import { useVisitorLocation, useVisitorZone } from "@/lib/use-lokasi";
+import { formatDistance, formatShortDate, distanceMeters } from "@/lib/place";
+import { labelLink, fullName, type SpeakerProfile } from "@/lib/speaker";
+import { useVisitorLocation, useVisitorZone } from "@/lib/use-location";
 
 const speakerProfile = (id: string) => orpc.speaker.profile.queryOptions({ input: { id } });
 

@@ -1,4 +1,4 @@
-import type { OsmFeature } from "./impor.ts";
+import type { OsmFeature } from "./import.ts";
 
 type Position = [number, number, ...number[]];
 

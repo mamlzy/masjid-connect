@@ -55,7 +55,7 @@ export function loadConfig(env: Env = process.env): Config {
   const databaseUrl = required("DATABASE_URL", production ? "" : devDatabaseUrl());
   const webOrigin = required("WEB_ORIGIN", "http://localhost:3000");
   const baseUrl = required("BETTER_AUTH_URL", `http://localhost:${port}`);
-  const photoBaseUrl = required("PHOTO_BASE_URL", `http://localhost:${port}/foto`);
+  const photoBaseUrl = required("PHOTO_BASE_URL", `http://localhost:${port}/photos`);
   const secret = required("BETTER_AUTH_SECRET", DEV_SECRET);
   const cookieDomain = required("COOKIE_DOMAIN", "").replace(/^\./, "") || undefined;
 

@@ -18,16 +18,15 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 import { CalendarPlus, ChevronLeft, ChevronRight, Crosshair, MapPin, X } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { MapSearchBox } from "@/components/peta/kotak-cari-peta";
-import { PlaceMap, type View } from "@/components/peta/peta-tempat";
-import { SignInFirst } from "@/components/usulan/masuk-dulu";
-import { SimilarPlacesPanel } from "@/components/usulan/tempat-mirip";
-import { selectAction, type MapSearchResult, type PlaceSuggestion } from "@/lib/cari-peta";
+import { MapSearchBox } from "@/components/map/map-search-box";
+import { PlaceMap, type View } from "@/components/map/place-map";
+import { SignInFirst } from "@/components/proposal/sign-in-first";
+import { SimilarPlacesPanel } from "@/components/proposal/similar-places";
+import { selectAction, type MapSearchResult, type PlaceSuggestion } from "@/lib/map-search";
+import { INITIAL_CENTER } from "@/lib/map/config";
+import type { MapFocus, Point } from "@/lib/map/focus";
+import { useTheme } from "@/lib/map/use-map-theme";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { INITIAL_CENTER } from "@/lib/peta/config";
-import type { MapFocus, Point } from "@/lib/peta/fokus";
-import { useTheme } from "@/lib/peta/use-tema";
-import { useDebounce } from "@/lib/use-debounce";
 import {
   SAMPLE_NAMES,
   INITIAL_PLACE_FIELDS,
@@ -37,7 +36,8 @@ import {
   type PlaceKind,
   type PlaceErrors,
   type SimilarPlaces,
-} from "@/lib/usulan-tempat";
+} from "@/lib/place-proposal";
+import { useDebounce } from "@/lib/use-debounce";
 
 import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 

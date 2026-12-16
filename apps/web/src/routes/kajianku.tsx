@@ -13,24 +13,24 @@ import {
   type TimeGroup,
   type PrayerName,
   type TimeZone,
-} from "@workspace/jadwal";
+} from "@workspace/schedule";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, ChevronLeft, ChevronRight, CloudOff, MapPin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { SpeakerAvatar } from "@/components/avatar-pemateri";
+import { FollowButton } from "@/components/follow-button";
 import { Ornament } from "@/components/ornamen";
-import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
-import { FollowButton } from "@/components/tombol-ikuti";
+import { OccurrenceCard } from "@/components/place/occurrence-card";
+import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { signInWithGoogle } from "@/lib/auth-client";
 import { savedWeek } from "@/lib/offline";
 import { saveMyLectures, type OfflineMyLecturesData } from "@/lib/offline-store";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { formatShortDate, speakerName } from "@/lib/tempat";
-import { useMyLecturesOffline } from "@/lib/use-kajianku-offline";
-import { useVisitorZone } from "@/lib/use-lokasi";
+import { formatShortDate, speakerName } from "@/lib/place";
+import { useVisitorZone } from "@/lib/use-location";
+import { useMyLecturesOffline } from "@/lib/use-my-lectures-offline";
 
 type MyLectures = Outputs["myLectures"]["week"];
 type MyLecturesDay = MyLectures["days"][number];

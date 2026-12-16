@@ -1,6 +1,6 @@
 /**
- * `pnpm osm:impor`: unduh ekstrak Geofabrik, saring dengan osmium, lalu impor ke
- * database (DATABASE_URL, atau database dev worktree ini). Lihat `--bantuan`.
+ * `pnpm osm:import`: download a Geofabrik extract, filter it with osmium, then import it into
+ * the database (DATABASE_URL, or this worktree's dev database). See `--help`.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
@@ -14,24 +14,24 @@ import { createDb, type Db } from "@workspace/db";
 import { devDatabaseUrl, repoRoot } from "@workspace/db/dev";
 import { sql } from "drizzle-orm";
 
-import { syncArchivePhotos } from "../foto/arsip.ts";
-import { commonsHttp } from "../foto/commons.ts";
-import { INDONESIA_EXTRACT_SOURCE } from "./bulanan.ts";
+import { syncArchivePhotos } from "../photo/archive.ts";
+import { commonsHttp } from "../photo/commons.ts";
 import { featureFromGeojsonLine } from "./geojson.ts";
-import { importOsmPlaces, type OsmFeature } from "./impor.ts";
+import { importOsmPlaces, type OsmFeature } from "./import.ts";
+import { INDONESIA_EXTRACT_SOURCE } from "./monthly.ts";
 
-const HELP = `Pemakaian: pnpm osm:impor [opsi]
+const HELP = `Usage: pnpm osm:import [options]
 
-Tanpa opsi: unduh ekstrak Indonesia penuh (~1,7 GB) dari Geofabrik lalu impor.
+Without options: download the full Indonesia extract (~1.7 GB) from Geofabrik and import it.
 
-  --wilayah <nama>    ekstrak satu wilayah saja: java, sumatra, kalimantan, sulawesi,
-                      nusa-tenggara, maluku, papua (tidak menyembunyikan Tempat lain)
-  --berkas <path>     pakai berkas .osm.pbf yang sudah ada, tanpa mengunduh
-  --sebagian          jangan sembunyikan Tempat yang tidak ada di ekstrak
-  --unduh-ulang       unduh ulang walau berkasnya sudah ada di cache
-  --bantuan           tampilkan bantuan ini
+  --region <name>     extract one region only: java, sumatra, kalimantan, sulawesi,
+                      nusa-tenggara, maluku, papua (does not hide other Places)
+  --file <path>       use an existing .osm.pbf file instead of downloading
+  --partial           do not hide Places missing from the extract
+  --redownload        download again even if the file is already cached
+  --help              show this help
 
-Butuh osmium-tool di PATH, atau Docker (image masjid-connect-osmium dibangun otomatis).`;
+Needs osmium-tool on PATH, or Docker (the masjid-connect-osmium image is built automatically).`;
 
 const GEOFABRIK = "https://download.geofabrik.de/asia/indonesia";
 const REGIONS = [
@@ -45,7 +45,7 @@ const REGIONS = [
 ] as const;
 const IMAGE_OSMIUM = "masjid-connect-osmium";
 
-/** Kotak (bujur barat, lintang selatan, bujur timur, lintang utara) untuk laporan cek. */
+/** Boxes (west longitude, south latitude, east longitude, north latitude) for the check report. */
 const CHECK_AREAS = {
   Jabodetabek: [106.48, -6.8, 107.18, -6.08],
   "Bandung Raya": [107.4, -7.1, 107.85, -6.78],
@@ -56,7 +56,7 @@ const { values: options } = parseArgs({
     region: { type: "string" },
     file: { type: "string" },
     partial: { type: "boolean", default: false },
-    "unduh-ulang": { type: "boolean", default: false },
+    redownload: { type: "boolean", default: false },
     help: { type: "boolean", default: false },
   },
 });
@@ -66,23 +66,23 @@ if (options.help) {
   process.exit(0);
 }
 if (options.region && !(REGIONS as readonly string[]).includes(options.region)) {
-  console.error(`Wilayah tidak dikenal: ${options.region}\n\n${HELP}`);
+  console.error(`Unknown region: ${options.region}\n\n${HELP}`);
   process.exit(1);
 }
 
-// Sama seperti CLI db: baca .env API supaya menyasar database yang sama.
+// Like the db CLI: read the API .env so both target the same database.
 const envApi = join(repoRoot(), "apps/api/.env");
 if (existsSync(envApi)) process.loadEnvFile(envApi);
 
 const cache = join(repoRoot(), ".cache/osm");
 mkdirSync(cache, { recursive: true });
 
-// pnpm menjalankan skrip dari folder paket; INIT_CWD adalah folder tempat perintah diketik.
+// pnpm runs scripts from the package folder; INIT_CWD is the folder the command was typed in.
 const pbf = options.file
   ? resolve(process.env.INIT_CWD ?? process.cwd(), options.file)
   : await downloadExtract(options.region);
 if (!existsSync(pbf)) {
-  console.error(`Berkas tidak ditemukan: ${pbf}`);
+  console.error(`File not found: ${pbf}`);
   process.exit(1);
 }
 const geojsonseq = filterWithOsmium(pbf);
@@ -93,7 +93,7 @@ for await (const b of line) {
   const f = featureFromGeojsonLine(b);
   if (f) features.push(f);
 }
-console.log(`[osm] ${features.length} fitur dari ${basename(geojsonseq)}`);
+console.log(`[osm] ${features.length} features from ${basename(geojsonseq)}`);
 
 const db = createDb(devDatabaseUrl());
 try {
@@ -104,10 +104,13 @@ try {
     hideMissing: !options.partial && !options.region,
   });
   const seconds = ((performance.now() - start) / 1000).toFixed(1);
-  console.log(`[osm] impor selesai dalam ${seconds} dtk:`, result);
+  console.log(`[osm] import finished in ${seconds} s:`, result);
   await reportCheckAreas(db);
-  console.log("[osm] menelusuri Foto Arsip di Wikimedia Commons");
-  console.log("[osm] Foto Arsip:", await syncArchivePhotos(db, commonsHttp(), { now: new Date() }));
+  console.log("[osm] looking up Archive Photos on Wikimedia Commons");
+  console.log(
+    "[osm] Archive Photos:",
+    await syncArchivePhotos(db, commonsHttp(), { now: new Date() }),
+  );
 } finally {
   await db.$client.end();
 }
@@ -119,13 +122,13 @@ function extractUrl(region: string | undefined): string {
 async function downloadExtract(region: string | undefined): Promise<string> {
   const url = extractUrl(region);
   const target = join(cache, basename(url));
-  if (existsSync(target) && !options["unduh-ulang"]) {
-    console.log(`[osm] memakai ${target} (pakai --unduh-ulang untuk yang terbaru)`);
+  if (existsSync(target) && !options.redownload) {
+    console.log(`[osm] using ${target} (pass --redownload for the latest)`);
     return target;
   }
-  console.log(`[osm] mengunduh ${url}`);
+  console.log(`[osm] downloading ${url}`);
   const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`Gagal mengunduh ${url}: HTTP ${res.status}`);
+  if (!res.ok || !res.body) throw new Error(`Download failed for ${url}: HTTP ${res.status}`);
   const temporary = `${target}.part`;
   await pipeline(Readable.fromWeb(res.body), createWriteStream(temporary));
   renameSync(temporary, target);
@@ -133,25 +136,25 @@ async function downloadExtract(region: string | undefined): Promise<string> {
 }
 
 /**
- * amenity=place_of_worship DAN religion=muslim: dua kali tags-filter, karena beberapa
- * ekspresi dalam satu tags-filter digabung dengan ATAU. Node rujukan way tetap disimpan
- * (tanpa -R) supaya geometri area bisa dirakit.
+ * amenity=place_of_worship AND religion=muslim: tags-filter twice, because several
+ * expressions in one tags-filter are joined with OR. Nodes referenced by ways are kept
+ * (no -R) so area geometry can be assembled.
  */
 function filterWithOsmium(pbfFile: string): string {
   const dir = dirname(pbfFile);
   const name = basename(pbfFile).replace(/\.osm\.pbf$/, "");
-  const worship = `${name}.ibadah.osm.pbf`;
+  const worship = `${name}.worship.osm.pbf`;
   const muslim = `${name}.muslim.osm.pbf`;
   const result = `${name}.muslim.geojsonseq`;
   const osmium = runOsmium(dir);
-  console.log("[osm] menyaring dengan osmium");
+  console.log("[osm] filtering with osmium");
   osmium(["tags-filter", basename(pbfFile), "nwr/amenity=place_of_worship", "-o", worship]);
   osmium(["tags-filter", worship, "nwr/religion=muslim", "-o", muslim]);
   osmium(["export", muslim, "-f", "geojsonseq", "-a", "type,id", "-o", result]);
   return join(dir, result);
 }
 
-/** osmium lokal bila ada, selain itu lewat Docker dengan `dir` dipasang di /data. */
+/** Local osmium when available, otherwise through Docker with `dir` mounted at /data. */
 function runOsmium(dir: string): (args: string[]) => void {
   const local = spawnSync("osmium", ["--version"], { stdio: "ignore" }).status === 0;
   if (local) {
@@ -161,7 +164,7 @@ function runOsmium(dir: string): (args: string[]) => void {
   const hasImage =
     spawnSync("docker", ["image", "inspect", IMAGE_OSMIUM], { stdio: "ignore" }).status === 0;
   if (!hasImage) {
-    console.log(`[osm] osmium tidak ditemukan; membangun image Docker ${IMAGE_OSMIUM}`);
+    console.log(`[osm] osmium not found; building Docker image ${IMAGE_OSMIUM}`);
     execFileSync("docker", ["build", "-t", IMAGE_OSMIUM, "-"], {
       input:
         "FROM debian:trixie-slim\n" +
@@ -183,7 +186,7 @@ function runOsmium(dir: string): (args: string[]) => void {
     );
 }
 
-/** Ringkasan Tempat yang tampil di area cek, untuk diperiksa manual setelah impor. */
+/** Summary of visible Places in the check areas, for a manual look after an import. */
 async function reportCheckAreas(connection: Db) {
   for (const [name, [west, south, east, north]] of Object.entries(CHECK_AREAS)) {
     const inArea = sql`not hidden and osm_id is not null

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CITIES } from "@workspace/db/kota";
+import { CITIES } from "@workspace/db/cities";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -8,12 +8,12 @@ import { cn } from "@workspace/ui/lib/utils";
 import { BookOpen, LoaderCircle, MapPin, Search, SearchX, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { SpeakerAvatar } from "@/components/avatar-pemateri";
+import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { orpc } from "@/lib/orpc";
-import type { SearchResult } from "@/lib/pemateri";
-import { formatDistance, speakerName } from "@/lib/tempat";
+import { formatDistance, speakerName } from "@/lib/place";
+import type { SearchResult } from "@/lib/speaker";
 import { useDebounce } from "@/lib/use-debounce";
-import { useVisitorLocation } from "@/lib/use-lokasi";
+import { useVisitorLocation } from "@/lib/use-location";
 
 /** Jeda mengetik sebelum mencari, supaya tidak memanggil API tiap huruf. */
 const DELAY_MS = 300;

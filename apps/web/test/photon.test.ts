@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { readAddressResult, addressSearchUrl } from "../src/lib/photon.ts";
-import bangunanMasjid from "./fixtures/photon/bangunan-masjid.json";
-import gereja from "./fixtures/photon/gereja.json";
+import gereja from "./fixtures/photon/church.json";
+import kelurahanCimanggis from "./fixtures/photon/cimanggis-village.json";
+import kotaDepok from "./fixtures/photon/depok-city.json";
 import indomaret from "./fixtures/photon/indomaret.json";
-import jalanMargonda from "./fixtures/photon/jalan-margonda.json";
-import kelurahanCimanggis from "./fixtures/photon/kelurahan-cimanggis.json";
-import kotaDepok from "./fixtures/photon/kota-depok.json";
-import masjidIstiqlal from "./fixtures/photon/masjid-istiqlal.json";
-import mushola from "./fixtures/photon/mushola.json";
+import masjidIstiqlal from "./fixtures/photon/istiqlal-mosque.json";
+import jalanMargonda from "./fixtures/photon/margonda-street.json";
+import bangunanMasjid from "./fixtures/photon/mosque-building.json";
+import mushola from "./fixtures/photon/musalla.json";
 
 const query = { q: "jalan margonda raya", center: { lat: -6.37, lng: 106.83 } };
 

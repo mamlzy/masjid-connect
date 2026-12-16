@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { seedLecture, seedPlace } from "./support/tanam.ts";
+import { seedLecture, seedPlace } from "./support/seed.ts";
 
 type Client = RouterClient<AppRouter>;
 

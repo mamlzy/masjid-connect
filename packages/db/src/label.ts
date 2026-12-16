@@ -3,7 +3,7 @@
  * raw enum value; it goes through these maps. Constants only (type imports) so web can
  * use them. Day names live in @workspace/jadwal (`namaHari`).
  */
-import type { PrayerName } from "@workspace/jadwal";
+import type { PrayerName } from "@workspace/schedule";
 
 import type {
   exceptionKind,

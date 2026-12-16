@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { Card, CardContent } from "@workspace/ui/components/card";
 
-import { InitialsAvatar } from "@/components/avatar-inisial";
-import { BadgeMedal, earnedDate } from "@/components/lencana/lencana";
+import { BadgeMedal, earnedDate } from "@/components/badges/badges";
+import { InitialsAvatar } from "@/components/initials-avatar";
 import { orpc } from "@/lib/orpc";
 
 const publicProfile = (id: string) => orpc.profile.public.queryOptions({ input: { id } });
