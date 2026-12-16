@@ -1,4 +1,4 @@
-import { weekOf, type Day, type DateOption } from "./dates.ts";
+import { weekOf, type Day, type LocalDate } from "./dates.ts";
 import {
   computeOccurrences,
   type Lecture,
@@ -34,16 +34,16 @@ export type MyLecturesData<
   P extends { id: string },
 > = {
   /** Place-local dates whose Exceptions and Attendance are loaded, inclusive. */
-  range: { from: DateOption; until: DateOption };
+  range: { from: LocalDate; until: LocalDate };
   lectures: { lecture: K; place: T; exceptions: RecordedException<P>[] }[];
   followedSpeakers: string[];
   followedPlaces: string[];
-  attended: { lectureId: string; date: DateOption }[];
+  attended: { lectureId: string; date: LocalDate }[];
 };
 
 /** Occurrence in JSON form (as the API outputs it). */
 export type MyLecturesOccurrence<P> = {
-  date: DateOption;
+  date: LocalDate;
   day: Day;
   startTime: Time;
   /** ISO. */
@@ -75,10 +75,10 @@ export function occurrenceToJson<P>(
 }
 
 export type MyLectures<K, T, P> = {
-  today: DateOption;
+  today: LocalDate;
   now: string;
   days: {
-    date: DateOption;
+    date: LocalDate;
     day: Day;
     groups: {
       timing: TimeGroup;
@@ -104,7 +104,7 @@ export function buildMyLectures<
   P extends { id: string },
 >(
   data: MyLecturesData<K, T, P>,
-  { nowInstant: now, date }: { nowInstant: Date; date?: DateOption },
+  { nowInstant: now, date }: { nowInstant: Date; date?: LocalDate },
 ): MyLectures<K, T, P> {
   const today = localDate(now, "WIB");
   const weekDays = weekOf(date ?? today);
@@ -155,7 +155,7 @@ export function followedOccurrences<
   P extends { id: string },
 >(
   data: Pick<MyLecturesData<K, T, P>, "lectures" | "followedSpeakers" | "followedPlaces">,
-  range: { from: DateOption; until: DateOption },
+  range: { from: LocalDate; until: LocalDate },
 ): { lecture: K; place: T; occurrence: Occurrence<P, RecordedException<P>> }[] {
   const speakerId = new Set(data.followedSpeakers);
   const placeId = new Set(data.followedPlaces);

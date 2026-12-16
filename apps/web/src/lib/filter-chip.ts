@@ -1,4 +1,4 @@
-import { dayOf, dayName, addDays, type DateOption } from "@workspace/schedule";
+import { dayOf, dayName, addDays, type LocalDate } from "@workspace/schedule";
 
 /** Discovery chips on Map and Home. */
 export type Chip = "verified" | "today" | "women" | "morning" | "afternoon" | "evening" | "live";
@@ -36,7 +36,7 @@ export function filterFromChip(chip: Iterable<Chip>): {
 }
 
 /** Home's day choices: `count` days from `today`, "Hari ini", "Besok", then day names. */
-export function dayChoices(today: DateOption, count = 7): { date: DateOption; label: string }[] {
+export function dayChoices(today: LocalDate, count = 7): { date: LocalDate; label: string }[] {
   return Array.from({ length: count }, (_, i) => {
     const date = addDays(today, i);
     const label = i === 0 ? "Hari ini" : i === 1 ? "Besok" : dayName(dayOf(date));

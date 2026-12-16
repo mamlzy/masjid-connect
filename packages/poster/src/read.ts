@@ -1,4 +1,4 @@
-import type { Pattern, DateOption, LectureTiming } from "@workspace/schedule";
+import type { Pattern, LocalDate, LectureTiming } from "@workspace/schedule";
 
 import { readAudience, readTitleAndTopic, readLivestreamUrl, type PosterAudience } from "./misc.ts";
 import { readPattern } from "./pattern.ts";
@@ -14,7 +14,7 @@ export interface Column<T> {
 
 export interface ReadOptions<P extends KnownSpeaker> {
   /** Today's date (Place local), to complete poster dates that have no year. */
-  today: DateOption;
+  today: LocalDate;
   /** Speakers the poster may mention, e.g. the result of `speaker.search` on `speakerCandidates`. */
   speakers?: readonly P[];
 }

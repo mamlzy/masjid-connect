@@ -5,7 +5,7 @@ import {
   dayName,
   type Day,
   type Pattern,
-  type DateOption,
+  type LocalDate,
   type LectureTiming,
   type TimeZone,
 } from "@workspace/schedule";
@@ -44,7 +44,7 @@ function merge(list: string[]): string {
 const sortDays = (days: Day[]) => DAYS.filter((h) => days.includes(h));
 
 /** "Sabtu, 20 Desember 2026". */
-export function formatLongDate(date: DateOption): string {
+export function formatLongDate(date: LocalDate): string {
   const [y, m, d] = date.split("-").map(Number);
   return `${dayName(dayOf(date))}, ${d} ${MONTH_NAMES[m! - 1]} ${y}`;
 }

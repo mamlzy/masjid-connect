@@ -1,4 +1,4 @@
-import { dayOf, datesWithin, type Day, type DateOption } from "./dates.ts";
+import { dayOf, datesWithin, type Day, type LocalDate } from "./dates.ts";
 import { prayerSchedule, type PrayerName } from "./prayer-times.ts";
 import { instantToLocalTime, localTimeToInstant, type Time, type TimeZone } from "./time-zones.ts";
 
@@ -11,7 +11,7 @@ export type Pattern =
   /** Monthly Recurring Lecture: the Nth occurrence of that day in the calendar month (1-5). */
   | { kind: "monthly"; day: Day; weeksOfMonth: number[] }
   /** One-off Lecture. */
-  | { kind: "one_off"; date: DateOption };
+  | { kind: "one_off"; date: LocalDate };
 
 export type LectureTiming =
   /** Fixed time in Place local time. */
@@ -31,14 +31,14 @@ export type Lecture<P> = {
  * returned as is in `Occurrence.exceptions`.
  */
 export type Exception<P> =
-  | { date: DateOption; kind: "cancelled" }
-  | { date: DateOption; kind: "speaker_changed"; speakers: P[] }
-  | { date: DateOption; kind: "time_changed"; time: Time };
+  | { date: LocalDate; kind: "cancelled" }
+  | { date: LocalDate; kind: "speaker_changed"; speakers: P[] }
+  | { date: LocalDate; kind: "time_changed"; time: Time };
 
 export type SchedulePlace = { lat: number; lng: number; timeZone: TimeZone };
 
 export type Occurrence<P, C extends Exception<P> = Exception<P>> = {
-  date: DateOption;
+  date: LocalDate;
   day: Day;
   /** Start time in Place local time. */
   startTime: Time;
@@ -62,7 +62,7 @@ export type ComputeOccurrencesInput<P, C extends Exception<P>> = {
   exceptions?: C[];
   place: SchedulePlace;
   /** Range of Place-local dates, both ends inclusive. */
-  range: { from: DateOption; until: DateOption };
+  range: { from: LocalDate; until: LocalDate };
 };
 
 export function computeOccurrences<P, C extends Exception<P> = Exception<P>>({
@@ -104,7 +104,7 @@ export function computeOccurrences<P, C extends Exception<P> = Exception<P>>({
     });
 }
 
-function matchesPattern(pattern: Pattern, date: DateOption): boolean {
+function matchesPattern(pattern: Pattern, date: LocalDate): boolean {
   switch (pattern.kind) {
     case "weekly":
       return pattern.days.includes(dayOf(date));
@@ -121,7 +121,7 @@ function matchesPattern(pattern: Pattern, date: DateOption): boolean {
 function startsByPattern(
   timing: LectureTiming,
   place: SchedulePlace,
-  date: DateOption,
+  date: LocalDate,
 ): { startTime: Time; start: Date; estimate: boolean } {
   if (timing.kind === "fixed") {
     return {

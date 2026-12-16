@@ -1,4 +1,4 @@
-import { addDays, type Day, type DateOption } from "./dates.ts";
+import { addDays, type Day, type LocalDate } from "./dates.ts";
 import { computeOccurrences, type Pattern, type LectureTiming } from "./occurrences.ts";
 import type { Time, TimeZone } from "./time-zones.ts";
 
@@ -57,7 +57,7 @@ export type RecurringEvent = CalendarEvent & {
   timing: LectureTiming;
   timeZone: TimeZone;
   /** The event starts at the first occurrence on or after this date (Place local). */
-  startFrom: DateOption;
+  startFrom: LocalDate;
   durationMinutes?: number;
 };
 
@@ -156,7 +156,7 @@ function vtimezone(zone: TimeZone): string[] {
 }
 
 /** `20261217T193000` (local time, used together with TZID). */
-function local(date: DateOption, time: Time): string {
+function local(date: LocalDate, time: Time): string {
   return `${date.replace(/-/g, "")}T${time.replace(":", "")}00`;
 }
 

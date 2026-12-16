@@ -14,7 +14,7 @@ import {
   addDays,
   localDate,
   type TimeGroup,
-  type DateOption,
+  type LocalDate,
 } from "@workspace/schedule";
 import { and, asc, between, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -219,6 +219,6 @@ export async function myLecturesData(db: Db, userId: string, range: Range) {
   };
 }
 
-type Range = { from: DateOption; until: DateOption };
+type Range = { from: LocalDate; until: LocalDate };
 
 export const myLecturesRouter = { week, offline };

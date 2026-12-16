@@ -1,4 +1,4 @@
-import { addDays, type DateOption } from "./dates.ts";
+import { addDays, type LocalDate } from "./dates.ts";
 import {
   computeOccurrences,
   type Lecture,
@@ -32,7 +32,7 @@ export function occurrenceEditable<P>({
 }: {
   lecture: Lecture<P>;
   place: SchedulePlace;
-  date: DateOption;
+  date: LocalDate;
   now: Date;
 }): OccurrenceEditable<P> {
   const today = localDate(now, place.timeZone);

@@ -372,18 +372,22 @@ function AttendButton({ occurrence }: { occurrence: MyLecturesOccurrence }) {
       queryClient.invalidateQueries({ queryKey: orpc.myLectures.key() }),
       queryClient.invalidateQueries({ queryKey: orpc.attendance.key() }),
     ]);
-  const record = useMutation(orpc.attendance.record.mutationOptions({ onSuccess: refresh }));
-  const cancelled = useMutation(orpc.attendance.cancel.mutationOptions({ onSuccess: refresh }));
+  const recordAttendance = useMutation(
+    orpc.attendance.record.mutationOptions({ onSuccess: refresh }),
+  );
+  const cancelAttendance = useMutation(
+    orpc.attendance.cancel.mutationOptions({ onSuccess: refresh }),
+  );
   const input = { lectureId: occurrence.lecture.id, date: occurrence.occurrence.date };
-  const failed = record.error ?? cancelled.error;
+  const failed = recordAttendance.error ?? cancelAttendance.error;
 
   return (
     <div className="mt-1 grid gap-1">
       <Button
         variant={occurrence.attended ? "default" : "soft"}
         aria-pressed={occurrence.attended}
-        disabled={record.isPending || cancelled.isPending}
-        onClick={() => (occurrence.attended ? cancelled : record).mutate(input)}
+        disabled={recordAttendance.isPending || cancelAttendance.isPending}
+        onClick={() => (occurrence.attended ? cancelAttendance : recordAttendance).mutate(input)}
       >
         <Check />
         {occurrence.attended ? "Hadir" : "Saya hadir"}

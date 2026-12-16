@@ -72,8 +72,8 @@ export function NotificationSettings() {
     queryClient.setQueryData(orpc.notification.status.queryKey({ input: { endpoint: ep } }), s);
   };
 
-  const subscription = useMutation(orpc.notification.subscribe.mutationOptions());
-  const discontinue = useMutation(orpc.notification.unsubscribe.mutationOptions());
+  const subscribe = useMutation(orpc.notification.subscribe.mutationOptions());
+  const unsubscribe = useMutation(orpc.notification.unsubscribe.mutationOptions());
   const update = useMutation(
     orpc.notification.updatePreferences.mutationOptions({
       onSuccess: (s) => saveStatus(s, endpoint),
@@ -94,7 +94,7 @@ export function NotificationSettings() {
           applicationServerKey: base64UrlToBytes(status!.publicKey!),
         }));
       const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      saveStatus(await subscription.mutateAsync(json), json.endpoint);
+      saveStatus(await subscribe.mutateAsync(json), json.endpoint);
     },
     onError: () => setError("Gagal mengaktifkan notifikasi. Coba lagi."),
   });
@@ -103,7 +103,7 @@ export function NotificationSettings() {
     mutationFn: async () => {
       const sub = await thisSubscription();
       if (!sub) return;
-      saveStatus(await discontinue.mutateAsync({ endpoint: sub.endpoint }), undefined);
+      saveStatus(await unsubscribe.mutateAsync({ endpoint: sub.endpoint }), undefined);
       await sub.unsubscribe();
     },
     onError: () => setError("Gagal mematikan notifikasi. Coba lagi."),

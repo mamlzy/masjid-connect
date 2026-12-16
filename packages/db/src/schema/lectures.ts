@@ -1,4 +1,4 @@
-import type { Time, Pattern, DateOption, LectureTiming } from "@workspace/schedule";
+import type { Time, Pattern, LocalDate, LectureTiming } from "@workspace/schedule";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -126,7 +126,7 @@ export const exceptions = pgTable(
       .notNull()
       .references(() => lectures.id, { onDelete: "cascade" }),
     /** Occurrence date, Place-local. */
-    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<DateOption>().notNull(),
+    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<LocalDate>().notNull(),
     kind: exceptionKind("kind").notNull(),
     /** Replacement Speakers, ordered; only for speaker_changed. */
     speakerIds: uuid("speaker_ids").array(),

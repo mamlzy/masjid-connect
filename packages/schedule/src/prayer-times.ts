@@ -1,6 +1,6 @@
 import { CalculationParameters, Coordinates, Madhab, PrayerTimes, Rounding } from "adhan";
 
-import { addDays, type DateOption } from "./dates.ts";
+import { addDays, type LocalDate } from "./dates.ts";
 import { instantToLocalTime, localDate, type Time, type TimeZone } from "./time-zones.ts";
 
 export type PrayerName = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
@@ -30,7 +30,7 @@ function parameterKemenag(): CalculationParameters {
 }
 
 /** Prayer schedule at the Place's location on that Place-local date. */
-export function prayerSchedule(location: PrayerLocation, date: DateOption): PrayerSchedule {
+export function prayerSchedule(location: PrayerLocation, date: LocalDate): PrayerSchedule {
   const [y, m, d] = date.split("-").map(Number);
   // adhan reads the date from the runtime-local calendar fields and ignores the time.
   const pt = new PrayerTimes(
@@ -51,7 +51,7 @@ export function prayerSchedule(location: PrayerLocation, date: DateOption): Pray
   };
 }
 
-export type NextPrayer = PrayerTime & { prayer: PrayerName; date: DateOption };
+export type NextPrayer = PrayerTime & { prayer: PrayerName; date: LocalDate };
 
 /**
  * The first obligatory prayer whose time is after `now` at that location. After Isha,

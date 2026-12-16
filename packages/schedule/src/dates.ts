@@ -1,5 +1,5 @@
 /** Calendar date local to the Place, `YYYY-MM-DD`. */
-export type DateOption = string;
+export type LocalDate = string;
 
 /** Day of the week. Weeks start on Monday; the seventh day is Sunday (Ahad, GLOSSARY.md). */
 export type Day =
@@ -40,34 +40,34 @@ export function dayName(day: Day): string {
 const MS_PER_DAY = 86_400_000;
 
 // Dates are treated as UTC midnight so day arithmetic does not depend on the runtime time zone.
-function toUtc(date: DateOption): Date {
+function toUtc(date: LocalDate): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   if (!m) throw new RangeError(`Invalid date: ${date}`);
   return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
 }
 
-function fromUtc(d: Date): DateOption {
+function fromUtc(d: Date): LocalDate {
   return d.toISOString().slice(0, 10);
 }
 
-export function addDays(date: DateOption, n: number): DateOption {
+export function addDays(date: LocalDate, n: number): LocalDate {
   return fromUtc(new Date(toUtc(date).getTime() + n * MS_PER_DAY));
 }
 
-export function dayOf(date: DateOption): Day {
+export function dayOf(date: LocalDate): Day {
   // getUTCDay: 0 = Sunday. Shift so 0 = Monday.
   return DAYS[(toUtc(date).getUTCDay() + 6) % 7]!;
 }
 
 /** All dates from `from` to `until`, both inclusive. */
-export function datesWithin(from: DateOption, until: DateOption): DateOption[] {
-  const result: DateOption[] = [];
+export function datesWithin(from: LocalDate, until: LocalDate): LocalDate[] {
+  const result: LocalDate[] = [];
   for (let t = from; t <= until; t = addDays(t, 1)) result.push(t);
   return result;
 }
 
 /** The seven days of the week (Monday to Sunday) containing that date. */
-export function weekOf(date: DateOption): { date: DateOption; day: Day }[] {
+export function weekOf(date: LocalDate): { date: LocalDate; day: Day }[] {
   const monday = addDays(date, -DAYS.indexOf(dayOf(date)));
   return DAYS.map((day, i) => ({ date: addDays(monday, i), day }));
 }

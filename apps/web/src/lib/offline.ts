@@ -1,4 +1,4 @@
-import { weekOf, type DateOption } from "@workspace/schedule";
+import { weekOf, type LocalDate } from "@workspace/schedule";
 
 /**
  * Rules for offline My Lectures data (pure; the browser side is in `offline-store.ts`).
@@ -61,7 +61,7 @@ export function myLecturesView({
 }
 
 /** The whole week containing `date` is inside the stored range. */
-export function savedWeek(range: { from: DateOption; until: DateOption }, date: DateOption) {
+export function savedWeek(range: { from: LocalDate; until: LocalDate }, date: LocalDate) {
   const week = weekOf(date);
   return week[0]!.date >= range.from && week[6]!.date <= range.until;
 }

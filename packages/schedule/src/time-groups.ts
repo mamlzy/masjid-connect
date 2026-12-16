@@ -1,6 +1,6 @@
 import { CalculationMethod, Coordinates, PrayerTimes } from "adhan";
 
-import type { DateOption } from "./dates.ts";
+import type { LocalDate } from "./dates.ts";
 import { prayerSchedule, type PrayerLocation } from "./prayer-times.ts";
 import { instantToLocalTime, type Time } from "./time-zones.ts";
 
@@ -28,7 +28,7 @@ export function timeGroupName(group: TimeGroup): string {
  * morning–midday (including ba'da Dzuhur) until Asr, then Asr, Maghrib, Isha.
  * Occurrences before Fajr go into ba'da Subuh, since it is the earliest group.
  */
-export function timeGroup(location: PrayerLocation, date: DateOption, time: Time): TimeGroup {
+export function timeGroup(location: PrayerLocation, date: LocalDate, time: Time): TimeGroup {
   const prayer = prayerSchedule(location, date);
   if (time >= prayer.isha.time) return "isha";
   if (time >= prayer.maghrib.time) return "maghrib";
@@ -38,7 +38,7 @@ export function timeGroup(location: PrayerLocation, date: DateOption, time: Time
 }
 
 /** Place-local sunrise time (independent of the Fajr/Isha angles). */
-function sunrise(location: PrayerLocation, date: DateOption): Time {
+function sunrise(location: PrayerLocation, date: LocalDate): Time {
   const [y, m, d] = date.split("-").map(Number);
   const pt = new PrayerTimes(
     new Coordinates(location.lat, location.lng),

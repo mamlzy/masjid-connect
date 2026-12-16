@@ -193,9 +193,7 @@ function SpeakerPicker({
                     </span>
                   ) : null}
                 </span>
-                <span className="text-muted-foreground text-xs">
-                  {STATUS_LABEL[p.status]}
-                </span>
+                <span className="text-muted-foreground text-xs">{STATUS_LABEL[p.status]}</span>
               </button>
             </li>
           ))}

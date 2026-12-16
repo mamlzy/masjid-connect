@@ -1,4 +1,4 @@
-import { DAYS, dayOf, type Day, type Pattern, type DateOption } from "@workspace/schedule";
+import { DAYS, dayOf, type Day, type Pattern, type LocalDate } from "@workspace/schedule";
 
 import type { Column } from "./read.ts";
 import { END, START } from "./text.ts";
@@ -101,19 +101,19 @@ const NUMERIC_DATE_PATTERN = /(?<![\d.:/-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{
 
 const two = (n: number) => String(n).padStart(2, "0");
 
-function validDate(t: number, b: number, th: number): DateOption | null {
+function validDate(t: number, b: number, th: number): LocalDate | null {
   const d = new Date(Date.UTC(th, b - 1, t));
   if (d.getUTCFullYear() !== th || d.getUTCMonth() !== b - 1 || d.getUTCDate() !== t) return null;
   return `${th}-${two(b)}-${two(t)}`;
 }
 
 interface MentionedDate {
-  date: DateOption;
+  date: LocalDate;
   start: number;
 }
 
 /** Gregorian dates on the poster. Without a year = the nearest such date from `today`. */
-function mentionedDate(text: string, today: DateOption): MentionedDate[] {
+function mentionedDate(text: string, today: LocalDate): MentionedDate[] {
   const thisYear = Number(today.slice(0, 4));
   const result: MentionedDate[] = [];
   for (const m of text.matchAll(NAMED_DATE_PATTERN)) {
@@ -145,7 +145,7 @@ const RECURRING_PATTERN = new RegExp(
  * - Gregorian date → one-off (unconfirmed when the day name does not match);
  * - day name only → weekly, unconfirmed.
  */
-export function readPattern(text: string, today: DateOption): Column<Pattern> | null {
+export function readPattern(text: string, today: LocalDate): Column<Pattern> | null {
   const dayList = mentionedDays(text);
   const hasNight = dayList.some((h) => h.night);
 

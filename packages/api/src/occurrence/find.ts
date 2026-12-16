@@ -1,5 +1,5 @@
 import { lectures, places, type Db } from "@workspace/db";
-import type { DateOption } from "@workspace/schedule";
+import type { LocalDate } from "@workspace/schedule";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 
 import { lectureWithOccurrences } from "../lecture/occurrences.ts";
@@ -37,7 +37,7 @@ export async function findOccurrences(
     point,
   }: {
     atPlace: SQL;
-    range: { from: DateOption; until: DateOption };
+    range: { from: LocalDate; until: LocalDate };
     filter?: OccurrenceFilter;
     point?: SQL;
   },

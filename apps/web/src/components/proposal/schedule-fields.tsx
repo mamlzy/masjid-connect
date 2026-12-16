@@ -13,10 +13,9 @@ import type { ReactNode } from "react";
 import type { LectureFields, FieldErrors } from "@/lib/lecture-proposal";
 
 const DAY_NAMES = Object.fromEntries(DAYS.map((day) => [day, dayName(day)])) as Record<Day, string>;
-const PRAYER_OPTION_NAMES = Object.fromEntries(PRAYERS.map((prayer) => [prayer, PRAYER_LABEL[prayer]])) as Record<
-  PrayerName,
-  string
->;
+const PRAYER_OPTION_NAMES = Object.fromEntries(
+  PRAYERS.map((prayer) => [prayer, PRAYER_LABEL[prayer]]),
+) as Record<PrayerName, string>;
 
 export type LectureScheduleFields = Pick<
   LectureFields,

@@ -3,7 +3,7 @@ import {
   computeOccurrences,
   occurrenceToJson,
   type RecordedException,
-  type DateOption,
+  type LocalDate,
   type SchedulePlace,
 } from "@workspace/schedule";
 import { and, asc, between, eq, inArray, sql, type SQL } from "drizzle-orm";
@@ -44,7 +44,7 @@ export function hasActiveLecture(
 export async function lectureWithOccurrences(
   db: Db,
   all: { lecture: typeof lectures.$inferSelect; place: SchedulePlace }[],
-  range: { from: DateOption; until: DateOption },
+  range: { from: LocalDate; until: LocalDate },
 ): Promise<LectureWithOccurrences[]> {
   return (await loadLecture(db, all, range))
     .map(({ lecture: k, place: location, exceptions: p }) => ({
@@ -66,7 +66,7 @@ export type LectureWithoutOccurrences = Omit<LectureWithOccurrences, "occurrence
 export async function loadLecture<T>(
   db: Db,
   all: { lecture: typeof lectures.$inferSelect; place: T }[],
-  range: { from: DateOption; until: DateOption },
+  range: { from: LocalDate; until: LocalDate },
 ): Promise<{ lecture: LectureWithoutOccurrences; place: T; exceptions: OccurrenceException[] }[]> {
   const entries = all.flatMap(({ lecture: k, place: location }) =>
     k.status === "proposed" || k.status === "verified"
