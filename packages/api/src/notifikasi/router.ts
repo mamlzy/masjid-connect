@@ -1,122 +1,122 @@
 import { pushSubscriptions, users, type Db } from "@workspace/db";
-import { JENIS_NOTIFIKASI, type JenisNotifikasi } from "@workspace/db/notifikasi";
+import { NOTIFICATION_KINDS, type NotificationKind } from "@workspace/db/notifikasi";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { AppContext } from "../context.ts";
-import { butuhLogin } from "../procedures.ts";
+import { requireLogin } from "../procedures.ts";
 
 const EndpointSchema = z.url().max(2048);
 
-export const StatusNotifikasiSchema = z.object({
+export const NotificationStatusSchema = z.object({
   /** Kunci publik VAPID untuk `pushManager.subscribe`; null bila server belum mengaturnya. */
-  kunciPublik: z.string().nullable(),
+  publicKey: z.string().nullable(),
   /** Perangkat dengan `endpoint` yang ditanyakan sudah berlangganan atas nama Pengguna ini. */
-  perangkatIni: z.boolean(),
+  thisDevice: z.boolean(),
   /** Nyala/mati per jenis; defaultnya semua nyala. */
-  preferensi: z.object(
-    Object.fromEntries(JENIS_NOTIFIKASI.map((j) => [j, z.boolean()])) as Record<
-      JenisNotifikasi,
+  preferences: z.object(
+    Object.fromEntries(NOTIFICATION_KINDS.map((j) => [j, z.boolean()])) as Record<
+      NotificationKind,
       z.ZodBoolean
     >,
   ),
 });
 
-type StatusNotifikasi = z.infer<typeof StatusNotifikasiSchema>;
+type NotificationStatus = z.infer<typeof NotificationStatusSchema>;
 
-async function bacaStatus(
-  context: AppContext & { pengguna: { id: string } },
+async function readStatus(
+  context: AppContext & { user: { id: string } },
   endpoint: string | undefined,
-): Promise<StatusNotifikasi> {
-  const { db, pengguna: saya } = context;
+): Promise<NotificationStatus> {
+  const { db, user: me } = context;
   const [row] = await db
-    .select({ mati: users.mutedNotificationKinds })
+    .select({ muted: users.mutedNotificationKinds })
     .from(users)
-    .where(eq(users.id, saya.id));
-  const mati = new Set(row?.mati ?? []);
+    .where(eq(users.id, me.id));
+  const muted = new Set(row?.muted ?? []);
   return {
-    kunciPublik: context.pushSender.vapidPublicKey,
-    perangkatIni: endpoint ? await terdaftar(db, saya.id, endpoint) : false,
-    preferensi: Object.fromEntries(
-      JENIS_NOTIFIKASI.map((j) => [j, !mati.has(j)]),
-    ) as StatusNotifikasi["preferensi"],
+    publicKey: context.pushSender.vapidPublicKey,
+    thisDevice: endpoint ? await registered(db, me.id, endpoint) : false,
+    preferences: Object.fromEntries(
+      NOTIFICATION_KINDS.map((j) => [j, !muted.has(j)]),
+    ) as NotificationStatus["preferences"],
   };
 }
 
-async function terdaftar(db: Db, penggunaId: string, endpoint: string) {
+async function registered(db: Db, userId: string, endpoint: string) {
   const [row] = await db
     .select({ endpoint: pushSubscriptions.endpoint })
     .from(pushSubscriptions)
-    .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, penggunaId)));
+    .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)));
   return Boolean(row);
 }
 
 /** Status notifikasi Pengguna; `endpoint` = langganan push perangkat ini, bila ada. */
-const status = butuhLogin
+const status = requireLogin
   .input(z.object({ endpoint: EndpointSchema.optional() }))
-  .output(StatusNotifikasiSchema)
-  .handler(({ input, context }) => bacaStatus(context, input.endpoint));
+  .output(NotificationStatusSchema)
+  .handler(({ input, context }) => readStatus(context, input.endpoint));
 
 /**
  * Simpan langganan push perangkat ini (hasil `PushSubscription.toJSON()`). Satu baris per
  * perangkat; perangkat yang dipakai akun lain berpindah ke Pengguna ini.
  */
-const langganan = butuhLogin
+const subscription = requireLogin
   .input(
     z.object({
       endpoint: EndpointSchema,
       keys: z.object({ p256dh: z.string().min(1).max(256), auth: z.string().min(1).max(256) }),
     }),
   )
-  .output(StatusNotifikasiSchema)
+  .output(NotificationStatusSchema)
   .handler(async ({ input, context }) => {
-    const nilai = {
-      userId: context.pengguna.id,
+    const value = {
+      userId: context.user.id,
       p256dh: input.keys.p256dh,
       auth: input.keys.auth,
     };
     await context.db
       .insert(pushSubscriptions)
-      .values({ endpoint: input.endpoint, ...nilai, createdAt: context.clock.now() })
-      .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: nilai });
-    return bacaStatus(context, input.endpoint);
+      .values({ endpoint: input.endpoint, ...value, createdAt: context.clock.now() })
+      .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: value });
+    return readStatus(context, input.endpoint);
   });
 
 /** Hentikan langganan push perangkat ini. */
-const berhenti = butuhLogin
+const discontinue = requireLogin
   .input(z.object({ endpoint: EndpointSchema }))
-  .output(StatusNotifikasiSchema)
+  .output(NotificationStatusSchema)
   .handler(async ({ input, context }) => {
     await context.db
       .delete(pushSubscriptions)
       .where(
         and(
           eq(pushSubscriptions.endpoint, input.endpoint),
-          eq(pushSubscriptions.userId, context.pengguna.id),
+          eq(pushSubscriptions.userId, context.user.id),
         ),
       );
-    return bacaStatus(context, input.endpoint);
+    return readStatus(context, input.endpoint);
   });
 
 /** Nyalakan atau matikan satu jenis notifikasi. */
-const ubahPreferensi = butuhLogin
+const updatePreferences = requireLogin
   .input(
     z.object({
-      jenis: z.enum(JENIS_NOTIFIKASI),
-      nyala: z.boolean(),
+      kind: z.enum(NOTIFICATION_KINDS),
+      on: z.boolean(),
       endpoint: EndpointSchema.optional(),
     }),
   )
-  .output(StatusNotifikasiSchema)
+  .output(NotificationStatusSchema)
   .handler(async ({ input, context }) => {
-    const tanpa = sql`array_remove(${users.mutedNotificationKinds}, ${input.jenis})`;
+    const without = sql`array_remove(${users.mutedNotificationKinds}, ${input.kind})`;
     await context.db
       .update(users)
       .set({
-        mutedNotificationKinds: input.nyala ? tanpa : sql`array_append(${tanpa}, ${input.jenis})`,
+        mutedNotificationKinds: input.on ? without : sql`array_append(${without}, ${input.kind})`,
       })
-      .where(eq(users.id, context.pengguna.id));
-    return bacaStatus(context, input.endpoint);
+      .where(eq(users.id, context.user.id));
+    return readStatus(context, input.endpoint);
   });
 
-export const notifikasiRouter = { status, langganan, berhenti, ubahPreferensi };
+export const notificationRouter = { status, subscription, discontinue, updatePreferences };

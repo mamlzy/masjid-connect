@@ -1,12 +1,12 @@
-import { simpanLokal, useNilaiLokal } from "@/lib/penyimpanan-lokal";
+import { saveLocal, useLocalValue } from "@/lib/penyimpanan-lokal";
 
-const KUNCI = "mc:hanya-terverifikasi";
+const LOCK_KEY = "mc:hanya-terverifikasi";
 
 /**
  * Pilihan "hanya terverifikasi" untuk Peta dan daftar Beranda, diingat di perangkat
  * dan sama di kedua tab.
  */
-export function useHanyaTerverifikasi() {
-  const aktif = useNilaiLokal(KUNCI) === "1";
-  return [aktif, (nilai: boolean) => simpanLokal(KUNCI, nilai ? "1" : null)] as const;
+export function useVerifiedOnly() {
+  const active = useLocalValue(LOCK_KEY) === "1";
+  return [active, (value: boolean) => saveLocal(LOCK_KEY, value ? "1" : null)] as const;
 }

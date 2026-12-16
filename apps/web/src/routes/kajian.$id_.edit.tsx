@@ -15,27 +15,27 @@ import { Input } from "@workspace/ui/components/input";
 import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { IsianJadwal, Pilihan } from "@/components/usulan/isian-jadwal";
-import { MasukDulu } from "@/components/usulan/masuk-dulu";
-import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
+import { ScheduleFields, Choice } from "@/components/usulan/isian-jadwal";
+import { SignInFirst } from "@/components/usulan/masuk-dulu";
+import { SpeakerPicker } from "@/components/usulan/pilih-pemateri";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { isianDariKajian, keInputEdit } from "@/lib/usulan-edit";
+import { fieldsFromLecture, toEditInput } from "@/lib/usulan-edit";
 import {
-  validasiIsian,
-  type Audiens,
-  type IsianKajian,
-  type KesalahanIsian,
+  validateFields,
+  type Audience,
+  type LectureFields,
+  type FieldErrors,
 } from "@/lib/usulan-kajian";
 
-type HalamanKajian = Outputs["bagikan"]["kajian"];
+type LecturePage = Outputs["share"]["lecture"];
 
-const kajianQuery = (id: string) => orpc.bagikan.kajian.queryOptions({ input: { id } });
+const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { id } });
 
 /** Usulan Edit sebuah Kajian Terverifikasi: perubahan permanen, atau "sudah tidak ada". */
 export const Route = createFileRoute("/kajian/$id_/edit")({
   loader: async ({ context, params }) => {
     try {
-      await context.queryClient.ensureQueryData(kajianQuery(params.id));
+      await context.queryClient.ensureQueryData(lectureQuery(params.id));
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
@@ -43,23 +43,26 @@ export const Route = createFileRoute("/kajian/$id_/edit")({
     }
   },
   head: () => ({ meta: [{ title: "Usulkan perubahan · Masjid Connect" }] }),
-  component: HalamanEdit,
+  component: EditPage,
 });
 
-function HalamanEdit() {
+function EditPage() {
   const { id } = Route.useParams();
-  const { data } = useQuery(kajianQuery(id));
-  const { data: saya, isPending } = useQuery(orpc.profil.saya.queryOptions());
+  const { data } = useQuery(lectureQuery(id));
+  const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
   if (!data) return null;
 
-  let isi: ReactNode;
-  if (isPending) isi = <p className="text-muted-foreground">Memuat…</p>;
-  else if (!saya)
-    isi = (
-      <MasukDulu pesan="Masuk dulu untuk mengusulkan perubahan." kembaliKe={`/kajian/${id}/edit`} />
+  let content: ReactNode;
+  if (isPending) content = <p className="text-muted-foreground">Memuat…</p>;
+  else if (!me)
+    content = (
+      <SignInFirst
+        message="Masuk dulu untuk mengusulkan perubahan."
+        returnTo={`/kajian/${id}/edit`}
+      />
     );
-  else if (data.kajian.status !== "verified") {
-    isi = (
+  else if (data.lecture.status !== "verified") {
+    content = (
       <Card>
         <CardContent className="text-sm">
           Kajian ini belum terverifikasi. Bila datanya salah, pilih “Tidak sesuai” di halaman
@@ -67,7 +70,7 @@ function HalamanEdit() {
         </CardContent>
       </Card>
     );
-  } else isi = <FormEdit data={data} />;
+  } else content = <FormEdit data={data} />;
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -83,56 +86,56 @@ function HalamanEdit() {
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold tracking-tight">Usulkan perubahan</h1>
           <p className="text-muted-foreground truncate text-[13px]">
-            {data.kajian.judul} · {data.tempat.nama}
+            {data.lecture.title} · {data.place.name}
           </p>
         </div>
       </header>
-      {isi}
+      {content}
     </main>
   );
 }
 
-function FormEdit({ data }: { data: HalamanKajian }) {
-  const { kajian, hariIni } = data;
+function FormEdit({ data }: { data: LecturePage }) {
+  const { lecture, today } = data;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"ubah" | "berhenti">("ubah");
-  const [isian, setIsian] = useState<IsianKajian>(() => isianDariKajian(kajian));
-  const [kesalahan, setKesalahan] = useState<KesalahanIsian>({});
-  const [sudahDicoba, setSudahDicoba] = useState(false);
-  const [sudahAda, setSudahAda] = useState(false);
-  const jatah = useQuery(orpc.usulan.jatah.queryOptions());
+  const [mode, setMode] = useState<"edit" | "discontinue">("edit");
+  const [fields, setFields] = useState<LectureFields>(() => fieldsFromLecture(lecture));
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [alreadyTried, setAlreadyTried] = useState(false);
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const quota = useQuery(orpc.proposal.quota.queryOptions());
 
-  const ubah = (sebagian: Partial<IsianKajian>) => {
-    const baru = { ...isian, ...sebagian };
-    setIsian(baru);
-    if (sudahDicoba) setKesalahan(validasiIsian(baru, hariIni));
+  const update = (partial: Partial<LectureFields>) => {
+    const next = { ...fields, ...partial };
+    setFields(next);
+    if (alreadyTried) setErrors(validateFields(next, today));
   };
 
-  const kirim = useMutation(
-    orpc.usulanEdit.usulkanKajian.mutationOptions({
-      onSuccess: async (hasil) => {
+  const send = useMutation(
+    orpc.editProposal.proposeLecture.mutationOptions({
+      onSuccess: async (result) => {
         await Promise.all(
-          [orpc.usulanEdit, orpc.usulan, orpc.konfirmasi].map((r) =>
+          [orpc.editProposal, orpc.proposal, orpc.confirmation].map((r) =>
             queryClient.invalidateQueries({ queryKey: r.key() }),
           ),
         );
-        if (hasil.hasil === "sudah_ada") return setSudahAda(true);
-        await navigate({ to: "/kajian/$id", params: { id: kajian.id } });
+        if (result.result === "already_exists") return setAlreadyExists(true);
+        await navigate({ to: "/kajian/$id", params: { id: lecture.id } });
       },
     }),
   );
 
-  const ajukan = () => {
-    if (mode === "berhenti") return kirim.mutate({ kajianId: kajian.id, berhenti: true });
-    const salah = validasiIsian(isian, hariIni);
-    setSudahDicoba(true);
-    setKesalahan(salah);
-    if (Object.keys(salah).length) return;
-    kirim.mutate(keInputEdit(kajian.id, isian));
+  const submit = () => {
+    if (mode === "discontinue") return send.mutate({ lectureId: lecture.id, discontinue: true });
+    const wrong = validateFields(fields, today);
+    setAlreadyTried(true);
+    setErrors(wrong);
+    if (Object.keys(wrong).length) return;
+    send.mutate(toEditInput(lecture.id, fields));
   };
 
-  const sisa = jatah.data?.sisa;
+  const remaining = quota.data?.remaining;
 
   return (
     <form
@@ -140,21 +143,21 @@ function FormEdit({ data }: { data: HalamanKajian }) {
       className="grid gap-6 pb-8"
       onSubmit={(e) => {
         e.preventDefault();
-        ajukan();
+        submit();
       }}
     >
       <p className="text-muted-foreground text-sm">
         Untuk perubahan permanen. Libur atau ganti Pemateri satu kali dicatat lewat “Ada perubahan?”
         di kartu Sesi. Data lama tetap tampil sampai usulanmu dikonfirmasi jamaah.
       </p>
-      <Pilihan
+      <Choice
         label="Jenis usulan"
-        nilai={mode}
-        opsi={{ ubah: "Ubah jadwal atau data", berhenti: "Sudah tidak ada" }}
-        onUbah={setMode}
+        selected={mode}
+        options={{ edit: "Ubah jadwal atau data", discontinue: "Sudah tidak ada" }}
+        onChange={setMode}
       />
 
-      {mode === "berhenti" ? (
+      {mode === "discontinue" ? (
         <Card>
           <CardContent className="text-sm">
             Kajian ini sudah tidak diadakan lagi. Setelah dikonfirmasi jamaah, kajian ini
@@ -164,64 +167,64 @@ function FormEdit({ data }: { data: HalamanKajian }) {
       ) : (
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor="judul">Judul</FieldLabel>
+            <FieldLabel htmlFor="title">Judul</FieldLabel>
             <Input
-              id="judul"
-              value={isian.judul}
-              aria-invalid={kesalahan.judul ? true : undefined}
-              onValueChange={(judul) => ubah({ judul })}
+              id="title"
+              value={fields.title}
+              aria-invalid={errors.title ? true : undefined}
+              onValueChange={(title) => update({ title })}
             />
-            <FieldError>{kesalahan.judul}</FieldError>
+            <FieldError>{errors.title}</FieldError>
           </Field>
-          <IsianJadwal isian={isian} kesalahan={kesalahan} hariIni={hariIni} ubah={ubah} />
+          <ScheduleFields fields={fields} errors={errors} today={today} update={update} />
           <FieldSet>
             <FieldLegend>Pemateri tetap</FieldLegend>
-            <PilihPemateri
-              nilai={isian.pemateri}
-              onUbah={(pemateri) => ubah({ pemateri })}
-              kesalahan={kesalahan}
+            <SpeakerPicker
+              value={fields.speakers}
+              onChange={(speakers) => update({ speakers })}
+              errors={errors}
             />
           </FieldSet>
           <FieldSet>
             <FieldLegend>Lainnya</FieldLegend>
             <Field>
-              <FieldLabel htmlFor="tema">Tema atau kitab</FieldLabel>
-              <Input id="tema" value={isian.tema} onValueChange={(tema) => ubah({ tema })} />
+              <FieldLabel htmlFor="topic">Tema atau kitab</FieldLabel>
+              <Input id="topic" value={fields.topic} onValueChange={(topic) => update({ topic })} />
             </Field>
-            <Pilihan
+            <Choice
               label="Audiens"
-              nilai={isian.audiens}
-              opsi={AUDIENCE_LABEL}
-              onUbah={(audiens: Audiens) => ubah({ audiens })}
+              selected={fields.audience}
+              options={AUDIENCE_LABEL}
+              onChange={(audience: Audience) => update({ audience })}
             />
           </FieldSet>
         </FieldGroup>
       )}
 
       <div className="grid gap-2">
-        {sudahAda ? (
+        {alreadyExists ? (
           <output className="text-primary-ink block text-sm font-semibold">
             Usulan yang sama sudah ada. Beri Konfirmasi di halaman Kajian.
           </output>
         ) : null}
-        {kirim.error ? (
+        {send.error ? (
           <p role="alert" className="text-destructive text-sm font-semibold">
-            {kirim.error.message}
+            {send.error.message}
           </p>
         ) : null}
         <Button
           type="submit"
           size="lg"
-          variant={mode === "berhenti" ? "destructive" : "default"}
-          disabled={kirim.isPending || sisa === 0}
+          variant={mode === "discontinue" ? "destructive" : "default"}
+          disabled={send.isPending || remaining === 0}
         >
-          {kirim.isPending ? "Mengirim…" : "Kirim usulan"}
+          {send.isPending ? "Mengirim…" : "Kirim usulan"}
         </Button>
-        {jatah.data ? (
+        {quota.data ? (
           <p className="text-muted-foreground text-center text-xs">
-            {sisa === 0
-              ? `Batas ${jatah.data.batas} Usulan per hari tercapai. Coba lagi besok.`
-              : `Sisa ${sisa} dari ${jatah.data.batas} Usulan hari ini${jatah.data.akunBaru ? " (akun baru)" : ""}.`}
+            {remaining === 0
+              ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
+              : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini${quota.data.newAccount ? " (akun baru)" : ""}.`}
           </p>
         ) : null}
       </div>

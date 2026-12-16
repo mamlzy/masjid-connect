@@ -5,13 +5,13 @@ import { cn } from "@workspace/ui/lib/utils";
 import { ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { BAGIAN_ADMIN, type IdBagianAdmin } from "@/components/admin/bagian";
-import { Ornamen } from "@/components/ornamen";
-import { masukDenganGoogle } from "@/lib/auth-client";
+import { ADMIN_SECTIONS, type AdminSectionId } from "@/components/admin/bagian";
+import { Ornament } from "@/components/ornamen";
+import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
 
-interface CariAdmin {
-  bagian?: IdBagianAdmin;
+interface AdminSearch {
+  bagian?: AdminSectionId;
   /** Jenis Usulan yang dibuka di bagian Antrean. */
   jenis?: string;
 }
@@ -21,46 +21,46 @@ interface CariAdmin {
  * di server oleh setiap prosedur `khususAdmin`.
  */
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): CariAdmin => ({
-    bagian: BAGIAN_ADMIN.find((b) => b.id === search.bagian)?.id,
+  validateSearch: (search: Record<string, unknown>): AdminSearch => ({
+    bagian: ADMIN_SECTIONS.find((b) => b.id === search.bagian)?.id,
     jenis: typeof search.jenis === "string" ? search.jenis : undefined,
   }),
   head: () => ({ meta: [{ title: "Panel Admin · Masjid Connect" }] }),
-  component: HalamanAdmin,
+  component: AdminPage,
 });
 
-function HalamanAdmin() {
-  const { data: saya, isPending } = useQuery(orpc.profil.saya.queryOptions());
+function AdminPage() {
+  const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
 
   if (isPending) return null;
-  if (!saya) {
+  if (!me) {
     return (
-      <Penghalang judul="Masuk dulu" teks="Panel Admin hanya untuk Admin yang sudah masuk.">
-        <Button onClick={() => void masukDenganGoogle("/admin")}>Masuk dengan Google</Button>
-      </Penghalang>
+      <Gate title="Masuk dulu" text="Panel Admin hanya untuk Admin yang sudah masuk.">
+        <Button onClick={() => void signInWithGoogle("/admin")}>Masuk dengan Google</Button>
+      </Gate>
     );
   }
-  if (saya.peran !== "admin") {
+  if (me.role !== "admin") {
     return (
-      <Penghalang judul="Khusus Admin" teks="Akunmu tidak punya akses ke panel ini.">
+      <Gate title="Khusus Admin" text="Akunmu tidak punya akses ke panel ini.">
         <Link to="/" className={buttonVariants({ variant: "soft" })}>
           Kembali ke Beranda
         </Link>
-      </Penghalang>
+      </Gate>
     );
   }
   return <Panel />;
 }
 
 function Panel() {
-  const { bagian: idBagian } = Route.useSearch();
-  const bagian = BAGIAN_ADMIN.find((b) => b.id === idBagian) ?? BAGIAN_ADMIN[0];
-  const lencana = useLencanaBagian();
+  const { bagian: sectionId } = Route.useSearch();
+  const activeSection = ADMIN_SECTIONS.find((b) => b.id === sectionId) ?? ADMIN_SECTIONS[0];
+  const badge = useSectionBadge();
 
   return (
     <main className="mx-auto max-w-5xl">
       <header className="bg-primary text-primary-foreground relative overflow-hidden px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 md:mt-4 md:rounded-2xl md:px-6">
-        <Ornamen />
+        <Ornament />
         <p className="relative text-xs font-bold tracking-wide uppercase opacity-80">
           Masjid Connect
         </p>
@@ -73,27 +73,27 @@ function Panel() {
           className="bg-background/95 sticky top-0 z-10 border-b backdrop-blur md:static md:self-start md:border-0 md:bg-transparent"
         >
           <ul className="flex gap-1 overflow-x-auto px-4 py-2 md:grid md:px-0 md:py-0">
-            {BAGIAN_ADMIN.map((b) => {
-              const aktif = b.id === bagian.id;
-              const jumlah = lencana[b.id];
+            {ADMIN_SECTIONS.map((b) => {
+              const active = b.id === activeSection.id;
+              const count = badge[b.id];
               return (
                 <li key={b.id} className="shrink-0">
                   <Link
                     to="/admin"
                     search={{ bagian: b.id }}
-                    aria-current={aktif ? "page" : undefined}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-bold whitespace-nowrap transition-colors",
-                      aktif
+                      active
                         ? "bg-primary-soft text-primary-ink"
                         : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                     )}
                   >
-                    <b.ikon className="size-4" />
+                    <b.icon className="size-4" />
                     {b.label}
-                    {jumlah ? (
+                    {count ? (
                       <span className="bg-primary text-primary-foreground ml-auto min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums">
-                        {jumlah}
+                        {count}
                       </span>
                     ) : null}
                   </Link>
@@ -105,10 +105,10 @@ function Panel() {
 
         <section className="px-4 pt-5 pb-8 md:px-0 md:pt-0" aria-labelledby="judul-bagian">
           <h2 id="judul-bagian" className="text-xl font-extrabold tracking-tight">
-            {bagian.label}
+            {activeSection.label}
           </h2>
-          <p className="text-muted-foreground mb-4 text-sm">{bagian.keterangan}</p>
-          <bagian.Isi />
+          <p className="text-muted-foreground mb-4 text-sm">{activeSection.description}</p>
+          <activeSection.Content />
         </section>
       </div>
     </main>
@@ -116,33 +116,25 @@ function Panel() {
 }
 
 /** Angka di navigasi: Usulan menunggu dan akun Ditahan yang belum ditinjau. */
-function useLencanaBagian(): Partial<Record<IdBagianAdmin, number>> {
-  const antrean = useQuery(orpc.admin.antrean.ringkasan.queryOptions());
-  const ditahan = useQuery(orpc.admin.ditahan.daftar.queryOptions());
-  const laporan = useQuery(orpc.admin.laporan.daftar.queryOptions());
-  const fotoPemateri = useQuery(orpc.admin.fotoPemateri.daftar.queryOptions());
+function useSectionBadge(): Partial<Record<AdminSectionId, number>> {
+  const queue = useQuery(orpc.admin.queue.summary.queryOptions());
+  const onHold = useQuery(orpc.admin.onHold.list.queryOptions());
+  const report = useQuery(orpc.admin.report.list.queryOptions());
+  const speakerPhoto = useQuery(orpc.admin.speakerPhoto.list.queryOptions());
   return {
-    antrean: antrean.data?.reduce((n, r) => n + r.jumlah, 0),
-    laporan: laporan.data?.length,
-    "foto-pemateri": fotoPemateri.data?.length,
-    ditahan: ditahan.data?.filter((a) => !a.dipertahankan).length,
+    antrean: queue.data?.reduce((n, r) => n + r.count, 0),
+    laporan: report.data?.length,
+    "foto-pemateri": speakerPhoto.data?.length,
+    ditahan: onHold.data?.filter((a) => !a.upheld).length,
   };
 }
 
-function Penghalang({
-  judul,
-  teks,
-  children,
-}: {
-  judul: string;
-  teks: string;
-  children: ReactNode;
-}) {
+function Gate({ title, text, children }: { title: string; text: string; children: ReactNode }) {
   return (
     <main className="mx-auto grid max-w-lg justify-items-center gap-3 px-4 pt-20 text-center">
       <ShieldAlert className="text-muted-foreground size-10" />
-      <h1 className="text-2xl font-extrabold">{judul}</h1>
-      <p className="text-muted-foreground">{teks}</p>
+      <h1 className="text-2xl font-extrabold">{title}</h1>
+      <p className="text-muted-foreground">{text}</p>
       {children}
     </main>
   );

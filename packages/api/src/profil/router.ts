@@ -1,98 +1,98 @@
 import { ORPCError } from "@orpc/server";
 import type { Db } from "@workspace/db";
 import { users } from "@workspace/db";
-import { KOTA_IDS, TEMA } from "@workspace/db/kota";
-import { LENCANA } from "@workspace/db/lencana";
+import { CITY_IDS, THEMES } from "@workspace/db/kota";
+import { BADGES } from "@workspace/db/lencana";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import type { Pengguna } from "../context.ts";
-import { muatLencana } from "../lencana/kontribusi.ts";
-import { JenisLencanaSchema } from "../lencana/router.ts";
-import { butuhLogin, publik } from "../procedures.ts";
+import type { User } from "../context.ts";
+import { loadBadges } from "../lencana/kontribusi.ts";
+import { BadgeKindSchema } from "../lencana/router.ts";
+import { requireLogin, publicProcedure } from "../procedures.ts";
 
-export const ProfilSayaSchema = z.object({
+export const MyProfileSchema = z.object({
   id: z.string(),
   email: z.string(),
-  namaTampilan: z.string(),
-  peran: z.enum(["pengguna", "admin"]),
-  tema: z.enum(TEMA),
-  kota: z.enum(KOTA_IDS).nullable(),
-  dibuatPada: z.iso.datetime(),
+  displayName: z.string(),
+  role: z.enum(["user", "admin"]),
+  theme: z.enum(THEMES),
+  city: z.enum(CITY_IDS).nullable(),
+  createdAt: z.iso.datetime(),
 });
 
-export type ProfilSaya = z.infer<typeof ProfilSayaSchema>;
+export type MyProfile = z.infer<typeof MyProfileSchema>;
 
-export const NamaTampilanSchema = z.string().trim().min(1).max(40);
+export const DisplayNameSchema = z.string().trim().min(1).max(40);
 
-async function bacaProfil(db: Db, sesi: Pengguna): Promise<ProfilSaya | null> {
-  const [row] = await db.select().from(users).where(eq(users.id, sesi.id));
+async function readProfile(db: Db, occurrence: User): Promise<MyProfile | null> {
+  const [row] = await db.select().from(users).where(eq(users.id, occurrence.id));
   if (!row) return null;
   return {
     id: row.id,
     email: row.email,
-    namaTampilan: row.displayName,
-    peran: sesi.peran,
-    tema: row.theme,
-    kota: row.city,
-    dibuatPada: row.createdAt.toISOString(),
+    displayName: row.displayName,
+    role: occurrence.role,
+    theme: row.theme,
+    city: row.city,
+    createdAt: row.createdAt.toISOString(),
   };
 }
 
 /** Profil milik sendiri, atau null untuk pengunjung anonim. Tanpa foto Google. */
-const saya = publik
-  .output(ProfilSayaSchema.nullable())
-  .handler(({ context }) => (context.pengguna ? bacaProfil(context.db, context.pengguna) : null));
+const me = publicProcedure
+  .output(MyProfileSchema.nullable())
+  .handler(({ context }) => (context.user ? readProfile(context.db, context.user) : null));
 
 /** Ubah sebagian profil sendiri; mengembalikan profil terbaru. */
-const ubah = butuhLogin
+const update = requireLogin
   .input(
     z.object({
-      namaTampilan: NamaTampilanSchema.optional(),
-      tema: z.enum(TEMA).optional(),
-      kota: z.enum(KOTA_IDS).nullable().optional(),
+      displayName: DisplayNameSchema.optional(),
+      theme: z.enum(THEMES).optional(),
+      city: z.enum(CITY_IDS).nullable().optional(),
     }),
   )
-  .output(ProfilSayaSchema)
+  .output(MyProfileSchema)
   .handler(async ({ input, context }) => {
     await context.db
       .update(users)
       .set({
-        displayName: input.namaTampilan,
-        theme: input.tema,
-        city: input.kota,
+        displayName: input.displayName,
+        theme: input.theme,
+        city: input.city,
         updatedAt: context.clock.now(),
       })
-      .where(eq(users.id, context.pengguna.id));
-    const profil = await bacaProfil(context.db, context.pengguna);
-    if (!profil) throw new Error(`Pengguna ${context.pengguna.id} has a session but no row`);
-    return profil;
+      .where(eq(users.id, context.user.id));
+    const profile = await readProfile(context.db, context.user);
+    if (!profile) throw new Error(`Pengguna ${context.user.id} has a session but no row`);
+    return profile;
   });
 
 /** Profil publik: nama tampilan dan Lencana yang diraih (avatar inisial dibuat di web). */
-export const ProfilPublikSchema = z.object({
+export const PublicProfileSchema = z.object({
   id: z.string(),
-  namaTampilan: z.string(),
-  lencana: z.array(
-    z.object({ jenis: JenisLencanaSchema, nama: z.string(), diraihPada: z.iso.datetime() }),
+  displayName: z.string(),
+  badges: z.array(
+    z.object({ kind: BadgeKindSchema, name: z.string(), earnedAt: z.iso.datetime() }),
   ),
 });
 
-const publikProfil = publik
+const publicProfile = publicProcedure
   .input(z.object({ id: z.string().min(1) }))
-  .output(ProfilPublikSchema)
+  .output(PublicProfileSchema)
   .handler(async ({ input, context }) => {
     const [row] = await context.db
-      .select({ id: users.id, namaTampilan: users.displayName })
+      .select({ id: users.id, displayName: users.displayName })
       .from(users)
       .where(eq(users.id, input.id));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pengguna tidak ditemukan" });
-    const diraih = (await muatLencana(context.db, [row.id])).get(row.id)!;
-    const lencana = LENCANA.flatMap((l) => {
-      const pada = diraih.get(l.kind);
-      return pada ? [{ jenis: l.kind, nama: l.nama, diraihPada: pada.toISOString() }] : [];
+    const earned = (await loadBadges(context.db, [row.id])).get(row.id)!;
+    const badges = BADGES.flatMap((l) => {
+      const at = earned.get(l.kind);
+      return at ? [{ kind: l.kind, name: l.name, earnedAt: at.toISOString() }] : [];
     });
-    return { ...row, lencana };
+    return { ...row, badges };
   });
 
-export const profilRouter = { saya, ubah, publik: publikProfil };
+export const profileRouter = { me, update, public: publicProfile };

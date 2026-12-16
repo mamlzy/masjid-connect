@@ -1,5 +1,5 @@
 import { PRAYER_LABEL } from "@workspace/db/label";
-import { HARI, namaHari, SHOLAT, type Hari, type NamaSholat } from "@workspace/jadwal";
+import { DAYS, dayName, PRAYERS, type Day, type PrayerName } from "@workspace/jadwal";
 import {
   FieldDescription,
   FieldError,
@@ -10,81 +10,81 @@ import { Input } from "@workspace/ui/components/input";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import type { ReactNode } from "react";
 
-import type { IsianKajian, JenisPola, KesalahanIsian } from "@/lib/usulan-kajian";
+import type { LectureFields, PatternKind, FieldErrors } from "@/lib/usulan-kajian";
 
-const JENIS_POLA: Record<JenisPola, string> = {
+const PATTERN_KINDS: Record<PatternKind, string> = {
   weekly: "Mingguan",
   monthly: "Bulanan",
   one_off: "Sekali",
 };
 
-const NAMA_HARI = Object.fromEntries(HARI.map((h) => [h, namaHari(h)])) as Record<Hari, string>;
-const NAMA_SHOLAT_OPSI = Object.fromEntries(SHOLAT.map((s) => [s, PRAYER_LABEL[s]])) as Record<
-  NamaSholat,
+const DAY_NAMES = Object.fromEntries(DAYS.map((h) => [h, dayName(h)])) as Record<Day, string>;
+const PRAYER_OPTION_NAMES = Object.fromEntries(PRAYERS.map((s) => [s, PRAYER_LABEL[s]])) as Record<
+  PrayerName,
   string
 >;
 
-export type IsianJadwalKajian = Pick<
-  IsianKajian,
-  | "jenisPola"
-  | "hariMingguan"
-  | "hariBulanan"
-  | "pekanKe"
-  | "tanggal"
-  | "jenisWaktu"
-  | "jam"
-  | "sholat"
+export type LectureScheduleFields = Pick<
+  LectureFields,
+  | "patternKind"
+  | "weeklyDays"
+  | "monthlyDay"
+  | "weeksOfMonth"
+  | "date"
+  | "timingKind"
+  | "time"
+  | "prayer"
 >;
 
 /** Fieldset Jadwal (pola) dan Waktu dari form Kajian, dipakai form Usulan dan Usulan Edit. */
-export function IsianJadwal({
-  isian,
-  kesalahan,
-  hariIni,
-  ubah,
-  tanda,
+export function ScheduleFields({
+  fields,
+  errors,
+  today,
+  update,
+  mark,
 }: {
-  isian: IsianJadwalKajian;
-  kesalahan: KesalahanIsian;
+  fields: LectureScheduleFields;
+  errors: FieldErrors;
   /** Tanggal hari ini di Tempat; tanggal Sekali tidak boleh sebelum ini. */
-  hariIni: string;
-  ubah: (sebagian: Partial<IsianJadwalKajian>) => void;
+  today: string;
+  update: (partial: Partial<LectureScheduleFields>) => void;
   /** Penanda tambahan di judul fieldset (misal "Periksa" dari poster). */
-  tanda?: { pola?: ReactNode; waktu?: ReactNode };
+  mark?: { pattern?: ReactNode; timing?: ReactNode };
 }) {
   return (
     <>
       <FieldSet>
         <FieldLegend>
           Jadwal
-          {tanda?.pola}
+          {mark?.pattern}
         </FieldLegend>
-        <Pilihan
+        <Choice
           label="Jenis jadwal"
-          nilai={isian.jenisPola}
-          opsi={JENIS_POLA}
-          onUbah={(jenisPola) => ubah({ jenisPola })}
+          selected={fields.patternKind}
+          options={PATTERN_KINDS}
+          onChange={(patternKind) => update({ patternKind })}
         />
-        {isian.jenisPola === "weekly" ? (
-          <PilihanBanyak
+        {fields.patternKind === "weekly" ? (
+          <MultiChoice
             label="Hari"
-            nilai={isian.hariMingguan}
-            opsi={NAMA_HARI}
-            onUbah={(hariMingguan) => ubah({ hariMingguan })}
+            selected={fields.weeklyDays}
+            options={DAY_NAMES}
+            onChange={(weeklyDays) => update({ weeklyDays })}
           />
-        ) : isian.jenisPola === "monthly" ? (
+        ) : fields.patternKind === "monthly" ? (
           <>
-            <Pilihan
+            <Choice
               label="Hari"
-              nilai={isian.hariBulanan}
-              opsi={NAMA_HARI}
-              onUbah={(hariBulanan) => ubah({ hariBulanan })}
+              selected={fields.monthlyDay}
+              options={DAY_NAMES}
+              onChange={(monthlyDay) => update({ monthlyDay })}
             />
-            <PilihanBanyak
+            <MultiChoice
               label="Pekan ke-"
-              nilai={isian.pekanKe.map(String)}
-              opsi={{ 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }}
-              onUbah={(pekan) => ubah({ pekanKe: pekan.map(Number) })}
+              selected={fields.weeksOfMonth.map(String)}
+              options={{ 1: "1", 2: "2", 3: "3", 4: "4", 5: "5" }}
+              onChange={(week) => update({ weeksOfMonth: week.map(Number) })}
             />
             <FieldDescription>Misal Sabtu pekan ke-1 dan ke-3 setiap bulan.</FieldDescription>
           </>
@@ -92,71 +92,71 @@ export function IsianJadwal({
           <Input
             type="date"
             aria-label="Tanggal"
-            min={hariIni}
-            value={isian.tanggal}
-            aria-invalid={kesalahan.pola ? true : undefined}
-            onValueChange={(tanggal) => ubah({ tanggal })}
+            min={today}
+            value={fields.date}
+            aria-invalid={errors.pattern ? true : undefined}
+            onValueChange={(date) => update({ date })}
           />
         )}
-        <FieldError>{kesalahan.pola}</FieldError>
+        <FieldError>{errors.pattern}</FieldError>
       </FieldSet>
 
       <FieldSet>
         <FieldLegend>
           Waktu
-          {tanda?.waktu}
+          {mark?.timing}
         </FieldLegend>
-        <Pilihan
+        <Choice
           label="Jenis waktu"
-          nilai={isian.jenisWaktu}
-          opsi={{ fixed: "Jam pasti", after_prayer: "Ba'da sholat" }}
-          onUbah={(jenisWaktu) => ubah({ jenisWaktu })}
+          selected={fields.timingKind}
+          options={{ fixed: "Jam pasti", after_prayer: "Ba'da sholat" }}
+          onChange={(timingKind) => update({ timingKind })}
         />
-        {isian.jenisWaktu === "fixed" ? (
+        {fields.timingKind === "fixed" ? (
           <Input
             type="time"
             aria-label="Jam mulai"
-            value={isian.jam}
-            aria-invalid={kesalahan.waktu ? true : undefined}
-            onValueChange={(jam) => ubah({ jam })}
+            value={fields.time}
+            aria-invalid={errors.timing ? true : undefined}
+            onValueChange={(time) => update({ time })}
             className="w-36"
           />
         ) : (
-          <Pilihan
+          <Choice
             label="Sholat"
-            nilai={isian.sholat}
-            opsi={NAMA_SHOLAT_OPSI}
-            onUbah={(sholat) => ubah({ sholat })}
+            selected={fields.prayer}
+            options={PRAYER_OPTION_NAMES}
+            onChange={(prayer) => update({ prayer })}
           />
         )}
-        <FieldError>{kesalahan.waktu}</FieldError>
+        <FieldError>{errors.timing}</FieldError>
       </FieldSet>
     </>
   );
 }
 
 /** Pilih satu dari beberapa chip. */
-export function Pilihan<T extends string>({
+export function Choice<T extends string>({
   label,
-  nilai,
-  opsi,
-  onUbah,
+  selected: chosen,
+  options,
+  onChange,
 }: {
   label: string;
-  nilai: T | null;
-  opsi: Record<T, ReactNode>;
-  onUbah: (nilai: T) => void;
+  selected: T | null;
+  options: Record<T, ReactNode>;
+  onChange: (selected: T) => void;
 }) {
   return (
     <ToggleGroup<T>
       aria-label={label}
       deselectable={false}
-      value={nilai ? [nilai] : []}
-      onValueChange={([v]) => v && onUbah(v)}
+      value={chosen ? [chosen] : []}
+      onValueChange={([v]) => v && onChange(v)}
     >
-      {(Object.keys(opsi) as T[]).map((k) => (
+      {(Object.keys(options) as T[]).map((k) => (
         <ToggleGroupItem key={k} value={k}>
-          {opsi[k]}
+          {options[k]}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
@@ -164,22 +164,22 @@ export function Pilihan<T extends string>({
 }
 
 /** Pilih nol atau lebih chip. */
-export function PilihanBanyak<T extends string>({
+export function MultiChoice<T extends string>({
   label,
-  nilai,
-  opsi,
-  onUbah,
+  selected,
+  options,
+  onChange,
 }: {
   label: string;
-  nilai: T[];
-  opsi: Record<T, ReactNode>;
-  onUbah: (nilai: T[]) => void;
+  selected: T[];
+  options: Record<T, ReactNode>;
+  onChange: (selected: T[]) => void;
 }) {
   return (
-    <ToggleGroup<T> aria-label={label} multiple value={nilai} onValueChange={onUbah}>
-      {(Object.keys(opsi) as T[]).map((k) => (
+    <ToggleGroup<T> aria-label={label} multiple value={selected} onValueChange={onChange}>
+      {(Object.keys(options) as T[]).map((k) => (
         <ToggleGroupItem key={k} value={k}>
-          {opsi[k]}
+          {options[k]}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

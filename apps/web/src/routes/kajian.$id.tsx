@@ -13,31 +13,31 @@ import {
   PencilLine,
 } from "lucide-react";
 
-import { TombolBerhenti } from "@/components/admin/tombol-berhenti";
-import { AvatarPemateri } from "@/components/avatar-pemateri";
-import { AksiSesi } from "@/components/bagikan/aksi-sesi";
-import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
-import { PerubahanSesi } from "@/components/perubahan/perubahan-sesi";
-import { KartuSesi } from "@/components/tempat/kartu-sesi";
-import { CatatanUsulanEdit, useUsulanEdit } from "@/components/usulan-edit/catatan-usulan-edit";
-import { metaOg, tanggalSesi, urlHalaman } from "@/lib/bagikan";
-import { bisaBerulang, unduhIcsBerulang } from "@/lib/kalender";
+import { DiscontinueButton } from "@/components/admin/tombol-berhenti";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
+import { OccurrenceActions } from "@/components/bagikan/aksi-sesi";
+import { ShareButton } from "@/components/bagikan/tombol-bagikan";
+import { OccurrenceException } from "@/components/perubahan/perubahan-sesi";
+import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
+import { EditProposalNote, useEditProposal } from "@/components/usulan-edit/catatan-usulan-edit";
+import { metaOg, occurrenceDate, pageUrl } from "@/lib/bagikan";
+import { canRepeat, downloadRecurringIcs } from "@/lib/kalender";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { linkRute, namaPemateri } from "@/lib/tempat";
-import { useZonaPengunjung } from "@/lib/use-lokasi";
+import { directionsLink, speakerName } from "@/lib/tempat";
+import { useVisitorZone } from "@/lib/use-lokasi";
 
-type HalamanKajian = Outputs["bagikan"]["kajian"];
+type LecturePage = Outputs["share"]["lecture"];
 
-const kajianQuery = (id: string) => orpc.bagikan.kajian.queryOptions({ input: { id } });
+const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { id } });
 
 /** Halaman satu Kajian: tujuan link yang dibagikan, dengan meta Open Graph. */
 export const Route = createFileRoute("/kajian/$id")({
   loader: async ({ context, params }) => {
     try {
       const [data] = await Promise.all([
-        context.queryClient.ensureQueryData(kajianQuery(params.id)),
+        context.queryClient.ensureQueryData(lectureQuery(params.id)),
         context.queryClient.prefetchQuery(
-          orpc.usulanEdit.daftar.queryOptions({ input: { kajianId: params.id } }),
+          orpc.editProposal.list.queryOptions({ input: { lectureId: params.id } }),
         ),
       ]);
       return { og: data.og };
@@ -48,12 +48,12 @@ export const Route = createFileRoute("/kajian/$id")({
     }
   },
   head: ({ loaderData, params }) => ({
-    meta: loaderData ? metaOg("kajian", params.id, loaderData.og) : [{ title: "Masjid Connect" }],
+    meta: loaderData ? metaOg("lecture", params.id, loaderData.og) : [{ title: "Masjid Connect" }],
   }),
   component: () => {
     const { id } = Route.useParams();
-    const { data } = useQuery(kajianQuery(id));
-    return data ? <IsiKajian data={data} /> : null;
+    const { data } = useQuery(lectureQuery(id));
+    return data ? <LectureContent data={data} /> : null;
   },
   notFoundComponent: () => (
     <main className="mx-auto max-w-lg px-4 pt-16">
@@ -65,56 +65,56 @@ export const Route = createFileRoute("/kajian/$id")({
   ),
 });
 
-function IsiKajian({ data }: { data: HalamanKajian }) {
-  const { kajian, tempat, hariIni, og } = data;
-  const zonaPengunjung = useZonaPengunjung();
-  const usulan = kajian.status === "proposed";
-  const rute = linkRute(tempat.lokasi);
-  const mendatang = kajian.sesi.find((s) => s.tanggal >= hariIni);
-  const usulanEdit = useUsulanEdit({ kajianId: kajian.id });
+function LectureContent({ data }: { data: LecturePage }) {
+  const { lecture, place, today, og } = data;
+  const visitorZone = useVisitorZone();
+  const proposal = lecture.status === "proposed";
+  const route = directionsLink(place.location);
+  const upcoming = lecture.occurrences.find((s) => s.date >= today);
+  const editProposal = useEditProposal({ lectureId: lecture.id });
 
   return (
     <main className="mx-auto max-w-lg">
       <header className="bg-primary text-primary-foreground relative rounded-b-3xl px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-5">
         <Link
           to="/tempat/$id"
-          params={{ id: tempat.id }}
-          aria-label={`Kembali ke ${tempat.nama}`}
+          params={{ id: place.id }}
+          aria-label={`Kembali ke ${place.name}`}
           className="mb-3 grid size-9 place-items-center rounded-full bg-white/15"
         >
           <ChevronLeft className="size-5" />
         </Link>
-        <p className="text-sm font-bold opacity-85">{og.kartu.label}</p>
+        <p className="text-sm font-bold opacity-85">{og.card.label}</p>
         <h1 className="mt-0.5 text-[22px] leading-tight font-extrabold tracking-tight">
-          {kajian.judul}
+          {lecture.title}
         </h1>
-        {kajian.tema ? <p className="mt-0.5 text-sm opacity-85">{kajian.tema}</p> : null}
+        {lecture.topic ? <p className="mt-0.5 text-sm opacity-85">{lecture.topic}</p> : null}
         <p className="mt-2 flex items-center gap-1.5 text-sm font-bold">
           <CalendarClock className="size-4 shrink-0" />
-          {og.kartu.baris[0]}
+          {og.card.lines[0]}
         </p>
       </header>
 
       <div className="px-4 pt-4 pb-6">
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {usulan ? (
-            <Badge variant="usulan">Belum terverifikasi</Badge>
+          {proposal ? (
+            <Badge variant="proposed">Belum terverifikasi</Badge>
           ) : (
-            <Badge variant="terverifikasi">
+            <Badge variant="verified">
               <BadgeCheck />
               Terverifikasi
             </Badge>
           )}
         </div>
 
-        <CatatanUsulanEdit daftar={usulanEdit} className="mb-3" />
+        <EditProposalNote list={editProposal} className="mb-3" />
 
-        {kajian.pemateri.length ? (
+        {lecture.speakers.length ? (
           <ul className="mb-3 grid gap-2">
-            {kajian.pemateri.map((p) => (
+            {lecture.speakers.map((p) => (
               <li key={p.id} className="flex items-center gap-2 text-sm font-bold">
-                <AvatarPemateri gender={p.gender} />
-                {namaPemateri(p)}
+                <SpeakerAvatar gender={p.gender} />
+                {speakerName(p)}
               </li>
             ))}
           </ul>
@@ -122,30 +122,30 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
 
         <Link
           to="/tempat/$id"
-          params={{ id: tempat.id }}
+          params={{ id: place.id }}
           className="bg-card shadow-soft flex items-start gap-2 rounded-xl border p-3"
         >
           <MapPin className="text-primary mt-0.5 size-4 shrink-0" />
           <span className="grid text-sm">
-            <b className="font-extrabold">{tempat.nama}</b>
+            <b className="font-extrabold">{place.name}</b>
             <span className="text-muted-foreground text-xs">
-              {[PLACE_KIND_LABEL[tempat.jenis], tempat.alamat].filter(Boolean).join(" · ")}
+              {[PLACE_KIND_LABEL[place.kind], place.address].filter(Boolean).join(" · ")}
             </span>
           </span>
         </Link>
 
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <TombolBagikan
-            isi={() => ({
-              judul: og.judul,
-              teks: [`*${kajian.judul}*`, og.kartu.subjudul, og.kartu.baris[0], tempat.nama]
+          <ShareButton
+            shareContent={() => ({
+              title: og.title,
+              text: [`*${lecture.title}*`, og.card.subtitle, og.card.lines[0], place.name]
                 .filter(Boolean)
                 .join("\n"),
-              url: urlHalaman(`/kajian/${kajian.id}`),
+              url: pageUrl(`/kajian/${lecture.id}`),
             })}
           />
           <a
-            href={rute.googleMaps}
+            href={route.googleMaps}
             target="_blank"
             rel="noreferrer"
             className={buttonVariants({ variant: "soft" })}
@@ -153,20 +153,20 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
             <Navigation />
             Rute
           </a>
-          {bisaBerulang(kajian) ? (
+          {canRepeat(lecture) ? (
             <button
               type="button"
               className={cn(buttonVariants({ variant: "outline" }), "col-span-2")}
-              onClick={() => unduhIcsBerulang(kajian, tempat, hariIni)}
+              onClick={() => downloadRecurringIcs(lecture, place, today)}
             >
               <CalendarClock />
               Tambah ke kalender (berulang)
             </button>
           ) : null}
-          {usulan ? null : (
+          {proposal ? null : (
             <Link
               to="/kajian/$id/edit"
-              params={{ id: kajian.id }}
+              params={{ id: lecture.id }}
               className={cn(buttonVariants({ variant: "ghost" }), "col-span-2")}
             >
               <PencilLine />
@@ -175,34 +175,43 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
           )}
         </div>
 
-        <AksiAdmin kajianId={kajian.id} tempatId={tempat.id} />
+        <AdminActions lectureId={lecture.id} placeId={place.id} />
 
         <h2 className="mt-5 mb-2.5 text-[15px] font-extrabold tracking-tight">
-          {kajian.jenis === "one_off" ? "Sesi" : "Sesi mendatang"}
+          {lecture.kind === "one_off" ? "Sesi" : "Sesi mendatang"}
         </h2>
         <div className="grid gap-2">
-          {kajian.sesi.map((sesi) => (
-            <section key={sesi.tanggal} aria-label={tanggalSesi(sesi)} className="grid gap-1">
+          {lecture.occurrences.map((occurrence) => (
+            <section
+              key={occurrence.date}
+              aria-label={occurrenceDate(occurrence)}
+              className="grid gap-1"
+            >
               <h3
                 className={cn(
                   "text-muted-foreground text-xs font-bold",
-                  sesi === mendatang && "text-primary-ink",
+                  occurrence === upcoming && "text-primary-ink",
                 )}
               >
-                {tanggalSesi(sesi)}
-                {sesi.tanggal === hariIni ? " · hari ini" : ""}
+                {occurrenceDate(occurrence)}
+                {occurrence.date === today ? " · hari ini" : ""}
               </h3>
-              <KartuSesi
-                kajian={kajian}
-                sesi={sesi}
-                zonaTempat={tempat.zonaWaktu}
-                zonaPengunjung={zonaPengunjung}
+              <OccurrenceCard
+                lecture={lecture}
+                occurrence={occurrence}
+                placeZone={place.timeZone}
+                visitorZone={visitorZone}
               >
-                {sesi.tanggal >= hariIni ? (
-                  <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={hariIni} />
+                {occurrence.date >= today ? (
+                  <OccurrenceActions
+                    lecture={lecture}
+                    occurrence={occurrence}
+                    place={place}
+                    today={today}
+                  />
                 ) : null}
-                <PerubahanSesi kajianId={kajian.id} sesi={sesi} hariIni={hariIni} />
-              </KartuSesi>
+                <OccurrenceException lectureId={lecture.id} occurrence={occurrence} today={today} />
+              </OccurrenceCard>
             </section>
           ))}
         </div>
@@ -212,18 +221,18 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
 }
 
 /** Hanya untuk Admin: tetapkan Kajian ini Berhenti langsung dari halamannya. */
-function AksiAdmin({ kajianId, tempatId }: { kajianId: string; tempatId: string }) {
-  const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
+function AdminActions({ lectureId, placeId }: { lectureId: string; placeId: string }) {
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const navigate = useNavigate();
-  if (saya?.peran !== "admin") return null;
+  if (me?.role !== "admin") return null;
   return (
     <div className="border-border mt-3 grid gap-2 rounded-xl border border-dashed p-3">
       <p className="text-muted-foreground text-xs font-bold tracking-wide uppercase">Admin</p>
-      <TombolBerhenti
-        kajianId={kajianId}
+      <DiscontinueButton
+        lectureId={lectureId}
         className="justify-self-start"
         // Kajian Berhenti tidak punya halaman lagi.
-        setelahBerhenti={() => void navigate({ to: "/tempat/$id", params: { id: tempatId } })}
+        afterDiscontinue={() => void navigate({ to: "/tempat/$id", params: { id: placeId } })}
       />
     </div>
   );

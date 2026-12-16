@@ -4,8 +4,8 @@
  */
 
 export interface InfoWebp {
-  lebar: number;
-  tinggi: number;
+  width: number;
+  height: number;
 }
 
 const ascii = (b: Uint8Array, at: number) =>
@@ -17,45 +17,45 @@ const u32 = (b: Uint8Array, at: number) => (u24(b, at) | (b[at + 3]! << 24)) >>>
 interface Chunk {
   fourcc: string;
   /** Posisi awal header chunk (fourcc). */
-  mulai: number;
+  start: number;
   /** Posisi awal isi chunk. */
-  isi: number;
-  panjang: number;
+  content: number;
+  length: number;
 }
 
 /** Daftar chunk RIFF, atau null bila wadahnya bukan WebP yang utuh. */
-function bacaChunk(b: Uint8Array): Chunk[] | null {
+function readChunk(b: Uint8Array): Chunk[] | null {
   if (b.length < 20 || ascii(b, 0) !== "RIFF" || ascii(b, 8) !== "WEBP") return null;
   if (u32(b, 4) + 8 !== b.length) return null;
-  const chunk: Chunk[] = [];
+  const chunks: Chunk[] = [];
   let i = 12;
   while (i < b.length) {
     if (i + 8 > b.length) return null;
-    const panjang = u32(b, i + 4);
-    const akhir = i + 8 + panjang;
-    if (akhir > b.length) return null;
-    chunk.push({ fourcc: ascii(b, i), mulai: i, isi: i + 8, panjang });
-    i = akhir + (panjang % 2);
+    const length = u32(b, i + 4);
+    const end = i + 8 + length;
+    if (end > b.length) return null;
+    chunks.push({ fourcc: ascii(b, i), start: i, content: i + 8, length });
+    i = end + (length % 2);
   }
-  return chunk;
+  return chunks;
 }
 
-function ukuranGambar(b: Uint8Array, chunk: Chunk[]): InfoWebp | null {
-  const pertama = chunk[0];
-  if (!pertama) return null;
-  const { fourcc, isi, panjang } = pertama;
-  if (fourcc === "VP8X" && panjang >= 10) {
-    return { lebar: u24(b, isi + 4) + 1, tinggi: u24(b, isi + 7) + 1 };
+function imageSize(b: Uint8Array, chunks: Chunk[]): InfoWebp | null {
+  const first = chunks[0];
+  if (!first) return null;
+  const { fourcc, content, length } = first;
+  if (fourcc === "VP8X" && length >= 10) {
+    return { width: u24(b, content + 4) + 1, height: u24(b, content + 7) + 1 };
   }
-  if (fourcc === "VP8 " && panjang >= 10) {
+  if (fourcc === "VP8 " && length >= 10) {
     // Frame tag 3 byte, lalu kode awal 9d 01 2a, lalu lebar dan tinggi 14 bit.
-    if (b[isi + 3] !== 0x9d || b[isi + 4] !== 0x01 || b[isi + 5] !== 0x2a) return null;
-    return { lebar: u16(b, isi + 6) & 0x3fff, tinggi: u16(b, isi + 8) & 0x3fff };
+    if (b[content + 3] !== 0x9d || b[content + 4] !== 0x01 || b[content + 5] !== 0x2a) return null;
+    return { width: u16(b, content + 6) & 0x3fff, height: u16(b, content + 8) & 0x3fff };
   }
-  if (fourcc === "VP8L" && panjang >= 5) {
-    if (b[isi] !== 0x2f) return null;
-    const bits = u32(b, isi + 1);
-    return { lebar: (bits & 0x3fff) + 1, tinggi: ((bits >>> 14) & 0x3fff) + 1 };
+  if (fourcc === "VP8L" && length >= 5) {
+    if (b[content] !== 0x2f) return null;
+    const bits = u32(b, content + 1);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
   }
   return null;
 }
@@ -70,22 +70,22 @@ const FLAG_XMP = 0x04;
  * Baca WebP dan buang metadatanya. Mengembalikan ukuran gambar dan isi berkas tanpa
  * chunk EXIF/XMP, atau null bila berkas ini bukan WebP yang sah.
  */
-export function bersihkanWebp(b: Uint8Array): (InfoWebp & { isi: Uint8Array }) | null {
-  const chunk = bacaChunk(b);
-  const ukuran = chunk && ukuranGambar(b, chunk);
-  if (!chunk || !ukuran) return null;
+export function cleanWebp(b: Uint8Array): (InfoWebp & { content: Uint8Array }) | null {
+  const chunks = readChunk(b);
+  const size = chunks && imageSize(b, chunks);
+  if (!chunks || !size) return null;
 
-  const sisa = chunk.filter((c) => !METADATA.has(c.fourcc));
-  const bagian = sisa.map((c) => b.slice(c.mulai, c.isi + c.panjang + (c.panjang % 2)));
-  const total = 12 + bagian.reduce((n, x) => n + x.length, 0);
-  const isi = new Uint8Array(total);
-  isi.set(b.subarray(0, 12));
-  new DataView(isi.buffer).setUint32(4, total - 8, true);
+  const remaining = chunks.filter((c) => !METADATA.has(c.fourcc));
+  const sections = remaining.map((c) => b.slice(c.start, c.content + c.length + (c.length % 2)));
+  const total = 12 + sections.reduce((n, x) => n + x.length, 0);
+  const content = new Uint8Array(total);
+  content.set(b.subarray(0, 12));
+  new DataView(content.buffer).setUint32(4, total - 8, true);
   let i = 12;
-  for (const x of bagian) {
+  for (const x of sections) {
     if (ascii(x, 0) === "VP8X") x[8] = x[8]! & ~(FLAG_EXIF | FLAG_XMP);
-    isi.set(x, i);
+    content.set(x, i);
     i += x.length;
   }
-  return { ...ukuran, isi };
+  return { ...size, content };
 }

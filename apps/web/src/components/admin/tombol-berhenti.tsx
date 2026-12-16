@@ -4,36 +4,36 @@ import { cn } from "@workspace/ui/lib/utils";
 import { CircleStop } from "lucide-react";
 import { useState } from "react";
 
-import { useSegarkanSetelahAksi } from "@/lib/admin";
+import { useRefreshAfterAction } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 
 /**
  * Tetapkan Kajian Berhenti (khusus Admin), dengan konfirmasi dua langkah karena Kajian
  * langsung hilang dari peta dan daftar.
  */
-export function TombolBerhenti({
-  kajianId,
+export function DiscontinueButton({
+  lectureId,
   className,
-  setelahBerhenti,
+  afterDiscontinue,
 }: {
-  kajianId: string;
+  lectureId: string;
   className?: string;
-  setelahBerhenti?: () => void;
+  afterDiscontinue?: () => void;
 }) {
-  const [yakin, setYakin] = useState(false);
-  const segarkan = useSegarkanSetelahAksi();
-  const berhenti = useMutation(
-    orpc.admin.kajian.berhenti.mutationOptions({
+  const [confirmed, setConfirmed] = useState(false);
+  const refresh = useRefreshAfterAction();
+  const discontinue = useMutation(
+    orpc.admin.lecture.discontinue.mutationOptions({
       onSuccess: async () => {
-        setelahBerhenti?.();
-        await segarkan();
+        afterDiscontinue?.();
+        await refresh();
       },
     }),
   );
 
-  if (!yakin) {
+  if (!confirmed) {
     return (
-      <Button variant="outline" size="sm" className={className} onClick={() => setYakin(true)}>
+      <Button variant="outline" size="sm" className={className} onClick={() => setConfirmed(true)}>
         <CircleStop />
         Tetapkan Berhenti
       </Button>
@@ -42,21 +42,21 @@ export function TombolBerhenti({
   return (
     <div className={cn("grid gap-2", className)}>
       <p className="text-sm">Kajian akan hilang dari peta dan semua daftar.</p>
-      {berhenti.isError ? (
-        <p className="text-destructive text-sm">{berhenti.error.message}</p>
+      {discontinue.isError ? (
+        <p className="text-destructive text-sm">{discontinue.error.message}</p>
       ) : null}
       <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setYakin(false)}>
+        <Button variant="ghost" size="sm" onClick={() => setConfirmed(false)}>
           Batal
         </Button>
         <Button
           variant="destructive"
           size="sm"
-          disabled={berhenti.isPending}
-          onClick={() => berhenti.mutate({ id: kajianId })}
+          disabled={discontinue.isPending}
+          onClick={() => discontinue.mutate({ id: lectureId })}
         >
           <CircleStop />
-          {berhenti.isPending ? "Menyimpan…" : "Ya, Berhenti"}
+          {discontinue.isPending ? "Menyimpan…" : "Ya, Berhenti"}
         </Button>
       </div>
     </div>

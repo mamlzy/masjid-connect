@@ -2,48 +2,48 @@ import { archivePhotos, archivePhotoSyncs, places, type Db } from "@workspace/db
 import { and, asc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { thumbnailCommons, type SumberCommons } from "./commons.ts";
+import { thumbnailCommons, type CommonsSource } from "./commons.ts";
 
-export const FotoArsipSchema = z.object({
-  berkas: z.string(),
+export const ArchivePhotoSchema = z.object({
+  file: z.string(),
   /** Thumbnail dari Commons; gambar tidak pernah disimpan di VPS. */
   thumbnail: z.string(),
   /** Halaman berkas di Commons, untuk tautan atribusi. */
-  halaman: z.string(),
-  pembuat: z.string().nullable(),
-  lisensi: z.string().nullable(),
-  lisensiUrl: z.string().nullable(),
-  lebar: z.number().int(),
-  tinggi: z.number().int(),
+  page: z.string(),
+  author: z.string().nullable(),
+  license: z.string().nullable(),
+  licenseUrl: z.string().nullable(),
+  width: z.number().int(),
+  height: z.number().int(),
 });
-export type FotoArsip = z.infer<typeof FotoArsipSchema>;
+export type ArchivePhoto = z.infer<typeof ArchivePhotoSchema>;
 
 /** Foto Arsip sebuah Tempat, sesuai urutan dari Commons. */
-export async function muatFotoArsip(db: Db, tempatId: string): Promise<FotoArsip[]> {
+export async function loadArchivePhotos(db: Db, placeId: string): Promise<ArchivePhoto[]> {
   const rows = await db
     .select()
     .from(archivePhotos)
-    .where(eq(archivePhotos.placeId, tempatId))
+    .where(eq(archivePhotos.placeId, placeId))
     .orderBy(asc(archivePhotos.position));
   return rows.map((r) => ({
-    berkas: r.fileName,
+    file: r.fileName,
     thumbnail: thumbnailCommons(r.fileName),
-    halaman: r.pageUrl,
-    pembuat: r.author,
-    lisensi: r.license,
-    lisensiUrl: r.licenseUrl,
-    lebar: r.width,
-    tinggi: r.height,
+    page: r.pageUrl,
+    author: r.author,
+    license: r.license,
+    licenseUrl: r.licenseUrl,
+    width: r.width,
+    height: r.height,
   }));
 }
 
-export interface HasilSinkronArsip {
+export interface ArchiveSyncResult {
   /** Tempat yang ditelusuri ke Commons. */
-  disinkron: number;
+  synced: number;
   /** Tempat yang referensinya dihapus, sehingga Foto Arsipnya dibuang. */
-  dibersihkan: number;
+  cleaned: number;
   /** Tempat yang gagal ditelusuri (dicoba lagi pada sinkron berikutnya). */
-  gagal: number;
+  failed: number;
 }
 
 /**
@@ -51,26 +51,26 @@ export interface HasilSinkronArsip {
  * sejak sinkron terakhir, dan buang Foto Arsip Tempat yang referensinya hilang. Dipanggil
  * setelah impor OSM (`pnpm osm:impor`) atau sendiri (`pnpm foto:arsip`).
  */
-export async function sinkronkanFotoArsip(
+export async function syncArchivePhotos(
   db: Db,
-  sumber: SumberCommons,
-  { waktu, batas = 5000 }: { waktu: Date; batas?: number },
-): Promise<HasilSinkronArsip> {
-  const dibersihkan = await db.transaction(async (tx) => {
-    const usang = await tx
+  source: CommonsSource,
+  { now, limit = 5000 }: { now: Date; limit?: number },
+): Promise<ArchiveSyncResult> {
+  const cleaned = await db.transaction(async (tx) => {
+    const stale = await tx
       .select({ id: archivePhotoSyncs.placeId })
       .from(archivePhotoSyncs)
       .innerJoin(places, eq(places.id, archivePhotoSyncs.placeId))
       .where(isNull(places.commonsRef));
-    for (const { id } of usang) {
+    for (const { id } of stale) {
       await tx.delete(archivePhotos).where(eq(archivePhotos.placeId, id));
       await tx.delete(archivePhotoSyncs).where(eq(archivePhotoSyncs.placeId, id));
     }
-    return usang.length;
+    return stale.length;
   });
 
-  const perlu = await db
-    .select({ id: places.id, referensi: places.commonsRef })
+  const needed = await db
+    .select({ id: places.id, reference: places.commonsRef })
     .from(places)
     .leftJoin(archivePhotoSyncs, eq(archivePhotoSyncs.placeId, places.id))
     .where(
@@ -83,45 +83,45 @@ export async function sinkronkanFotoArsip(
       ),
     )
     .orderBy(asc(places.id))
-    .limit(batas);
+    .limit(limit);
 
-  let disinkron = 0;
-  let gagal = 0;
-  for (const { id, referensi } of perlu) {
-    let berkas;
+  let synced = 0;
+  let failed = 0;
+  for (const { id, reference } of needed) {
+    let file;
     try {
-      berkas = await sumber.berkas(referensi!);
+      file = await source.file(reference!);
     } catch (e) {
-      gagal += 1;
-      console.warn(`[foto arsip] ${referensi}: ${(e as Error).message}`);
+      failed += 1;
+      console.warn(`[foto arsip] ${reference}: ${(e as Error).message}`);
       continue;
     }
     await db.transaction(async (tx) => {
       await tx.delete(archivePhotos).where(eq(archivePhotos.placeId, id));
-      if (berkas.length) {
+      if (file.length) {
         await tx.insert(archivePhotos).values(
-          berkas.map((b, position) => ({
+          file.map((b, position) => ({
             placeId: id,
             position,
-            fileName: b.berkas,
-            pageUrl: b.halaman,
-            author: b.pembuat,
-            license: b.lisensi,
-            licenseUrl: b.lisensiUrl,
-            width: b.lebar,
-            height: b.tinggi,
+            fileName: b.file,
+            pageUrl: b.page,
+            author: b.author,
+            license: b.license,
+            licenseUrl: b.licenseUrl,
+            width: b.width,
+            height: b.height,
           })),
         );
       }
       await tx
         .insert(archivePhotoSyncs)
-        .values({ placeId: id, commonsRef: referensi!, syncedAt: waktu })
+        .values({ placeId: id, commonsRef: reference!, syncedAt: now })
         .onConflictDoUpdate({
           target: archivePhotoSyncs.placeId,
-          set: { commonsRef: referensi!, syncedAt: waktu },
+          set: { commonsRef: reference!, syncedAt: now },
         });
     });
-    disinkron += 1;
+    synced += 1;
   }
-  return { disinkron, dibersihkan, gagal };
+  return { synced, cleaned, failed };
 }

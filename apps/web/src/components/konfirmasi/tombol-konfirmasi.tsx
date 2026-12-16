@@ -4,16 +4,16 @@ import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, X } from "lucide-react";
 
-import { masukDenganGoogle } from "@/lib/auth-client";
+import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
 
-export type RingkasanKonfirmasi = Outputs["konfirmasi"]["lihat"][number];
-type JenisTarget = Inputs["konfirmasi"]["beri"]["jenis"];
+export type ConfirmationSummary = Outputs["confirmation"]["view"][number];
+type TargetKind = Inputs["confirmation"]["give"]["kind"];
 
 /** Ringkasan Konfirmasi beberapa Usulan sekaligus, sebagai Map per id. */
-export function useRingkasanKonfirmasi(jenis: JenisTarget, ids: string[]) {
+export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
   const { data } = useQuery({
-    ...orpc.konfirmasi.lihat.queryOptions({ input: { jenis, ids } }),
+    ...orpc.confirmation.view.queryOptions({ input: { kind, ids } }),
     enabled: ids.length > 0,
   });
   return new Map((data ?? []).map((r) => [r.id, r]));
@@ -23,24 +23,24 @@ export function useRingkasanKonfirmasi(jenis: JenisTarget, ids: string[]) {
  * Beri Konfirmasi atas satu Usulan. Saat status berpindah (Terverifikasi/Ditolak),
  * data penemuan ikut disegarkan supaya label dan daftar langsung berubah.
  */
-export function useBeriKonfirmasi() {
+export function useGiveConfirmation() {
   const queryClient = useQueryClient();
   return useMutation(
-    orpc.konfirmasi.beri.mutationOptions({
-      onSuccess: (hasil) =>
+    orpc.confirmation.give.mutationOptions({
+      onSuccess: (result) =>
         Promise.all([
-          queryClient.invalidateQueries({ queryKey: orpc.konfirmasi.key() }),
-          hasil.status !== "proposed"
+          queryClient.invalidateQueries({ queryKey: orpc.confirmation.key() }),
+          result.status !== "proposed"
             ? Promise.all(
                 [
-                  orpc.tempat,
-                  orpc.peta,
-                  orpc.sesi,
-                  orpc.kajianku,
-                  orpc.cari,
-                  orpc.pemateri,
-                  orpc.bagikan,
-                  orpc.usulanEdit,
+                  orpc.place,
+                  orpc.map,
+                  orpc.occurrence,
+                  orpc.myLectures,
+                  orpc.search,
+                  orpc.speaker,
+                  orpc.share,
+                  orpc.editProposal,
                 ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
               )
             : null,
@@ -50,68 +50,68 @@ export function useBeriKonfirmasi() {
 }
 
 /** Tombol "Benar" / "Tidak sesuai" di bawah sebuah Usulan, dengan hitungannya. */
-export function TombolKonfirmasi({
-  jenis,
-  ringkasan,
-  judul = "Info ini benar?",
+export function ConfirmationButtons({
+  kind,
+  summary,
+  title = "Info ini benar?",
   className,
 }: {
-  jenis: JenisTarget;
-  ringkasan: RingkasanKonfirmasi;
+  kind: TargetKind;
+  summary: ConfirmationSummary;
   /** Pertanyaan di atas tombol, misal "Libur: info ini benar?". */
-  judul?: string;
+  title?: string;
   className?: string;
 }) {
-  const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
-  const lokasi = useLocation();
-  const beri = useBeriKonfirmasi();
-  const hitungan = `${ringkasan.benar} benar · ${ringkasan.tidakSesuai} tidak sesuai`;
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
+  const location = useLocation();
+  const give = useGiveConfirmation();
+  const counts = `${summary.correct} benar · ${summary.incorrect} tidak sesuai`;
 
-  if (ringkasan.usulanSaya) {
+  if (summary.myProposal) {
     return (
       <p className={cn("text-muted-foreground border-t pt-2 text-xs", className)}>
-        Usulanmu · menunggu Konfirmasi jamaah ({hitungan})
+        Usulanmu · menunggu Konfirmasi jamaah ({counts})
       </p>
     );
   }
 
-  const pilih = (nilai: "correct" | "incorrect") => {
-    if (!saya) return void masukDenganGoogle(lokasi.href);
-    if (ringkasan.saya === nilai) return;
-    beri.mutate({ jenis, id: ringkasan.id, nilai });
+  const select = (value: "correct" | "incorrect") => {
+    if (!me) return void signInWithGoogle(location.href);
+    if (summary.me === value) return;
+    give.mutate({ kind, id: summary.id, value });
   };
 
   return (
     <div className={cn("grid gap-1.5 border-t pt-2", className)}>
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="font-semibold">{judul}</span>
-        <span className="text-muted-foreground">{hitungan}</span>
+        <span className="font-semibold">{title}</span>
+        <span className="text-muted-foreground">{counts}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button
           size="sm"
-          variant={ringkasan.saya === "correct" ? "default" : "soft"}
-          aria-pressed={ringkasan.saya === "correct"}
-          disabled={beri.isPending}
-          onClick={() => pilih("correct")}
+          variant={summary.me === "correct" ? "default" : "soft"}
+          aria-pressed={summary.me === "correct"}
+          disabled={give.isPending}
+          onClick={() => select("correct")}
         >
           <Check />
           Benar
         </Button>
         <Button
           size="sm"
-          variant={ringkasan.saya === "incorrect" ? "destructive" : "outline"}
-          aria-pressed={ringkasan.saya === "incorrect"}
-          disabled={beri.isPending}
-          onClick={() => pilih("incorrect")}
+          variant={summary.me === "incorrect" ? "destructive" : "outline"}
+          aria-pressed={summary.me === "incorrect"}
+          disabled={give.isPending}
+          onClick={() => select("incorrect")}
         >
           <X />
           Tidak sesuai
         </Button>
       </div>
-      {beri.isError ? (
+      {give.isError ? (
         <p role="alert" className="text-destructive text-xs font-semibold">
-          {beri.error.message}
+          {give.error.message}
         </p>
       ) : null}
     </div>

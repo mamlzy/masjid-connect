@@ -1,70 +1,70 @@
-import type { Kolom } from "./baca.ts";
-import { AKHIR, AWAL } from "./teks.ts";
+import type { Column } from "./baca.ts";
+import { END, START } from "./teks.ts";
 
 /** "KAJIAN RUTIN AHAD PAGI" → "Kajian Rutin Ahad Pagi"; teks yang tidak kapital semua dibiarkan. */
-function rapikanKapital(s: string): string {
+function tidyCapitals(s: string): string {
   if (s !== s.toUpperCase()) return s;
   return s
     .toLowerCase()
     .replace(/(^|[\s(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase());
 }
 
-const baris = (teks: string) =>
-  teks
+const line = (text: string) =>
+  text
     .split("\n")
     .map((b) => b.trim())
     .filter(Boolean);
 
-const POLA_JUDUL =
+const TITLE_PATTERN =
   /^(?:kajian|tabligh?|tablig|daurah|dauroh|majelis|majlis|ngaji|pengajian|kuliah|halaqah|tausiyah|tausiah)(?![\p{L}])/iu;
-const POLA_LABEL = /^(judul|tema|kitab|materi|pembahasan)\s*:\s*(.{2,100})$/iu;
-const POLA_KUTIP = /^"([^"]{3,100})"$/u;
+const LABEL_PATTERN = /^(judul|tema|kitab|materi|pembahasan)\s*:\s*(.{2,100})$/iu;
+const QUOTE_PATTERN = /^"([^"]{3,100})"$/u;
 
 /** Judul dan tema: dari baris berlabel ("Tema: …", yakin) atau tebakan baris (kurang yakin). */
-export function bacaJudulTema(asli: string): {
-  judul: Kolom<string> | null;
-  tema: Kolom<string> | null;
+export function readTitleAndTopic(original: string): {
+  title: Column<string> | null;
+  topic: Column<string> | null;
 } {
-  let judul: Kolom<string> | null = null;
-  let tema: Kolom<string> | null = null;
-  for (const b of baris(asli)) {
-    const label = POLA_LABEL.exec(b);
+  let title: Column<string> | null = null;
+  let topic: Column<string> | null = null;
+  for (const b of line(original)) {
+    const label = LABEL_PATTERN.exec(b);
     if (label) {
-      const nilai = rapikanKapital(label[2]!.trim());
-      if (label[1]!.toLowerCase() === "judul") judul = { nilai, yakin: true };
-      else tema ??= { nilai, yakin: true };
+      const value = tidyCapitals(label[2]!.trim());
+      if (label[1]!.toLowerCase() === "judul") title = { value, confirmed: true };
+      else topic ??= { value, confirmed: true };
       continue;
     }
-    const kutip = POLA_KUTIP.exec(b);
-    if (kutip) tema ??= { nilai: rapikanKapital(kutip[1]!.trim()), yakin: false };
-    else if (!judul && b.length <= 80 && POLA_JUDUL.test(b)) {
-      judul = { nilai: rapikanKapital(b), yakin: false };
+    const quote = QUOTE_PATTERN.exec(b);
+    if (quote) topic ??= { value: tidyCapitals(quote[1]!.trim()), confirmed: false };
+    else if (!title && b.length <= 80 && TITLE_PATTERN.test(b)) {
+      title = { value: tidyCapitals(b), confirmed: false };
     }
   }
-  return { judul, tema };
+  return { title, topic: topic };
 }
 
-export type AudiensPoster = "women" | "men";
+export type PosterAudience = "women" | "men";
 
-const POLA_AUDIENS = new RegExp(
-  `${AWAL}khusus\\s+(?:(muslimah|akhwat|wanita|perempuan|ibu-ibu|ibu|putri)|(ikhwan|pria|laki-laki|bapak-bapak|bapak|putra))${AKHIR}`,
+const AUDIENCE_PATTERN = new RegExp(
+  `${START}khusus\\s+(?:(muslimah|akhwat|wanita|perempuan|ibu-ibu|ibu|putri)|(ikhwan|pria|laki-laki|bapak-bapak|bapak|putra))${END}`,
   "u",
 );
 
 /** Audiens hanya diisi bila poster menulis "khusus …"; selain itu tetap Umum (bawaan form). */
-export function bacaAudiens(t: string): Kolom<AudiensPoster> | null {
-  const m = POLA_AUDIENS.exec(t);
+export function readAudience(t: string): Column<PosterAudience> | null {
+  const m = AUDIENCE_PATTERN.exec(t);
   if (!m) return null;
-  return { nilai: m[1] ? "women" : "men", yakin: true };
+  return { value: m[1] ? "women" : "men", confirmed: true };
 }
 
-const POLA_LINK =
+const LINK_PATTERN =
   /(?:https?:\/\/\S+|(?<![\w.@/])(?:www\.)?(?:youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com|zoom\.us)\/\S+)/iu;
 
 /** Link live; hasil OCR sering salah satu huruf, jadi selalu kurang yakin. */
-export function bacaLinkLive(asli: string): Kolom<string> | null {
-  const m = POLA_LINK.exec(asli);
+export function readLivestreamUrl(original: string): Column<string> | null {
+  const m = LINK_PATTERN.exec(original);
   if (!m) return null;
   const link = m[0].replace(/[).,;"]+$/u, "");
-  return { nilai: /^https?:\/\//i.test(link) ? link : `https://${link}`, yakin: false };
+  return { value: /^https?:\/\//i.test(link) ? link : `https://${link}`, confirmed: false };
 }

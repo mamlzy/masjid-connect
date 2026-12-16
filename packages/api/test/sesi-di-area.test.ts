@@ -1,90 +1,93 @@
-import type { Pola } from "@workspace/jadwal";
+import type { Pattern } from "@workspace/jadwal";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamTempat } from "./support/tanam.ts";
+import { seedLecture, seedPlace } from "./support/tanam.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB.
 // Area yang terlihat: sekitar Jakarta Pusat.
-const JAKARTA_PUSAT = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
-const DI_AREA = { x: 106.8313, y: -6.1702 };
-const DI_LUAR = { x: 106.7972, y: -6.5944 }; // Bogor
-const selasa: Pola = { kind: "weekly", days: ["tuesday"] };
-const rabu: Pola = { kind: "weekly", days: ["wednesday"] };
-const judulSesi = (h: { sesi: { kajian: { judul: string } }[] }) =>
-  h.sesi.map((s) => s.kajian.judul);
+const CENTRAL_JAKARTA = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
+const IN_AREA = { x: 106.8313, y: -6.1702 };
+const OUTSIDE = { x: 106.7972, y: -6.5944 }; // Bogor
+const tuesday: Pattern = { kind: "weekly", days: ["tuesday"] };
+const wednesday: Pattern = { kind: "weekly", days: ["wednesday"] };
+const occurrenceTitle = (h: { occurrences: { lecture: { title: string } }[] }) =>
+  h.occurrences.map((s) => s.lecture.title);
 
 describe("sesi.diArea: bottom sheet Peta", () => {
   const t = useSeam1();
 
   it("menghitung dan mendaftar Sesi hari ini di area yang terlihat, urut jam", async () => {
-    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal", location: DI_AREA });
-    const bogor = await tanamTempat(t.db, { name: "Masjid Raya Bogor", location: DI_LUAR });
-    await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal", location: IN_AREA });
+    const bogor = await seedPlace(t.db, { name: "Masjid Raya Bogor", location: OUTSIDE });
+    await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Fiqih",
-      pattern: selasa,
+      pattern: tuesday,
       timing: { kind: "fixed", time: "20:00" },
     });
-    await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Tafsir",
-      pattern: selasa,
+      pattern: tuesday,
       timing: { kind: "fixed", time: "19:30" },
     });
-    await tanamKajian(t.db, { tempatId: istiqlal.id, title: "Hari lain", pattern: rabu });
-    await tanamKajian(t.db, { tempatId: bogor.id, title: "Di luar area", pattern: selasa });
+    await seedLecture(t.db, { placeId: istiqlal.id, title: "Hari lain", pattern: wednesday });
+    await seedLecture(t.db, { placeId: bogor.id, title: "Di luar area", pattern: tuesday });
 
-    const hasil = await t.anonim().sesi.diArea({ batas: JAKARTA_PUSAT });
+    const result = await t.anonymous().occurrence.inArea({ bounds: CENTRAL_JAKARTA });
 
-    expect(hasil.dari).toBe("2026-12-15");
-    expect(hasil.sampai).toBe("2026-12-15");
-    expect(hasil.jumlah).toBe(2);
-    expect(judulSesi(hasil)).toEqual(["Tafsir", "Fiqih"]);
-    expect(hasil.sesi[0]).toMatchObject({
-      sesi: { tanggal: "2026-12-15", jamMulai: "19:30" },
-      tempat: { id: istiqlal.id, nama: "Masjid Istiqlal", status: "verified" },
+    expect(result.from).toBe("2026-12-15");
+    expect(result.until).toBe("2026-12-15");
+    expect(result.count).toBe(2);
+    expect(occurrenceTitle(result)).toEqual(["Tafsir", "Fiqih"]);
+    expect(result.occurrences[0]).toMatchObject({
+      occurrence: { date: "2026-12-15", startTime: "19:30" },
+      place: { id: istiqlal.id, name: "Masjid Istiqlal", status: "verified" },
     });
   });
 
   it("memakai filter chip: khusus muslimah, malam, live, hanya terverifikasi", async () => {
-    const tempat = await tanamTempat(t.db, { location: DI_AREA });
-    const kajian = (judul: string, data: Partial<Parameters<typeof tanamKajian>[1]>) =>
-      tanamKajian(t.db, { tempatId: tempat.id, title: judul, pattern: selasa, ...data });
-    await kajian("Umum pagi", { timing: { kind: "fixed", time: "08:00" } });
-    await kajian("Muslimah malam", { audience: "women", timing: { kind: "fixed", time: "19:30" } });
-    await kajian("Live malam", {
+    const place = await seedPlace(t.db, { location: IN_AREA });
+    const lecture = (title: string, data: Partial<Parameters<typeof seedLecture>[1]>) =>
+      seedLecture(t.db, { placeId: place.id, title, pattern: tuesday, ...data });
+    await lecture("Umum pagi", { timing: { kind: "fixed", time: "08:00" } });
+    await lecture("Muslimah malam", {
+      audience: "women",
+      timing: { kind: "fixed", time: "19:30" },
+    });
+    await lecture("Live malam", {
       livestreamUrl: "https://youtu.be/x",
       timing: { kind: "fixed", time: "20:00" },
     });
-    await kajian("Usulan malam", { status: "proposed", timing: { kind: "fixed", time: "20:30" } });
+    await lecture("Usulan malam", { status: "proposed", timing: { kind: "fixed", time: "20:30" } });
 
-    const cari = (filter: object) =>
-      t.anonim().sesi.diArea({ batas: JAKARTA_PUSAT, filter }).then(judulSesi);
+    const search = (filter: object) =>
+      t.anonymous().occurrence.inArea({ bounds: CENTRAL_JAKARTA, filter }).then(occurrenceTitle);
 
-    expect(await cari({ khususMuslimah: true })).toEqual(["Muslimah malam"]);
-    expect(await cari({ waktu: ["malam"] })).toEqual([
+    expect(await search({ womenOnly: true })).toEqual(["Muslimah malam"]);
+    expect(await search({ timings: ["evening"] })).toEqual([
       "Muslimah malam",
       "Live malam",
       "Usulan malam",
     ]);
-    expect(await cari({ adaLive: true })).toEqual(["Live malam"]);
-    expect(await cari({ hanyaTerverifikasi: true, waktu: ["malam"] })).toEqual([
+    expect(await search({ hasLivestream: true })).toEqual(["Live malam"]);
+    expect(await search({ verifiedOnly: true, timings: ["evening"] })).toEqual([
       "Muslimah malam",
       "Live malam",
     ]);
   });
 
   it("tanpa chip Hari ini: Sesi tujuh hari ke depan", async () => {
-    const tempat = await tanamTempat(t.db, { location: DI_AREA });
-    await tanamKajian(t.db, { tempatId: tempat.id, title: "Rabu", pattern: rabu });
-    await tanamKajian(t.db, { tempatId: tempat.id, title: "Selasa", pattern: selasa });
+    const place = await seedPlace(t.db, { location: IN_AREA });
+    await seedLecture(t.db, { placeId: place.id, title: "Rabu", pattern: wednesday });
+    await seedLecture(t.db, { placeId: place.id, title: "Selasa", pattern: tuesday });
 
-    const hasil = await t.anonim().sesi.diArea({ batas: JAKARTA_PUSAT, hariIni: false });
+    const result = await t.anonymous().occurrence.inArea({ bounds: CENTRAL_JAKARTA, today: false });
 
-    expect(hasil.dari).toBe("2026-12-15");
-    expect(hasil.sampai).toBe("2026-12-21");
-    expect(hasil.sesi.map((s) => [s.sesi.tanggal, s.kajian.judul])).toEqual([
+    expect(result.from).toBe("2026-12-15");
+    expect(result.until).toBe("2026-12-21");
+    expect(result.occurrences.map((s) => [s.occurrence.date, s.lecture.title])).toEqual([
       ["2026-12-15", "Selasa"],
       ["2026-12-16", "Rabu"],
     ]);

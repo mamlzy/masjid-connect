@@ -6,37 +6,37 @@ describe("sesi better-auth di prosedur oRPC", () => {
   const s = useServer();
 
   it("prosedur membaca Pengguna dari cookie sesi", async () => {
-    const { user, cookie } = await s.masuk({ email: "ahmad@contoh.test", name: "Ahmad Fulan" });
+    const { user, cookie } = await s.signIn({ email: "ahmad@contoh.test", name: "Ahmad Fulan" });
 
-    const profil = await s.client(cookie).profil.saya();
+    const profile = await s.client(cookie).profile.me();
 
-    expect(profil).toEqual({
+    expect(profile).toEqual({
       id: user.id,
       email: "ahmad@contoh.test",
-      namaTampilan: "Ahmad",
-      peran: "pengguna",
-      tema: "system",
-      kota: null,
-      dibuatPada: user.createdAt.toISOString(),
+      displayName: "Ahmad",
+      role: "user",
+      theme: "system",
+      city: null,
+      createdAt: user.createdAt.toISOString(),
     });
   });
 
   it("tanpa cookie sesi, pengunjung dianggap anonim", async () => {
-    await expect(s.client().profil.saya()).resolves.toBeNull();
-    await expect(s.client().profil.ubah({ tema: "dark" })).rejects.toMatchObject({
+    await expect(s.client().profile.me()).resolves.toBeNull();
+    await expect(s.client().profile.update({ theme: "dark" })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });
   });
 
   it("cookie sesi yang dipalsukan tidak dianggap login", async () => {
-    const palsu = "better-auth.session_token=token-palsu.tanda-tangan-palsu";
-    await expect(s.client(palsu).profil.saya()).resolves.toBeNull();
+    const fake = "better-auth.session_token=token-palsu.tanda-tangan-palsu";
+    await expect(s.client(fake).profile.me()).resolves.toBeNull();
   });
 
   it("email di daftar Admin konfigurasi mendapat peran Admin", async () => {
-    const { cookie } = await s.masuk({ email: "Admin@Contoh.test", name: "Pengurus" });
+    const { cookie } = await s.signIn({ email: "Admin@Contoh.test", name: "Pengurus" });
 
-    await expect(s.client(cookie).profil.saya()).resolves.toMatchObject({ peran: "admin" });
+    await expect(s.client(cookie).profile.me()).resolves.toMatchObject({ role: "admin" });
   });
 });
 
@@ -68,7 +68,7 @@ describe("login dan logout Google dari web", () => {
   });
 
   it("logout mengakhiri sesi", async () => {
-    const { cookie } = await s.masuk({ email: "ahmad@contoh.test", name: "Ahmad" });
+    const { cookie } = await s.signIn({ email: "ahmad@contoh.test", name: "Ahmad" });
 
     const res = await s.app.request(`${API_URL}/api/auth/sign-out`, {
       method: "POST",
@@ -76,11 +76,11 @@ describe("login dan logout Google dari web", () => {
     });
 
     expect(res.status).toBe(200);
-    await expect(s.client(cookie).profil.saya()).resolves.toBeNull();
+    await expect(s.client(cookie).profile.me()).resolves.toBeNull();
   });
 
   it("menolak logout dari origin lain (CSRF)", async () => {
-    const { cookie } = await s.masuk({ email: "ahmad@contoh.test", name: "Ahmad" });
+    const { cookie } = await s.signIn({ email: "ahmad@contoh.test", name: "Ahmad" });
 
     const res = await s.app.request(`${API_URL}/api/auth/sign-out`, {
       method: "POST",
@@ -88,7 +88,7 @@ describe("login dan logout Google dari web", () => {
     });
 
     expect(res.status).toBe(403);
-    await expect(s.client(cookie).profil.saya()).resolves.not.toBeNull();
+    await expect(s.client(cookie).profile.me()).resolves.not.toBeNull();
   });
 });
 

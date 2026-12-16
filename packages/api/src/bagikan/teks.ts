@@ -1,18 +1,18 @@
 import { PRAYER_LABEL } from "@workspace/db/label";
 import {
-  hariDari,
-  HARI,
-  namaHari,
-  type Hari,
-  type Pola,
-  type Tanggal,
-  type WaktuKajian,
-  type ZonaWaktu,
+  dayOf,
+  DAYS,
+  dayName,
+  type Day,
+  type Pattern,
+  type DateOption,
+  type LectureTiming,
+  type TimeZone,
 } from "@workspace/jadwal";
 
 /** Teks untuk kartu preview dan meta Open Graph. Semua stabil: tidak bergantung hari ini. */
 
-const NAMA_BULAN = [
+const MONTH_NAMES = [
   "Januari",
   "Februari",
   "Maret",
@@ -27,43 +27,45 @@ const NAMA_BULAN = [
   "Desember",
 ];
 
-const GELAR_SINGKAT: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
+const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
 /** "Ust. Ahmad Fauzan", sama seperti di web (`namaPemateri` di apps/web/src/lib/tempat.ts). */
-export function namaPemateri(p: { honorific: string | null; name: string }): string {
+export function speakerName(p: { honorific: string | null; name: string }): string {
   if (!p.honorific) return p.name;
-  return `${GELAR_SINGKAT[p.honorific] ?? p.honorific} ${p.name}`;
+  return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
 }
 
 /** "a", "a & b", "a, b & c". */
-function gabung(daftar: string[]): string {
-  if (daftar.length <= 1) return daftar.join("");
-  return `${daftar.slice(0, -1).join(", ")} & ${daftar.at(-1)}`;
+function merge(list: string[]): string {
+  if (list.length <= 1) return list.join("");
+  return `${list.slice(0, -1).join(", ")} & ${list.at(-1)}`;
 }
 
-const urutHari = (hari: Hari[]) => HARI.filter((h) => hari.includes(h));
+const sortDays = (days: Day[]) => DAYS.filter((h) => days.includes(h));
 
 /** "Sabtu, 20 Desember 2026". */
-export function formatTanggalPanjang(tanggal: Tanggal): string {
-  const [y, m, d] = tanggal.split("-").map(Number);
-  return `${namaHari(hariDari(tanggal))}, ${d} ${NAMA_BULAN[m! - 1]} ${y}`;
+export function formatLongDate(date: DateOption): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return `${dayName(dayOf(date))}, ${d} ${MONTH_NAMES[m! - 1]} ${y}`;
 }
 
 /**
  * Jadwal sebuah Kajian dalam satu baris: "Setiap Senin & Kamis · 19:30 WITA",
  * "Jumat pekan ke-1 & ke-3 · Ba'da Maghrib", "Sabtu, 20 Desember 2026 · 09:00 WIB".
  */
-export function teksJadwal(pola: Pola, waktu: WaktuKajian, zona: ZonaWaktu): string {
-  const jam =
-    waktu.kind === "fixed" ? `${waktu.time} ${zona}` : `Ba'da ${PRAYER_LABEL[waktu.prayer]}`;
-  switch (pola.kind) {
+export function scheduleText(pattern: Pattern, timing: LectureTiming, zone: TimeZone): string {
+  const time =
+    timing.kind === "fixed" ? `${timing.time} ${zone}` : `Ba'da ${PRAYER_LABEL[timing.prayer]}`;
+  switch (pattern.kind) {
     case "weekly":
-      return `Setiap ${gabung(urutHari(pola.days).map(namaHari))} · ${jam}`;
+      return `Setiap ${merge(sortDays(pattern.days).map(dayName))} · ${time}`;
     case "monthly": {
-      const pekan = [...new Set(pola.weeksOfMonth)].toSorted((a, b) => a - b).map((n) => `ke-${n}`);
-      return `${namaHari(pola.day)} pekan ${gabung(pekan)} · ${jam}`;
+      const week = [...new Set(pattern.weeksOfMonth)]
+        .toSorted((a, b) => a - b)
+        .map((n) => `ke-${n}`);
+      return `${dayName(pattern.day)} pekan ${merge(week)} · ${time}`;
     }
     case "one_off":
-      return `${formatTanggalPanjang(pola.date)} · ${jam}`;
+      return `${formatLongDate(pattern.date)} · ${time}`;
   }
 }

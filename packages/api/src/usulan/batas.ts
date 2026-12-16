@@ -10,14 +10,14 @@ import {
 } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
-import type { Pengguna } from "../context.ts";
+import type { User } from "../context.ts";
 
 /** Batas Usulan per 24 jam, semua jenis digabung (ADR 0005). */
-export const BATAS_USULAN_HARIAN = 20;
+export const DAILY_PROPOSAL_LIMIT = 20;
 /** Batas untuk akun yang umurnya belum 24 jam. */
-export const BATAS_USULAN_AKUN_BARU = 5;
+export const NEW_ACCOUNT_PROPOSAL_LIMIT = 5;
 
-const SEHARI = 24 * 60 * 60_000;
+const ONE_DAY = 24 * 60 * 60_000;
 
 /**
  * Tabel yang barisnya adalah Usulan milik `pengusulId`. Tiket yang menambah jenis Usulan
@@ -25,35 +25,35 @@ const SEHARI = 24 * 60 * 60_000;
  * `pakaiJatahUsulan` sebelum menyimpan. Setiap tabel wajib mengisi `dibuatPada` dari
  * `context.clock`, bukan default database.
  */
-const SUMBER_USULAN = [lectures, speakers, places, exceptions, editProposals];
+const PROPOSAL_SOURCES = [lectures, speakers, places, exceptions, editProposals];
 
-export interface JatahUsulan {
-  batas: number;
-  terpakai: number;
-  sisa: number;
+export interface ProposalQuota {
+  limit: number;
+  used: number;
+  remaining: number;
   /** Akun berumur < 24 jam, sehingga batasnya lebih kecil. */
-  akunBaru: boolean;
+  newAccount: boolean;
 }
 
 /** Jatah Usulan Pengguna dalam 24 jam terakhir menurut jam konteks. */
-export async function hitungJatahUsulan(
+export async function countProposalQuota(
   db: Db | Tx,
-  pengguna: Pengguna,
-  sekarang: Date,
-): Promise<JatahUsulan> {
-  const sejak = new Date(sekarang.getTime() - SEHARI);
+  user: User,
+  now: Date,
+): Promise<ProposalQuota> {
+  const since = new Date(now.getTime() - ONE_DAY);
   // Berurutan: `db` bisa berupa transaksi, yang hanya punya satu koneksi.
-  let terpakai = 0;
-  for (const t of SUMBER_USULAN) {
+  let used = 0;
+  for (const t of PROPOSAL_SOURCES) {
     const [r] = await db
       .select({ n: count() })
       .from(t)
-      .where(and(eq(t.proposerId, pengguna.id), gt(t.createdAt, sejak)));
-    terpakai += r?.n ?? 0;
+      .where(and(eq(t.proposerId, user.id), gt(t.createdAt, since)));
+    used += r?.n ?? 0;
   }
-  const akunBaru = sekarang.getTime() - pengguna.dibuatPada.getTime() < SEHARI;
-  const batas = akunBaru ? BATAS_USULAN_AKUN_BARU : BATAS_USULAN_HARIAN;
-  return { batas, terpakai, sisa: Math.max(0, batas - terpakai), akunBaru };
+  const newAccount = now.getTime() - user.createdAt.getTime() < ONE_DAY;
+  const limit = newAccount ? NEW_ACCOUNT_PROPOSAL_LIMIT : DAILY_PROPOSAL_LIMIT;
+  return { limit, used, remaining: Math.max(0, limit - used), newAccount };
 }
 
 /**
@@ -61,18 +61,18 @@ export async function hitungJatahUsulan(
  * transaksi yang sama dengan penyimpanannya: kunci per Pengguna mencegah dua permintaan
  * bersamaan melewati batas. Melempar TOO_MANY_REQUESTS bila jatah tidak cukup.
  */
-export async function pakaiJatahUsulan(
+export async function useProposalQuota(
   tx: Tx,
-  pengguna: Pengguna,
-  sekarang: Date,
-  jumlah: number,
+  user: User,
+  now: Date,
+  amount: number,
 ): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`usulan:${pengguna.id}`}))`);
-  const jatah = await hitungJatahUsulan(tx, pengguna, sekarang);
-  if (jatah.terpakai + jumlah <= jatah.batas) return;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`usulan:${user.id}`}))`);
+  const quota = await countProposalQuota(tx, user, now);
+  if (quota.used + amount <= quota.limit) return;
   throw new ORPCError("TOO_MANY_REQUESTS", {
-    message: jatah.akunBaru
-      ? `Akun baru dibatasi ${jatah.batas} Usulan per hari. Coba lagi besok.`
-      : `Batas ${jatah.batas} Usulan per hari sudah tercapai. Coba lagi besok.`,
+    message: quota.newAccount
+      ? `Akun baru dibatasi ${quota.limit} Usulan per hari. Coba lagi besok.`
+      : `Batas ${quota.limit} Usulan per hari sudah tercapai. Coba lagi besok.`,
   });
 }

@@ -1,4 +1,4 @@
-import type { Titik } from "./fokus";
+import type { Point } from "./fokus";
 
 /**
  * Satu-satunya tempat URL style peta (ADR 0001). Cadangan bila OpenFreeMap tidak
@@ -16,19 +16,19 @@ export const STYLE_URL =
 export const GEOCODER_URL: string = import.meta.env.VITE_GEOCODER_URL ?? "https://photon.komoot.io";
 
 /** Font yang tersedia di glyph OpenFreeMap. */
-export const FONT_TEBAL = ["Noto Sans Bold"];
+export const BOLD_FONT = ["Noto Sans Bold"];
 
 /** Tampilan awal sebelum lokasi pengunjung dipakai: Jakarta Pusat. */
-export const PANDANGAN_AWAL = { center: [106.8272, -6.1754] as [number, number], zoom: 12 };
+export const INITIAL_VIEW = { center: [106.8272, -6.1754] as [number, number], zoom: 12 };
 
 /** Tengah `PANDANGAN_AWAL`, misal untuk kotak pencarian sebelum peta selesai dimuat. */
-export const TENGAH_AWAL: Titik = { lng: PANDANGAN_AWAL.center[0], lat: PANDANGAN_AWAL.center[1] };
+export const INITIAL_CENTER: Point = { lng: INITIAL_VIEW.center[0], lat: INITIAL_VIEW.center[1] };
 
-export type Tema = "terang" | "gelap";
+export type Theme = "light" | "dark";
 
 /** Palet peta, diturunkan dari token Hijau Daun (packages/ui globals.css). */
-export const WARNA_PETA = {
-  terang: {
+export const MAP_COLORS = {
+  light: {
     primer: "#1E9E5A",
     primerTinta: "#157845",
     diAtasPrimer: "#FFFFFF",
@@ -49,7 +49,7 @@ export const WARNA_PETA = {
     label: "#3B4540",
     labelHalo: "#F7F3EA",
   },
-  gelap: {
+  dark: {
     primer: "#3DC27A",
     primerTinta: "#66D896",
     diAtasPrimer: "#08130E",
@@ -70,6 +70,6 @@ export const WARNA_PETA = {
     label: "#C9D3CD",
     labelHalo: "#0E1512",
   },
-} as const satisfies Record<Tema, Record<string, string>>;
+} as const satisfies Record<Theme, Record<string, string>>;
 
-export type WarnaPeta = (typeof WARNA_PETA)[Tema];
+export type MapColors = (typeof MAP_COLORS)[Theme];

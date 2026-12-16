@@ -1,68 +1,72 @@
-import { BATAS_HARI_PERUBAHAN, tambahHari } from "@workspace/jadwal";
+import { EXCEPTION_DAY_LIMIT, addDays } from "@workspace/jadwal";
 
 import type { Inputs } from "@/lib/orpc";
-import type { SesiTempat } from "@/lib/tempat";
-import { genderPemateriBaru, type KesalahanIsian, type PemateriIsian } from "@/lib/usulan-kajian";
+import type { PlaceOccurrence } from "@/lib/tempat";
+import { newSpeakerGender, type FieldErrors, type SpeakerField } from "@/lib/usulan-kajian";
 
-export type JenisPerubahan = SesiTempat["perubahan"][number]["jenis"];
+export type ExceptionKind = PlaceOccurrence["exceptions"][number]["kind"];
 
-export interface IsianPerubahan {
-  jenis: JenisPerubahan;
-  pemateri: PemateriIsian[];
-  jam: string;
+export interface ExceptionFields {
+  kind: ExceptionKind;
+  speakers: SpeakerField[];
+  time: string;
 }
 
 /**
  * Tombol "Ada perubahan?" hanya untuk Sesi yang belum mulai dalam 30 hari ke depan.
  * Server memeriksa ulang (`sesiBisaDiubah`); ini hanya supaya tombolnya tidak muncul percuma.
  */
-export function sesiBisaDicatat(sesi: SesiTempat, hariIni: string, sekarang: number): boolean {
+export function occurrenceRecordable(
+  occurrence: PlaceOccurrence,
+  today: string,
+  now: number,
+): boolean {
   return (
-    sesi.tanggal >= hariIni &&
-    sesi.tanggal <= tambahHari(hariIni, BATAS_HARI_PERUBAHAN) &&
-    Date.parse(sesi.mulai) > sekarang
+    occurrence.date >= today &&
+    occurrence.date <= addDays(today, EXCEPTION_DAY_LIMIT) &&
+    Date.parse(occurrence.start) > now
   );
 }
 
 /** Pesan per kolom, sama dengan aturan server. Kunci `jam` dan `pemateri.*` (PilihPemateri). */
-export function validasiPerubahan(isian: IsianPerubahan): KesalahanIsian & { jam?: string } {
-  const salah: KesalahanIsian & { jam?: string } = {};
-  if (isian.jenis === "time_changed" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(isian.jam)) {
-    salah.jam = "Isi jam baru";
+export function validateException(fields: ExceptionFields): FieldErrors & { time?: string } {
+  const wrong: FieldErrors & { time?: string } = {};
+  if (fields.kind === "time_changed" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(fields.time)) {
+    wrong.time = "Isi jam baru";
   }
-  if (isian.jenis === "speaker_changed") {
-    for (const p of isian.pemateri) {
-      if (p.jenis !== "baru") continue;
-      if (!p.nama.trim()) salah[`pemateri.${p.kunci}.nama`] = "Nama Pemateri wajib diisi";
-      if (!genderPemateriBaru(p)) salah[`pemateri.${p.kunci}.gender`] = "Pilih gender";
+  if (fields.kind === "speaker_changed") {
+    for (const p of fields.speakers) {
+      if (p.kind !== "new") continue;
+      if (!p.name.trim()) wrong[`speakers.${p.key}.name`] = "Nama Pemateri wajib diisi";
+      if (!newSpeakerGender(p)) wrong[`speakers.${p.key}.gender`] = "Pilih gender";
     }
   }
-  return salah;
+  return wrong;
 }
 
-export function keInputPerubahan(
-  kajianId: string,
-  tanggal: string,
-  isian: IsianPerubahan,
-): Inputs["perubahan"]["catat"] {
-  switch (isian.jenis) {
+export function toExceptionInput(
+  lectureId: string,
+  date: string,
+  fields: ExceptionFields,
+): Inputs["exception"]["record"] {
+  switch (fields.kind) {
     case "cancelled":
-      return { kajianId, tanggal, jenis: "cancelled" };
+      return { lectureId, date, kind: "cancelled" };
     case "time_changed":
-      return { kajianId, tanggal, jenis: "time_changed", jam: isian.jam };
+      return { lectureId, date, kind: "time_changed", time: fields.time };
     case "speaker_changed":
       return {
-        kajianId,
-        tanggal,
-        jenis: "speaker_changed",
-        pemateri: isian.pemateri.map((p) =>
-          p.jenis === "ada"
+        lectureId,
+        date,
+        kind: "speaker_changed",
+        speakers: fields.speakers.map((p) =>
+          p.kind === "existing"
             ? { id: p.id }
             : {
-                baru: {
-                  nama: p.nama.trim(),
-                  gelar: p.gelar.trim() || undefined,
-                  gender: genderPemateriBaru(p) ?? undefined,
+                new: {
+                  name: p.name.trim(),
+                  honorific: p.honorific.trim() || undefined,
+                  gender: newSpeakerGender(p) ?? undefined,
                   alias: p.alias
                     .split(",")
                     .map((a) => a.trim())

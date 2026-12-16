@@ -1,50 +1,50 @@
-import { LENCANA, JENIS_LENCANA } from "@workspace/db/lencana";
+import { BADGES, BADGE_KINDS } from "@workspace/db/lencana";
 import { z } from "zod";
 
-import { butuhLogin } from "../procedures.ts";
-import { hitungKontribusi, muatLencana, progresLencana } from "./kontribusi.ts";
+import { requireLogin } from "../procedures.ts";
+import { countContributions, loadBadges, badgeProgress } from "./kontribusi.ts";
 
-export const JenisLencanaSchema = z.enum(JENIS_LENCANA);
+export const BadgeKindSchema = z.enum(BADGE_KINDS);
 
-const JumlahSchema = z.object({
-  kajian: z.number().int(),
-  tempat: z.number().int(),
-  perubahan: z.number().int(),
-  usulanEdit: z.number().int(),
-  konfirmasi: z.number().int(),
-  foto: z.number().int(),
+const CountsSchema = z.object({
+  lecture: z.number().int(),
+  place: z.number().int(),
+  exception: z.number().int(),
+  editProposal: z.number().int(),
+  confirmation: z.number().int(),
+  photo: z.number().int(),
 });
 
-export const LencanaSayaSchema = z.object({
-  jenis: JenisLencanaSchema,
-  nama: z.string(),
-  syarat: z.string(),
-  ambang: z.number().int(),
+export const MyBadgeSchema = z.object({
+  kind: BadgeKindSchema,
+  name: z.string(),
+  requirement: z.string(),
+  threshold: z.number().int(),
   /** Jumlah kontribusi Terverifikasi saat ini untuk syarat ini (bisa melebihi ambang). */
-  progres: z.number().int(),
-  diraih: z.boolean(),
-  diraihPada: z.iso.datetime().nullable(),
+  progress: z.number().int(),
+  earned: z.boolean(),
+  earnedAt: z.iso.datetime().nullable(),
 });
 
 /** Kontribusiku: jumlah kontribusi Terverifikasi dan keenam Lencana, urut tampil. */
-const saya = butuhLogin
-  .output(z.object({ jumlah: JumlahSchema, lencana: z.array(LencanaSayaSchema) }))
+const me = requireLogin
+  .output(z.object({ count: CountsSchema, badges: z.array(MyBadgeSchema) }))
   .handler(async ({ context }) => {
-    const id = context.pengguna.id;
-    const jumlah = (await hitungKontribusi(context.db, [id])).get(id)!;
-    const diraih = (await muatLencana(context.db, [id])).get(id)!;
+    const id = context.user.id;
+    const count = (await countContributions(context.db, [id])).get(id)!;
+    const earned = (await loadBadges(context.db, [id])).get(id)!;
     return {
-      jumlah,
-      lencana: LENCANA.map((l) => ({
-        jenis: l.kind,
-        nama: l.nama,
-        syarat: l.syarat,
-        ambang: l.ambang,
-        progres: progresLencana(l.kind, jumlah),
-        diraih: diraih.has(l.kind),
-        diraihPada: diraih.get(l.kind)?.toISOString() ?? null,
+      count,
+      badges: BADGES.map((l) => ({
+        kind: l.kind,
+        name: l.name,
+        requirement: l.requirement,
+        threshold: l.threshold,
+        progress: badgeProgress(l.kind, count),
+        earned: earned.has(l.kind),
+        earnedAt: earned.get(l.kind)?.toISOString() ?? null,
       })),
     };
   });
 
-export const kontribusiRouter = { saya };
+export const contributionRouter = { me };

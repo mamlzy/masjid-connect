@@ -1,45 +1,45 @@
-import { hariDari, namaHari, tambahHari, type Tanggal } from "@workspace/jadwal";
+import { dayOf, dayName, addDays, type DateOption } from "@workspace/jadwal";
 
 /** Chip penemuan di Peta dan Beranda. */
-export type Chip = "terverifikasi" | "hari-ini" | "muslimah" | "pagi" | "siang" | "malam" | "live";
+export type Chip = "verified" | "today" | "women" | "morning" | "afternoon" | "evening" | "live";
 
 /** Filter Sesi yang diterima `sesi.sekitar`, `sesi.diArea`, dan `peta.tempat`. */
-export interface FilterSesi {
-  hanyaTerverifikasi?: boolean;
-  khususMuslimah?: boolean;
-  adaLive?: boolean;
-  waktu?: ("pagi" | "siang" | "malam")[];
+export interface OccurrenceFilter {
+  verifiedOnly?: boolean;
+  womenOnly?: boolean;
+  hasLivestream?: boolean;
+  timings?: ("morning" | "afternoon" | "evening")[];
 }
 
-const RENTANG = ["pagi", "siang", "malam"] as const;
+const RANGES = ["morning", "afternoon", "evening"] as const;
 
 /**
  * Chip yang aktif menjadi filter API. `filter` undefined bila tidak ada syarat, supaya
  * kunci cache query sama dengan tanpa filter. "Hari ini" bukan syarat Kajian; ia memilih
  * rentang tanggal (`hariIni`).
  */
-export function filterDariChip(chip: Iterable<Chip>): {
-  filter: FilterSesi | undefined;
-  hariIni: boolean;
+export function filterFromChip(chip: Iterable<Chip>): {
+  filter: OccurrenceFilter | undefined;
+  today: boolean;
 } {
-  const aktif = new Set(chip);
-  const filter: FilterSesi = {};
-  if (aktif.has("terverifikasi")) filter.hanyaTerverifikasi = true;
-  if (aktif.has("muslimah")) filter.khususMuslimah = true;
-  if (aktif.has("live")) filter.adaLive = true;
-  const waktu = RENTANG.filter((r) => aktif.has(r));
-  if (waktu.length) filter.waktu = waktu;
+  const active = new Set(chip);
+  const filter: OccurrenceFilter = {};
+  if (active.has("verified")) filter.verifiedOnly = true;
+  if (active.has("women")) filter.womenOnly = true;
+  if (active.has("live")) filter.hasLivestream = true;
+  const timings = RANGES.filter((r) => active.has(r));
+  if (timings.length) filter.timings = timings;
   return {
     filter: Object.keys(filter).length ? filter : undefined,
-    hariIni: aktif.has("hari-ini"),
+    today: active.has("today"),
   };
 }
 
 /** Pilihan hari Beranda: `jumlah` hari mulai `hariIni`, "Hari ini", "Besok", lalu nama hari. */
-export function pilihanHari(hariIni: Tanggal, jumlah = 7): { tanggal: Tanggal; label: string }[] {
-  return Array.from({ length: jumlah }, (_, i) => {
-    const tanggal = tambahHari(hariIni, i);
-    const label = i === 0 ? "Hari ini" : i === 1 ? "Besok" : namaHari(hariDari(tanggal));
-    return { tanggal, label };
+export function dayChoices(today: DateOption, count = 7): { date: DateOption; label: string }[] {
+  return Array.from({ length: count }, (_, i) => {
+    const date = addDays(today, i);
+    const label = i === 0 ? "Hari ini" : i === 1 ? "Besok" : dayName(dayOf(date));
+    return { date, label };
   });
 }

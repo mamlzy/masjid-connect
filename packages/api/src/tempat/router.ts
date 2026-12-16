@@ -1,44 +1,50 @@
 import { ORPCError } from "@orpc/server";
 import { lectures, lectureSpeakers, speakers, places } from "@workspace/db";
-import { jadwalSholat, pekanDari, SHOLAT, sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
+import { prayerSchedule, weekOf, PRAYERS, nextPrayer, localDate } from "@workspace/jadwal";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { jumlahPengikutTempat } from "../ikuti/router.ts";
+import { placeFollowerCount } from "../ikuti/router.ts";
 import {
-  HariSchema,
-  JamSchema,
-  KajianDenganSesiSchema,
-  NamaSholatSchema,
-  PemateriRingkasSchema,
-  TanggalSchema,
-  ZonaWaktuSchema,
-  StatusTampilSchema,
+  DaySchema,
+  TimeSchema,
+  LectureWithOccurrencesSchema,
+  PrayerNameSchema,
+  SpeakerSummarySchema,
+  DateSchema,
+  TimeZoneSchema,
+  VisibilityStatusSchema,
 } from "../kajian/schema.ts";
-import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
-import { publik } from "../procedures.ts";
-import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
-import { usulanTempatRouter } from "./usulan.ts";
+import { lectureWithOccurrences, summarizeSpeaker } from "../kajian/sesi.ts";
+import { publicProcedure } from "../procedures.ts";
+import {
+  VISIBLE_LECTURE,
+  VISIBLE_SPEAKER,
+  VISIBLE_PLACE,
+  visibilityStatus,
+  latLng,
+} from "../tampil.ts";
+import { placeProposalRouter } from "./usulan.ts";
 
-export const TipeOsmSchema = z.enum(["node", "way", "relation"]);
+export const OsmTypeSchema = z.enum(["node", "way", "relation"]);
 
-export const TempatSchema = z.object({
+export const PlaceSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-  nama: z.string(),
-  alamat: z.string().nullable(),
-  lokasi: z.object({ lng: z.number(), lat: z.number() }),
-  zonaWaktu: ZonaWaktuSchema,
+  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  name: z.string(),
+  address: z.string().nullable(),
+  location: z.object({ lng: z.number(), lat: z.number() }),
+  timeZone: TimeZoneSchema,
   status: z.enum(["proposed", "verified", "rejected"]),
   /** Asal OpenStreetMap, untuk Tempat hasil impor. */
-  osm: z.object({ tipe: TipeOsmSchema, id: z.number().int() }).nullable(),
+  osm: z.object({ type: OsmTypeSchema, id: z.number().int() }).nullable(),
   /** Tag `wikimedia_commons` (File:… atau Category:…), sumber Foto Arsip. */
-  referensiCommons: z.string().nullable(),
+  commonsRef: z.string().nullable(),
 });
 
-export type Tempat = z.infer<typeof TempatSchema>;
+export type Place = z.infer<typeof PlaceSchema>;
 
-export const FasilitasSchema = z.enum([
+export const FacilitySchema = z.enum([
   "motorcycle_parking",
   "car_parking",
   "womens_area",
@@ -46,118 +52,118 @@ export const FasilitasSchema = z.enum([
   "ablution_area",
 ]);
 
-export const DetailTempatSchema = TempatSchema.extend({
-  status: StatusTampilSchema,
+export const PlaceDetailSchema = PlaceSchema.extend({
+  status: VisibilityStatusSchema,
   /** Kosong berarti belum ada info fasilitas. */
-  fasilitas: z.array(FasilitasSchema),
+  facilities: z.array(FacilitySchema),
   /** Jumlah Pengguna yang mengikuti Tempat ini. */
-  jumlahPengikut: z.number().int(),
+  followerCount: z.number().int(),
   /** Tanggal hari ini di Tempat (menurut jam konteks). */
-  hariIni: TanggalSchema,
+  today: DateSchema,
   /** Senin sampai Ahad pekan yang diminta. */
-  pekan: z.array(z.object({ tanggal: TanggalSchema, hari: HariSchema })),
+  week: z.array(z.object({ date: DateSchema, day: DaySchema })),
   /** Kajian yang punya Sesi di pekan itu, beserta Sesi-nya (Perubahan sudah diterapkan). */
-  kajian: z.array(KajianDenganSesiSchema),
+  lectures: z.array(LectureWithOccurrencesSchema),
   /** Pemateri semua Kajian yang tampil di Tempat ini (bukan hanya pekan ini), urut nama. */
-  pemateri: z.array(PemateriRingkasSchema),
-  sholat: z.object({
+  speakers: z.array(SpeakerSummarySchema),
+  prayer: z.object({
     /** Jadwal sholat hari ini di lokasi Tempat, Subuh sampai Isya. */
-    hariIni: z.array(z.object({ sholat: NamaSholatSchema, jam: JamSchema })),
+    today: z.array(z.object({ prayer: PrayerNameSchema, time: TimeSchema })),
     /** Sholat pertama setelah jam konteks (selepas Isya: Subuh esok). */
-    berikutnya: z.object({ sholat: NamaSholatSchema, tanggal: TanggalSchema, jam: JamSchema }),
+    next: z.object({ prayer: PrayerNameSchema, date: DateSchema, time: TimeSchema }),
   }),
 });
 
-const detail = publik
+const detail = publicProcedure
   .input(
     z.object({
       id: z.uuid(),
       /** Tanggal mana pun dalam pekan yang diminta; default hari ini di Tempat. */
-      tanggal: TanggalSchema.optional(),
+      date: DateSchema.optional(),
     }),
   )
-  .output(DetailTempatSchema)
+  .output(PlaceDetailSchema)
   .handler(async ({ input, context }) => {
     // Tempat Ditolak (atau Usulan akun Ditahan) disembunyikan dari publik.
     const [row] = await context.db
       .select()
       .from(places)
-      .where(and(eq(places.id, input.id), TEMPAT_TAMPIL));
+      .where(and(eq(places.id, input.id), VISIBLE_PLACE));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
-    const lokasi = latLng(row.location);
-    const jadwalTempat = { ...lokasi, zonaWaktu: row.timeZone };
-    const hariIni = tanggalLokal(context.clock.now(), row.timeZone);
-    const pekan = pekanDari(input.tanggal ?? hariIni);
+    const location = latLng(row.location);
+    const placeSchedule = { ...location, timeZone: row.timeZone };
+    const today = localDate(context.clock.now(), row.timeZone);
+    const week = weekOf(input.date ?? today);
 
-    const barisKajian = await context.db
+    const lectureRow = await context.db
       .select()
       .from(lectures)
-      .where(and(eq(lectures.placeId, row.id), KAJIAN_TAMPIL));
+      .where(and(eq(lectures.placeId, row.id), VISIBLE_LECTURE));
 
-    const pemateriDiSini = await context.db
-      .selectDistinct({ pemateri: speakers })
+    const speakersHere = await context.db
+      .selectDistinct({ speakers })
       .from(lectureSpeakers)
       .innerJoin(lectures, eq(lectureSpeakers.lectureId, lectures.id))
       .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
-      .where(and(eq(lectures.placeId, row.id), KAJIAN_TAMPIL, PEMATERI_TAMPIL))
+      .where(and(eq(lectures.placeId, row.id), VISIBLE_LECTURE, VISIBLE_SPEAKER))
       .orderBy(asc(speakers.name), asc(speakers.id));
 
-    const sholatHariIni = jadwalSholat(jadwalTempat, hariIni);
-    const berikutnya = sholatBerikutnya(jadwalTempat, context.clock.now());
+    const prayerTimesToday = prayerSchedule(placeSchedule, today);
+    const next = nextPrayer(placeSchedule, context.clock.now());
 
     return {
       id: row.id,
-      jenis: row.kind,
-      nama: row.name,
-      alamat: row.address,
-      lokasi,
-      zonaWaktu: row.timeZone,
-      status: statusTampil(row.status),
-      osm: asalOsm(row),
-      referensiCommons: row.commonsRef,
-      fasilitas: row.facilities,
-      jumlahPengikut: await jumlahPengikutTempat(context.db, row.id),
-      hariIni,
-      pekan,
-      kajian: await kajianDenganSesi(
+      kind: row.kind,
+      name: row.name,
+      address: row.address,
+      location,
+      timeZone: row.timeZone,
+      status: visibilityStatus(row.status),
+      osm: osmRef(row),
+      commonsRef: row.commonsRef,
+      facilities: row.facilities,
+      followerCount: await placeFollowerCount(context.db, row.id),
+      today,
+      week,
+      lectures: await lectureWithOccurrences(
         context.db,
-        barisKajian.map((k) => ({ kajian: k, tempat: jadwalTempat })),
-        { dari: pekan[0]!.tanggal, sampai: pekan[6]!.tanggal },
+        lectureRow.map((k) => ({ lecture: k, place: placeSchedule })),
+        { from: week[0]!.date, until: week[6]!.date },
       ),
-      pemateri: pemateriDiSini.map((r) => ringkasPemateri(r.pemateri)),
-      sholat: {
-        hariIni: SHOLAT.map((s) => ({ sholat: s, jam: sholatHariIni[s].jam })),
-        berikutnya: { sholat: berikutnya.sholat, tanggal: berikutnya.tanggal, jam: berikutnya.jam },
+      speakers: speakersHere.map((r) => summarizeSpeaker(r.speakers)),
+      prayer: {
+        today: PRAYERS.map((s) => ({ prayer: s, time: prayerTimesToday[s].time })),
+        next: { prayer: next.prayer, date: next.date, time: next.time },
       },
     };
   });
 
-function asalOsm(row: typeof places.$inferSelect): Tempat["osm"] {
-  return row.osmType && row.osmId !== null ? { tipe: row.osmType, id: row.osmId } : null;
+function osmRef(row: typeof places.$inferSelect): Place["osm"] {
+  return row.osmType && row.osmId !== null ? { type: row.osmType, id: row.osmId } : null;
 }
 
 /** Tempat hasil impor menurut elemen OSM asalnya (misal dari tautan openstreetmap.org). */
-const dariOsm = publik
-  .input(z.object({ tipe: TipeOsmSchema, id: z.number().int().positive() }))
-  .output(TempatSchema)
+const fromOsm = publicProcedure
+  .input(z.object({ type: OsmTypeSchema, id: z.number().int().positive() }))
+  .output(PlaceSchema)
   .handler(async ({ input, context }) => {
     const [row] = await context.db
       .select()
       .from(places)
-      .where(and(eq(places.osmType, input.tipe), eq(places.osmId, input.id), TEMPAT_TAMPIL));
+      .where(and(eq(places.osmType, input.type), eq(places.osmId, input.id), VISIBLE_PLACE));
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
     return {
       id: row.id,
-      jenis: row.kind,
-      nama: row.name,
-      alamat: row.address,
-      lokasi: latLng(row.location),
-      zonaWaktu: row.timeZone,
+      kind: row.kind,
+      name: row.name,
+      address: row.address,
+      location: latLng(row.location),
+      timeZone: row.timeZone,
       status: row.status,
-      osm: asalOsm(row),
-      referensiCommons: row.commonsRef,
+      osm: osmRef(row),
+      commonsRef: row.commonsRef,
     };
   });
 
-export const tempatRouter = { detail, dariOsm, ...usulanTempatRouter };
+export const placeRouter = { detail, fromOsm, ...placeProposalRouter };

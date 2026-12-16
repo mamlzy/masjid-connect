@@ -1,4 +1,4 @@
-import type { Jam, Pola, Tanggal, WaktuKajian } from "@workspace/jadwal";
+import type { Time, Pattern, DateOption, LectureTiming } from "@workspace/jadwal";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -49,8 +49,8 @@ export const lectures = pgTable(
       .references(() => places.id),
     /** Recurring or one-off. Always agrees with `pattern.kind` (enforced by a check). */
     kind: lectureKind("kind").notNull(),
-    pattern: jsonb("pattern").$type<Pola>().notNull(),
-    timing: jsonb("timing").$type<WaktuKajian>().notNull(),
+    pattern: jsonb("pattern").$type<Pattern>().notNull(),
+    timing: jsonb("timing").$type<LectureTiming>().notNull(),
     title: text("title").notNull(),
     /** Topic or book being studied. */
     topic: text("topic"),
@@ -126,12 +126,12 @@ export const exceptions = pgTable(
       .notNull()
       .references(() => lectures.id, { onDelete: "cascade" }),
     /** Occurrence date, Place-local. */
-    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<Tanggal>().notNull(),
+    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<DateOption>().notNull(),
     kind: exceptionKind("kind").notNull(),
     /** Replacement Speakers, ordered; only for speaker_changed. */
     speakerIds: uuid("speaker_ids").array(),
     /** New start time `HH:MM`; only for time_changed. */
-    time: text("time").$type<Jam>(),
+    time: text("time").$type<Time>(),
     status: exceptionStatus("status").notNull().default("proposed"),
     proposerId: text("proposer_id").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

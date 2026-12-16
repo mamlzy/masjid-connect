@@ -1,4 +1,4 @@
-import type { Pola, WaktuKajian } from "@workspace/jadwal";
+import type { Pattern, LectureTiming } from "@workspace/jadwal";
 import { sql } from "drizzle-orm";
 import { check, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
@@ -20,8 +20,8 @@ export type LectureChanges =
   | { discontinue: true }
   | {
       discontinue?: never;
-      pattern?: Pola;
-      timing?: WaktuKajian;
+      pattern?: Pattern;
+      timing?: LectureTiming;
       title?: string;
       topic?: string | null;
       audience?: "general" | "women" | "men";

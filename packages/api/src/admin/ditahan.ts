@@ -11,70 +11,70 @@ import {
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { SUMBER_DITOLAK } from "../konfirmasi/target.ts";
+import { REJECTED_SOURCES } from "../konfirmasi/target.ts";
 import {
-  bacaAmbang,
-  evaluasiUlangSemua,
-  jumlahDitolak,
-  jumlahFotoDihapus,
+  readThresholds,
+  reevaluateAll,
+  rejectedCount,
+  removedPhotoCount,
 } from "../konfirmasi/verifikasi.ts";
 
 /** Berapa Usulan terbaru yang ditampilkan per akun Ditahan. */
-const BATAS_USULAN_TERBARU = 5;
+const RECENT_PROPOSAL_LIMIT = 5;
 
-export const AkunDitahanSchema = z.object({
+export const OnHoldAccountSchema = z.object({
   id: z.string(),
-  namaTampilan: z.string(),
+  displayName: z.string(),
   /** Admin sudah meninjau dan mempertahankan statusnya. */
-  dipertahankan: z.boolean(),
+  upheld: z.boolean(),
   /** Usulan semua jenis milik akun ini, per status. */
-  usulan: z.object({
-    menunggu: z.number().int(),
-    terverifikasi: z.number().int(),
-    ditolak: z.number().int(),
+  proposal: z.object({
+    pending: z.number().int(),
+    verified: z.number().int(),
+    rejected: z.number().int(),
   }),
   /** Foto Jamaah akun ini yang dihapus Admin, sepanjang masa. */
-  fotoDihapus: z.number().int(),
-  usulanTerbaru: z.array(
+  removedPhotos: z.number().int(),
+  recentProposals: z.array(
     z.object({
-      jenis: z.enum(["kajian", "tempat", "pemateri"]),
-      judul: z.string(),
+      kind: z.enum(["lecture", "place", "speaker"]),
+      title: z.string(),
       status: z.enum(["proposed", "verified", "rejected", "discontinued"]),
     }),
   ),
 });
-export type AkunDitahan = z.infer<typeof AkunDitahanSchema>;
+export type OnHoldAccount = z.infer<typeof OnHoldAccountSchema>;
 
 /** Akun Ditahan: yang belum ditinjau dulu, lalu menurut nama. */
-export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
-  const akun = await db
+export async function listOnHoldAccounts(db: Db): Promise<OnHoldAccount[]> {
+  const account = await db
     .select({
       id: users.id,
-      namaTampilan: users.displayName,
-      dipertahankan: users.holdUpheld,
+      displayName: users.displayName,
+      upheld: users.holdUpheld,
     })
     .from(users)
     .where(eq(users.onHold, true))
     .orderBy(asc(users.holdUpheld), asc(users.displayName), asc(users.id));
-  if (!akun.length) return [];
-  const ids = akun.map((a) => a.id);
+  if (!account.length) return [];
+  const ids = account.map((a) => a.id);
 
-  const jumlah = new Map(ids.map((id) => [id, { menunggu: 0, terverifikasi: 0, ditolak: 0 }]));
-  for (const t of SUMBER_DITOLAK) {
+  const countsByUser = new Map(ids.map((id) => [id, { pending: 0, verified: 0, rejected: 0 }]));
+  for (const t of REJECTED_SOURCES) {
     const rows = await db
       .select({ id: t.proposerId, status: t.status, n: count() })
       .from(t)
       .where(inArray(t.proposerId, ids))
       .groupBy(t.proposerId, t.status);
     for (const r of rows) {
-      const j = jumlah.get(r.id!)!;
-      if (r.status === "proposed") j.menunggu += r.n;
-      else if (r.status === "verified") j.terverifikasi += r.n;
-      else if (r.status === "rejected") j.ditolak += r.n;
+      const j = countsByUser.get(r.id!)!;
+      if (r.status === "proposed") j.pending += r.n;
+      else if (r.status === "verified") j.verified += r.n;
+      else if (r.status === "rejected") j.rejected += r.n;
     }
   }
 
-  const fotoDihapus = new Map(
+  const removedPhotos = new Map(
     (
       await db
         .select({ id: communityPhotos.uploaderId, n: count() })
@@ -84,60 +84,60 @@ export async function daftarAkunDitahan(db: Db): Promise<AkunDitahan[]> {
     ).map((r) => [r.id, r.n]),
   );
 
-  const terbaru = await Promise.all(
-    akun.map(async (a) => {
-      const sumber = await Promise.all([
+  const latest = await Promise.all(
+    account.map(async (a) => {
+      const source = await Promise.all([
         db
           .select({
-            judul: lectures.title,
+            title: lectures.title,
             status: lectures.status,
-            dibuatPada: lectures.createdAt,
+            createdAt: lectures.createdAt,
           })
           .from(lectures)
           .where(eq(lectures.proposerId, a.id))
           .orderBy(desc(lectures.createdAt))
-          .limit(BATAS_USULAN_TERBARU)
-          .then((r) => r.map((x) => ({ ...x, jenis: "kajian" as const }))),
+          .limit(RECENT_PROPOSAL_LIMIT)
+          .then((r) => r.map((x) => ({ ...x, kind: "lecture" as const }))),
         db
-          .select({ judul: places.name, status: places.status, dibuatPada: places.createdAt })
+          .select({ title: places.name, status: places.status, createdAt: places.createdAt })
           .from(places)
           .where(eq(places.proposerId, a.id))
           .orderBy(desc(places.createdAt))
-          .limit(BATAS_USULAN_TERBARU)
-          .then((r) => r.map((x) => ({ ...x, jenis: "tempat" as const }))),
+          .limit(RECENT_PROPOSAL_LIMIT)
+          .then((r) => r.map((x) => ({ ...x, kind: "place" as const }))),
         db
           .select({
-            judul: speakers.name,
+            title: speakers.name,
             status: speakers.status,
-            dibuatPada: speakers.createdAt,
+            createdAt: speakers.createdAt,
           })
           .from(speakers)
           .where(eq(speakers.proposerId, a.id))
           .orderBy(desc(speakers.createdAt))
-          .limit(BATAS_USULAN_TERBARU)
-          .then((r) => r.map((x) => ({ ...x, jenis: "pemateri" as const }))),
+          .limit(RECENT_PROPOSAL_LIMIT)
+          .then((r) => r.map((x) => ({ ...x, kind: "speaker" as const }))),
       ]);
-      return sumber
+      return source
         .flat()
-        .toSorted((x, y) => y.dibuatPada.getTime() - x.dibuatPada.getTime())
-        .slice(0, BATAS_USULAN_TERBARU)
-        .map(({ jenis, judul, status }) => ({ jenis, judul, status }));
+        .toSorted((x, y) => y.createdAt.getTime() - x.createdAt.getTime())
+        .slice(0, RECENT_PROPOSAL_LIMIT)
+        .map(({ kind, title, status }) => ({ kind, title, status }));
     }),
   );
 
-  return akun.map((a, i) => ({
+  return account.map((a, i) => ({
     ...a,
-    usulan: jumlah.get(a.id)!,
-    fotoDihapus: fotoDihapus.get(a.id) ?? 0,
-    usulanTerbaru: terbaru[i]!,
+    proposal: countsByUser.get(a.id)!,
+    removedPhotos: removedPhotos.get(a.id) ?? 0,
+    recentProposals: latest[i]!,
   }));
 }
 
-async function kunciAkunDitahan(tx: Tx, penggunaId: string): Promise<void> {
+async function onHoldAccountKey(tx: Tx, userId: string): Promise<void> {
   const [row] = await tx
     .select({ id: users.id })
     .from(users)
-    .where(and(eq(users.id, penggunaId), eq(users.onHold, true)))
+    .where(and(eq(users.id, userId), eq(users.onHold, true)))
     .for("update");
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Akun Ditahan tidak ditemukan" });
 }
@@ -147,23 +147,23 @@ async function kunciAkunDitahan(tx: Tx, penggunaId: string): Promise<void> {
  * foto yang dihapus sampai saat ini tidak dihitung lagi untuk aturan Ditahan, jadi akun
  * baru Ditahan kembali setelah tiga Ditolak atau dua foto dihapus berikutnya.
  */
-export async function pulihkanAkun(tx: Tx, penggunaId: string): Promise<void> {
-  await kunciAkunDitahan(tx, penggunaId);
+export async function restoreAccount(tx: Tx, userId: string): Promise<void> {
+  await onHoldAccountKey(tx, userId);
   await tx
     .update(users)
     .set({
       onHold: false,
       holdUpheld: false,
-      rejectedCountAtRestore: await jumlahDitolak(tx, penggunaId),
-      removedPhotoCountAtRestore: await jumlahFotoDihapus(tx, penggunaId),
+      rejectedCountAtRestore: await rejectedCount(tx, userId),
+      removedPhotoCountAtRestore: await removedPhotoCount(tx, userId),
     })
-    .where(eq(users.id, penggunaId));
+    .where(eq(users.id, userId));
   // Konfirmasinya dihitung lagi, jadi Usulan yang kini memenuhi ambang langsung berpindah.
-  await evaluasiUlangSemua(tx, await bacaAmbang(tx));
+  await reevaluateAll(tx, await readThresholds(tx));
 }
 
 /** Pertahankan status Ditahan: akun tetap Ditahan dan ditandai sudah ditinjau. */
-export async function pertahankanAkun(tx: Tx, penggunaId: string): Promise<void> {
-  await kunciAkunDitahan(tx, penggunaId);
-  await tx.update(users).set({ holdUpheld: true }).where(eq(users.id, penggunaId));
+export async function upholdAccount(tx: Tx, userId: string): Promise<void> {
+  await onHoldAccountKey(tx, userId);
+  await tx.update(users).set({ holdUpheld: true }).where(eq(users.id, userId));
 }

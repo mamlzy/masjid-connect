@@ -1,56 +1,56 @@
 import { describe, expect, it } from "vitest";
 
-import { pilihanPeta } from "../src/lib/cari-di-peta.ts";
-import type { HasilTempatCari } from "../src/lib/cari-peta.ts";
-import type { HasilAlamat } from "../src/lib/photon.ts";
+import { mapSelection } from "../src/lib/cari-di-peta.ts";
+import type { PlaceSearchResult } from "../src/lib/cari-peta.ts";
+import type { AddressResult } from "../src/lib/photon.ts";
 
 // Tempat Usulan jamaah yang jauh dari pandangan sekarang: belum ada di layer `peta.tempat`.
-const usulanJauh: HasilTempatCari = {
+const farProposal: PlaceSearchResult = {
   id: "t-depok",
-  jenis: "musalla",
-  nama: "Musholla Al Ikhlas",
-  alamat: "Jl. Raya Bogor No. 12, Cimanggis, Depok",
-  lokasi: { lat: -6.3712, lng: 106.8601 },
+  kind: "musalla",
+  name: "Musholla Al Ikhlas",
+  address: "Jl. Raya Bogor No. 12, Cimanggis, Depok",
+  location: { lat: -6.3712, lng: 106.8601 },
   status: "proposed",
-  jarakMeter: 22_400,
+  distanceMeters: 22_400,
   osm: null,
 };
 
-const jalan: HasilAlamat = {
-  nama: "Jalan Margonda Raya",
-  alamat: "Depok, Jawa Barat",
-  titik: { lat: -6.37, lng: 106.83 },
-  batas: { barat: 106.82, selatan: -6.4, timur: 106.84, utara: -6.35 },
-  osm: { tipe: "way", id: 23_456 },
-  jenis: null,
+const street: AddressResult = {
+  name: "Jalan Margonda Raya",
+  address: "Depok, Jawa Barat",
+  point: { lat: -6.37, lng: 106.83 },
+  bounds: { west: 106.82, south: -6.4, east: 106.84, north: -6.35 },
+  osm: { type: "way", id: 23_456 },
+  kind: null,
 };
 
 describe("pilihanPeta: memilih hasil pencarian di halaman Peta", () => {
   it("Tempat: terbang ke sana (zoom 18) dan membuka ringkasannya dari hasil pencarian, walau pin-nya belum dimuat", () => {
-    expect(pilihanPeta({ jenis: "tempat", tempat: usulanJauh })).toEqual({
-      fokus: { lat: -6.3712, lng: 106.8601, zoom: 18 },
-      ringkasan: {
+    expect(mapSelection({ kind: "place", place: farProposal })).toEqual({
+      focus: { lat: -6.3712, lng: 106.8601, zoom: 18 },
+      summary: {
         id: "t-depok",
-        jenis: "musalla",
-        nama: "Musholla Al Ikhlas",
-        alamat: "Jl. Raya Bogor No. 12, Cimanggis, Depok",
-        lokasi: { lat: -6.3712, lng: 106.8601 },
+        kind: "musalla",
+        name: "Musholla Al Ikhlas",
+        address: "Jl. Raya Bogor No. 12, Cimanggis, Depok",
+        location: { lat: -6.3712, lng: 106.8601 },
         status: "proposed",
       },
     });
   });
 
   it("alamat: hanya menggerakkan peta ke batasnya dan menutup ringkasan, supaya sheet kembali ke daftar di area ini", () => {
-    expect(pilihanPeta({ jenis: "alamat", alamat: jalan })).toEqual({
-      fokus: { batas: jalan.batas, zoomMaks: 18 },
-      ringkasan: null,
+    expect(mapSelection({ kind: "address", address: street })).toEqual({
+      focus: { bounds: street.bounds, maxZoom: 18 },
+      summary: null,
     });
   });
 
   it("alamat tanpa extent: terbang ke titiknya dengan zoom 18", () => {
-    expect(pilihanPeta({ jenis: "alamat", alamat: { ...jalan, batas: null } })).toEqual({
-      fokus: { lat: -6.37, lng: 106.83, zoom: 18 },
-      ringkasan: null,
+    expect(mapSelection({ kind: "address", address: { ...street, bounds: null } })).toEqual({
+      focus: { lat: -6.37, lng: 106.83, zoom: 18 },
+      summary: null,
     });
   });
 });

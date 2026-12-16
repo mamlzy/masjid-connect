@@ -5,7 +5,7 @@ import { lectures, lectureSpeakers, speakers, exceptions, places, type Db } from
  * (Tempat, Kajian, Pemateri, Perubahan) belum ada. Hasilnya tetap dibaca lewat router.
  */
 
-export async function tanamTempat(db: Db, data: Partial<typeof places.$inferInsert> = {}) {
+export async function seedPlace(db: Db, data: Partial<typeof places.$inferInsert> = {}) {
   const [row] = await db
     .insert(places)
     .values({
@@ -20,7 +20,7 @@ export async function tanamTempat(db: Db, data: Partial<typeof places.$inferInse
   return row!;
 }
 
-export async function tanamPemateri(db: Db, data: Partial<typeof speakers.$inferInsert> = {}) {
+export async function seedSpeaker(db: Db, data: Partial<typeof speakers.$inferInsert> = {}) {
   const [row] = await db
     .insert(speakers)
     .values({ name: "Ahmad Fauzan", honorific: "Ustadz", gender: "male", ...data })
@@ -28,42 +28,39 @@ export async function tanamPemateri(db: Db, data: Partial<typeof speakers.$infer
   return row!;
 }
 
-type KajianBaru = Partial<Omit<typeof lectures.$inferInsert, "placeId">> & {
-  tempatId: string;
+type NewLecture = Partial<Omit<typeof lectures.$inferInsert, "placeId">> & {
+  placeId: string;
   /** Id Pemateri tetap, sesuai urutan. */
-  pemateri?: string[];
+  speakers?: string[];
 };
 
-export async function tanamKajian(
-  db: Db,
-  { pemateri: daftar = [], tempatId, ...data }: KajianBaru,
-) {
-  const pola = data.pattern ?? { kind: "weekly", days: ["tuesday"] };
+export async function seedLecture(db: Db, { speakers: list = [], placeId, ...data }: NewLecture) {
+  const pattern = data.pattern ?? { kind: "weekly", days: ["tuesday"] };
   const [row] = await db
     .insert(lectures)
     .values({
-      kind: pola.kind === "one_off" ? "one_off" : "recurring",
+      kind: pattern.kind === "one_off" ? "one_off" : "recurring",
       timing: { kind: "fixed", time: "19:30" },
       title: "Kajian Contoh",
       status: "verified",
       ...data,
-      placeId: tempatId,
-      pattern: pola,
+      placeId,
+      pattern,
     })
     .returning();
-  if (daftar.length) {
+  if (list.length) {
     await db.insert(lectureSpeakers).values(
-      daftar.map((pemateriId, urutan) => ({
+      list.map((speakerId, order) => ({
         lectureId: row!.id,
-        speakerId: pemateriId,
-        position: urutan,
+        speakerId,
+        position: order,
       })),
     );
   }
   return row!;
 }
 
-export async function tanamPerubahan(db: Db, data: typeof exceptions.$inferInsert) {
+export async function seedException(db: Db, data: typeof exceptions.$inferInsert) {
   const [row] = await db.insert(exceptions).values(data).returning();
   return row!;
 }

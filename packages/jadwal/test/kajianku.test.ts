@@ -1,74 +1,85 @@
 import { describe, expect, it } from "vitest";
 
-import { susunKajianku, type DataKajianku, type Pola, type WaktuKajian } from "../src/index.ts";
+import {
+  buildMyLectures,
+  type MyLecturesData,
+  type Pattern,
+  type LectureTiming,
+} from "../src/index.ts";
 
 // Data Kajianku seperti yang disimpan untuk offline, disusun ulang di klien dengan modul jadwal.
 
-const fauzan = { id: "p-fauzan", nama: "Ahmad Fauzan" };
-const rizal = { id: "p-rizal", nama: "Rizal Maulana" };
+const fauzan = { id: "p-fauzan", name: "Ahmad Fauzan" };
+const rizal = { id: "p-rizal", name: "Rizal Maulana" };
 const istiqlal = {
   id: "t-istiqlal",
-  nama: "Istiqlal",
-  lokasi: { lat: -6.1702, lng: 106.8313 },
-  zonaWaktu: "WIB" as const,
+  name: "Istiqlal",
+  location: { lat: -6.1702, lng: 106.8313 },
+  timeZone: "WIB" as const,
 };
 const cutMeutia = {
   id: "t-cut-meutia",
-  nama: "Cut Meutia",
-  lokasi: { lat: -6.1867, lng: 106.8335 },
-  zonaWaktu: "WIB" as const,
+  name: "Cut Meutia",
+  location: { lat: -6.1867, lng: 106.8335 },
+  timeZone: "WIB" as const,
 };
 
-const data: DataKajianku<
-  { id: string; judul: string; pola: Pola; waktu: WaktuKajian; pemateri: (typeof fauzan)[] },
+const data: MyLecturesData<
+  {
+    id: string;
+    title: string;
+    pattern: Pattern;
+    timing: LectureTiming;
+    speakers: (typeof fauzan)[];
+  },
   typeof istiqlal,
   typeof fauzan
 > = {
-  rentang: { dari: "2026-12-14", sampai: "2027-01-10" },
-  pemateriDiikuti: [fauzan.id],
-  tempatDiikuti: [istiqlal.id],
-  hadir: [{ kajianId: "k-tafsir", tanggal: "2026-12-15" }],
-  kajian: [
+  range: { from: "2026-12-14", until: "2027-01-10" },
+  followedSpeakers: [fauzan.id],
+  followedPlaces: [istiqlal.id],
+  attended: [{ lectureId: "k-tafsir", date: "2026-12-15" }],
+  lectures: [
     {
       // Tempat diikuti: semua Sesi ikut.
-      kajian: {
+      lecture: {
         id: "k-tafsir",
-        judul: "Tafsir Juz 'Amma",
-        pola: { kind: "weekly", days: ["tuesday", "thursday"] },
-        waktu: { kind: "fixed", time: "19:30" },
-        pemateri: [rizal],
+        title: "Tafsir Juz 'Amma",
+        pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
+        timing: { kind: "fixed", time: "19:30" },
+        speakers: [rizal],
       },
-      tempat: istiqlal,
-      perubahan: [{ id: "u-libur", tanggal: "2026-12-17", kind: "cancelled", status: "proposed" }],
+      place: istiqlal,
+      exceptions: [{ id: "u-libur", date: "2026-12-17", kind: "cancelled", status: "proposed" }],
     },
     {
       // Pemateri tetap diikuti.
-      kajian: {
+      lecture: {
         id: "k-sirah",
-        judul: "Sirah Nabawiyah",
-        pola: { kind: "weekly", days: ["wednesday"] },
-        waktu: { kind: "fixed", time: "16:00" },
-        pemateri: [fauzan],
+        title: "Sirah Nabawiyah",
+        pattern: { kind: "weekly", days: ["wednesday"] },
+        timing: { kind: "fixed", time: "16:00" },
+        speakers: [fauzan],
       },
-      tempat: cutMeutia,
-      perubahan: [],
+      place: cutMeutia,
+      exceptions: [],
     },
     {
       // Tidak diikuti, kecuali Sesi Sabtu yang Pemateri penggantinya diikuti.
-      kajian: {
+      lecture: {
         id: "k-kahfi",
-        judul: "Tadabbur Al-Kahfi",
-        pola: { kind: "weekly", days: ["friday", "saturday"] },
-        waktu: { kind: "fixed", time: "09:00" },
-        pemateri: [rizal],
+        title: "Tadabbur Al-Kahfi",
+        pattern: { kind: "weekly", days: ["friday", "saturday"] },
+        timing: { kind: "fixed", time: "09:00" },
+        speakers: [rizal],
       },
-      tempat: cutMeutia,
-      perubahan: [
+      place: cutMeutia,
+      exceptions: [
         {
           id: "u-ganti",
-          tanggal: "2026-12-19",
+          date: "2026-12-19",
           kind: "speaker_changed",
-          pemateri: [fauzan],
+          speakers: [fauzan],
           status: "verified",
         },
       ],
@@ -77,32 +88,34 @@ const data: DataKajianku<
 };
 
 /** tanggal -> [kelompok waktu, judul, jam] */
-function ringkas(hasil: {
-  hari: {
-    tanggal: string;
-    kelompok: {
-      waktu: string;
-      sesi: { kajian: { judul: string }; sesi: { jamMulai: string } }[];
+function compact(result: {
+  days: {
+    date: string;
+    groups: {
+      timing: string;
+      occurrences: { lecture: { title: string }; occurrence: { startTime: string } }[];
     }[];
   }[];
 }) {
   return Object.fromEntries(
-    hasil.hari
-      .filter((h) => h.kelompok.length)
+    result.days
+      .filter((h) => h.groups.length)
       .map((h) => [
-        h.tanggal,
-        h.kelompok.flatMap((k) => k.sesi.map((s) => [k.waktu, s.kajian.judul, s.sesi.jamMulai])),
+        h.date,
+        h.groups.flatMap((k) =>
+          k.occurrences.map((s) => [k.timing, s.lecture.title, s.occurrence.startTime]),
+        ),
       ]),
   );
 }
 
 describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
   it("menyusun Sesi pekan ini per hari dan waktu sholat, sesuai aturan Ikuti", () => {
-    const hasil = susunKajianku(data, { sekarang: new Date("2026-12-15T19:00:00+07:00") });
+    const result = buildMyLectures(data, { nowInstant: new Date("2026-12-15T19:00:00+07:00") });
 
-    expect(hasil.hariIni).toBe("2026-12-15");
-    expect(hasil.sekarang).toBe("2026-12-15T12:00:00.000Z");
-    expect(hasil.hari.map((h) => `${h.hari} ${h.tanggal}`)).toEqual([
+    expect(result.today).toBe("2026-12-15");
+    expect(result.now).toBe("2026-12-15T12:00:00.000Z");
+    expect(result.days.map((h) => `${h.day} ${h.date}`)).toEqual([
       "monday 2026-12-14",
       "tuesday 2026-12-15",
       "wednesday 2026-12-16",
@@ -111,46 +124,49 @@ describe("susunKajianku: timeline sepekan dari data yang diikuti", () => {
       "saturday 2026-12-19",
       "sunday 2026-12-20",
     ]);
-    expect(ringkas(hasil)).toEqual({
-      "2026-12-15": [["isya", "Tafsir Juz 'Amma", "19:30"]],
-      "2026-12-16": [["ashar", "Sirah Nabawiyah", "16:00"]],
-      "2026-12-17": [["isya", "Tafsir Juz 'Amma", "19:30"]],
-      "2026-12-19": [["pagi_siang", "Tadabbur Al-Kahfi", "09:00"]],
+    expect(compact(result)).toEqual({
+      "2026-12-15": [["isha", "Tafsir Juz 'Amma", "19:30"]],
+      "2026-12-16": [["asr", "Sirah Nabawiyah", "16:00"]],
+      "2026-12-17": [["isha", "Tafsir Juz 'Amma", "19:30"]],
+      "2026-12-19": [["morning", "Tadabbur Al-Kahfi", "09:00"]],
     });
   });
 
   it("Sesi dalam bentuk keluaran API: ISO, Perubahan ringkas, Kehadiran", () => {
-    const hasil = susunKajianku(data, { sekarang: new Date("2026-12-15T19:00:00+07:00") });
-    const sesi = (tanggal: string) =>
-      hasil.hari.find((h) => h.tanggal === tanggal)!.kelompok[0]!.sesi[0]!;
+    const result = buildMyLectures(data, { nowInstant: new Date("2026-12-15T19:00:00+07:00") });
+    const occurrence = (date: string) =>
+      result.days.find((h) => h.date === date)!.groups[0]!.occurrences[0]!;
 
-    expect(sesi("2026-12-15")).toMatchObject({
-      tempat: istiqlal,
-      hadir: true,
-      sesi: { mulai: "2026-12-15T12:30:00.000Z", pemateriSemula: null, perubahan: [] },
+    expect(occurrence("2026-12-15")).toMatchObject({
+      place: istiqlal,
+      attended: true,
+      occurrence: { start: "2026-12-15T12:30:00.000Z", originalSpeakers: null, exceptions: [] },
     });
-    expect(sesi("2026-12-17")).toMatchObject({
-      hadir: false,
-      sesi: { libur: true, perubahan: [{ id: "u-libur", jenis: "cancelled", status: "proposed" }] },
+    expect(occurrence("2026-12-17")).toMatchObject({
+      attended: false,
+      occurrence: {
+        cancelled: true,
+        exceptions: [{ id: "u-libur", kind: "cancelled", status: "proposed" }],
+      },
     });
-    expect(sesi("2026-12-19").sesi).toMatchObject({
-      pemateri: [fauzan],
-      pemateriSemula: [rizal],
+    expect(occurrence("2026-12-19").occurrence).toMatchObject({
+      speakers: [fauzan],
+      originalSpeakers: [rizal],
     });
   });
 
   it("pekan lain dipilih lewat tanggal; hari ini tetap dari jam WIB", () => {
-    const hasil = susunKajianku(data, {
-      sekarang: new Date("2026-12-20T23:30:00+07:00"),
-      tanggal: "2026-12-22",
+    const result = buildMyLectures(data, {
+      nowInstant: new Date("2026-12-20T23:30:00+07:00"),
+      date: "2026-12-22",
     });
 
-    expect(hasil.hariIni).toBe("2026-12-20");
-    expect(hasil.hari[0]!.tanggal).toBe("2026-12-21");
-    expect(ringkas(hasil)).toEqual({
-      "2026-12-22": [["isya", "Tafsir Juz 'Amma", "19:30"]],
-      "2026-12-23": [["ashar", "Sirah Nabawiyah", "16:00"]],
-      "2026-12-24": [["isya", "Tafsir Juz 'Amma", "19:30"]],
+    expect(result.today).toBe("2026-12-20");
+    expect(result.days[0]!.date).toBe("2026-12-21");
+    expect(compact(result)).toEqual({
+      "2026-12-22": [["isha", "Tafsir Juz 'Amma", "19:30"]],
+      "2026-12-23": [["asr", "Sirah Nabawiyah", "16:00"]],
+      "2026-12-24": [["isha", "Tafsir Juz 'Amma", "19:30"]],
     });
   });
 });

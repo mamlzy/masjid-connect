@@ -16,21 +16,21 @@ import { Input } from "@workspace/ui/components/input";
 import { ChevronLeft, LocateFixed } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { Pilihan, PilihanBanyak } from "@/components/usulan/isian-jadwal";
-import { MasukDulu } from "@/components/usulan/masuk-dulu";
+import { Choice, MultiChoice } from "@/components/usulan/isian-jadwal";
+import { SignInFirst } from "@/components/usulan/masuk-dulu";
 import { orpc } from "@/lib/orpc";
-import { formatJarak, jarakMeter, type DetailTempat } from "@/lib/tempat";
+import { formatDistance, distanceMeters, type PlaceDetail } from "@/lib/tempat";
 
-const detailTempat = (id: string) => orpc.tempat.detail.queryOptions({ input: { id } });
+const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
 
-type Fasilitas = DetailTempat["fasilitas"][number];
-type JenisTempat = DetailTempat["jenis"];
+type Facility = PlaceDetail["facilities"][number];
+type PlaceKind = PlaceDetail["kind"];
 
 /** Usulan Edit sebuah Tempat Terverifikasi: nama, jenis, posisi, patokan, fasilitas. */
 export const Route = createFileRoute("/tempat/$id_/edit")({
   loader: async ({ context, params }) => {
     try {
-      await context.queryClient.ensureQueryData(detailTempat(params.id));
+      await context.queryClient.ensureQueryData(placeDetail(params.id));
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
@@ -38,33 +38,33 @@ export const Route = createFileRoute("/tempat/$id_/edit")({
     }
   },
   head: () => ({ meta: [{ title: "Koreksi Tempat · Masjid Connect" }] }),
-  component: HalamanEdit,
+  component: EditPage,
 });
 
-function HalamanEdit() {
+function EditPage() {
   const { id } = Route.useParams();
-  const { data: tempat } = useQuery(detailTempat(id));
-  const { data: saya, isPending } = useQuery(orpc.profil.saya.queryOptions());
-  if (!tempat) return null;
+  const { data: place } = useQuery(placeDetail(id));
+  const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
+  if (!place) return null;
 
-  let isi: ReactNode;
-  if (isPending) isi = <p className="text-muted-foreground">Memuat…</p>;
-  else if (!saya)
-    isi = (
-      <MasukDulu
-        pesan="Masuk dulu untuk mengoreksi data Tempat."
-        kembaliKe={`/tempat/${id}/edit`}
+  let content: ReactNode;
+  if (isPending) content = <p className="text-muted-foreground">Memuat…</p>;
+  else if (!me)
+    content = (
+      <SignInFirst
+        message="Masuk dulu untuk mengoreksi data Tempat."
+        returnTo={`/tempat/${id}/edit`}
       />
     );
-  else if (tempat.status !== "verified") {
-    isi = (
+  else if (place.status !== "verified") {
+    content = (
       <Card>
         <CardContent className="text-sm">
           Tempat ini belum terverifikasi. Bila datanya salah, pilih “Tidak sesuai” di halamannya.
         </CardContent>
       </Card>
     );
-  } else isi = <FormEdit tempat={tempat} />;
+  } else content = <FormEdit place={place} />;
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -79,54 +79,54 @@ function HalamanEdit() {
         </Link>
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold tracking-tight">Koreksi Tempat</h1>
-          <p className="text-muted-foreground truncate text-[13px]">{tempat.nama}</p>
+          <p className="text-muted-foreground truncate text-[13px]">{place.name}</p>
         </div>
       </header>
-      {isi}
+      {content}
     </main>
   );
 }
 
-function FormEdit({ tempat }: { tempat: DetailTempat }) {
+function FormEdit({ place }: { place: PlaceDetail }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [nama, setNama] = useState(tempat.nama);
-  const [jenis, setJenis] = useState<JenisTempat>(tempat.jenis);
-  const [alamat, setAlamat] = useState(tempat.alamat ?? "");
-  const [fasilitas, setFasilitas] = useState<Fasilitas[]>(tempat.fasilitas);
-  const [lokasi, setLokasi] = useState<{ lat: number; lng: number } | null>(null);
-  const [cariLokasi, setCariLokasi] = useState<"diam" | "mencari" | "gagal">("diam");
-  const [sudahAda, setSudahAda] = useState(false);
-  const jatah = useQuery(orpc.usulan.jatah.queryOptions());
+  const [name, setName] = useState(place.name);
+  const [kind, setKind] = useState<PlaceKind>(place.kind);
+  const [address, setAddress] = useState(place.address ?? "");
+  const [facilities, setFacilities] = useState<Facility[]>(place.facilities);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [searchLocation, setSearchLocation] = useState<"idle" | "searching" | "failed">("idle");
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const quota = useQuery(orpc.proposal.quota.queryOptions());
 
-  const kirim = useMutation(
-    orpc.usulanEdit.usulkanTempat.mutationOptions({
-      onSuccess: async (hasil) => {
+  const send = useMutation(
+    orpc.editProposal.proposePlace.mutationOptions({
+      onSuccess: async (result) => {
         await Promise.all(
-          [orpc.usulanEdit, orpc.usulan, orpc.konfirmasi].map((r) =>
+          [orpc.editProposal, orpc.proposal, orpc.confirmation].map((r) =>
             queryClient.invalidateQueries({ queryKey: r.key() }),
           ),
         );
-        if (hasil.hasil === "sudah_ada") return setSudahAda(true);
-        await navigate({ to: "/tempat/$id", params: { id: tempat.id } });
+        if (result.result === "already_exists") return setAlreadyExists(true);
+        await navigate({ to: "/tempat/$id", params: { id: place.id } });
       },
     }),
   );
 
-  const pakaiLokasiSaya = () => {
-    if (!("geolocation" in navigator)) return setCariLokasi("gagal");
-    setCariLokasi("mencari");
+  const useMyLocation = () => {
+    if (!("geolocation" in navigator)) return setSearchLocation("failed");
+    setSearchLocation("searching");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setLokasi({ lat: p.coords.latitude, lng: p.coords.longitude });
-        setCariLokasi("diam");
+        setLocation({ lat: p.coords.latitude, lng: p.coords.longitude });
+        setSearchLocation("idle");
       },
-      () => setCariLokasi("gagal"),
+      () => setSearchLocation("failed"),
       { enableHighAccuracy: true, timeout: 15_000 },
     );
   };
 
-  const sisa = jatah.data?.sisa;
+  const remaining = quota.data?.remaining;
 
   return (
     <form
@@ -134,13 +134,13 @@ function FormEdit({ tempat }: { tempat: DetailTempat }) {
       className="grid gap-6 pb-8"
       onSubmit={(e) => {
         e.preventDefault();
-        kirim.mutate({
-          tempatId: tempat.id,
-          nama: nama.trim(),
-          jenis,
-          alamat: alamat.trim(),
-          fasilitas,
-          ...(lokasi && { lokasi }),
+        send.mutate({
+          placeId: place.id,
+          name: name.trim(),
+          kind,
+          address: address.trim(),
+          facilities,
+          ...(location && { location }),
         });
       }}
     >
@@ -149,29 +149,34 @@ function FormEdit({ tempat }: { tempat: DetailTempat }) {
       </p>
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="nama">Nama</FieldLabel>
-          <Input id="nama" value={nama} onValueChange={setNama} />
+          <FieldLabel htmlFor="name">Nama</FieldLabel>
+          <Input id="name" value={name} onValueChange={setName} />
         </Field>
         <FieldSet>
           <FieldLegend>Jenis</FieldLegend>
-          <Pilihan label="Jenis Tempat" nilai={jenis} opsi={PLACE_KIND_LABEL} onUbah={setJenis} />
+          <Choice
+            label="Jenis Tempat"
+            selected={kind}
+            options={PLACE_KIND_LABEL}
+            onChange={setKind}
+          />
         </FieldSet>
         <Field>
-          <FieldLabel htmlFor="alamat">Alamat atau patokan</FieldLabel>
+          <FieldLabel htmlFor="address">Alamat atau patokan</FieldLabel>
           <Input
-            id="alamat"
+            id="address"
             placeholder="Misal: samping pasar, lantai 2"
-            value={alamat}
-            onValueChange={setAlamat}
+            value={address}
+            onValueChange={setAddress}
           />
         </Field>
         <FieldSet>
           <FieldLegend>Fasilitas</FieldLegend>
-          <PilihanBanyak
+          <MultiChoice
             label="Fasilitas"
-            nilai={fasilitas}
-            opsi={FACILITY_LABEL}
-            onUbah={setFasilitas}
+            selected={facilities}
+            options={FACILITY_LABEL}
+            onChange={setFacilities}
           />
         </FieldSet>
         <FieldSet>
@@ -183,46 +188,46 @@ function FormEdit({ tempat }: { tempat: DetailTempat }) {
             <Button
               type="button"
               variant="soft"
-              disabled={cariLokasi === "mencari"}
-              onClick={pakaiLokasiSaya}
+              disabled={searchLocation === "searching"}
+              onClick={useMyLocation}
             >
               <LocateFixed />
-              {cariLokasi === "mencari" ? "Mencari lokasi…" : "Pakai lokasi saya"}
+              {searchLocation === "searching" ? "Mencari lokasi…" : "Pakai lokasi saya"}
             </Button>
-            {lokasi ? (
+            {location ? (
               <>
                 <span className="text-sm">
-                  Pin dipindah {formatJarak(jarakMeter(tempat.lokasi, lokasi))}
+                  Pin dipindah {formatDistance(distanceMeters(place.location, location))}
                 </span>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setLokasi(null)}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setLocation(null)}>
                   Batal
                 </Button>
               </>
             ) : null}
           </div>
-          {cariLokasi === "gagal" ? <FieldError>Lokasi tidak bisa dibaca.</FieldError> : null}
+          {searchLocation === "failed" ? <FieldError>Lokasi tidak bisa dibaca.</FieldError> : null}
         </FieldSet>
       </FieldGroup>
 
       <div className="grid gap-2">
-        {sudahAda ? (
+        {alreadyExists ? (
           <output className="text-primary-ink block text-sm font-semibold">
             Koreksi yang sama sudah ada. Beri Konfirmasi di halaman Tempat.
           </output>
         ) : null}
-        {kirim.error ? (
+        {send.error ? (
           <p role="alert" className="text-destructive text-sm font-semibold">
-            {kirim.error.message}
+            {send.error.message}
           </p>
         ) : null}
-        <Button type="submit" size="lg" disabled={kirim.isPending || sisa === 0}>
-          {kirim.isPending ? "Mengirim…" : "Kirim koreksi"}
+        <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
+          {send.isPending ? "Mengirim…" : "Kirim koreksi"}
         </Button>
-        {jatah.data ? (
+        {quota.data ? (
           <p className="text-muted-foreground text-center text-xs">
-            {sisa === 0
-              ? `Batas ${jatah.data.batas} Usulan per hari tercapai. Coba lagi besok.`
-              : `Sisa ${sisa} dari ${jatah.data.batas} Usulan hari ini.`}
+            {remaining === 0
+              ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
+              : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini.`}
           </p>
         ) : null}
       </div>

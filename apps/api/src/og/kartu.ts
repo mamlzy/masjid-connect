@@ -11,23 +11,23 @@ import satori, { type Font } from "satori";
  * satori (layout -> SVG) lalu resvg (SVG -> PNG). Tanpa layanan berbayar (ADR 0001).
  */
 
-const LEBAR = 1200;
-const TINGGI = 630;
+const WIDTH = 1200;
+const HEIGHT = 630;
 
-const WARNA = {
+const COLORS = {
   primary: "#1E9E5A",
   primaryInk: "#157845",
-  latar: "#F7F3EA",
-  permukaan: "#FFFDF8",
-  garis: "#E7DFCF",
-  tinta: "#1E2823",
+  background: "#F7F3EA",
+  surface: "#FFFDF8",
+  rule: "#E7DFCF",
+  ink: "#1E2823",
   redup: "#6A746E",
-  emas: "#B8901C",
-  emasLembut: "#F5EACB",
+  gold: "#B8901C",
+  softGold: "#F5EACB",
 } as const;
 
 const require = createRequire(import.meta.url);
-const muatFont = (subset: string, weight: 500 | 700 | 800): Font => ({
+const loadFont = (subset: string, weight: 500 | 700 | 800): Font => ({
   name: "Plus Jakarta Sans",
   weight,
   style: "normal",
@@ -38,51 +38,51 @@ const muatFont = (subset: string, weight: 500 | 700 | 800): Font => ({
   ),
 });
 const FONT: Font[] = (["latin", "latin-ext"] as const).flatMap((subset) =>
-  ([500, 700, 800] as const).map((weight) => muatFont(subset, weight)),
+  ([500, 700, 800] as const).map((weight) => loadFont(subset, weight)),
 );
 
 /** Ikon garis (bentuk lucide) sebagai data URI, karena satori menggambar <img> SVG. */
-function ikon(isi: string, warna: string, ukuran: number) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${warna}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${isi}</svg>`;
+function icon(content: string, color: string, size: number) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${content}</svg>`;
   return el("img", {
     src: `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
-    width: ukuran,
-    height: ukuran,
+    width: size,
+    height: size,
     style: { flexShrink: 0 },
   });
 }
 
-const IKON = {
-  jam: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+const ICONS = {
+  time: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
-  pemateri: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-  terverifikasi:
+  speakers: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  verified:
     '<path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z"/><path d="m9 12 2 2 4-4"/>',
 };
 
 /** Ornamen geometri tipis untuk header (sama dengan prototipe). */
-const ORNAMEN = `data:image/svg+xml;base64,${Buffer.from(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${LEBAR}" height="120"><defs><pattern id="o" width="44" height="44" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff" stroke-width="1.2" opacity="0.14"><rect x="12" y="12" width="20" height="20"/><rect x="12" y="12" width="20" height="20" transform="rotate(45 22 22)"/><circle cx="22" cy="22" r="4"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#o)"/></svg>`,
+const ORNAMENT = `data:image/svg+xml;base64,${Buffer.from(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="120"><defs><pattern id="o" width="44" height="44" patternUnits="userSpaceOnUse"><g fill="none" stroke="#fff" stroke-width="1.2" opacity="0.14"><rect x="12" y="12" width="20" height="20"/><rect x="12" y="12" width="20" height="20" transform="rotate(45 22 22)"/><circle cx="22" cy="22" r="4"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#o)"/></svg>`,
 ).toString("base64")}`;
 
-type Gaya = Record<string, string | number>;
-type Simpul = { type: string; props: Record<string, unknown> };
-type Anak = Simpul | string | null | false;
+type Style = Record<string, string | number>;
+type Node = { type: string; props: Record<string, unknown> };
+type Child = Node | string | null | false;
 
-function el(type: string, props: Record<string, unknown>, ...children: Anak[]): Simpul {
-  const anak = children.filter((c): c is Simpul | string => Boolean(c));
-  return { type, props: { ...props, children: anak.length === 1 ? anak[0] : anak } };
+function el(type: string, props: Record<string, unknown>, ...children: Child[]): Node {
+  const child = children.filter((c): c is Node | string => Boolean(c));
+  return { type, props: { ...props, children: child.length === 1 ? child[0] : child } };
 }
-const div = (style: Gaya, ...children: Anak[]) =>
+const div = (style: Style, ...children: Child[]) =>
   el("div", { style: { display: "flex", ...style } }, ...children);
 
 /** Teks satu baris yang dipotong dengan "…" bila terlalu panjang. */
-const satuBaris = (style: Gaya, teks: string) =>
-  div({ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", ...style }, teks);
+const singleLine = (style: Style, text: string) =>
+  div({ overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis", ...style }, text);
 
-function tata(kartu: KartuOg): Simpul {
-  const banyakBaris = kartu.baris.length > 1;
-  const footerTempat = kartu.tempat !== kartu.judul;
+function layout(card: KartuOg): Node {
+  const multiLine = card.lines.length > 1;
+  const placeFooter = card.place !== card.title;
 
   const header = div(
     {
@@ -91,12 +91,12 @@ function tata(kartu: KartuOg): Simpul {
       padding: "0 56px",
       alignItems: "center",
       justifyContent: "space-between",
-      backgroundColor: WARNA.primary,
+      backgroundColor: COLORS.primary,
       color: "#FFFFFF",
     },
     el("img", {
-      src: ORNAMEN,
-      width: LEBAR,
+      src: ORNAMENT,
+      width: WIDTH,
       height: 112,
       style: { position: "absolute", top: 0, left: 0 },
     }),
@@ -109,32 +109,32 @@ function tata(kartu: KartuOg): Simpul {
         fontSize: 26,
         fontWeight: 700,
       },
-      kartu.label,
+      card.label,
     ),
   );
 
-  const judul = div(
+  const title = div(
     {
       display: "block",
-      fontSize: banyakBaris ? 56 : 64,
+      fontSize: multiLine ? 56 : 64,
       fontWeight: 800,
       lineHeight: 1.12,
       letterSpacing: -1.5,
-      color: WARNA.tinta,
+      color: COLORS.ink,
       lineClamp: 2,
     },
-    kartu.judul,
+    card.title,
   );
 
-  const subjudul = kartu.subjudul
+  const subtitle = card.subtitle
     ? div(
         { alignItems: "center", gap: 14, marginTop: 14 },
-        ikon(footerTempat ? IKON.pemateri : IKON.pin, WARNA.primaryInk, 32),
-        satuBaris({ fontSize: 32, fontWeight: 700, color: WARNA.primaryInk }, kartu.subjudul),
+        icon(placeFooter ? ICONS.speakers : ICONS.pin, COLORS.primaryInk, 32),
+        singleLine({ fontSize: 32, fontWeight: 700, color: COLORS.primaryInk }, card.subtitle),
       )
     : null;
 
-  const jadwal = kartu.baris.length
+  const schedule = card.lines.length
     ? div(
         {
           flexDirection: "column",
@@ -142,44 +142,42 @@ function tata(kartu: KartuOg): Simpul {
           marginTop: 28,
           padding: "22px 28px",
           borderRadius: 28,
-          backgroundColor: WARNA.permukaan,
-          border: `2px solid ${WARNA.garis}`,
+          backgroundColor: COLORS.surface,
+          border: `2px solid ${COLORS.rule}`,
         },
-        ...kartu.baris.map((baris) => {
+        ...card.lines.map((line) => {
           // "+N kajian lain": ringkasan, bukan jadwal.
-          const ringkasan = baris.startsWith("+");
-          const ukuran = banyakBaris ? 28 : 34;
+          const summary = line.startsWith("+");
+          const size = multiLine ? 28 : 34;
           return div(
             { alignItems: "center", gap: 16 },
-            ringkasan
-              ? div({ width: ukuran, flexShrink: 0 })
-              : ikon(IKON.jam, WARNA.primary, ukuran),
-            satuBaris(
+            summary ? div({ width: size, flexShrink: 0 }) : icon(ICONS.time, COLORS.primary, size),
+            singleLine(
               {
-                fontSize: ukuran,
-                fontWeight: ringkasan ? 500 : 700,
-                color: ringkasan ? WARNA.redup : WARNA.tinta,
+                fontSize: size,
+                fontWeight: summary ? 500 : 700,
+                color: summary ? COLORS.redup : COLORS.ink,
               },
-              baris,
+              line,
             ),
           );
         }),
       )
     : null;
 
-  const kaki = div(
+  const footer = div(
     { alignItems: "center", justifyContent: "space-between", gap: 24, marginTop: "auto" },
-    footerTempat
+    placeFooter
       ? div(
           { alignItems: "center", gap: 12, minWidth: 0, flex: 1 },
-          ikon(IKON.pin, WARNA.redup, 30),
-          satuBaris(
-            { fontSize: 28, fontWeight: 500, color: WARNA.redup },
-            [kartu.tempat, kartu.alamat].filter(Boolean).join(" · "),
+          icon(ICONS.pin, COLORS.redup, 30),
+          singleLine(
+            { fontSize: 28, fontWeight: 500, color: COLORS.redup },
+            [card.place, card.address].filter(Boolean).join(" · "),
           ),
         )
       : div({ flex: 1 }),
-    kartu.terverifikasi
+    card.verified
       ? div(
           {
             alignItems: "center",
@@ -187,12 +185,12 @@ function tata(kartu: KartuOg): Simpul {
             flexShrink: 0,
             padding: "8px 18px",
             borderRadius: 999,
-            backgroundColor: WARNA.emasLembut,
-            color: WARNA.emas,
+            backgroundColor: COLORS.softGold,
+            color: COLORS.gold,
             fontSize: 24,
             fontWeight: 700,
           },
-          ikon(IKON.terverifikasi, WARNA.emas, 26),
+          icon(ICONS.verified, COLORS.gold, 26),
           "Terverifikasi",
         )
       : null,
@@ -200,29 +198,29 @@ function tata(kartu: KartuOg): Simpul {
 
   return div(
     {
-      width: LEBAR,
-      height: TINGGI,
+      width: WIDTH,
+      height: HEIGHT,
       flexDirection: "column",
-      backgroundColor: WARNA.latar,
+      backgroundColor: COLORS.background,
       fontFamily: "Plus Jakarta Sans",
     },
     header,
     div(
       { flex: 1, flexDirection: "column", padding: "44px 56px 40px" },
-      judul,
-      subjudul,
-      jadwal,
-      kaki,
+      title,
+      subtitle,
+      schedule,
+      footer,
     ),
   );
 }
 
 /** Kartu preview share sebagai PNG 1200x630. */
-export async function gambarKartu(kartu: KartuOg): Promise<Uint8Array> {
+export async function cardImage(card: KartuOg): Promise<Uint8Array> {
   // satori menerima pohon elemen berbentuk React tanpa React itu sendiri.
-  const svg = await satori(tata(kartu) as unknown as Parameters<typeof satori>[0], {
-    width: LEBAR,
-    height: TINGGI,
+  const svg = await satori(layout(card) as unknown as Parameters<typeof satori>[0], {
+    width: WIDTH,
+    height: HEIGHT,
     fonts: FONT,
   });
   return new Resvg(svg, { fitTo: { mode: "original" } }).render().asPng();

@@ -1,8 +1,8 @@
-import { zonaDariIana, type ZonaWaktu } from "@workspace/jadwal";
+import { zoneFromIana, type TimeZone } from "@workspace/jadwal";
 import { find } from "geo-tz/all";
 
 /** Titik di laut lepas keluar sebagai zona Etc (tanda Etc terbalik: GMT-7 = UTC+7). */
-const ZONA_LAUT: Record<string, ZonaWaktu> = {
+const SEA_ZONES: Record<string, TimeZone> = {
   "Etc/GMT-7": "WIB",
   "Etc/GMT-8": "WITA",
   "Etc/GMT-9": "WIT",
@@ -18,14 +18,14 @@ const ZONA_LAUT: Record<string, ZonaWaktu> = {
  * sama sejak 1970 (Jayapura jadi Asia/Tokyo, Kuching jadi Asia/Makassar), sehingga
  * Malaysia, Singapura dan Timor Leste tidak bisa dibedakan dari Indonesia.
  */
-export function zonaWaktuDariKoordinat(lat: number, lng: number): ZonaWaktu | null {
-  const zona = find(lat, lng);
-  for (const iana of zona) {
-    const z = zonaDariIana(iana);
+export function timeZoneFromCoordinates(lat: number, lng: number): TimeZone | null {
+  const zones = find(lat, lng);
+  for (const iana of zones) {
+    const z = zoneFromIana(iana);
     if (z) return z;
   }
-  for (const iana of zona) {
-    if (ZONA_LAUT[iana]) return ZONA_LAUT[iana];
+  for (const iana of zones) {
+    if (SEA_ZONES[iana]) return SEA_ZONES[iana];
   }
   return null;
 }

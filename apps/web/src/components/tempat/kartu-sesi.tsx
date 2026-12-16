@@ -1,55 +1,55 @@
 import { Link } from "@tanstack/react-router";
 import { AUDIENCE_LABEL, PRAYER_LABEL } from "@workspace/db/label";
-import { formatJam, type ZonaWaktu } from "@workspace/jadwal";
+import { formatTime, type TimeZone } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, CalendarOff, Clock, MapPin, Radio, Repeat2 } from "lucide-react";
 
-import { AvatarInisial } from "@/components/avatar-inisial";
-import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { InitialsAvatar } from "@/components/avatar-inisial";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
 import {
-  formatTanggalPendek,
-  namaPemateri,
-  type KajianTempat,
-  type PemateriRingkas,
-  type SesiTempat,
+  formatShortDate,
+  speakerName,
+  type PlaceLecture,
+  type SpeakerSummary,
+  type PlaceOccurrence,
 } from "@/lib/tempat";
 
 /**
  * Satu Sesi sebuah Kajian, termasuk libur dan ganti Pemateri. Di luar Detail Tempat
  * (misal Kajianku), isi `tempat` agar nama Tempat tampil; `children` untuk tombol aksi.
  */
-export function KartuSesi({
-  kajian,
-  sesi,
-  zonaTempat,
-  zonaPengunjung,
-  tempat,
+export function OccurrenceCard({
+  lecture,
+  occurrence,
+  placeZone,
+  visitorZone,
+  place,
   className,
   children,
 }: {
-  kajian: Omit<KajianTempat, "sesi">;
-  sesi: SesiTempat;
-  zonaTempat: ZonaWaktu;
-  zonaPengunjung: ZonaWaktu | null;
-  tempat?: { id: string; nama: string };
+  lecture: Omit<PlaceLecture, "occurrences">;
+  occurrence: PlaceOccurrence;
+  placeZone: TimeZone;
+  visitorZone: TimeZone | null;
+  place?: { id: string; name: string };
   className?: string;
   children?: React.ReactNode;
 }) {
-  const usulan = kajian.status === "proposed";
-  const gantiJam = sesi.perubahan.find((p) => p.jenis === "time_changed");
-  const jam = `${sesi.perkiraan ? "~" : ""}${formatJam(sesi.jamMulai, zonaTempat, zonaPengunjung)}`;
+  const proposal = lecture.status === "proposed";
+  const timeChanged = occurrence.exceptions.find((p) => p.kind === "time_changed");
+  const time = `${occurrence.estimate ? "~" : ""}${formatTime(occurrence.startTime, placeZone, visitorZone)}`;
   const label =
-    kajian.waktu.kind === "after_prayer" && !gantiJam
-      ? `Ba'da ${PRAYER_LABEL[kajian.waktu.prayer]} · ${jam}`
-      : jam;
+    lecture.timing.kind === "after_prayer" && !timeChanged
+      ? `Ba'da ${PRAYER_LABEL[lecture.timing.prayer]} · ${time}`
+      : time;
 
   return (
     <article
       className={cn(
         "bg-card grid gap-1.5 rounded-xl border p-3",
-        usulan ? "border-dashed bg-transparent" : "shadow-soft",
+        proposal ? "border-dashed bg-transparent" : "shadow-soft",
         className,
       )}
     >
@@ -57,16 +57,16 @@ export function KartuSesi({
         <span
           className={cn(
             "text-primary-ink text-xs font-extrabold tracking-wide uppercase",
-            usulan && "text-muted-foreground",
-            sesi.libur && "line-through opacity-55",
+            proposal && "text-muted-foreground",
+            occurrence.cancelled && "line-through opacity-55",
           )}
         >
           {label}
         </span>
-        {usulan ? (
-          <Badge variant="usulan">Belum terverifikasi</Badge>
+        {proposal ? (
+          <Badge variant="proposed">Belum terverifikasi</Badge>
         ) : (
-          <Badge variant="terverifikasi">
+          <Badge variant="verified">
             <BadgeCheck />
             Terverifikasi
           </Badge>
@@ -76,34 +76,42 @@ export function KartuSesi({
       <h4
         className={cn(
           "text-[15px] leading-snug font-extrabold",
-          usulan && "text-muted-foreground",
-          sesi.libur && "line-through opacity-55",
+          proposal && "text-muted-foreground",
+          occurrence.cancelled && "line-through opacity-55",
         )}
       >
-        <Link to="/kajian/$id" params={{ id: kajian.id }} className="hover:underline">
-          {kajian.judul}
+        <Link to="/kajian/$id" params={{ id: lecture.id }} className="hover:underline">
+          {lecture.title}
         </Link>
       </h4>
-      {kajian.tema ? <p className="text-muted-foreground -mt-1 text-xs">{kajian.tema}</p> : null}
+      {lecture.topic ? (
+        <p className="text-muted-foreground -mt-1 text-xs">{lecture.topic}</p>
+      ) : null}
 
-      <BarisPemateri pemateri={sesi.pemateri} semula={sesi.pemateriSemula} redup={sesi.libur} />
-      {tempat ? (
+      <SpeakerRow
+        speakers={occurrence.speakers}
+        original={occurrence.originalSpeakers}
+        redup={occurrence.cancelled}
+      />
+      {place ? (
         <Link
           to="/tempat/$id"
-          params={{ id: tempat.id }}
+          params={{ id: place.id }}
           className="text-muted-foreground flex items-center gap-1 text-xs font-semibold hover:underline"
         >
           <MapPin className="size-3.5 shrink-0" />
-          {tempat.nama}
+          {place.name}
         </Link>
       ) : null}
 
-      {kajian.audiens !== "general" || kajian.linkLive ? (
+      {lecture.audience !== "general" || lecture.livestreamUrl ? (
         <div className="flex flex-wrap gap-1.5">
-          {kajian.audiens !== "general" ? <Badge>{AUDIENCE_LABEL[kajian.audiens]}</Badge> : null}
-          {kajian.linkLive ? (
+          {lecture.audience !== "general" ? (
+            <Badge>{AUDIENCE_LABEL[lecture.audience]}</Badge>
+          ) : null}
+          {lecture.livestreamUrl ? (
             <a
-              href={kajian.linkLive}
+              href={lecture.livestreamUrl}
               target="_blank"
               rel="noreferrer"
               className={buttonVariants({
@@ -119,43 +127,46 @@ export function KartuSesi({
         </div>
       ) : null}
 
-      {sesi.libur ? (
-        <Pemberitahuan jenis="libur" status={statusPerubahan(sesi, "cancelled")}>
+      {occurrence.cancelled ? (
+        <Notice kind="cancelled" status={exceptionStatus(occurrence, "cancelled")}>
           <CalendarOff />
-          Libur {formatTanggalPendek(sesi.tanggal)}
-        </Pemberitahuan>
+          Libur {formatShortDate(occurrence.date)}
+        </Notice>
       ) : null}
-      {sesi.pemateriSemula ? (
-        <Pemberitahuan jenis="ganti" status={statusPerubahan(sesi, "speaker_changed")}>
+      {occurrence.originalSpeakers ? (
+        <Notice kind="changed" status={exceptionStatus(occurrence, "speaker_changed")}>
           <Repeat2 />
           Ganti Pemateri
-        </Pemberitahuan>
+        </Notice>
       ) : null}
-      {gantiJam ? (
-        <Pemberitahuan jenis="ganti" status={gantiJam.status}>
+      {timeChanged ? (
+        <Notice kind="changed" status={timeChanged.status}>
           <Clock />
           Jam berubah
-          {kajian.waktu.kind === "fixed" ? ` dari ${kajian.waktu.time}` : ""}
-        </Pemberitahuan>
+          {lecture.timing.kind === "fixed" ? ` dari ${lecture.timing.time}` : ""}
+        </Notice>
       ) : null}
 
-      {kajian.catatan ? <p className="text-muted-foreground text-xs">{kajian.catatan}</p> : null}
+      {lecture.notes ? <p className="text-muted-foreground text-xs">{lecture.notes}</p> : null}
       {children}
     </article>
   );
 }
 
-function statusPerubahan(sesi: SesiTempat, jenis: SesiTempat["perubahan"][number]["jenis"]) {
+function exceptionStatus(
+  occurrence: PlaceOccurrence,
+  kind: PlaceOccurrence["exceptions"][number]["kind"],
+) {
   // Perubahan terakhir yang berlaku menentukan label.
-  return sesi.perubahan.findLast((p) => p.jenis === jenis)?.status ?? "verified";
+  return occurrence.exceptions.findLast((p) => p.kind === kind)?.status ?? "verified";
 }
 
-function Pemberitahuan({
-  jenis,
+function Notice({
+  kind,
   status,
   children,
 }: {
-  jenis: "libur" | "ganti";
+  kind: "cancelled" | "changed";
   status: "proposed" | "verified";
   children: React.ReactNode;
 }) {
@@ -163,7 +174,7 @@ function Pemberitahuan({
     <p
       className={cn(
         "flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-xs font-semibold [&>svg]:size-3.5 [&>svg]:shrink-0",
-        jenis === "libur" ? "bg-destructive/10 text-destructive" : "bg-gold-soft text-gold",
+        kind === "cancelled" ? "bg-destructive/10 text-destructive" : "bg-gold-soft text-gold",
       )}
     >
       {children}
@@ -174,43 +185,43 @@ function Pemberitahuan({
   );
 }
 
-const daftarNama = (daftar: PemateriRingkas[]) => daftar.map(namaPemateri).join(", ");
+const nameList = (list: SpeakerSummary[]) => list.map(speakerName).join(", ");
 
 /** Avatar dan nama Pemateri efektif; Pemateri semula dicoret bila Sesi ganti Pemateri. */
-export function BarisPemateri({
-  pemateri,
-  semula,
+export function SpeakerRow({
+  speakers,
+  original,
   redup,
 }: {
-  pemateri: PemateriRingkas[];
-  semula: PemateriRingkas[] | null;
+  speakers: SpeakerSummary[];
+  original: SpeakerSummary[] | null;
   redup: boolean;
 }) {
-  if (!pemateri.length && !semula?.length) return null;
+  if (!speakers.length && !original?.length) return null;
   return (
     <div className={cn("flex items-center gap-2", redup && "opacity-55")}>
-      {pemateri.length === 1 ? (
-        <AvatarPemateri gender={pemateri[0]!.gender} />
+      {speakers.length === 1 ? (
+        <SpeakerAvatar gender={speakers[0]!.gender} />
       ) : (
         // Beberapa Pemateri: tumpukan avatar inisial, karena tempatnya sempit.
         <span className="flex -space-x-1">
-          {pemateri.slice(0, 3).map((p) => (
-            <AvatarInisial
+          {speakers.slice(0, 3).map((p) => (
+            <InitialsAvatar
               key={p.id}
-              nama={p.nama}
+              name={p.name}
               className="ring-card size-7 text-[10px] ring-2"
             />
           ))}
         </span>
       )}
       <span className="text-xs">
-        {semula ? (
+        {original ? (
           <>
-            <s className="text-muted-foreground">{daftarNama(semula)}</s>{" "}
-            <b className="font-bold">{daftarNama(pemateri) || "Tanpa Pemateri"}</b>
+            <s className="text-muted-foreground">{nameList(original)}</s>{" "}
+            <b className="font-bold">{nameList(speakers) || "Tanpa Pemateri"}</b>
           </>
         ) : (
-          <span className="font-semibold">{daftarNama(pemateri)}</span>
+          <span className="font-semibold">{nameList(speakers)}</span>
         )}
       </span>
     </div>

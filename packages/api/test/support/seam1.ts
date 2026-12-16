@@ -3,9 +3,9 @@ import type { Db } from "@workspace/db";
 import { createTestDatabase, truncateAll, type TestDatabase } from "@workspace/db/dev";
 import { afterAll, afterEach, beforeAll, beforeEach, inject } from "vitest";
 
-import type { AppContext, Pengguna } from "../../src/context.ts";
+import type { AppContext, User } from "../../src/context.ts";
 import { router as appRouter, type AppRouter } from "../../src/router.ts";
-import { FakeClock, FakePhotoStorage, FakePushSender, fakeAdmin, fakePengguna } from "./fakes.ts";
+import { FakeClock, FakePhotoStorage, FakePushSender, fakeAdmin, fakeUser } from "./fakes.ts";
 import { createTestUser } from "./test-user.ts";
 
 export interface Seam1Options {
@@ -41,63 +41,63 @@ export function useSeam1(options: Seam1Options = {}) {
     },
 
     /** Context for one session. Built per call, so clock and fakes stay live. */
-    context(pengguna: Pengguna | null): AppContext {
+    context(user: User | null): AppContext {
       return {
         db: harness.db,
         clock: harness.clock,
-        pengguna,
+        user,
         photoStorage: harness.photoStorage,
         pushSender: harness.pushSender,
       };
     },
 
     /** Router client acting as `pengguna` (null = anonim). Its row is inserted on first call. */
-    as<R extends AnyRouter = AppRouter>(pengguna: Pengguna | null, router?: R): RouterClient<R> {
+    as<R extends AnyRouter = AppRouter>(user: User | null, router?: R): RouterClient<R> {
       // Any router built from our procedure builders takes AppContext.
       const client = createRouterClient((router ?? appRouter) as AppRouter, {
         context: async () => {
-          if (pengguna) await createTestUser(harness.db, pengguna);
-          return harness.context(pengguna);
+          if (user) await createTestUser(harness.db, user);
+          return harness.context(user);
         },
       });
       return client as unknown as RouterClient<R>;
     },
 
-    anonim<R extends AnyRouter = AppRouter>(router?: R) {
+    anonymous<R extends AnyRouter = AppRouter>(router?: R) {
       return harness.as<R>(null, router);
     },
 
     /** A fresh Pengguna each call unless `overrides.id` is given. */
-    pengguna<R extends AnyRouter = AppRouter>(overrides?: Partial<Pengguna>, router?: R) {
-      return harness.as<R>(fakePengguna(overrides), router);
+    user<R extends AnyRouter = AppRouter>(overrides?: Partial<User>, router?: R) {
+      return harness.as<R>(fakeUser(overrides), router);
     },
 
-    admin<R extends AnyRouter = AppRouter>(overrides?: Partial<Pengguna>, router?: R) {
+    admin<R extends AnyRouter = AppRouter>(overrides?: Partial<User>, router?: R) {
       return harness.as<R>(fakeAdmin(overrides), router);
     },
   };
 
   // pg warns once per process when a query is sent on a client that is still busy
   // (e.g. Promise.all on one transaction). Fail the test that caused it.
-  const peringatanQueryBertumpuk: Error[] = [];
-  const catatPeringatan = (w: Error) => {
-    if (w.message.includes("already executing a query")) peringatanQueryBertumpuk.push(w);
+  const overlappingQueryWarnings: Error[] = [];
+  const captureWarnings = (w: Error) => {
+    if (w.message.includes("already executing a query")) overlappingQueryWarnings.push(w);
   };
 
   beforeAll(async () => {
-    process.on("warning", catatPeringatan);
+    process.on("warning", captureWarnings);
     database = await createTestDatabase(inject("templateDb"));
   });
 
   afterEach(() => {
-    const w = peringatanQueryBertumpuk.splice(0);
+    const w = overlappingQueryWarnings.splice(0);
     if (w.length > 0) {
       throw new Error("pg: query sent on a busy client (run queries on one tx sequentially)");
     }
   });
 
   afterAll(async () => {
-    process.off("warning", catatPeringatan);
+    process.off("warning", captureWarnings);
     await database?.dispose();
   });
 

@@ -7,114 +7,112 @@ import {
   useCanGoBack,
   useRouter,
 } from "@tanstack/react-router";
-import { namaHari } from "@workspace/jadwal";
+import { dayName } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, ChevronLeft, ChevronRight, ExternalLink, MapPin } from "lucide-react";
 
-import { AvatarPemateri } from "@/components/avatar-pemateri";
-import { UsulkanFotoPemateri } from "@/components/pemateri/usulkan-foto";
-import { KartuSesi } from "@/components/tempat/kartu-sesi";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
+import { ProposeSpeakerPhoto } from "@/components/pemateri/usulkan-foto";
+import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
 import { orpc } from "@/lib/orpc";
-import { labelLink, namaLengkap, type ProfilPemateri } from "@/lib/pemateri";
-import { formatJarak, formatTanggalPendek, jarakMeter } from "@/lib/tempat";
-import { useLokasiPengunjung, useZonaPengunjung } from "@/lib/use-lokasi";
+import { labelLink, fullName, type SpeakerProfile } from "@/lib/pemateri";
+import { formatDistance, formatShortDate, distanceMeters } from "@/lib/tempat";
+import { useVisitorLocation, useVisitorZone } from "@/lib/use-lokasi";
 
-const profilPemateri = (id: string) => orpc.pemateri.profil.queryOptions({ input: { id } });
+const speakerProfile = (id: string) => orpc.speaker.profile.queryOptions({ input: { id } });
 
 export const Route = createFileRoute("/pemateri/$id")({
   loader: async ({ context, params }) => {
-    let profil: ProfilPemateri;
+    let profile: SpeakerProfile;
     try {
-      profil = await context.queryClient.ensureQueryData(profilPemateri(params.id));
+      profile = await context.queryClient.ensureQueryData(speakerProfile(params.id));
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
       throw e;
     }
     // Pemateri yang sudah digabung Admin: link lama pindah ke profil tujuannya.
-    if (profil.id !== params.id) {
+    if (profile.id !== params.id) {
       throw redirect({
         to: "/pemateri/$id",
-        params: { id: profil.id },
+        params: { id: profile.id },
         replace: true,
         statusCode: 301,
       });
     }
-    return profil;
+    return profile;
   },
   head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData ? `${namaLengkap(loaderData)} · Masjid Connect` : "Masjid Connect" },
-    ],
+    meta: [{ title: loaderData ? `${fullName(loaderData)} · Masjid Connect` : "Masjid Connect" }],
   }),
-  component: HalamanPemateri,
+  component: SpeakerPage,
   notFoundComponent: () => (
     <main className="mx-auto max-w-lg px-4 pt-16">
-      <TombolKembali className="mb-4" />
+      <BackButton className="mb-4" />
       <h1 className="text-2xl font-extrabold">Pemateri tidak ditemukan</h1>
     </main>
   ),
 });
 
-function HalamanPemateri() {
+function SpeakerPage() {
   const { id } = Route.useParams();
-  const { data: profil } = useQuery(profilPemateri(id));
-  if (!profil) return null;
-  return <IsiPemateri profil={profil} />;
+  const { data: profile } = useQuery(speakerProfile(id));
+  if (!profile) return null;
+  return <SpeakerContent profile={profile} />;
 }
 
-function IsiPemateri({ profil }: { profil: ProfilPemateri }) {
-  const zonaPengunjung = useZonaPengunjung();
-  const lokasiPengunjung = useLokasiPengunjung();
-  const usulan = profil.status === "proposed";
+function SpeakerContent({ profile }: { profile: SpeakerProfile }) {
+  const visitorZone = useVisitorZone();
+  const visitorLocation = useVisitorLocation();
+  const proposal = profile.status === "proposed";
 
   // Sesi pekan ini dari semua Tempat, dikelompokkan per tanggal (lokal Tempat).
-  const sesi = profil.kajian
-    .flatMap((kajian) => kajian.sesi.map((s) => ({ kajian, sesi: s })))
-    .toSorted((a, b) => a.sesi.mulai.localeCompare(b.sesi.mulai));
-  const perHari = profil.pekan
-    .map((p) => ({ ...p, sesi: sesi.filter((s) => s.sesi.tanggal === p.tanggal) }))
-    .filter((p) => p.sesi.length);
+  const occurrences = profile.lectures
+    .flatMap((lecture) => lecture.occurrences.map((s) => ({ lecture, occurrence: s })))
+    .toSorted((a, b) => a.occurrence.start.localeCompare(b.occurrence.start));
+  const perDay = profile.week
+    .map((p) => ({ ...p, occurrences: occurrences.filter((s) => s.occurrence.date === p.date) }))
+    .filter((p) => p.occurrences.length);
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6">
-      <TombolKembali />
+      <BackButton />
 
       <header className="mt-3 grid justify-items-center text-center">
-        <AvatarPemateri
-          gender={profil.gender}
-          foto={profil.foto}
+        <SpeakerAvatar
+          gender={profile.gender}
+          photo={profile.photo}
           className="ring-card shadow-soft size-24 ring-4"
-          label={profil.foto ? `Foto ${profil.nama}` : `Foto ${profil.nama} belum ada`}
+          label={profile.photo ? `Foto ${profile.name}` : `Foto ${profile.name} belum ada`}
         />
         <h1
           className={cn(
             "mt-3 text-[22px] leading-tight font-extrabold tracking-tight",
-            usulan && "text-muted-foreground",
+            proposal && "text-muted-foreground",
           )}
         >
-          {namaLengkap(profil)}
+          {fullName(profile)}
         </h1>
-        {profil.alias.length ? (
+        {profile.alias.length ? (
           <p className="text-muted-foreground mt-0.5 text-[13px]">
-            Dikenal juga: {profil.alias.join(", ")}
+            Dikenal juga: {profile.alias.join(", ")}
           </p>
         ) : null}
         <div className="mt-2">
-          {usulan ? (
-            <Badge variant="usulan">Belum terverifikasi</Badge>
+          {proposal ? (
+            <Badge variant="proposed">Belum terverifikasi</Badge>
           ) : (
-            <Badge variant="terverifikasi">
+            <Badge variant="verified">
               <BadgeCheck />
               Terverifikasi
             </Badge>
           )}
         </div>
-        {profil.link.length ? (
+        {profile.links.length ? (
           <ul className="mt-3.5 flex flex-wrap justify-center gap-2">
-            {profil.link.map((url) => (
+            {profile.links.map((url) => (
               <li key={url}>
                 <a
                   href={url}
@@ -129,40 +127,41 @@ function IsiPemateri({ profil }: { profil: ProfilPemateri }) {
             ))}
           </ul>
         ) : null}
-        <UsulkanFotoPemateri pemateriId={profil.id} adaFoto={!!profil.foto} />
+        <ProposeSpeakerPhoto speakerId={profile.id} hasPhoto={!!profile.photo} />
       </header>
 
       <h2 className="mt-6 text-[15px] font-extrabold tracking-tight">Kajian pekan ini</h2>
-      {perHari.length ? (
+      {perDay.length ? (
         <div className="mt-2.5 grid gap-4">
-          {perHari.map((hari) => (
-            <section key={hari.tanggal} aria-label={namaHari(hari.hari)}>
+          {perDay.map((day) => (
+            <section key={day.date} aria-label={dayName(day.day)}>
               <h3 className="text-muted-foreground mb-2 text-xs font-extrabold tracking-wide uppercase">
-                {namaHari(hari.hari)}, {formatTanggalPendek(hari.tanggal)}
-                {hari.tanggal === profil.hariIni ? " · Hari ini" : ""}
+                {dayName(day.day)}, {formatShortDate(day.date)}
+                {day.date === profile.today ? " · Hari ini" : ""}
               </h3>
               <div className="grid gap-2">
-                {hari.sesi.map(({ kajian, sesi: s }) => (
-                  <div key={`${kajian.id}-${s.tanggal}`} className="grid gap-1">
+                {day.occurrences.map(({ lecture, occurrence: s }) => (
+                  <div key={`${lecture.id}-${s.date}`} className="grid gap-1">
                     <Link
                       to="/tempat/$id"
-                      params={{ id: kajian.tempat.id }}
+                      params={{ id: lecture.place.id }}
                       className="text-primary-ink flex items-center gap-1 px-1 text-xs font-bold"
                     >
                       <MapPin className="size-3.5 shrink-0" />
-                      <span className="truncate">{kajian.tempat.nama}</span>
-                      {lokasiPengunjung ? (
+                      <span className="truncate">{lecture.place.name}</span>
+                      {visitorLocation ? (
                         <span className="text-muted-foreground shrink-0 font-semibold">
-                          · {formatJarak(jarakMeter(lokasiPengunjung, kajian.tempat.lokasi))}
+                          ·{" "}
+                          {formatDistance(distanceMeters(visitorLocation, lecture.place.location))}
                         </span>
                       ) : null}
                       <ChevronRight className="size-3.5 shrink-0" />
                     </Link>
-                    <KartuSesi
-                      kajian={kajian}
-                      sesi={s}
-                      zonaTempat={kajian.tempat.zonaWaktu}
-                      zonaPengunjung={zonaPengunjung}
+                    <OccurrenceCard
+                      lecture={lecture}
+                      occurrence={s}
+                      placeZone={lecture.place.timeZone}
+                      visitorZone={visitorZone}
                     />
                   </div>
                 ))}
@@ -179,24 +178,24 @@ function IsiPemateri({ profil }: { profil: ProfilPemateri }) {
   );
 }
 
-function TombolKembali({ className }: { className?: string }) {
+function BackButton({ className }: { className?: string }) {
   const router = useRouter();
-  const bisaKembali = useCanGoBack();
-  const kelas = cn(
+  const canGoBack = useCanGoBack();
+  const classes = cn(
     "bg-card text-foreground shadow-soft grid size-9 place-items-center rounded-full",
     className,
   );
-  return bisaKembali ? (
+  return canGoBack ? (
     <button
       type="button"
       aria-label="Kembali"
-      className={kelas}
+      className={classes}
       onClick={() => router.history.back()}
     >
       <ChevronLeft className="size-5" />
     </button>
   ) : (
-    <Link to="/cari" aria-label="Kembali ke Cari" className={kelas}>
+    <Link to="/cari" aria-label="Kembali ke Cari" className={classes}>
       <ChevronLeft className="size-5" />
     </Link>
   );

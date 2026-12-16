@@ -3,15 +3,15 @@ import { cn } from "@workspace/ui/lib/utils";
 import { PencilLine } from "lucide-react";
 
 import {
-  TombolKonfirmasi,
-  useRingkasanKonfirmasi,
+  ConfirmationButtons,
+  useConfirmationSummary,
 } from "@/components/konfirmasi/tombol-konfirmasi";
 import { orpc } from "@/lib/orpc";
-import type { UsulanEditRingkas } from "@/lib/usulan-edit";
+import type { EditProposalSummary } from "@/lib/usulan-edit";
 
 /** Usulan Edit yang menunggu Konfirmasi untuk sebuah Tempat (dan Kajian-nya) atau satu Kajian. */
-export function useUsulanEdit(target: { tempatId: string } | { kajianId: string }) {
-  const { data } = useQuery(orpc.usulanEdit.daftar.queryOptions({ input: target }));
+export function useEditProposal(target: { placeId: string } | { lectureId: string }) {
+  const { data } = useQuery(orpc.editProposal.list.queryOptions({ input: target }));
   return data ?? [];
 }
 
@@ -19,22 +19,22 @@ export function useUsulanEdit(target: { tempatId: string } | { kajianId: string 
  * Catatan "Ada usulan perubahan: …" di samping data lama yang masih berlaku, dengan
  * tombol Konfirmasi. Data baru diterapkan setelah usulan ini Terverifikasi.
  */
-export function CatatanUsulanEdit({
-  daftar,
+export function EditProposalNote({
+  list,
   className,
 }: {
-  daftar: UsulanEditRingkas[];
+  list: EditProposalSummary[];
   className?: string;
 }) {
-  const konfirmasi = useRingkasanKonfirmasi(
+  const confirmation = useConfirmationSummary(
     "edit_proposal",
-    daftar.map((u) => u.id),
+    list.map((u) => u.id),
   );
-  if (!daftar.length) return null;
+  if (!list.length) return null;
   return (
     <div className={cn("grid gap-2", className)}>
-      {daftar.map((u) => {
-        const ringkasan = konfirmasi.get(u.id);
+      {list.map((u) => {
+        const summary = confirmation.get(u.id);
         return (
           <section
             key={u.id}
@@ -43,18 +43,18 @@ export function CatatanUsulanEdit({
           >
             <p className="flex items-center gap-1.5 font-bold">
               <PencilLine className="size-3.5 shrink-0" />
-              {u.berhenti
+              {u.discontinue
                 ? "Ada usulan: kajian ini sudah tidak diadakan lagi"
                 : "Ada usulan perubahan:"}
             </p>
-            {u.rincian.length ? (
+            {u.details.length ? (
               <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
-                {u.rincian.map((r) => (
+                {u.details.map((r) => (
                   <div key={r.label} className="contents">
                     <dt className="text-muted-foreground font-semibold">{r.label}</dt>
                     <dd>
-                      {r.lama ? <s className="text-muted-foreground mr-1">{r.lama}</s> : null}
-                      <b>{r.baru ?? "(dikosongkan)"}</b>
+                      {r.old ? <s className="text-muted-foreground mr-1">{r.old}</s> : null}
+                      <b>{r.new ?? "(dikosongkan)"}</b>
                     </dd>
                   </div>
                 ))}
@@ -63,11 +63,11 @@ export function CatatanUsulanEdit({
             <p className="text-muted-foreground">
               Data lama berlaku sampai usulan ini terverifikasi.
             </p>
-            {ringkasan ? (
-              <TombolKonfirmasi
-                jenis="edit_proposal"
-                ringkasan={ringkasan}
-                judul="Usulan ini benar?"
+            {summary ? (
+              <ConfirmationButtons
+                kind="edit_proposal"
+                summary={summary}
+                title="Usulan ini benar?"
               />
             ) : null}
           </section>

@@ -4,28 +4,28 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { BadgeCheck, CopyCheck } from "lucide-react";
 
-import { useBeriKonfirmasi } from "@/components/konfirmasi/tombol-konfirmasi";
-import type { TempatMirip } from "@/lib/usulan-tempat";
+import { useGiveConfirmation } from "@/components/konfirmasi/tombol-konfirmasi";
+import type { SimilarPlaces } from "@/lib/usulan-tempat";
 
 /**
  * Sudah ada Tempat bernama mirip di dekat pin: tawarkan Tempat itu (atau Konfirmasi
  * bila masih Usulan) alih-alih membuat Tempat ganda. "Bukan, ini Tempat lain" mengirim
  * dengan `bukanDuplikat`.
  */
-export function TempatMiripPanel({
-  daftar,
-  onBukanDuplikat,
-  mengirim,
+export function SimilarPlacesPanel({
+  list,
+  onNotDuplicate,
+  sending,
 }: {
-  daftar: TempatMirip[];
-  onBukanDuplikat: () => void;
-  mengirim: boolean;
+  list: SimilarPlaces[];
+  onNotDuplicate: () => void;
+  sending: boolean;
 }) {
   const navigate = useNavigate();
-  const beri = useBeriKonfirmasi();
-  const konfirmasi = (id: string) =>
-    beri.mutate(
-      { jenis: "place", id, nilai: "correct" },
+  const give = useGiveConfirmation();
+  const confirmation = (id: string) =>
+    give.mutate(
+      { kind: "place", id, value: "correct" },
       { onSuccess: () => navigate({ to: "/tempat/$id", params: { id } }) },
     );
   return (
@@ -45,30 +45,30 @@ export function TempatMiripPanel({
         </div>
       </div>
       <ul className="grid gap-2">
-        {daftar.map((t) => (
+        {list.map((t) => (
           <li key={t.id} className="bg-card grid gap-2 rounded-xl border p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-bold">{t.nama}</p>
+              <p className="font-bold">{t.name}</p>
               {t.status === "verified" ? (
-                <Badge variant="terverifikasi">
+                <Badge variant="verified">
                   <BadgeCheck />
                   Terverifikasi
                 </Badge>
               ) : (
-                <Badge variant="usulan">Belum terverifikasi</Badge>
+                <Badge variant="proposed">Belum terverifikasi</Badge>
               )}
             </div>
             <p className="text-muted-foreground text-[13px]">
-              {PLACE_KIND_LABEL[t.jenis]} · {t.jarakMeter} m dari pin
-              {t.alamat ? ` · ${t.alamat}` : null}
+              {PLACE_KIND_LABEL[t.kind]} · {t.distanceMeters} m dari pin
+              {t.address ? ` · ${t.address}` : null}
             </p>
             <div className="flex flex-wrap gap-2">
               {t.status === "proposed" ? (
                 <Button
                   type="button"
                   size="sm"
-                  disabled={beri.isPending || mengirim}
-                  onClick={() => konfirmasi(t.id)}
+                  disabled={give.isPending || sending}
+                  onClick={() => confirmation(t.id)}
                 >
                   Ya, ini sama · Konfirmasi
                 </Button>
@@ -87,12 +87,12 @@ export function TempatMiripPanel({
           </li>
         ))}
       </ul>
-      {beri.isError ? (
+      {give.isError ? (
         <p role="alert" className="text-destructive text-[13px] font-semibold">
-          {beri.error.message}
+          {give.error.message}
         </p>
       ) : null}
-      <Button type="button" variant="outline" disabled={mengirim} onClick={onBukanDuplikat}>
+      <Button type="button" variant="outline" disabled={sending} onClick={onNotDuplicate}>
         Bukan, ini Tempat lain
       </Button>
     </section>

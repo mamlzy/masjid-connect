@@ -1,40 +1,43 @@
 import { lectures, places } from "@workspace/db";
-import type { Jam } from "@workspace/jadwal";
+import type { Time } from "@workspace/jadwal";
 import { and, eq, isNotNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 /** Filter penemuan Sesi (Beranda, dan nanti chip Peta). Semua opsional. */
-export const FilterSesiSchema = z.object({
+export const OccurrenceFilterSchema = z.object({
   /** Sembunyikan Kajian atau Tempat yang masih Usulan. */
-  hanyaTerverifikasi: z.boolean().optional(),
+  verifiedOnly: z.boolean().optional(),
   /** Hanya Kajian khusus muslimah. */
-  khususMuslimah: z.boolean().optional(),
+  womenOnly: z.boolean().optional(),
   /** Hanya Kajian yang punya link live. */
-  adaLive: z.boolean().optional(),
+  hasLivestream: z.boolean().optional(),
   /** Rentang jam mulai Sesi (lokal Tempat). Kosong atau tidak diisi: semua. */
-  waktu: z.array(z.enum(["pagi", "siang", "malam"])).optional(),
+  timings: z.array(z.enum(["morning", "afternoon", "evening"])).optional(),
 });
 
-export type FilterSesi = z.infer<typeof FilterSesiSchema>;
+export type OccurrenceFilter = z.infer<typeof OccurrenceFilterSchema>;
 
 /** Syarat SQL atas `kajian` + `tempat` (sudah di-join) untuk filter yang tidak butuh Sesi. */
-export function syaratFilter(filter: FilterSesi = {}): SQL | undefined {
+export function filterConditions(filter: OccurrenceFilter = {}): SQL | undefined {
   return and(
-    filter.hanyaTerverifikasi ? eq(lectures.status, "verified") : undefined,
-    filter.hanyaTerverifikasi ? eq(places.status, "verified") : undefined,
-    filter.khususMuslimah ? eq(lectures.audience, "women") : undefined,
-    filter.adaLive ? isNotNull(lectures.livestreamUrl) : undefined,
+    filter.verifiedOnly ? eq(lectures.status, "verified") : undefined,
+    filter.verifiedOnly ? eq(places.status, "verified") : undefined,
+    filter.womenOnly ? eq(lectures.audience, "women") : undefined,
+    filter.hasLivestream ? isNotNull(lectures.livestreamUrl) : undefined,
   );
 }
 
 /** Pagi sebelum 11:00, siang sebelum 18:00, sisanya malam. */
-export function rentangWaktu(jam: Jam): "pagi" | "siang" | "malam" {
-  if (jam < "11:00") return "pagi";
-  if (jam < "18:00") return "siang";
-  return "malam";
+export function timeRange(time: Time): "morning" | "afternoon" | "evening" {
+  if (time < "11:00") return "morning";
+  if (time < "18:00") return "afternoon";
+  return "evening";
 }
 
 /** Filter yang bergantung pada Sesi (jam setelah Perubahan diterapkan). */
-export function cocokFilterSesi(sesi: { jamMulai: Jam }, filter: FilterSesi = {}): boolean {
-  return !filter.waktu?.length || filter.waktu.includes(rentangWaktu(sesi.jamMulai));
+export function matchesOccurrenceFilter(
+  occurrence: { startTime: Time },
+  filter: OccurrenceFilter = {},
+): boolean {
+  return !filter.timings?.length || filter.timings.includes(timeRange(occurrence.startTime));
 }

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { fakePengguna } from "./support/fakes.ts";
+import { fakeUser } from "./support/fakes.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
+import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/tanam.ts";
 import { createTestUser } from "./support/test-user.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB, jadi pekannya Senin 14 s.d. Ahad 20 Des.
@@ -11,157 +11,157 @@ describe("pemateri.profil", () => {
   const t = useSeam1();
 
   it("menampilkan gelar, alias, link resmi, dan Sesi pekan ini di semua Tempat", async () => {
-    const uah = await tanamPemateri(t.db, {
+    const uah = await seedSpeaker(t.db, {
       name: "Adi Hidayat",
       honorific: "Ustadz",
       aliases: ["UAH"],
       links: ["https://www.youtube.com/@AdiHidayatOfficial"],
       status: "verified",
     });
-    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
-    const makassar = await tanamTempat(t.db, {
+    const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal" });
+    const makassar = await seedPlace(t.db, {
       name: "Masjid Al-Markaz Al-Islami",
       kind: "mosque",
       location: { x: 119.4269, y: -5.1347 },
       timeZone: "WITA",
     });
-    const tafsir = await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    const tafsir = await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Tafsir Al-Qur'an",
       pattern: { kind: "weekly", days: ["thursday"] },
       timing: { kind: "fixed", time: "19:30" },
-      pemateri: [uah.id],
+      speakers: [uah.id],
     });
-    const tabligh = await tanamKajian(t.db, {
-      tempatId: makassar.id,
+    const tabligh = await seedLecture(t.db, {
+      placeId: makassar.id,
       title: "Tabligh Akbar",
       pattern: { kind: "one_off", date: "2026-12-19" },
       timing: { kind: "fixed", time: "08:00" },
-      pemateri: [uah.id],
+      speakers: [uah.id],
     });
     // Di luar pekan ini: tidak ikut.
-    await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Tabligh Tahun Baru",
       pattern: { kind: "one_off", date: "2026-12-31" },
-      pemateri: [uah.id],
+      speakers: [uah.id],
     });
 
-    const profil = await t.anonim().pemateri.profil({ id: uah.id });
+    const profile = await t.anonymous().speaker.profile({ id: uah.id });
 
-    expect(profil).toMatchObject({
+    expect(profile).toMatchObject({
       id: uah.id,
-      nama: "Adi Hidayat",
-      gelar: "Ustadz",
+      name: "Adi Hidayat",
+      honorific: "Ustadz",
       gender: "male",
       status: "verified",
       alias: ["UAH"],
-      link: ["https://www.youtube.com/@AdiHidayatOfficial"],
-      hariIni: "2026-12-15",
-      pekan: expect.arrayContaining([{ tanggal: "2026-12-14", hari: "monday" }]),
+      links: ["https://www.youtube.com/@AdiHidayatOfficial"],
+      today: "2026-12-15",
+      week: expect.arrayContaining([{ date: "2026-12-14", day: "monday" }]),
     });
     expect(
-      profil.kajian.map((k) => ({
+      profile.lectures.map((k) => ({
         id: k.id,
-        tempat: k.tempat.nama,
-        sesi: k.sesi.map((s) => `${s.tanggal} ${s.jamMulai}`),
+        place: k.place.name,
+        occurrences: k.occurrences.map((s) => `${s.date} ${s.startTime}`),
       })),
     ).toEqual([
-      { id: tafsir.id, tempat: "Masjid Istiqlal", sesi: ["2026-12-17 19:30"] },
-      { id: tabligh.id, tempat: "Masjid Al-Markaz Al-Islami", sesi: ["2026-12-19 08:00"] },
+      { id: tafsir.id, place: "Masjid Istiqlal", occurrences: ["2026-12-17 19:30"] },
+      { id: tabligh.id, place: "Masjid Al-Markaz Al-Islami", occurrences: ["2026-12-19 08:00"] },
     ]);
-    expect(profil.kajian[1]!.tempat).toEqual({
+    expect(profile.lectures[1]!.place).toEqual({
       id: makassar.id,
-      nama: "Masjid Al-Markaz Al-Islami",
-      jenis: "mosque",
-      zonaWaktu: "WITA",
-      lokasi: { lng: 119.4269, lat: -5.1347 },
+      name: "Masjid Al-Markaz Al-Islami",
+      kind: "mosque",
+      timeZone: "WITA",
+      location: { lng: 119.4269, lat: -5.1347 },
     });
   });
 
   it("menerapkan Perubahan: libur, digantikan, dan menggantikan Pemateri lain", async () => {
-    const tempat = await tanamTempat(t.db);
-    const uah = await tanamPemateri(t.db, { name: "Adi Hidayat" });
-    const lain = await tanamPemateri(t.db, { name: "Khalid Basalamah" });
-    const rutin = await tanamKajian(t.db, {
-      tempatId: tempat.id,
+    const place = await seedPlace(t.db);
+    const uah = await seedSpeaker(t.db, { name: "Adi Hidayat" });
+    const other = await seedSpeaker(t.db, { name: "Khalid Basalamah" });
+    const recurring = await seedLecture(t.db, {
+      placeId: place.id,
       title: "Tafsir",
       pattern: { kind: "weekly", days: ["monday", "wednesday", "friday"] },
-      pemateri: [uah.id],
+      speakers: [uah.id],
     });
     // Kajian Pemateri lain yang Sabtu ini diisi UAH.
-    const milikLain = await tanamKajian(t.db, {
-      tempatId: tempat.id,
+    const othersOwn = await seedLecture(t.db, {
+      placeId: place.id,
       title: "Fiqih",
       pattern: { kind: "weekly", days: ["thursday", "saturday"] },
-      pemateri: [lain.id],
+      speakers: [other.id],
     });
-    await tanamPerubahan(t.db, {
-      lectureId: rutin.id,
+    await seedException(t.db, {
+      lectureId: recurring.id,
       occurrenceDate: "2026-12-16",
       kind: "cancelled",
     });
-    await tanamPerubahan(t.db, {
-      lectureId: rutin.id,
+    await seedException(t.db, {
+      lectureId: recurring.id,
       occurrenceDate: "2026-12-18",
       kind: "speaker_changed",
-      speakerIds: [lain.id],
+      speakerIds: [other.id],
     });
-    await tanamPerubahan(t.db, {
-      lectureId: milikLain.id,
+    await seedException(t.db, {
+      lectureId: othersOwn.id,
       occurrenceDate: "2026-12-19",
       kind: "speaker_changed",
       speakerIds: [uah.id],
       status: "verified",
     });
     // Perubahan Ditolak tidak berlaku.
-    await tanamPerubahan(t.db, {
-      lectureId: rutin.id,
+    await seedException(t.db, {
+      lectureId: recurring.id,
       occurrenceDate: "2026-12-14",
       kind: "cancelled",
       status: "rejected",
     });
 
-    const profil = await t.anonim().pemateri.profil({ id: uah.id });
+    const profile = await t.anonymous().speaker.profile({ id: uah.id });
 
     expect(
-      profil.kajian.flatMap((k) =>
-        k.sesi.map((s) => ({
-          judul: k.judul,
-          tanggal: s.tanggal,
-          libur: s.libur,
-          pemateri: s.pemateri.map((p) => p.nama),
-          semula: s.pemateriSemula?.map((p) => p.nama) ?? null,
+      profile.lectures.flatMap((k) =>
+        k.occurrences.map((s) => ({
+          title: k.title,
+          date: s.date,
+          cancelled: s.cancelled,
+          speakers: s.speakers.map((p) => p.name),
+          original: s.originalSpeakers?.map((p) => p.name) ?? null,
         })),
       ),
     ).toEqual([
       {
-        judul: "Tafsir",
-        tanggal: "2026-12-14",
-        libur: false,
-        pemateri: ["Adi Hidayat"],
-        semula: null,
+        title: "Tafsir",
+        date: "2026-12-14",
+        cancelled: false,
+        speakers: ["Adi Hidayat"],
+        original: null,
       },
       {
-        judul: "Tafsir",
-        tanggal: "2026-12-16",
-        libur: true,
-        pemateri: ["Adi Hidayat"],
-        semula: null,
+        title: "Tafsir",
+        date: "2026-12-16",
+        cancelled: true,
+        speakers: ["Adi Hidayat"],
+        original: null,
       },
       {
-        judul: "Tafsir",
-        tanggal: "2026-12-18",
-        libur: false,
-        pemateri: ["Khalid Basalamah"],
-        semula: ["Adi Hidayat"],
+        title: "Tafsir",
+        date: "2026-12-18",
+        cancelled: false,
+        speakers: ["Khalid Basalamah"],
+        original: ["Adi Hidayat"],
       },
       {
-        judul: "Fiqih",
-        tanggal: "2026-12-19",
-        libur: false,
-        pemateri: ["Adi Hidayat"],
-        semula: ["Khalid Basalamah"],
+        title: "Fiqih",
+        date: "2026-12-19",
+        cancelled: false,
+        speakers: ["Adi Hidayat"],
+        original: ["Khalid Basalamah"],
       },
     ]);
   });
@@ -170,59 +170,61 @@ describe("pemateri.profil", () => {
 describe("pemateri.profil: data yang disembunyikan", () => {
   const t = useSeam1();
 
-  async function akunDitahan() {
-    const ditahan = fakePengguna({ ditahan: true });
-    await createTestUser(t.db, ditahan);
-    return ditahan.id;
+  async function onHoldAccount() {
+    const onHold = fakeUser({ onHold: true });
+    await createTestUser(t.db, onHold);
+    return onHold.id;
   }
 
   it("NOT_FOUND untuk Pemateri yang tidak ada, digabung ke Pemateri Ditolak, atau Usulan akun Ditahan", async () => {
-    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat", status: "rejected" });
-    const digabung = await tanamPemateri(t.db, { name: "UAH", mergedIntoId: tujuan.id });
-    const usulanDitahan = await tanamPemateri(t.db, {
+    const target = await seedSpeaker(t.db, { name: "Adi Hidayat", status: "rejected" });
+    const merged = await seedSpeaker(t.db, { name: "UAH", mergedIntoId: target.id });
+    const onHoldProposal = await seedSpeaker(t.db, {
       name: "Nama Palsu",
       status: "proposed",
-      proposerId: await akunDitahan(),
+      proposerId: await onHoldAccount(),
     });
 
-    for (const id of [crypto.randomUUID(), digabung.id, usulanDitahan.id]) {
-      await expect(t.anonim().pemateri.profil({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    for (const id of [crypto.randomUUID(), merged.id, onHoldProposal.id]) {
+      await expect(t.anonymous().speaker.profile({ id })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
     }
   });
 
   it("tidak menampilkan Kajian Ditolak, Berhenti, di Tempat Ditolak, atau Usulan akun Ditahan", async () => {
-    const pengusulDitahan = await akunDitahan();
-    const uah = await tanamPemateri(t.db, { name: "Adi Hidayat" });
-    const tempat = await tanamTempat(t.db);
-    const tempatDitolak = await tanamTempat(t.db, { status: "rejected" });
-    const tempatDitahan = await tanamTempat(t.db, {
+    const proposerOnHold = await onHoldAccount();
+    const uah = await seedSpeaker(t.db, { name: "Adi Hidayat" });
+    const place = await seedPlace(t.db);
+    const rejectedPlace = await seedPlace(t.db, { status: "rejected" });
+    const onHoldPlace = await seedPlace(t.db, {
       status: "proposed",
-      proposerId: pengusulDitahan,
+      proposerId: proposerOnHold,
     });
-    const tampil = await tanamKajian(t.db, { tempatId: tempat.id, pemateri: [uah.id] });
-    await tanamKajian(t.db, { tempatId: tempat.id, status: "rejected", pemateri: [uah.id] });
-    await tanamKajian(t.db, { tempatId: tempat.id, status: "discontinued", pemateri: [uah.id] });
-    await tanamKajian(t.db, { tempatId: tempatDitolak.id, pemateri: [uah.id] });
-    await tanamKajian(t.db, { tempatId: tempatDitahan.id, pemateri: [uah.id] });
-    await tanamKajian(t.db, {
-      tempatId: tempat.id,
+    const visible = await seedLecture(t.db, { placeId: place.id, speakers: [uah.id] });
+    await seedLecture(t.db, { placeId: place.id, status: "rejected", speakers: [uah.id] });
+    await seedLecture(t.db, { placeId: place.id, status: "discontinued", speakers: [uah.id] });
+    await seedLecture(t.db, { placeId: rejectedPlace.id, speakers: [uah.id] });
+    await seedLecture(t.db, { placeId: onHoldPlace.id, speakers: [uah.id] });
+    await seedLecture(t.db, {
+      placeId: place.id,
       status: "proposed",
-      proposerId: pengusulDitahan,
-      pemateri: [uah.id],
+      proposerId: proposerOnHold,
+      speakers: [uah.id],
     });
     // Info libur dari akun Ditahan tidak diterapkan.
-    await tanamPerubahan(t.db, {
-      lectureId: tampil.id,
+    await seedException(t.db, {
+      lectureId: visible.id,
       occurrenceDate: "2026-12-15",
       kind: "cancelled",
-      proposerId: pengusulDitahan,
+      proposerId: proposerOnHold,
     });
 
-    const profil = await t.anonim().pemateri.profil({ id: uah.id });
+    const profile = await t.anonymous().speaker.profile({ id: uah.id });
 
-    expect(profil.kajian.map((k) => k.id)).toEqual([tampil.id]);
-    expect(profil.kajian[0]!.sesi).toEqual([
-      expect.objectContaining({ tanggal: "2026-12-15", libur: false, perubahan: [] }),
+    expect(profile.lectures.map((k) => k.id)).toEqual([visible.id]);
+    expect(profile.lectures[0]!.occurrences).toEqual([
+      expect.objectContaining({ date: "2026-12-15", cancelled: false, exceptions: [] }),
     ]);
   });
 });

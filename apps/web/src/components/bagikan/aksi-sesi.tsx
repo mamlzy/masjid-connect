@@ -1,110 +1,106 @@
-import { formatJam, tanggalLokal } from "@workspace/jadwal";
+import { formatTime, localDate } from "@workspace/jadwal";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { CalendarPlus, Download, Repeat } from "lucide-react";
 import { useId, useState } from "react";
 
-import { TombolBagikan } from "@/components/bagikan/tombol-bagikan";
-import { tanggalSesi, urlHalaman } from "@/lib/bagikan";
+import { ShareButton } from "@/components/bagikan/tombol-bagikan";
+import { occurrenceDate, pageUrl } from "@/lib/bagikan";
 import {
-  bisaBerulang,
-  linkGoogleSesi,
-  unduhIcsBerulang,
-  unduhIcsSesi,
-  type TempatKalender,
+  canRepeat,
+  googleCalendarLink,
+  downloadRecurringIcs,
+  downloadOccurrenceIcs,
+  type CalendarPlace,
 } from "@/lib/kalender";
-import { namaPemateri, type KajianTempat, type SesiTempat } from "@/lib/tempat";
+import { speakerName, type PlaceLecture, type PlaceOccurrence } from "@/lib/tempat";
 
-type KajianDasar = Omit<KajianTempat, "sesi">;
+type BaseLecture = Omit<PlaceLecture, "occurrences">;
 
 /**
  * Tombol Bagikan dan Kalender untuk satu Sesi. Taruh sebagai `children` KartuSesi (detail
  * Tempat, halaman Kajian) atau di kartu Beranda. Kalender: Google Calendar dan .ics untuk Sesi ini, plus .ics
  * berulang untuk Kajian Rutin berjam pasti. Kajian "ba'da" hanya per Sesi.
  */
-export function AksiSesi({
-  kajian,
-  sesi,
-  tempat,
-  hariIni,
-  sebelum,
-  kelasBaris = "flex gap-1.5 [&>*]:flex-1",
-  kelasTombol,
+export function OccurrenceActions({
+  lecture,
+  occurrence,
+  place,
+  today,
+  before,
+  rowClass = "flex gap-1.5 [&>*]:flex-1",
+  buttonClass,
 }: {
-  kajian: KajianDasar;
-  sesi: SesiTempat;
-  tempat: TempatKalender;
+  lecture: BaseLecture;
+  occurrence: PlaceOccurrence;
+  place: CalendarPlace;
   /** Tanggal hari ini di Tempat: awal acara berulang. Default: menurut jam perangkat. */
-  hariIni?: string;
+  today?: string;
   /** Tombol lain di depan baris yang sama, misal Rute. */
-  sebelum?: React.ReactNode;
-  kelasBaris?: string;
-  kelasTombol?: string;
+  before?: React.ReactNode;
+  rowClass?: string;
+  buttonClass?: string;
 }) {
-  const [buka, setBuka] = useState(false);
+  const [open, setOpen] = useState(false);
   const idPanel = useId();
 
-  const isi = () => {
-    const jam = `${sesi.perkiraan ? "~" : ""}${formatJam(sesi.jamMulai, tempat.zonaWaktu)}`;
-    const pemateri = sesi.pemateri.map(namaPemateri).join(", ");
+  const content = () => {
+    const time = `${occurrence.estimate ? "~" : ""}${formatTime(occurrence.startTime, place.timeZone)}`;
+    const speakers = occurrence.speakers.map(speakerName).join(", ");
     return {
-      judul: kajian.judul,
-      teks: [`*${kajian.judul}*`, pemateri, `${tanggalSesi(sesi)} · ${jam}`, tempat.nama]
+      title: lecture.title,
+      text: [`*${lecture.title}*`, speakers, `${occurrenceDate(occurrence)} · ${time}`, place.name]
         .filter(Boolean)
         .join("\n"),
-      url: urlHalaman(`/kajian/${kajian.id}`),
+      url: pageUrl(`/kajian/${lecture.id}`),
     };
   };
 
   return (
     <div className="grid gap-1.5">
-      <div className={kelasBaris}>
-        {sebelum}
-        <TombolBagikan isi={isi} variant="soft" size="sm" className={kelasTombol} />
-        {sesi.libur ? null : (
+      <div className={rowClass}>
+        {before}
+        <ShareButton shareContent={content} variant="soft" size="sm" className={buttonClass} />
+        {occurrence.cancelled ? null : (
           <Button
             type="button"
-            variant={buka ? "secondary" : "outline"}
+            variant={open ? "secondary" : "outline"}
             size="sm"
-            className={kelasTombol}
-            aria-expanded={buka}
+            className={buttonClass}
+            aria-expanded={open}
             aria-controls={idPanel}
-            onClick={() => setBuka((b) => !b)}
+            onClick={() => setOpen((b) => !b)}
           >
             <CalendarPlus />
             Kalender
           </Button>
         )}
       </div>
-      {buka && !sesi.libur ? (
+      {open && !occurrence.cancelled ? (
         <div id={idPanel} className="bg-secondary grid gap-1 rounded-[10px] p-1.5">
           <a
-            href={linkGoogleSesi(kajian, sesi, tempat)}
+            href={googleCalendarLink(lecture, occurrence, place)}
             target="_blank"
             rel="noreferrer"
-            className={pilihan}
+            className={choice}
           >
             <CalendarPlus />
-            Google Calendar · {tanggalSesi(sesi)}
+            Google Calendar · {occurrenceDate(occurrence)}
           </a>
           <button
             type="button"
-            className={pilihan}
-            onClick={() => unduhIcsSesi(kajian, sesi, tempat)}
+            className={choice}
+            onClick={() => downloadOccurrenceIcs(lecture, occurrence, place)}
           >
             <Download />
-            Unduh .ics · {tanggalSesi(sesi)}
+            Unduh .ics · {occurrenceDate(occurrence)}
           </button>
-          {bisaBerulang(kajian) ? (
+          {canRepeat(lecture) ? (
             <button
               type="button"
-              className={pilihan}
+              className={choice}
               onClick={() =>
-                unduhIcsBerulang(
-                  kajian,
-                  tempat,
-                  hariIni ?? tanggalLokal(new Date(), tempat.zonaWaktu),
-                )
+                downloadRecurringIcs(lecture, place, today ?? localDate(new Date(), place.timeZone))
               }
             >
               <Repeat />
@@ -117,7 +113,7 @@ export function AksiSesi({
   );
 }
 
-const pilihan = cn(
+const choice = cn(
   buttonVariants({ variant: "ghost", size: "sm" }),
   "bg-card h-9 justify-start font-semibold",
 );

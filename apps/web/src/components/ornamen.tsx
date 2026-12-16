@@ -5,7 +5,7 @@ import { useId } from "react";
  * Ornamen geometri tipis (bintang delapan). Hanya untuk header dan layar kosong.
  * Taruh di dalam elemen `relative`; warnanya mengikuti `currentColor`.
  */
-export function Ornamen({ className }: { className?: string }) {
+export function Ornament({ className }: { className?: string }) {
   const id = useId();
   return (
     <svg

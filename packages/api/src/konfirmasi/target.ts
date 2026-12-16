@@ -10,71 +10,71 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { kabarkanKajianBaru } from "../notifikasi/kajian-baru.ts";
-import { kabarkanPerubahan } from "../perubahan/kabar.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, TEMPAT_TAMPIL, PERUBAHAN_TAMPIL } from "../tampil.ts";
-import { USULAN_EDIT_TAMPIL } from "../usulan-edit/tampil.ts";
-import { terapkanUsulanEdit } from "../usulan-edit/terapkan.ts";
+import { announceNewLecture } from "../notifikasi/kajian-baru.ts";
+import { announceException } from "../perubahan/kabar.ts";
+import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_PLACE, VISIBLE_EXCEPTION } from "../tampil.ts";
+import { VISIBLE_EDIT_PROPOSAL } from "../usulan-edit/tampil.ts";
+import { applyEditProposal } from "../usulan-edit/terapkan.ts";
 
-export type StatusUsulan = "proposed" | "verified" | "rejected";
+export type ProposalStatus = "proposed" | "verified" | "rejected";
 
-export interface BarisTarget {
+export interface TargetRow {
   id: string;
-  status: StatusUsulan;
-  pengusulId: string | null;
+  status: ProposalStatus;
+  proposerId: string | null;
 }
 
 /**
  * Satu jenis data yang bisa diberi Konfirmasi. Tiket yang menambah jenis Usulan
  * (Usulan Edit, dst.) cukup menambah satu entri di `TARGET_KONFIRMASI`.
  */
-export interface TargetKonfirmasi {
+export interface ConfirmationTarget {
   /**
    * Baris yang tampil ke publik di antara `ids`. Dengan `kunci`, baris dikunci
    * (FOR UPDATE) sampai transaksi selesai, supaya hitungan Konfirmasi tidak balapan.
    */
-  muat(db: Db | Tx, ids: string[], kunci?: boolean): Promise<BarisTarget[]>;
+  load(db: Db | Tx, ids: string[], key?: boolean): Promise<TargetRow[]>;
   /** Simpan status baru. Efek ikutan (Pemateri, Ditahan) diurus `ubahStatus`. */
-  simpanStatus(tx: Tx, id: string, status: StatusUsulan): Promise<void>;
+  saveStatus(tx: Tx, id: string, status: ProposalStatus): Promise<void>;
   /** Efek ikutan khusus jenis ini saat menjadi Terverifikasi. */
-  setelahTerverifikasi?(tx: Tx, id: string): Promise<void>;
+  afterVerified?(tx: Tx, id: string): Promise<void>;
 }
 
-const kolom = <
+const column = <
   T extends typeof lectures | typeof places | typeof exceptions | typeof editProposals,
 >(
   t: T,
 ) => ({
   id: t.id,
   status: t.status,
-  pengusulId: t.proposerId,
+  proposerId: t.proposerId,
 });
 
-const statusUsulan = (rows: { id: string; status: string; pengusulId: string | null }[]) =>
-  rows.map((r) => ({ ...r, status: r.status as StatusUsulan }));
+const proposalStatus = (rows: { id: string; status: string; proposerId: string | null }[]) =>
+  rows.map((r) => ({ ...r, status: r.status as ProposalStatus }));
 
 /** Jenis yang sudah bisa dikonfirmasi. "speaker" ada di enum DB, belum di sini. */
-export const JENIS_TARGET = ["lecture", "place", "exception", "edit_proposal"] as const;
-export type JenisTarget = (typeof JENIS_TARGET)[number];
+export const TARGET_KINDS = ["lecture", "place", "exception", "edit_proposal"] as const;
+export type TargetKind = (typeof TARGET_KINDS)[number];
 
-export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
+export const CONFIRMATION_TARGETS: Record<TargetKind, ConfirmationTarget> = {
   lecture: {
-    async muat(db, ids, kunci) {
+    async load(db, ids, key) {
       const q = db
-        .select(kolom(lectures))
+        .select(column(lectures))
         .from(lectures)
         .innerJoin(places, eq(lectures.placeId, places.id))
-        .where(and(inArray(lectures.id, ids), KAJIAN_DAN_TEMPAT_TAMPIL));
-      return statusUsulan(kunci ? await q.for("update", { of: lectures }) : await q);
+        .where(and(inArray(lectures.id, ids), VISIBLE_LECTURE_AND_PLACE));
+      return proposalStatus(key ? await q.for("update", { of: lectures }) : await q);
     },
-    async simpanStatus(tx, id, status) {
+    async saveStatus(tx, id, status) {
       await tx.update(lectures).set({ status }).where(eq(lectures.id, id));
     },
     /**
      * Pemateri menjadi Terverifikasi begitu salah satu Kajian-nya Terverifikasi, dan
      * pengikut Pemateri-nya baru diberi kabar "Kajian baru" sekarang (bukan saat Usulan).
      */
-    async setelahTerverifikasi(tx, id) {
+    async afterVerified(tx, id) {
       await tx
         .update(speakers)
         .set({ status: "verified" })
@@ -90,59 +90,59 @@ export const TARGET_KONFIRMASI: Record<JenisTarget, TargetKonfirmasi> = {
             ),
           ),
         );
-      await kabarkanKajianBaru(tx, id);
+      await announceNewLecture(tx, id);
     },
   },
   place: {
-    async muat(db, ids, kunci) {
+    async load(db, ids, key) {
       const q = db
-        .select(kolom(places))
+        .select(column(places))
         .from(places)
-        .where(and(inArray(places.id, ids), TEMPAT_TAMPIL));
-      return statusUsulan(kunci ? await q.for("update") : await q);
+        .where(and(inArray(places.id, ids), VISIBLE_PLACE));
+      return proposalStatus(key ? await q.for("update") : await q);
     },
-    async simpanStatus(tx, id, status) {
+    async saveStatus(tx, id, status) {
       await tx.update(places).set({ status }).where(eq(places.id, id));
     },
   },
   exception: {
-    async muat(db, ids, kunci) {
+    async load(db, ids, key) {
       const q = db
-        .select(kolom(exceptions))
+        .select(column(exceptions))
         .from(exceptions)
         .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
         .innerJoin(places, eq(lectures.placeId, places.id))
-        .where(and(inArray(exceptions.id, ids), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL));
-      return statusUsulan(kunci ? await q.for("update", { of: exceptions }) : await q);
+        .where(and(inArray(exceptions.id, ids), VISIBLE_EXCEPTION, VISIBLE_LECTURE_AND_PLACE));
+      return proposalStatus(key ? await q.for("update", { of: exceptions }) : await q);
     },
-    async simpanStatus(tx, id, status) {
+    async saveStatus(tx, id, status) {
       await tx.update(exceptions).set({ status }).where(eq(exceptions.id, id));
     },
     /** Titik kait push #22: Perubahan Terverifikasi (lewat Konfirmasi atau Admin). */
-    async setelahTerverifikasi(tx, id) {
-      await kabarkanPerubahan(tx, { jenis: "verified", perubahanId: id });
+    async afterVerified(tx, id) {
+      await announceException(tx, { kind: "verified", exceptionId: id });
     },
   },
   edit_proposal: {
-    async muat(db, ids, kunci) {
+    async load(db, ids, key) {
       const q = db
-        .select(kolom(editProposals))
+        .select(column(editProposals))
         .from(editProposals)
-        .where(and(inArray(editProposals.id, ids), USULAN_EDIT_TAMPIL));
-      return statusUsulan(kunci ? await q.for("update") : await q);
+        .where(and(inArray(editProposals.id, ids), VISIBLE_EDIT_PROPOSAL));
+      return proposalStatus(key ? await q.for("update") : await q);
     },
-    async simpanStatus(tx, id, status) {
+    async saveStatus(tx, id, status) {
       await tx.update(editProposals).set({ status }).where(eq(editProposals.id, id));
     },
     /** Data lama berlaku sampai di sini: perubahan diterapkan ke Kajian atau Tempat-nya. */
-    async setelahTerverifikasi(tx, id) {
-      await terapkanUsulanEdit(tx, id);
+    async afterVerified(tx, id) {
+      await applyEditProposal(tx, id);
     },
   },
 };
 
 /** Tabel berisi Usulan (punya `status` dan `pengusulId`). */
-export type SumberUsulan =
+export type ProposalSource =
   | typeof lectures
   | typeof places
   | typeof exceptions
@@ -153,7 +153,7 @@ export type SumberUsulan =
  * Tabel Usulan yang bisa Ditolak, untuk aturan Ditahan (≥3 Usulan Ditolak) dan riwayat
  * pengusul di antrean Admin.
  */
-export const SUMBER_DITOLAK: SumberUsulan[] = [
+export const REJECTED_SOURCES: ProposalSource[] = [
   lectures,
   places,
   exceptions,

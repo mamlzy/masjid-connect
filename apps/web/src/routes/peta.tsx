@@ -8,19 +8,19 @@ import { BadgeCheck, ChevronRight, MapPin, MapPinPlus, Navigation, Radio, X } fr
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
 
-import { KartuSesiArea } from "@/components/peta/kartu-sesi-area";
-import { KotakCariPeta } from "@/components/peta/kotak-cari-peta";
-import { PetaTempat, type Pandangan } from "@/components/peta/peta-tempat";
-import { pilihanPeta, type IsiRingkasan } from "@/lib/cari-di-peta";
-import type { HasilCariPeta, HasilTempatCari } from "@/lib/cari-peta";
-import { filterDariChip, type Chip } from "@/lib/filter-chip";
-import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
+import { AreaOccurrenceCard } from "@/components/peta/kartu-sesi-area";
+import { MapSearchBox } from "@/components/peta/kotak-cari-peta";
+import { PlaceMap, type View } from "@/components/peta/peta-tempat";
+import { mapSelection, type SummaryContent } from "@/lib/cari-di-peta";
+import type { MapSearchResult, PlaceSearchResult } from "@/lib/cari-peta";
+import { filterFromChip, type Chip } from "@/lib/filter-chip";
+import { useVerifiedOnly } from "@/lib/hanya-terverifikasi";
 import { orpc } from "@/lib/orpc";
 import type { Outputs } from "@/lib/orpc";
-import { TENGAH_AWAL } from "@/lib/peta/config";
-import type { FokusPeta } from "@/lib/peta/fokus";
-import { useTema } from "@/lib/peta/use-tema";
-import { linkRute } from "@/lib/tempat";
+import { INITIAL_CENTER } from "@/lib/peta/config";
+import type { MapFocus } from "@/lib/peta/fokus";
+import { useTheme } from "@/lib/peta/use-tema";
+import { directionsLink } from "@/lib/tempat";
 
 import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
 
@@ -29,133 +29,133 @@ export const Route = createFileRoute("/peta")({
     meta: [{ title: "Peta · Masjid Connect" }],
     links: [{ rel: "stylesheet", href: mapCss }],
   }),
-  component: Peta,
+  component: MapPage,
 });
 
 // Chip menyaring Kajian (pin menonjol dan daftar di sheet); "Terverifikasi" juga
 // menyembunyikan Tempat Usulan.
 const FILTER: { id: Chip; label: string; icon?: React.ReactNode }[] = [
-  { id: "terverifikasi", label: "Terverifikasi", icon: <BadgeCheck /> },
-  { id: "hari-ini", label: "Hari ini" },
-  { id: "muslimah", label: "Khusus muslimah" },
-  { id: "malam", label: "Malam" },
+  { id: "verified", label: "Terverifikasi", icon: <BadgeCheck /> },
+  { id: "today", label: "Hari ini" },
+  { id: "women", label: "Khusus muslimah" },
+  { id: "evening", label: "Malam" },
   { id: "live", label: "Live", icon: <Radio /> },
 ];
 
-type PinTempat = Outputs["peta"]["tempat"]["tempat"][number];
-const TANPA_TEMPAT: PinTempat[] = [];
-const TANPA_CLUSTER: Outputs["peta"]["tempat"]["cluster"] = [];
+type PlacePin = Outputs["map"]["place"]["places"][number];
+const NO_PLACE: PlacePin[] = [];
+const NO_CLUSTER: Outputs["map"]["place"]["clusters"] = [];
 
-const PANDANGAN_KOSONG: Pandangan = {
-  batas: { barat: 0, selatan: 0, timur: 1, utara: 1 },
+const EMPTY_VIEW: View = {
+  bounds: { west: 0, south: 0, east: 1, north: 1 },
   zoom: 0,
 };
 
-function Peta() {
-  const tema = useTema();
-  const [pandangan, setPandangan] = useState<Pandangan | null>(null);
+function MapPage() {
+  const theme = useTheme();
+  const [view, setView] = useState<View | null>(null);
   // Titik tengah yang terlihat (di atas sheet), titik awal pin "Usulkan Tempat".
-  const [tengah, setTengah] = useState<{ lng: number; lat: number } | null>(null);
-  const [filterLain, setFilter] = useState<Set<Chip>>(() => new Set(["hari-ini"]));
-  const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
-  const filter = new Set(filterLain);
-  if (hanyaTerverifikasi) filter.add("terverifikasi");
-  const chip = filterDariChip(filter);
-  const ubahFilter = (id: Chip, aktif: boolean) => {
-    if (id === "terverifikasi") return setHanyaTerverifikasi(aktif);
-    setFilter((lama) => {
-      const baru = new Set(lama);
-      if (aktif) baru.add(id);
-      else baru.delete(id);
-      return baru;
+  const [center, setCenter] = useState<{ lng: number; lat: number } | null>(null);
+  const [otherFilters, setFilter] = useState<Set<Chip>>(() => new Set(["today"]));
+  const [verifiedOnly, setVerifiedOnly] = useVerifiedOnly();
+  const filter = new Set(otherFilters);
+  if (verifiedOnly) filter.add("verified");
+  const chip = filterFromChip(filter);
+  const changeFilter = (id: Chip, active: boolean) => {
+    if (id === "verified") return setVerifiedOnly(active);
+    setFilter((old) => {
+      const next = new Set(old);
+      if (active) next.add(id);
+      else next.delete(id);
+      return next;
     });
   };
 
   const { data, isError } = useQuery(
-    orpc.peta.tempat.queryOptions({
+    orpc.map.place.queryOptions({
       input: {
-        ...(pandangan ?? PANDANGAN_KOSONG),
+        ...(view ?? EMPTY_VIEW),
         filter:
-          chip.filter || chip.hariIni
-            ? { ...chip.filter, ...(chip.hariIni ? { hariIni: true } : {}) }
+          chip.filter || chip.today
+            ? { ...chip.filter, ...(chip.today ? { today: true } : {}) }
             : undefined,
       },
-      enabled: pandangan !== null,
+      enabled: view !== null,
       placeholderData: keepPreviousData,
     }),
   );
   const area = useQuery(
-    orpc.sesi.diArea.queryOptions({
+    orpc.occurrence.inArea.queryOptions({
       input: {
-        batas: (pandangan ?? PANDANGAN_KOSONG).batas,
-        hariIni: chip.hariIni,
+        bounds: (view ?? EMPTY_VIEW).bounds,
+        today: chip.today,
         filter: chip.filter,
       },
-      enabled: pandangan !== null,
+      enabled: view !== null,
       placeholderData: keepPreviousData,
     }),
   );
-  const tempat = data?.tempat ?? TANPA_TEMPAT;
-  const cluster = data?.cluster ?? TANPA_CLUSTER;
+  const places = data?.places ?? NO_PLACE;
+  const clusters = data?.clusters ?? NO_CLUSTER;
 
   // Ringkasan disimpan saat dipilih, jadi tetap ada meski pin keluar dari layar.
-  const [terpilih, setTerpilih] = useState<IsiRingkasan | null>(null);
-  const pilih = (id: string | null) =>
-    setTerpilih(id ? (tempat.find((t) => t.id === id) ?? null) : null);
+  const [selected, setSelected] = useState<SummaryContent | null>(null);
+  const select = (id: string | null) =>
+    setSelected(id ? (places.find((t) => t.id === id) ?? null) : null);
 
   // Hasil pencarian: Tempat dibuka seperti pin yang diketuk (walau pin-nya belum dimuat),
   // alamat hanya menggerakkan peta. Chip filter tidak disentuh.
-  const [fokus, setFokus] = useState<FokusPeta | null>(null);
-  const pilihHasil = (hasil: HasilCariPeta) => {
-    const pilihan = pilihanPeta(hasil);
-    setFokus(pilihan.fokus);
-    setTerpilih(pilihan.ringkasan);
+  const [focus, setFocus] = useState<MapFocus | null>(null);
+  const selectResult = (result: MapSearchResult) => {
+    const choice = mapSelection(result);
+    setFocus(choice.focus);
+    setSelected(choice.summary);
   };
 
   const sheet = useRef<HTMLElement>(null);
-  const [tinggiSheet, setTinggiSheet] = useState(0);
+  const [sheetHeight, setSheetHeight] = useState(0);
   useEffect(() => {
     const el = sheet.current;
     if (!el) return;
-    const pengamat = new ResizeObserver(() => setTinggiSheet(el.offsetHeight));
-    pengamat.observe(el);
-    return () => pengamat.disconnect();
+    const observer = new ResizeObserver(() => setSheetHeight(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
   return (
     <main className="bg-background fixed inset-0 overflow-hidden">
-      <PetaTempat
-        tema={tema}
-        tempat={tempat}
-        cluster={cluster}
-        terpilih={terpilih?.id ?? null}
-        ruangBawah={tinggiSheet}
-        fokus={fokus}
-        onPandanganBerubah={setPandangan}
-        onTengahBerubah={setTengah}
-        onPilih={pilih}
+      <PlaceMap
+        theme={theme}
+        places={places}
+        clusters={clusters}
+        selected={selected?.id ?? null}
+        bottomSpace={sheetHeight}
+        focus={focus}
+        onViewChange={setView}
+        onCenterChange={setCenter}
+        onSelect={select}
       />
 
       {/* Di atas sheet (z-20), supaya daftar hasil yang panjang tidak tertutup sheet. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-30 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <KotakCariPeta
-          tengah={tengah ?? TENGAH_AWAL}
-          onPilih={pilihHasil}
-          labelTempat={labelStatus}
+        <MapSearchBox
+          center={center ?? INITIAL_CENTER}
+          onSelect={selectResult}
+          placeLabel={labelStatus}
           className="pointer-events-auto mb-2 sm:max-w-md"
         />
         <div className="pointer-events-auto -mx-4 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4 pb-1">
           {FILTER.map((f) => {
-            const aktif = filter.has(f.id);
+            const active = filter.has(f.id);
             return (
               <button
                 key={f.id}
                 type="button"
-                aria-pressed={aktif}
-                onClick={() => ubahFilter(f.id, !aktif)}
+                aria-pressed={active}
+                onClick={() => changeFilter(f.id, !active)}
                 className={cn(
                   "shadow-soft inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3.5 text-[13px] font-semibold whitespace-nowrap transition-colors [&>svg]:size-3.5",
-                  aktif
+                  active
                     ? "bg-primary text-primary-foreground border-transparent"
                     : "bg-card text-foreground border-border",
                 )}
@@ -175,19 +175,19 @@ function Peta() {
 
       <section
         ref={sheet}
-        aria-label={terpilih ? "Ringkasan Tempat" : "Daftar di area ini"}
+        aria-label={selected ? "Ringkasan Tempat" : "Daftar di area ini"}
         className="bg-background absolute inset-x-0 bottom-0 z-20 mx-auto max-w-lg rounded-t-[26px] pb-24 shadow-[0_-6px_20px_rgb(0_0_0/0.12)]"
       >
         <div aria-hidden className="bg-border mx-auto mt-2 mb-1 h-1 w-10 rounded-full" />
-        {terpilih ? (
-          <RingkasanTempat tempat={terpilih} onTutup={() => setTerpilih(null)} />
+        {selected ? (
+          <PlaceSummary place={selected} onClose={() => setSelected(null)} />
         ) : (
           <div className="pt-1.5">
             <div className="flex items-baseline justify-between px-4">
               <h2 className="text-[15px] font-extrabold tracking-tight">
                 {area.data
-                  ? `${area.data.jumlah} kajian ${chip.hariIni ? "hari ini" : "7 hari ke depan"}`
-                  : chip.hariIni
+                  ? `${area.data.count} kajian ${chip.today ? "hari ini" : "7 hari ke depan"}`
+                  : chip.today
                     ? "Kajian hari ini"
                     : "Kajian 7 hari ke depan"}
               </h2>
@@ -197,21 +197,21 @@ function Peta() {
             </div>
             {area.isError ? (
               <p className="text-destructive px-4 pt-1 text-sm">Gagal memuat kajian di area ini.</p>
-            ) : area.data && !area.data.sesi.length ? (
+            ) : area.data && !area.data.occurrences.length ? (
               <p className="text-muted-foreground px-4 pt-1 text-sm">
                 Belum ada kajian yang cocok di area ini. Geser atau perkecil peta.
               </p>
             ) : null}
-            {area.data?.sesi.length ? (
+            {area.data?.occurrences.length ? (
               <ul className="flex [scrollbar-width:none] gap-2.5 overflow-x-auto px-4 pt-3 pb-1">
-                {area.data.sesi.map((s) => (
-                  <li key={`${s.kajian.id}:${s.sesi.tanggal}`} className="flex shrink-0">
-                    <KartuSesiArea item={s} tampilkanTanggal={!chip.hariIni} />
+                {area.data.occurrences.map((s) => (
+                  <li key={`${s.lecture.id}:${s.occurrence.date}`} className="flex shrink-0">
+                    <AreaOccurrenceCard item={s} showDate={!chip.today} />
                   </li>
                 ))}
               </ul>
             ) : null}
-            <UsulkanTempat tengah={tengah} zoom={pandangan?.zoom ?? null} />
+            <ProposePlace center={center} zoom={view?.zoom ?? null} />
           </div>
         )}
       </section>
@@ -220,11 +220,11 @@ function Peta() {
 }
 
 /** Ajakan mengusulkan Tempat baru, mulai dari tengah peta yang sedang dilihat. */
-function UsulkanTempat({
-  tengah,
+function ProposePlace({
+  center,
   zoom,
 }: {
-  tengah: { lng: number; lat: number } | null;
+  center: { lng: number; lat: number } | null;
   zoom: number | null;
 }) {
   return (
@@ -232,7 +232,7 @@ function UsulkanTempat({
       <p className="text-muted-foreground text-[13px]">Tempat kajian belum ada di peta?</p>
       <Link
         to="/tempat/usulkan"
-        search={tengah && zoom !== null ? { ...tengah, zoom: Math.round(zoom) } : {}}
+        search={center && zoom !== null ? { ...center, zoom: Math.round(zoom) } : {}}
         className={buttonVariants({ variant: "soft", size: "sm" })}
       >
         <MapPinPlus />
@@ -244,51 +244,51 @@ function UsulkanTempat({
 
 function StatusBadge({ status }: { status: "proposed" | "verified" }) {
   return status === "verified" ? (
-    <Badge variant="terverifikasi">
+    <Badge variant="verified">
       <BadgeCheck />
       Terverifikasi
     </Badge>
   ) : (
-    <Badge variant="usulan">Belum terverifikasi</Badge>
+    <Badge variant="proposed">Belum terverifikasi</Badge>
   );
 }
 
 /** Label hasil Tempat di kotak pencarian Peta: status, bukan "Sudah ada di peta". */
-function labelStatus(tempat: HasilTempatCari) {
-  return <StatusBadge status={tempat.status} />;
+function labelStatus(place: PlaceSearchResult) {
+  return <StatusBadge status={place.status} />;
 }
 
-function RingkasanTempat({ tempat, onTutup }: { tempat: IsiRingkasan; onTutup: () => void }) {
-  const rute = linkRute(tempat.lokasi).googleMaps;
+function PlaceSummary({ place, onClose }: { place: SummaryContent; onClose: () => void }) {
+  const route = directionsLink(place.location).googleMaps;
   return (
     <div className="px-4 pt-1.5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge>{PLACE_KIND_LABEL[tempat.jenis]}</Badge>
-          <StatusBadge status={tempat.status} />
+          <Badge>{PLACE_KIND_LABEL[place.kind]}</Badge>
+          <StatusBadge status={place.status} />
         </div>
-        <Button variant="ghost" size="icon-sm" aria-label="Tutup" onClick={onTutup}>
+        <Button variant="ghost" size="icon-sm" aria-label="Tutup" onClick={onClose}>
           <X />
         </Button>
       </div>
-      <h2 className="mt-1.5 text-lg leading-snug font-extrabold tracking-tight">{tempat.nama}</h2>
-      {tempat.alamat ? (
+      <h2 className="mt-1.5 text-lg leading-snug font-extrabold tracking-tight">{place.name}</h2>
+      {place.address ? (
         <p className="text-muted-foreground mt-1 flex gap-1 text-sm">
           <MapPin className="mt-0.5 size-4 shrink-0" />
-          {tempat.alamat}
+          {place.address}
         </p>
       ) : null}
       <div className="mt-3 flex gap-2">
         <Link
           to="/tempat/$id"
-          params={{ id: tempat.id }}
+          params={{ id: place.id }}
           className={buttonVariants({ variant: "default", size: "sm" })}
         >
           Lihat jadwal
           <ChevronRight />
         </Link>
         <a
-          href={rute}
+          href={route}
           target="_blank"
           rel="noreferrer"
           className={buttonVariants({ variant: "soft", size: "sm" })}

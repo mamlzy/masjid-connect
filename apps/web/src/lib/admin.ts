@@ -2,41 +2,41 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { orpc, type Outputs } from "@/lib/orpc";
 
-export type JenisAntrean = Outputs["admin"]["antrean"]["ringkasan"][number]["jenis"];
-export type ItemAntrean = Outputs["admin"]["antrean"]["daftar"][number];
-export type AkunDitahan = Outputs["admin"]["ditahan"]["daftar"][number];
-export type LaporanFoto = Outputs["admin"]["laporan"]["daftar"][number];
-export type FotoPemateriMenunggu = Outputs["admin"]["fotoPemateri"]["daftar"][number];
+export type QueueKind = Outputs["admin"]["queue"]["summary"][number]["kind"];
+export type QueueItem = Outputs["admin"]["queue"]["list"][number];
+export type OnHoldAccount = Outputs["admin"]["onHold"]["list"][number];
+export type PhotoReport = Outputs["admin"]["report"]["list"][number];
+export type PendingSpeakerPhoto = Outputs["admin"]["speakerPhoto"]["list"][number];
 
 /**
  * Setelah aksi Admin: segarkan data panel dan semua data publik yang mungkin berubah
  * (status, Kajian Berhenti, isian akun yang dipulihkan).
  */
-export function useSegarkanSetelahAksi() {
+export function useRefreshAfterAction() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
       [
         orpc.admin,
-        orpc.pengaturan,
-        orpc.konfirmasi,
-        orpc.tempat,
-        orpc.peta,
-        orpc.sesi,
-        orpc.kajianku,
-        orpc.cari,
-        orpc.pemateri,
-        orpc.bagikan,
+        orpc.settings,
+        orpc.confirmation,
+        orpc.place,
+        orpc.map,
+        orpc.occurrence,
+        orpc.myLectures,
+        orpc.search,
+        orpc.speaker,
+        orpc.share,
       ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
     );
 }
 
 /** "baru saja", "5 menit lalu", "3 hari lalu". */
-export function waktuLalu(iso: string, sekarang = Date.now()): string {
-  const menit = Math.max(0, Math.round((sekarang - new Date(iso).getTime()) / 60_000));
-  if (menit < 1) return "baru saja";
-  if (menit < 60) return `${menit} menit lalu`;
-  const jam = Math.round(menit / 60);
-  if (jam < 24) return `${jam} jam lalu`;
-  return `${Math.round(jam / 24)} hari lalu`;
+export function timeAgo(iso: string, now = Date.now()): string {
+  const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (minutes < 1) return "baru saja";
+  if (minutes < 60) return `${minutes} menit lalu`;
+  const time = Math.round(minutes / 60);
+  if (time < 24) return `${time} jam lalu`;
+  return `${Math.round(time / 24)} hari lalu`;
 }

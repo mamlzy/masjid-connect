@@ -12,117 +12,117 @@ import { aliasedTable, and, asc, eq, inArray, min } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
-import { periksaDitahan } from "../konfirmasi/verifikasi.ts";
+import { checkOnHold } from "../konfirmasi/verifikasi.ts";
 
-const PenggunaRingkasSchema = z.object({ id: z.string(), namaTampilan: z.string() });
+const UserSummarySchema = z.object({ id: z.string(), displayName: z.string() });
 
 /** Satu Foto Jamaah beserta Laporan yang belum ditinjau, untuk antrean Admin. */
-export const LaporanFotoSchema = z.object({
-  foto: z.object({
+export const PhotoReportSchema = z.object({
+  photo: z.object({
     id: z.uuid(),
     url: z.string(),
-    tempat: z.object({ id: z.uuid(), nama: z.string() }),
-    pengunggah: PenggunaRingkasSchema.extend({ ditahan: z.boolean() }),
-    dibuatPada: z.iso.datetime({ offset: true }),
+    place: z.object({ id: z.uuid(), name: z.string() }),
+    uploader: UserSummarySchema.extend({ onHold: z.boolean() }),
+    createdAt: z.iso.datetime({ offset: true }),
   }),
-  laporan: z.array(
+  reports: z.array(
     z.object({
       id: z.uuid(),
-      alasan: z.enum(reportReason.enumValues),
-      catatan: z.string().nullable(),
-      pelapor: PenggunaRingkasSchema,
-      dibuatPada: z.iso.datetime({ offset: true }),
+      reason: z.enum(reportReason.enumValues),
+      note: z.string().nullable(),
+      reporter: UserSummarySchema,
+      createdAt: z.iso.datetime({ offset: true }),
     }),
   ),
 });
-export type LaporanFoto = z.infer<typeof LaporanFotoSchema>;
+export type PhotoReport = z.infer<typeof PhotoReportSchema>;
 
 /**
  * Foto yang punya Laporan menunggu, yang paling lama dilaporkan dulu. Foto akun Ditahan
  * ikut tampil di sini (Admin tetap perlu melihatnya).
  */
-export async function daftarLaporanFoto(
+export async function listPhotoReports(
   db: Db,
   storage: PhotoStorage,
-  batas: number,
-): Promise<LaporanFoto[]> {
-  const menunggu = and(eq(reports.status, "open"), eq(communityPhotos.status, "visible"));
-  const foto = await db
+  limit: number,
+): Promise<PhotoReport[]> {
+  const pending = and(eq(reports.status, "open"), eq(communityPhotos.status, "visible"));
+  const photos = await db
     .select({
       id: communityPhotos.id,
-      kunci: communityPhotos.storageKey,
-      dibuatPada: communityPhotos.createdAt,
-      tempatId: places.id,
-      tempatNama: places.name,
-      pengunggahId: users.id,
-      pengunggahNama: users.displayName,
-      pengunggahDitahan: users.onHold,
-      pertama: min(reports.createdAt),
+      key: communityPhotos.storageKey,
+      createdAt: communityPhotos.createdAt,
+      placeId: places.id,
+      placeName: places.name,
+      uploaderId: users.id,
+      uploaderName: users.displayName,
+      uploaderOnHold: users.onHold,
+      first: min(reports.createdAt),
     })
     .from(reports)
     .innerJoin(communityPhotos, eq(communityPhotos.id, reports.photoId))
     .innerJoin(places, eq(places.id, communityPhotos.placeId))
     .innerJoin(users, eq(users.id, communityPhotos.uploaderId))
-    .where(menunggu)
+    .where(pending)
     .groupBy(communityPhotos.id, places.id, users.id)
     .orderBy(asc(min(reports.createdAt)), asc(communityPhotos.id))
-    .limit(batas);
-  if (!foto.length) return [];
+    .limit(limit);
+  if (!photos.length) return [];
 
-  const pelapor = aliasedTable(users, "pelapor");
+  const reporter = aliasedTable(users, "reporter");
   const rows = await db
     .select({
       id: reports.id,
-      fotoId: reports.photoId,
-      alasan: reports.reason,
-      catatan: reports.note,
-      dibuatPada: reports.createdAt,
-      pelaporId: pelapor.id,
-      pelaporNama: pelapor.displayName,
+      photoId: reports.photoId,
+      reason: reports.reason,
+      note: reports.note,
+      createdAt: reports.createdAt,
+      reporterId: reporter.id,
+      reporterName: reporter.displayName,
     })
     .from(reports)
-    .innerJoin(pelapor, eq(pelapor.id, reports.reporterId))
+    .innerJoin(reporter, eq(reporter.id, reports.reporterId))
     .where(
       and(
         eq(reports.status, "open"),
         inArray(
           reports.photoId,
-          foto.map((f) => f.id),
+          photos.map((f) => f.id),
         ),
       ),
     )
     .orderBy(asc(reports.createdAt), asc(reports.id));
 
-  return foto.map((f) => ({
-    foto: {
+  return photos.map((f) => ({
+    photo: {
       id: f.id,
-      url: storage.publicUrl(f.kunci),
-      tempat: { id: f.tempatId, nama: f.tempatNama },
-      pengunggah: {
-        id: f.pengunggahId,
-        namaTampilan: f.pengunggahNama,
-        ditahan: f.pengunggahDitahan,
+      url: storage.publicUrl(f.key),
+      place: { id: f.placeId, name: f.placeName },
+      uploader: {
+        id: f.uploaderId,
+        displayName: f.uploaderName,
+        onHold: f.uploaderOnHold,
       },
-      dibuatPada: f.dibuatPada.toISOString(),
+      createdAt: f.createdAt.toISOString(),
     },
-    laporan: rows
-      .filter((r) => r.fotoId === f.id)
+    reports: rows
+      .filter((r) => r.photoId === f.id)
       .map((r) => ({
         id: r.id,
-        alasan: r.alasan,
-        catatan: r.catatan,
-        pelapor: { id: r.pelaporId, namaTampilan: r.pelaporNama },
-        dibuatPada: r.dibuatPada.toISOString(),
+        reason: r.reason,
+        note: r.note,
+        reporter: { id: r.reporterId, displayName: r.reporterName },
+        createdAt: r.createdAt.toISOString(),
       })),
   }));
 }
 
 /** Tandai semua Laporan menunggu untuk foto ini sudah ditinjau. Jumlah yang ditandai. */
-async function tandaiDitinjau(tx: Tx, fotoId: string, sekarang: Date): Promise<number> {
+async function markReviewed(tx: Tx, photoId: string, now: Date): Promise<number> {
   const rows = await tx
     .update(reports)
-    .set({ status: "reviewed", reviewedAt: sekarang })
-    .where(and(eq(reports.photoId, fotoId), eq(reports.status, "open")))
+    .set({ status: "reviewed", reviewedAt: now })
+    .where(and(eq(reports.photoId, photoId), eq(reports.status, "open")))
     .returning({ id: reports.id });
   return rows.length;
 }
@@ -132,29 +132,29 @@ async function tandaiDitinjau(tx: Tx, fotoId: string, sekarang: Date): Promise<n
  * pengunggahnya diperiksa untuk aturan Ditahan. Berkasnya dibuang pemanggil setelah
  * transaksi berhasil (kuncinya dikembalikan).
  */
-export async function hapusFotoDilaporkan(
+export async function removeReportedPhoto(
   tx: Tx,
-  fotoId: string,
-  sekarang: Date,
-): Promise<{ kunci: string }> {
-  const [foto] = await tx
-    .select({ kunci: communityPhotos.storageKey, pengunggahId: communityPhotos.uploaderId })
+  photoId: string,
+  now: Date,
+): Promise<{ key: string }> {
+  const [photo] = await tx
+    .select({ key: communityPhotos.storageKey, uploaderId: communityPhotos.uploaderId })
     .from(communityPhotos)
-    .where(and(eq(communityPhotos.id, fotoId), eq(communityPhotos.status, "visible")))
+    .where(and(eq(communityPhotos.id, photoId), eq(communityPhotos.status, "visible")))
     .for("update");
-  if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
+  if (!photo) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
   await tx
     .update(communityPhotos)
-    .set({ status: "removed", removedAt: sekarang })
-    .where(eq(communityPhotos.id, fotoId));
-  await tandaiDitinjau(tx, fotoId, sekarang);
-  await periksaDitahan(tx, foto.pengunggahId);
-  return { kunci: foto.kunci };
+    .set({ status: "removed", removedAt: now })
+    .where(eq(communityPhotos.id, photoId));
+  await markReviewed(tx, photoId, now);
+  await checkOnHold(tx, photo.uploaderId);
+  return { key: photo.key };
 }
 
 /** Abaikan Laporan sebuah foto: foto tetap tampil, Laporannya selesai. */
-export async function abaikanLaporan(tx: Tx, fotoId: string, sekarang: Date): Promise<void> {
-  if (!(await tandaiDitinjau(tx, fotoId, sekarang))) {
+export async function dismissReport(tx: Tx, photoId: string, now: Date): Promise<void> {
+  if (!(await markReviewed(tx, photoId, now))) {
     throw new ORPCError("NOT_FOUND", { message: "Laporan tidak ditemukan" });
   }
 }

@@ -1,6 +1,6 @@
 import type {
   Clock,
-  Pengguna,
+  User,
   PhotoStorage,
   PushMessage,
   PushResult,
@@ -55,18 +55,18 @@ export class FakePushSender implements PushSender {
 let seq = 0;
 
 /** A Pengguna session. Defaults: plain Pengguna, account a year old, not Ditahan. */
-export function fakePengguna(overrides: Partial<Pengguna> = {}): Pengguna {
+export function fakeUser(overrides: Partial<User> = {}): User {
   seq += 1;
   return {
     id: `pengguna-${seq}`,
     email: `pengguna${seq}@contoh.test`,
-    namaTampilan: `Pengguna ${seq}`,
-    peran: "pengguna",
-    ditahan: false,
-    dibuatPada: new Date("2025-12-15T00:00:00+07:00"),
+    displayName: `Pengguna ${seq}`,
+    role: "user",
+    onHold: false,
+    createdAt: new Date("2025-12-15T00:00:00+07:00"),
     ...overrides,
   };
 }
 
-export const fakeAdmin = (overrides: Partial<Pengguna> = {}) =>
-  fakePengguna({ peran: "admin", ...overrides });
+export const fakeAdmin = (overrides: Partial<User> = {}) =>
+  fakeUser({ role: "admin", ...overrides });

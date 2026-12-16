@@ -29,14 +29,14 @@ const base = os.$context<AppContext>().use(async ({ next }) => {
   }
 });
 
-export const publik = base;
+export const publicProcedure = base;
 
-export const butuhLogin = base.use(({ context, next }) => {
-  if (!context.pengguna) throw new ORPCError("UNAUTHORIZED");
-  return next({ context: { pengguna: context.pengguna } });
+export const requireLogin = base.use(({ context, next }) => {
+  if (!context.user) throw new ORPCError("UNAUTHORIZED");
+  return next({ context: { user: context.user } });
 });
 
-export const khususAdmin = butuhLogin.use(({ context, next }) => {
-  if (context.pengguna.peran !== "admin") throw new ORPCError("FORBIDDEN");
+export const adminOnly = requireLogin.use(({ context, next }) => {
+  if (context.user.role !== "admin") throw new ORPCError("FORBIDDEN");
   return next();
 });

@@ -3,8 +3,8 @@
  * karena nama Pemateri dikenali dari huruf kapitalnya.
  * Baris tetap dipisah `\n` supaya kolom berlabel ("Tema: …") masih bisa dibaca per baris.
  */
-export function rapikan(teks: string): string {
-  return teks
+export function tidy(text: string): string {
+  return text
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[’‘`´ʼʻ′]/g, "'")
@@ -15,5 +15,5 @@ export function rapikan(teks: string): string {
 }
 
 /** Batas kata yang juga menganggap apostrof bagian dari kata (Jum'at, Isya'). */
-export const AWAL = String.raw`(?<![\p{L}\p{N}'])`;
-export const AKHIR = String.raw`(?![\p{L}\p{N}])`;
+export const START = String.raw`(?<![\p{L}\p{N}'])`;
+export const END = String.raw`(?![\p{L}\p{N}])`;

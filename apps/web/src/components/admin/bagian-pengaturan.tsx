@@ -4,34 +4,38 @@ import { Field, FieldDescription, FieldLabel } from "@workspace/ui/components/fi
 import { Input } from "@workspace/ui/components/input";
 import { useState } from "react";
 
-import { useSegarkanSetelahAksi } from "@/lib/admin";
+import { useRefreshAfterAction } from "@/lib/admin";
 import { orpc, type Outputs } from "@/lib/orpc";
 
-type Ambang = Outputs["pengaturan"]["ambang"];
+type Thresholds = Outputs["settings"]["threshold"];
 
 /** Ambang verifikasi (ADR 0005). Usulan yang memenuhi ambang baru langsung berpindah status. */
-export function BagianPengaturan() {
-  const ambang = useQuery(orpc.pengaturan.ambang.queryOptions());
-  if (ambang.isError) return <p className="text-destructive text-sm">Gagal memuat pengaturan.</p>;
-  if (ambang.isPending) return <div className="bg-secondary h-56 animate-pulse rounded-xl" />;
-  return <FormAmbang awal={ambang.data} />;
+export function SettingsSection() {
+  const threshold = useQuery(orpc.settings.threshold.queryOptions());
+  if (threshold.isError)
+    return <p className="text-destructive text-sm">Gagal memuat pengaturan.</p>;
+  if (threshold.isPending) return <div className="bg-secondary h-56 animate-pulse rounded-xl" />;
+  return <ThresholdForm start={threshold.data} />;
 }
 
-function FormAmbang({ awal }: { awal: Ambang }) {
-  const [konfirmasi, setKonfirmasi] = useState(String(awal.ambangKonfirmasi));
-  const [skor, setSkor] = useState(String(awal.ambangSkor));
-  const segarkan = useSegarkanSetelahAksi();
-  const ubah = useMutation(orpc.pengaturan.ubahAmbang.mutationOptions({ onSuccess: segarkan }));
-  const nilai = { ambangKonfirmasi: Number(konfirmasi), ambangSkor: Number(skor) };
-  const berubah =
-    nilai.ambangKonfirmasi !== awal.ambangKonfirmasi || nilai.ambangSkor !== awal.ambangSkor;
+function ThresholdForm({ start }: { start: Thresholds }) {
+  const [confirmation, setConfirmation] = useState(String(start.confirmationThreshold));
+  const [score, setScore] = useState(String(start.scoreThreshold));
+  const refresh = useRefreshAfterAction();
+  const update = useMutation(
+    orpc.settings.updateThresholds.mutationOptions({ onSuccess: refresh }),
+  );
+  const value = { confirmationThreshold: Number(confirmation), scoreThreshold: Number(score) };
+  const changed =
+    value.confirmationThreshold !== start.confirmationThreshold ||
+    value.scoreThreshold !== start.scoreThreshold;
 
   return (
     <form
       className="bg-card shadow-soft grid gap-5 rounded-xl border p-4"
       onSubmit={(e) => {
         e.preventDefault();
-        ubah.mutate(nilai);
+        update.mutate(value);
       }}
     >
       <div className="grid gap-5 sm:grid-cols-2">
@@ -43,8 +47,8 @@ function FormAmbang({ awal }: { awal: Ambang }) {
             inputMode="numeric"
             min={1}
             max={50}
-            value={konfirmasi}
-            onChange={(e) => setKonfirmasi(e.target.value)}
+            value={confirmation}
+            onChange={(e) => setConfirmation(e.target.value)}
           />
           <FieldDescription>Dari akun berbeda, untuk menjadi Terverifikasi.</FieldDescription>
         </Field>
@@ -56,22 +60,22 @@ function FormAmbang({ awal }: { awal: Ambang }) {
             inputMode="numeric"
             min={1}
             max={50}
-            value={skor}
-            onChange={(e) => setSkor(e.target.value)}
+            value={score}
+            onChange={(e) => setScore(e.target.value)}
           />
           <FieldDescription>
-            Terverifikasi pada skor ≥ +{skor || "?"}, Ditolak pada skor ≤ −{skor || "?"}.
+            Terverifikasi pada skor ≥ +{score || "?"}, Ditolak pada skor ≤ −{score || "?"}.
           </FieldDescription>
         </Field>
       </div>
-      {ubah.isError ? <p className="text-destructive text-sm">{ubah.error.message}</p> : null}
-      {ubah.isSuccess && !berubah ? (
+      {update.isError ? <p className="text-destructive text-sm">{update.error.message}</p> : null}
+      {update.isSuccess && !changed ? (
         <p className="text-primary-ink text-sm font-semibold">
           Tersimpan. Usulan yang memenuhi ambang baru sudah berpindah status.
         </p>
       ) : null}
-      <Button type="submit" className="justify-self-end" disabled={!berubah || ubah.isPending}>
-        {ubah.isPending ? "Menyimpan…" : "Simpan ambang"}
+      <Button type="submit" className="justify-self-end" disabled={!changed || update.isPending}>
+        {update.isPending ? "Menyimpan…" : "Simpan ambang"}
       </Button>
     </form>
   );

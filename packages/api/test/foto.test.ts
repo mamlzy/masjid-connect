@@ -3,156 +3,154 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamTempat } from "./support/tanam.ts";
+import { seedLecture, seedPlace } from "./support/tanam.ts";
 
-const fixture = (nama: string) => readFileSync(new URL(`./fixtures/foto/${nama}`, import.meta.url));
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/foto/${name}`, import.meta.url));
 
-const teks = (b: Uint8Array) => Buffer.from(b).toString("latin1");
+const text = (b: Uint8Array) => Buffer.from(b).toString("latin1");
 
 /** Berkas seperti yang dikirim browser setelah dikompres di klien. */
-const berkas = (nama = "kecil.webp", type = "image/webp") =>
-  new File([fixture(nama)], nama, { type });
+const file = (name = "kecil.webp", type = "image/webp") =>
+  new File([fixture(name)], name, { type });
 
 describe("foto.unggah", () => {
   const t = useSeam1();
 
   it("menyimpan Foto Jamaah lewat PhotoStorage dan menampilkannya di tab Foto Jamaah", async () => {
-    const tempat = await tanamTempat(t.db);
-    const saya = t.pengguna({ namaTampilan: "Fulan" });
+    const place = await seedPlace(t.db);
+    const me = t.user({ displayName: "Fulan" });
 
-    const foto = await saya.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+    const photo = await me.photo.upload({ placeId: place.id, file: file() });
 
     expect(t.photoStorage.files.size).toBe(1);
-    const [kunci, simpanan] = [...t.photoStorage.files][0]!;
-    expect(simpanan.contentType).toBe("image/webp");
-    expect(foto.url).toBe(t.photoStorage.publicUrl(kunci));
+    const [key, store] = [...t.photoStorage.files][0]!;
+    expect(store.contentType).toBe("image/webp");
+    expect(photo.url).toBe(t.photoStorage.publicUrl(key));
 
-    const galeri = await t.anonim().foto.tempat({ tempatId: tempat.id });
-    expect(galeri.jamaah).toEqual([
+    const gallery = await t.anonymous().photo.place({ placeId: place.id });
+    expect(gallery.community).toEqual([
       expect.objectContaining({
-        id: foto.id,
-        url: foto.url,
-        lebar: 16,
-        tinggi: 12,
-        kajian: null,
-        pengunggah: expect.objectContaining({ namaTampilan: "Fulan" }),
+        id: photo.id,
+        url: photo.url,
+        width: 16,
+        height: 12,
+        lecture: null,
+        uploader: expect.objectContaining({ displayName: "Fulan" }),
       }),
     ]);
-    expect(galeri.arsip).toEqual([]);
+    expect(gallery.archive).toEqual([]);
   });
 
   it("bisa dikaitkan ke Kajian di Tempat itu", async () => {
-    const tempat = await tanamTempat(t.db);
-    const lain = await tanamTempat(t.db, { name: "Masjid Lain", location: { x: 106.9, y: -6.2 } });
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Tafsir Juz 'Amma" });
-    const kajianLain = await tanamKajian(t.db, { tempatId: lain.id });
-    const saya = t.pengguna();
+    const place = await seedPlace(t.db);
+    const other = await seedPlace(t.db, { name: "Masjid Lain", location: { x: 106.9, y: -6.2 } });
+    const lecture = await seedLecture(t.db, { placeId: place.id, title: "Tafsir Juz 'Amma" });
+    const otherLecture = await seedLecture(t.db, { placeId: other.id });
+    const me = t.user();
 
-    const foto = await saya.foto.unggah({
-      tempatId: tempat.id,
-      kajianId: kajian.id,
-      berkas: berkas(),
+    const photo = await me.photo.upload({
+      placeId: place.id,
+      lectureId: lecture.id,
+      file: file(),
     });
-    expect(foto.kajian).toEqual({ id: kajian.id, judul: "Tafsir Juz 'Amma" });
-    const galeri = await t.anonim().foto.tempat({ tempatId: tempat.id });
-    expect(galeri.jamaah[0]!.kajian).toEqual({ id: kajian.id, judul: "Tafsir Juz 'Amma" });
+    expect(photo.lecture).toEqual({ id: lecture.id, title: "Tafsir Juz 'Amma" });
+    const gallery = await t.anonymous().photo.place({ placeId: place.id });
+    expect(gallery.community[0]!.lecture).toEqual({ id: lecture.id, title: "Tafsir Juz 'Amma" });
 
     await expect(
-      saya.foto.unggah({ tempatId: tempat.id, kajianId: kajianLain.id, berkas: berkas() }),
+      me.photo.upload({ placeId: place.id, lectureId: otherLecture.id, file: file() }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Kajian ini tidak ada di Tempat ini" });
     expect(t.photoStorage.files.size).toBe(1);
   });
 
   it("foto dari akun Ditahan tidak tampil publik sampai Admin memulihkannya", async () => {
-    const tempat = await tanamTempat(t.db);
-    const ditahan = t.pengguna({ id: "akun-ditahan", ditahan: true });
-    await t.pengguna().foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+    const place = await seedPlace(t.db);
+    const onHold = t.user({ id: "akun-ditahan", onHold: true });
+    await t.user().photo.upload({ placeId: place.id, file: file() });
 
-    const foto = await ditahan.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
-    expect(foto.id).toBeDefined();
+    const photo = await onHold.photo.upload({ placeId: place.id, file: file() });
+    expect(photo.id).toBeDefined();
 
-    const sebelum = await t.anonim().foto.tempat({ tempatId: tempat.id });
-    expect(sebelum.jamaah.map((f) => f.id)).not.toContain(foto.id);
-    expect(sebelum.jamaah).toHaveLength(1);
+    const before = await t.anonymous().photo.place({ placeId: place.id });
+    expect(before.community.map((f) => f.id)).not.toContain(photo.id);
+    expect(before.community).toHaveLength(1);
     // Pemiliknya pun melihat tampilan publik yang sama.
-    expect((await ditahan.foto.tempat({ tempatId: tempat.id })).jamaah).toHaveLength(1);
+    expect((await onHold.photo.place({ placeId: place.id })).community).toHaveLength(1);
 
-    await t.admin().admin.ditahan.pulihkan({ penggunaId: "akun-ditahan" });
-    const sesudah = await t.anonim().foto.tempat({ tempatId: tempat.id });
-    expect(sesudah.jamaah.map((f) => f.id)).toContain(foto.id);
+    await t.admin().admin.onHold.restore({ userId: "akun-ditahan" });
+    const after = await t.anonymous().photo.place({ placeId: place.id });
+    expect(after.community.map((f) => f.id)).toContain(photo.id);
   });
 
   it("butuh login, dan hanya untuk Tempat yang tampil", async () => {
-    const tempat = await tanamTempat(t.db);
-    const ditolak = await tanamTempat(t.db, { status: "rejected" });
+    const place = await seedPlace(t.db);
+    const rejected = await seedPlace(t.db, { status: "rejected" });
 
     await expect(
-      t.anonim().foto.unggah({ tempatId: tempat.id, berkas: berkas() }),
+      t.anonymous().photo.upload({ placeId: place.id, file: file() }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     await expect(
-      t.pengguna().foto.unggah({ tempatId: ditolak.id, berkas: berkas() }),
+      t.user().photo.upload({ placeId: rejected.id, file: file() }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(t.anonim().foto.tempat({ tempatId: ditolak.id })).rejects.toMatchObject({
+    await expect(t.anonymous().photo.place({ placeId: rejected.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
     expect(t.photoStorage.files.size).toBe(0);
   });
 
   it("membuang EXIF (termasuk lokasi GPS) dan XMP sebelum menyimpan", async () => {
-    const tempat = await tanamTempat(t.db);
-    const asli = fixture("exif-gps.webp");
+    const place = await seedPlace(t.db);
+    const original = fixture("exif-gps.webp");
     // Fixture memang membawa metadata kamera dan lokasi.
-    expect(teks(asli)).toContain("KameraContoh");
-    expect(teks(asli)).toContain("GPSLatitude");
+    expect(text(original)).toContain("KameraContoh");
+    expect(text(original)).toContain("GPSLatitude");
 
-    const foto = await t
-      .pengguna()
-      .foto.unggah({ tempatId: tempat.id, berkas: berkas("exif-gps.webp") });
+    const photo = await t.user().photo.upload({ placeId: place.id, file: file("exif-gps.webp") });
 
-    const [simpanan] = [...t.photoStorage.files.values()];
-    const disimpan = teks(simpanan!.body);
-    expect(disimpan.slice(0, 4)).toBe("RIFF");
-    expect(disimpan.slice(8, 12)).toBe("WEBP");
-    for (const jejak of ["EXIF", "XMP ", "KameraContoh", "GPSLatitude", "Exif"]) {
-      expect(disimpan).not.toContain(jejak);
+    const [store] = [...t.photoStorage.files.values()];
+    const saved = text(store!.body);
+    expect(saved.slice(0, 4)).toBe("RIFF");
+    expect(saved.slice(8, 12)).toBe("WEBP");
+    for (const trace of ["EXIF", "XMP ", "KameraContoh", "GPSLatitude", "Exif"]) {
+      expect(saved).not.toContain(trace);
     }
-    expect(simpanan!.body.length).toBeLessThan(asli.length);
-    expect(foto).toMatchObject({ lebar: 16, tinggi: 12 });
+    expect(store!.body.length).toBeLessThan(original.length);
+    expect(photo).toMatchObject({ width: 16, height: 12 });
   });
 
   it("membatasi 5 foto per hari per akun, menurut jam konteks", async () => {
-    const tempat = await tanamTempat(t.db);
-    const saya = t.pengguna();
-    const unggah = () => saya.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+    const place = await seedPlace(t.db);
+    const me = t.user();
+    const upload = () => me.photo.upload({ placeId: place.id, file: file() });
 
-    expect(await saya.foto.jatah()).toEqual({ batas: 5, terpakai: 0, sisa: 5 });
+    expect(await me.photo.quota()).toEqual({ limit: 5, used: 0, remaining: 5 });
     for (let i = 0; i < 5; i++) {
-      await unggah();
+      await upload();
       t.clock.advance(60 * 60_000);
     }
-    expect(await saya.foto.jatah()).toEqual({ batas: 5, terpakai: 5, sisa: 0 });
-    await expect(unggah()).rejects.toMatchObject({
+    expect(await me.photo.quota()).toEqual({ limit: 5, used: 5, remaining: 0 });
+    await expect(upload()).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
       message: "Batas 5 foto per hari sudah tercapai. Coba lagi besok.",
     });
     expect(t.photoStorage.files.size).toBe(5);
 
     // Akun lain punya jatahnya sendiri.
-    await t.pengguna().foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+    await t.user().photo.upload({ placeId: place.id, file: file() });
 
     // 24 jam setelah foto pertama, jatahnya terbuka satu.
     t.clock.set(new Date(new Date("2026-12-16T19:00:00+07:00").getTime() + 1));
-    expect(await saya.foto.jatah()).toMatchObject({ terpakai: 4, sisa: 1 });
-    await unggah();
-    await expect(unggah()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+    expect(await me.photo.quota()).toMatchObject({ used: 4, remaining: 1 });
+    await upload();
+    await expect(upload()).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
   });
 
   it("menolak berkas yang bukan WebP, walau tipe yang dikirim klien image/webp", async () => {
-    const tempat = await tanamTempat(t.db);
-    const saya = t.pengguna();
+    const place = await seedPlace(t.db);
+    const me = t.user();
 
-    for (const b of [berkas("foto.jpg", "image/webp"), berkas("foto.jpg", "image/jpeg")]) {
-      await expect(saya.foto.unggah({ tempatId: tempat.id, berkas: b })).rejects.toMatchObject({
+    for (const b of [file("foto.jpg", "image/webp"), file("foto.jpg", "image/jpeg")]) {
+      await expect(me.photo.upload({ placeId: place.id, file: b })).rejects.toMatchObject({
         code: "BAD_REQUEST",
         message: "Foto harus berformat WebP",
       });
@@ -161,20 +159,20 @@ describe("foto.unggah", () => {
   });
 
   it("menolak foto yang belum dikompres: berkas terlalu besar atau sisi terlalu panjang", async () => {
-    const tempat = await tanamTempat(t.db);
-    const saya = t.pengguna();
+    const place = await seedPlace(t.db);
+    const me = t.user();
 
-    const lebar = berkas("terlalu-lebar.webp");
-    await expect(saya.foto.unggah({ tempatId: tempat.id, berkas: lebar })).rejects.toMatchObject({
+    const width = file("terlalu-lebar.webp");
+    await expect(me.photo.upload({ placeId: place.id, file: width })).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: "Foto terlalu besar. Sisi terpanjang maksimal 2000 px.",
     });
 
     // WebP sah yang diberi isi tambahan sampai lewat 1 MB.
-    const besar = new File([fixture("kecil.webp"), new Uint8Array(1_100_000)], "besar.webp", {
+    const large = new File([fixture("kecil.webp"), new Uint8Array(1_100_000)], "besar.webp", {
       type: "image/webp",
     });
-    await expect(saya.foto.unggah({ tempatId: tempat.id, berkas: besar })).rejects.toMatchObject({
+    await expect(me.photo.upload({ placeId: place.id, file: large })).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: "Foto terlalu besar. Ukuran maksimal 1 MB.",
     });

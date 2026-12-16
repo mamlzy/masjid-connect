@@ -2,43 +2,43 @@ import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
 
 import {
-  icsBerulang,
-  icsSesi,
+  recurringIcs,
+  occurrenceIcs,
   linkGoogleCalendar,
-  type Pola,
-  type WaktuKajian,
+  type Pattern,
+  type LectureTiming,
 } from "../src/index.ts";
 
-const DIBUAT = new Date("2026-12-15T12:00:00Z");
+const CREATED = new Date("2026-12-15T12:00:00Z");
 
 /** Mengurai .ics dengan ical.js (parser RFC 5545) dan mengembalikan VEVENT pertama. */
-function urai(ics: string) {
-  const kalender = new ICAL.Component(ICAL.parse(ics));
+function parse(ics: string) {
+  const calendar = new ICAL.Component(ICAL.parse(ics));
   // Seperti klien kalender: VTIMEZONE di berkas dipakai untuk TZID.
-  for (const tz of kalender.getAllSubcomponents("vtimezone")) {
+  for (const tz of calendar.getAllSubcomponents("vtimezone")) {
     ICAL.TimezoneService.register(tz);
   }
-  const vevent = kalender.getFirstSubcomponent("vevent");
+  const vevent = calendar.getFirstSubcomponent("vevent");
   if (!vevent) throw new Error("tidak ada VEVENT");
-  return { kalender, vevent, event: new ICAL.Event(vevent) };
+  return { calendar, vevent, event: new ICAL.Event(vevent) };
 }
 
 describe("icsSesi", () => {
   it("satu Sesi menjadi VEVENT dengan judul, waktu, dan lokasi yang benar", () => {
-    const ics = icsSesi(
+    const ics = occurrenceIcs(
       {
         uid: "sesi-k1-2026-12-17@masjid-connect",
-        judul: "Kajian Tafsir Al-Qur'an",
-        deskripsi: "Pemateri: Ust. Ahmad Fauzan",
-        lokasi: "Masjid Istiqlal, Jl. Taman Wijaya Kusuma, Jakarta",
-        mulai: new Date("2026-12-17T12:30:00Z"),
+        title: "Kajian Tafsir Al-Qur'an",
+        description: "Pemateri: Ust. Ahmad Fauzan",
+        location: "Masjid Istiqlal, Jl. Taman Wijaya Kusuma, Jakarta",
+        start: new Date("2026-12-17T12:30:00Z"),
       },
-      DIBUAT,
+      CREATED,
     );
 
-    const { kalender, event } = urai(ics);
-    expect(kalender.getFirstPropertyValue("version")).toBe("2.0");
-    expect(kalender.getFirstPropertyValue("prodid")).toBeTruthy();
+    const { calendar, event } = parse(ics);
+    expect(calendar.getFirstPropertyValue("version")).toBe("2.0");
+    expect(calendar.getFirstPropertyValue("prodid")).toBeTruthy();
     expect(event.uid).toBe("sesi-k1-2026-12-17@masjid-connect");
     expect(event.summary).toBe("Kajian Tafsir Al-Qur'an");
     expect(event.description).toBe("Pemateri: Ust. Ahmad Fauzan");
@@ -50,26 +50,26 @@ describe("icsSesi", () => {
   });
 
   it("memakai CRLF, melipat baris panjang, dan meng-escape koma, titik koma, dan baris baru", () => {
-    const panjang = "Kajian ".repeat(20).trim();
-    const ics = icsSesi(
+    const length = "Kajian ".repeat(20).trim();
+    const ics = occurrenceIcs(
       {
         uid: "u1@masjid-connect",
-        judul: panjang,
-        deskripsi: "Baris satu\nBaris dua; dengan titik koma, dan koma",
-        lokasi: "Aula A, Gedung B",
-        mulai: new Date("2026-12-17T12:30:00Z"),
+        title: length,
+        description: "Baris satu\nBaris dua; dengan titik koma, dan koma",
+        location: "Aula A, Gedung B",
+        start: new Date("2026-12-17T12:30:00Z"),
       },
-      DIBUAT,
+      CREATED,
     );
 
     expect(ics.endsWith("\r\n")).toBe(true);
-    expect(ics.split("\r\n").every((baris) => new TextEncoder().encode(baris).length <= 75)).toBe(
+    expect(ics.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75)).toBe(
       true,
     );
     expect(ics).toContain("Baris satu\\nBaris dua\\; dengan titik koma\\, dan koma");
 
-    const { event } = urai(ics);
-    expect(event.summary).toBe(panjang);
+    const { event } = parse(ics);
+    expect(event.summary).toBe(length);
     expect(event.description).toBe("Baris satu\nBaris dua; dengan titik koma, dan koma");
     expect(event.location).toBe("Aula A, Gedung B");
   });
@@ -80,10 +80,10 @@ describe("linkGoogleCalendar", () => {
     const link = new URL(
       linkGoogleCalendar({
         uid: "u1@masjid-connect",
-        judul: "Kajian Tafsir & Hadits",
-        deskripsi: "Pemateri: Ust. Ahmad Fauzan\nhttps://masjidconnect.id/kajian/k1",
-        lokasi: "Masjid Raya Makassar, Jl. Masjid Raya",
-        mulai: new Date("2026-12-17T11:30:00Z"),
+        title: "Kajian Tafsir & Hadits",
+        description: "Pemateri: Ust. Ahmad Fauzan\nhttps://masjidconnect.id/kajian/k1",
+        location: "Masjid Raya Makassar, Jl. Masjid Raya",
+        start: new Date("2026-12-17T11:30:00Z"),
       }),
     );
 
@@ -99,40 +99,40 @@ describe("linkGoogleCalendar", () => {
 });
 
 /** Waktu mulai (UTC ISO) dari `n` kemunculan pertama acara berulang. */
-function kemunculan(event: ICAL.Event, n: number): string[] {
+function occurrences(event: ICAL.Event, n: number): string[] {
   const iterator = event.iterator();
-  const hasil: string[] = [];
-  for (let t = iterator.next(); t && hasil.length < n; t = iterator.next()) {
-    hasil.push(t.toJSDate().toISOString());
+  const result: string[] = [];
+  for (let t = iterator.next(); t && result.length < n; t = iterator.next()) {
+    result.push(t.toJSDate().toISOString());
   }
-  return hasil;
+  return result;
 }
 
 describe("icsBerulang", () => {
-  const acara = {
+  const recurringEvent = {
     uid: "kajian-k1@masjid-connect",
-    judul: "Kajian Riyadhus Shalihin",
-    lokasi: "Masjid Raya Makassar",
+    title: "Kajian Riyadhus Shalihin",
+    location: "Masjid Raya Makassar",
   };
 
   it("Kajian Rutin mingguan Senin dan Kamis 19:30 WITA berulang tiap pekan mulai kemunculan berikutnya", () => {
-    const ics = icsBerulang(
+    const ics = recurringIcs(
       {
-        ...acara,
-        pola: { kind: "weekly", days: ["monday", "thursday"] },
-        waktu: { kind: "fixed", time: "19:30" },
-        zonaWaktu: "WITA",
+        ...recurringEvent,
+        pattern: { kind: "weekly", days: ["monday", "thursday"] },
+        timing: { kind: "fixed", time: "19:30" },
+        timeZone: "WITA",
         // Selasa: kemunculan pertama Kamis 17 Desember.
-        mulaiDari: "2026-12-15",
+        startFrom: "2026-12-15",
       },
-      DIBUAT,
+      CREATED,
     );
 
-    const { event } = urai(ics!);
+    const { event } = parse(ics!);
     expect(event.summary).toBe("Kajian Riyadhus Shalihin");
     expect(event.isRecurring()).toBe(true);
     expect(event.startDate.zone?.tzid).toBe("Asia/Makassar");
-    expect(kemunculan(event, 5)).toEqual([
+    expect(occurrences(event, 5)).toEqual([
       "2026-12-17T11:30:00.000Z",
       "2026-12-21T11:30:00.000Z",
       "2026-12-24T11:30:00.000Z",
@@ -143,20 +143,20 @@ describe("icsBerulang", () => {
   });
 
   it("Kajian Rutin bulanan Jumat pekan ke-1 dan ke-3 berulang tiap bulan", () => {
-    const ics = icsBerulang(
+    const ics = recurringIcs(
       {
-        ...acara,
-        pola: { kind: "monthly", day: "friday", weeksOfMonth: [3, 1] },
-        waktu: { kind: "fixed", time: "20:00" },
-        zonaWaktu: "WIB",
-        mulaiDari: "2026-12-15",
+        ...recurringEvent,
+        pattern: { kind: "monthly", day: "friday", weeksOfMonth: [3, 1] },
+        timing: { kind: "fixed", time: "20:00" },
+        timeZone: "WIB",
+        startFrom: "2026-12-15",
       },
-      DIBUAT,
+      CREATED,
     );
 
-    const { event } = urai(ics!);
+    const { event } = parse(ics!);
     expect(event.startDate.zone?.tzid).toBe("Asia/Jakarta");
-    expect(kemunculan(event, 5)).toEqual([
+    expect(occurrences(event, 5)).toEqual([
       "2026-12-18T13:00:00.000Z",
       "2027-01-01T13:00:00.000Z",
       "2027-01-15T13:00:00.000Z",
@@ -166,40 +166,43 @@ describe("icsBerulang", () => {
   });
 
   it("pekan ke-5 hanya muncul di bulan yang memilikinya", () => {
-    const ics = icsBerulang(
+    const ics = recurringIcs(
       {
-        ...acara,
-        pola: { kind: "monthly", day: "sunday", weeksOfMonth: [5] },
-        waktu: { kind: "fixed", time: "08:00" },
-        zonaWaktu: "WIT",
-        mulaiDari: "2026-12-15",
+        ...recurringEvent,
+        pattern: { kind: "monthly", day: "sunday", weeksOfMonth: [5] },
+        timing: { kind: "fixed", time: "08:00" },
+        timeZone: "WIT",
+        startFrom: "2026-12-15",
       },
-      DIBUAT,
+      CREATED,
     );
 
-    const { event } = urai(ics!);
+    const { event } = parse(ics!);
     expect(event.startDate.zone?.tzid).toBe("Asia/Jayapura");
-    expect(kemunculan(event, 3)).toEqual([
+    expect(occurrences(event, 3)).toEqual([
       "2027-01-30T23:00:00.000Z",
       "2027-05-29T23:00:00.000Z",
       "2027-08-28T23:00:00.000Z",
     ]);
   });
 
-  it.each<{ kasus: string; pola: Pola; waktu: WaktuKajian }>([
+  it.each<{ testCase: string; pattern: Pattern; timing: LectureTiming }>([
     {
-      kasus: "ba'da sholat (jamnya bergeser)",
-      pola: { kind: "weekly", days: ["thursday"] },
-      waktu: { kind: "after_prayer", prayer: "maghrib" },
+      testCase: "ba'da sholat (jamnya bergeser)",
+      pattern: { kind: "weekly", days: ["thursday"] },
+      timing: { kind: "after_prayer", prayer: "maghrib" },
     },
     {
-      kasus: "Kajian Sekali",
-      pola: { kind: "one_off", date: "2026-12-20" },
-      waktu: { kind: "fixed", time: "09:00" },
+      testCase: "Kajian Sekali",
+      pattern: { kind: "one_off", date: "2026-12-20" },
+      timing: { kind: "fixed", time: "09:00" },
     },
-  ])("tidak berulang untuk $kasus", ({ pola, waktu }) => {
+  ])("tidak berulang untuk $kasus", ({ pattern, timing }) => {
     expect(
-      icsBerulang({ ...acara, pola, waktu, zonaWaktu: "WIB", mulaiDari: "2026-12-15" }, DIBUAT),
+      recurringIcs(
+        { ...recurringEvent, pattern, timing, timeZone: "WIB", startFrom: "2026-12-15" },
+        CREATED,
+      ),
     ).toBeNull();
   });
 });

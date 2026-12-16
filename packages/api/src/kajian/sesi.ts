@@ -1,33 +1,38 @@
 import { lectures, lectureSpeakers, speakers, exceptions, places, type Db } from "@workspace/db";
 import {
-  hitungSesi,
-  sesiKeJson,
-  type PerubahanTercatat,
-  type Tanggal,
-  type TempatJadwal,
+  computeOccurrences,
+  occurrenceToJson,
+  type RecordedException,
+  type DateOption,
+  type SchedulePlace,
 } from "@workspace/jadwal";
 import { and, asc, between, eq, inArray, sql, type SQL } from "drizzle-orm";
 
-import { KAJIAN_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL, statusTampil } from "../tampil.ts";
-import type { KajianDenganSesi, PemateriRingkas } from "./schema.ts";
+import {
+  VISIBLE_LECTURE,
+  VISIBLE_SPEAKER,
+  VISIBLE_EXCEPTION,
+  visibilityStatus,
+} from "../tampil.ts";
+import type { LectureWithOccurrences, SpeakerSummary } from "./schema.ts";
 
 /**
  * Untuk query atas tabel `tempat`: Tempat itu punya Kajian aktif, yaitu Kajian tampil
  * yang Rutin, atau Sekali yang tanggalnya belum lewat (hari ini lokal Tempat).
  * `hanyaTerverifikasi`: hanya Kajian Terverifikasi yang dihitung.
  */
-export function adaKajianAktif(
-  sekarang: Date,
-  { hanyaTerverifikasi = false }: { hanyaTerverifikasi?: boolean } = {},
+export function hasActiveLecture(
+  now: Date,
+  { verifiedOnly = false }: { verifiedOnly?: boolean } = {},
 ): SQL<boolean> {
-  const hariIniTempat = sql`(${sekarang.toISOString()}::timestamptz AT TIME ZONE CASE ${places.timeZone}
+  const placeToday = sql`(${now.toISOString()}::timestamptz AT TIME ZONE CASE ${places.timeZone}
     WHEN 'WIB' THEN 'Asia/Jakarta' WHEN 'WITA' THEN 'Asia/Makassar' ELSE 'Asia/Jayapura' END)::date`;
   return sql<boolean>`EXISTS (
     SELECT 1 FROM ${lectures}
     WHERE ${lectures.placeId} = ${places.id}
-      AND ${KAJIAN_TAMPIL}
-      AND ${hanyaTerverifikasi ? sql`${lectures.status} = 'verified'` : sql`true`}
-      AND (${lectures.kind} = 'recurring' OR (${lectures.pattern}->>'date')::date >= ${hariIniTempat})
+      AND ${VISIBLE_LECTURE}
+      AND ${verifiedOnly ? sql`${lectures.status} = 'verified'` : sql`true`}
+      AND (${lectures.kind} = 'recurring' OR (${lectures.pattern}->>'date')::date >= ${placeToday})
   )`;
 }
 
@@ -36,122 +41,124 @@ export function adaKajianAktif(
  * Tempat, inklusif). Kajian yang tidak tampil (Ditolak, Berhenti) atau tanpa Sesi di
  * rentang itu tidak dikembalikan. Hasil urut menurut Sesi pertama.
  */
-export async function kajianDenganSesi(
+export async function lectureWithOccurrences(
   db: Db,
-  semua: { kajian: typeof lectures.$inferSelect; tempat: TempatJadwal }[],
-  rentang: { dari: Tanggal; sampai: Tanggal },
-): Promise<KajianDenganSesi[]> {
-  return (await muatKajian(db, semua, rentang))
-    .map(({ kajian: k, tempat: lokasi, perubahan: p }) => ({
+  all: { lecture: typeof lectures.$inferSelect; place: SchedulePlace }[],
+  range: { from: DateOption; until: DateOption },
+): Promise<LectureWithOccurrences[]> {
+  return (await loadLecture(db, all, range))
+    .map(({ lecture: k, place: location, exceptions: p }) => ({
       ...k,
-      sesi: hitungSesi({ kajian: k, perubahan: p, tempat: lokasi, rentang }).map(sesiKeJson),
+      occurrences: computeOccurrences({ lecture: k, exceptions: p, place: location, range }).map(
+        occurrenceToJson,
+      ),
     }))
-    .filter((k) => k.sesi.length > 0)
-    .toSorted((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
+    .filter((k) => k.occurrences.length > 0)
+    .toSorted((a, b) => a.occurrences[0]!.start.localeCompare(b.occurrences[0]!.start));
 }
 
-export type KajianTanpaSesi = Omit<KajianDenganSesi, "sesi">;
+export type LectureWithoutOccurrences = Omit<LectureWithOccurrences, "occurrences">;
 
 /**
  * Kajian yang tampil (urutan masukan) dengan Pemateri tetapnya dan Perubahan non-Ditolak
  * di `rentang` (urut waktu dibuat), tanpa menghitung Sesi. `tempat` dikembalikan apa adanya.
  */
-export async function muatKajian<T>(
+export async function loadLecture<T>(
   db: Db,
-  semua: { kajian: typeof lectures.$inferSelect; tempat: T }[],
-  rentang: { dari: Tanggal; sampai: Tanggal },
-): Promise<{ kajian: KajianTanpaSesi; tempat: T; perubahan: PerubahanSesi[] }[]> {
-  const daftar = semua.flatMap(({ kajian: k, tempat: lokasi }) =>
+  all: { lecture: typeof lectures.$inferSelect; place: T }[],
+  range: { from: DateOption; until: DateOption },
+): Promise<{ lecture: LectureWithoutOccurrences; place: T; exceptions: OccurrenceException[] }[]> {
+  const entries = all.flatMap(({ lecture: k, place: location }) =>
     k.status === "proposed" || k.status === "verified"
-      ? [{ kajian: { ...k, status: k.status }, lokasi }]
+      ? [{ lecture: { ...k, status: k.status }, location }]
       : [],
   );
-  if (!daftar.length) return [];
-  const ids = daftar.map((d) => d.kajian.id);
+  if (!entries.length) return [];
+  const ids = entries.map((d) => d.lecture.id);
 
-  const relasi = await db
-    .select({ kajianId: lectureSpeakers.lectureId, pemateri: speakers })
+  const relations = await db
+    .select({ lectureId: lectureSpeakers.lectureId, speakers })
     .from(lectureSpeakers)
     .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
-    .where(and(inArray(lectureSpeakers.lectureId, ids), PEMATERI_TAMPIL))
+    .where(and(inArray(lectureSpeakers.lectureId, ids), VISIBLE_SPEAKER))
     .orderBy(asc(lectureSpeakers.position));
 
-  const pemateriKajian = new Map<string, PemateriRingkas[]>();
-  for (const r of relasi) {
-    const list = pemateriKajian.get(r.kajianId) ?? [];
-    list.push(ringkasPemateri(r.pemateri));
-    pemateriKajian.set(r.kajianId, list);
+  const speakersByLecture = new Map<string, SpeakerSummary[]>();
+  for (const r of relations) {
+    const list = speakersByLecture.get(r.lectureId) ?? [];
+    list.push(summarizeSpeaker(r.speakers));
+    speakersByLecture.set(r.lectureId, list);
   }
 
   // Perubahan Ditolak (atau Usulan akun Ditahan) tidak berlaku. Urut waktu dibuat: yang terakhir menang (lihat hitungSesi).
-  const barisPerubahan = await db
+  const exceptionRow = await db
     .select()
     .from(exceptions)
     .where(
       and(
         inArray(exceptions.lectureId, ids),
-        between(exceptions.occurrenceDate, rentang.dari, rentang.sampai),
-        PERUBAHAN_TAMPIL,
+        between(exceptions.occurrenceDate, range.from, range.until),
+        VISIBLE_EXCEPTION,
       ),
     )
     .orderBy(asc(exceptions.createdAt), asc(exceptions.id));
 
   // Pemateri pengganti yang belum termuat lewat relasi Kajian.
-  const dikenal = new Map(relasi.map((r) => [r.pemateri.id, ringkasPemateri(r.pemateri)]));
-  const belum = [...new Set(barisPerubahan.flatMap((p) => p.speakerIds ?? []))].filter(
-    (id) => !dikenal.has(id),
+  const known = new Map(relations.map((r) => [r.speakers.id, summarizeSpeaker(r.speakers)]));
+  const notYet = [...new Set(exceptionRow.flatMap((p) => p.speakerIds ?? []))].filter(
+    (id) => !known.has(id),
   );
-  if (belum.length) {
+  if (notYet.length) {
     for (const p of await db
       .select()
       .from(speakers)
-      .where(and(inArray(speakers.id, belum), PEMATERI_TAMPIL))) {
-      dikenal.set(p.id, ringkasPemateri(p));
+      .where(and(inArray(speakers.id, notYet), VISIBLE_SPEAKER))) {
+      known.set(p.id, summarizeSpeaker(p));
     }
   }
 
-  const perubahanKajian = new Map<string, PerubahanSesi[]>();
-  for (const p of barisPerubahan) {
-    const list = perubahanKajian.get(p.lectureId) ?? [];
-    list.push(kePerubahanSesi(p, dikenal));
-    perubahanKajian.set(p.lectureId, list);
+  const lectureExceptions = new Map<string, OccurrenceException[]>();
+  for (const p of exceptionRow) {
+    const list = lectureExceptions.get(p.lectureId) ?? [];
+    list.push(toOccurrenceException(p, known));
+    lectureExceptions.set(p.lectureId, list);
   }
 
-  return daftar.map(({ kajian: k, lokasi }) => ({
-    kajian: {
+  return entries.map(({ lecture: k, location }) => ({
+    lecture: {
       id: k.id,
-      jenis: k.kind,
-      judul: k.title,
-      tema: k.topic,
-      audiens: k.audience,
-      linkLive: k.livestreamUrl,
-      catatan: k.notes,
+      kind: k.kind,
+      title: k.title,
+      topic: k.topic,
+      audience: k.audience,
+      livestreamUrl: k.livestreamUrl,
+      notes: k.notes,
       status: k.status,
-      pola: k.pattern,
-      waktu: k.timing,
-      pemateri: pemateriKajian.get(k.id) ?? [],
+      pattern: k.pattern,
+      timing: k.timing,
+      speakers: speakersByLecture.get(k.id) ?? [],
     },
-    tempat: lokasi,
-    perubahan: perubahanKajian.get(k.id) ?? [],
+    place: location,
+    exceptions: lectureExceptions.get(k.id) ?? [],
   }));
 }
 
-export function ringkasPemateri(p: typeof speakers.$inferSelect): PemateriRingkas {
+export function summarizeSpeaker(p: typeof speakers.$inferSelect): SpeakerSummary {
   // Pemateri Ditolak tidak pernah dimuat untuk publik (PEMATERI_TAMPIL).
-  const status = statusTampil(p.status);
-  return { id: p.id, nama: p.name, gelar: p.honorific, gender: p.gender, status };
+  const status = visibilityStatus(p.status);
+  return { id: p.id, name: p.name, honorific: p.honorific, gender: p.gender, status };
 }
 
-export type PerubahanSesi = PerubahanTercatat<PemateriRingkas>;
+export type OccurrenceException = RecordedException<SpeakerSummary>;
 
-function kePerubahanSesi(
+function toOccurrenceException(
   p: typeof exceptions.$inferSelect,
-  dikenal: Map<string, PemateriRingkas>,
-): PerubahanSesi {
+  known: Map<string, SpeakerSummary>,
+): OccurrenceException {
   const info = {
     id: p.id,
-    tanggal: p.occurrenceDate,
-    status: statusTampil(p.status),
+    date: p.occurrenceDate,
+    status: visibilityStatus(p.status),
   } as const;
   switch (p.kind) {
     case "cancelled":
@@ -160,9 +167,9 @@ function kePerubahanSesi(
       return {
         ...info,
         kind: "speaker_changed",
-        pemateri: (p.speakerIds ?? []).flatMap((id) => dikenal.get(id) ?? []),
+        speakers: (p.speakerIds ?? []).flatMap((id) => known.get(id) ?? []),
       };
     case "time_changed":
-      return { ...info, kind: "time_changed", jam: p.time! };
+      return { ...info, kind: "time_changed", time: p.time! };
   }
 }

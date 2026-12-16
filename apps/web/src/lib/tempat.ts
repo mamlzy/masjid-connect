@@ -1,21 +1,21 @@
 import type { Outputs } from "@/lib/orpc";
 
-export type DetailTempat = Outputs["tempat"]["detail"];
-export type KajianTempat = DetailTempat["kajian"][number];
-export type SesiTempat = KajianTempat["sesi"][number];
-export type PemateriRingkas = DetailTempat["pemateri"][number];
+export type PlaceDetail = Outputs["place"]["detail"];
+export type PlaceLecture = PlaceDetail["lectures"][number];
+export type PlaceOccurrence = PlaceLecture["occurrences"][number];
+export type SpeakerSummary = PlaceDetail["speakers"][number];
 
-const GELAR_SINGKAT: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
+const SHORT_HONORIFICS: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
 /** "Ust. Ahmad Fauzan"; gelar yang dikenal disingkat seperti di poster. */
-export function namaPemateri(p: Pick<PemateriRingkas, "gelar" | "nama">): string {
-  if (!p.gelar) return p.nama;
-  return `${GELAR_SINGKAT[p.gelar] ?? p.gelar} ${p.nama}`;
+export function speakerName(p: Pick<SpeakerSummary, "honorific" | "name">): string {
+  if (!p.honorific) return p.name;
+  return `${SHORT_HONORIFICS[p.honorific] ?? p.honorific} ${p.name}`;
 }
 
 /** Deep link rute ke koordinat Tempat. */
-export function linkRute(lokasi: { lat: number; lng: number }) {
-  const { lat, lng } = lokasi;
+export function directionsLink(location: { lat: number; lng: number }) {
+  const { lat, lng } = location;
   return {
     googleMaps: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
     waze: `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`,
@@ -23,7 +23,7 @@ export function linkRute(lokasi: { lat: number; lng: number }) {
 }
 
 /** Jarak lingkaran besar dalam meter. */
-export function jarakMeter(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
   const dLng = (b.lng - a.lng) * rad;
@@ -34,15 +34,15 @@ export function jarakMeter(a: { lat: number; lng: number }, b: { lat: number; ln
 }
 
 /** "350 m", "1,2 km", "12 km". */
-export function formatJarak(meter: number): string {
+export function formatDistance(meter: number): string {
   if (meter < 1000) return `${Math.round(meter / 10) * 10} m`;
   const km = meter / 1000;
   return `${km.toLocaleString("id-ID", { maximumFractionDigits: km < 10 ? 1 : 0 })} km`;
 }
 
 /** "15 Des". Tanggal lokal Tempat, tanpa ikut zona runtime. */
-export function formatTanggalPendek(tanggal: string): string {
-  const [y, m, d] = tanggal.split("-").map(Number);
+export function formatShortDate(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("id-ID", {
     day: "numeric",
     month: "short",

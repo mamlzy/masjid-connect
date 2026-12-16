@@ -10,43 +10,42 @@ import {
   type Db,
   type Tx,
 } from "@workspace/db";
-import { LENCANA, type JenisLencana } from "@workspace/db/lencana";
+import { BADGES, type BadgeKind } from "@workspace/db/lencana";
 import { and, count, eq, exists, inArray, or, sql, type SQL } from "drizzle-orm";
 
-import type { JenisTarget } from "../konfirmasi/target.ts";
+import type { TargetKind } from "../konfirmasi/target.ts";
 
 /** Jumlah kontribusi Terverifikasi satu Pengguna. Usulan dan Ditolak tidak dihitung. */
-export interface JumlahKontribusi {
+export interface ContributionCounts {
   /** Kajian usulannya yang Terverifikasi. */
-  kajian: number;
+  lecture: number;
   /** Tempat baru usulannya yang Terverifikasi. */
-  tempat: number;
+  place: number;
   /** Perubahan catatannya yang Terverifikasi. */
-  perubahan: number;
+  exception: number;
   /** Usulan Edit-nya yang Terverifikasi. */
-  usulanEdit: number;
+  editProposal: number;
   /** Konfirmasi yang sejalan dengan hasil akhir (benar → Terverifikasi, tidak sesuai → Ditolak). */
-  konfirmasi: number;
+  confirmation: number;
   /** Foto Jamaah yang tidak dihapus. */
-  foto: number;
+  photo: number;
 }
 
 /** Jumlah mana yang menjadi syarat tiap Lencana. */
-const UKURAN: Record<JenisLencana, keyof JumlahKontribusi> = {
-  first_step: "kajian",
-  pathfinder: "tempat",
-  watchful_eye: "konfirmasi",
-  scribe: "kajian",
-  photographer: "foto",
-  news_keeper: "perubahan",
+const SIZES: Record<BadgeKind, keyof ContributionCounts> = {
+  first_step: "lecture",
+  pathfinder: "place",
+  watchful_eye: "confirmation",
+  scribe: "lecture",
+  photographer: "photo",
+  news_keeper: "exception",
 };
 
-export const progresLencana = (jenis: JenisLencana, jumlah: JumlahKontribusi) =>
-  jumlah[UKURAN[jenis]];
+export const badgeProgress = (kind: BadgeKind, counts: ContributionCounts) => counts[SIZES[kind]];
 
 /** Tabel target Konfirmasi. Jenis target baru wajib ditambahkan di sini (typecheck). */
-const TABEL_TARGET: Record<
-  JenisTarget,
+const TARGET_TABLES: Record<
+  TargetKind,
   typeof lectures | typeof places | typeof exceptions | typeof editProposals
 > = {
   lecture: lectures,
@@ -58,12 +57,12 @@ const TABEL_TARGET: Record<
 const subquery = (q: SQL | { getSQL(): SQL }) => sql<number>`(${q})`.mapWith(Number);
 
 /** Jumlah kontribusi Terverifikasi untuk beberapa Pengguna sekaligus. */
-export async function hitungKontribusi(
+export async function countContributions(
   db: Db | Tx,
-  penggunaIds: string[],
-): Promise<Map<string, JumlahKontribusi>> {
-  if (!penggunaIds.length) return new Map();
-  const terverifikasi = (
+  userIds: string[],
+): Promise<Map<string, ContributionCounts>> {
+  if (!userIds.length) return new Map();
+  const verified = (
     t: typeof lectures | typeof places | typeof exceptions | typeof editProposals,
   ) =>
     subquery(
@@ -72,16 +71,16 @@ export async function hitungKontribusi(
         .from(t)
         .where(and(eq(t.proposerId, users.id), eq(t.status, "verified"))),
     );
-  const hasilAkhir = sql`CASE ${confirmations.verdict} WHEN 'correct' THEN 'verified' ELSE 'rejected' END`;
-  const sejalan = or(
-    ...Object.entries(TABEL_TARGET).map(([jenis, t]) =>
+  const finalResult = sql`CASE ${confirmations.verdict} WHEN 'correct' THEN 'verified' ELSE 'rejected' END`;
+  const aligned = or(
+    ...Object.entries(TARGET_TABLES).map(([kind, t]) =>
       and(
-        eq(confirmations.targetKind, jenis as JenisTarget),
+        eq(confirmations.targetKind, kind as TargetKind),
         exists(
           db
             .select({ x: sql`1` })
             .from(t)
-            .where(and(eq(t.id, confirmations.targetId), sql`${t.status}::text = ${hasilAkhir}`)),
+            .where(and(eq(t.id, confirmations.targetId), sql`${t.status}::text = ${finalResult}`)),
         ),
       ),
     ),
@@ -89,17 +88,17 @@ export async function hitungKontribusi(
   const rows = await db
     .select({
       id: users.id,
-      kajian: terverifikasi(lectures),
-      tempat: terverifikasi(places),
-      perubahan: terverifikasi(exceptions),
-      usulanEdit: terverifikasi(editProposals),
-      konfirmasi: subquery(
+      lecture: verified(lectures),
+      place: verified(places),
+      exception: verified(exceptions),
+      editProposal: verified(editProposals),
+      confirmation: subquery(
         db
           .select({ n: count() })
           .from(confirmations)
-          .where(and(eq(confirmations.userId, users.id), sejalan)),
+          .where(and(eq(confirmations.userId, users.id), aligned)),
       ),
-      foto: subquery(
+      photo: subquery(
         db
           .select({ n: count() })
           .from(communityPhotos)
@@ -109,8 +108,8 @@ export async function hitungKontribusi(
       ),
     })
     .from(users)
-    .where(inArray(users.id, penggunaIds));
-  return new Map(rows.map(({ id, ...jumlah }) => [id, jumlah]));
+    .where(inArray(users.id, userIds));
+  return new Map(rows.map(({ id, ...counts }) => [id, counts]));
 }
 
 /**
@@ -122,47 +121,43 @@ export async function hitungKontribusi(
  * `sekarang` dari jam konteks bila prosedurnya punya; jalur `ubahStatus` tidak membawa
  * jam, jadi memakai waktu transaksi Postgres (hanya untuk tampilan "diraih pada").
  */
-export async function periksaLencana(
-  tx: Tx,
-  penggunaIds: (string | null)[],
-  sekarang?: Date,
-): Promise<void> {
-  const ids = [...new Set(penggunaIds.filter((id): id is string => id !== null))];
-  const jumlah = await hitungKontribusi(tx, ids);
-  const baru = [...jumlah].flatMap(([penggunaId, j]) =>
-    LENCANA.filter((l) => progresLencana(l.kind, j) >= l.ambang).map((l) => ({
-      userId: penggunaId,
+export async function checkBadges(tx: Tx, userIds: (string | null)[], now?: Date): Promise<void> {
+  const ids = [...new Set(userIds.filter((id): id is string => id !== null))];
+  const counts = await countContributions(tx, ids);
+  const earned = [...counts].flatMap(([userId, j]) =>
+    BADGES.filter((l) => badgeProgress(l.kind, j) >= l.threshold).map((l) => ({
+      userId,
       kind: l.kind,
-      earnedAt: sekarang ?? sql`now()`,
+      earnedAt: now ?? sql`now()`,
     })),
   );
-  if (baru.length) await tx.insert(badges).values(baru).onConflictDoNothing();
+  if (earned.length) await tx.insert(badges).values(earned).onConflictDoNothing();
 }
 
 /**
  * Setelah sebuah Usulan Terverifikasi atau Ditolak: periksa pengusulnya dan semua
  * Pengguna yang sudah memberi Konfirmasi (Mata Jamaah).
  */
-export async function periksaLencanaTarget(
+export async function checkTargetBadges(
   tx: Tx,
-  jenis: JenisTarget,
-  target: { id: string; pengusulId: string | null },
+  kind: TargetKind,
+  target: { id: string; proposerId: string | null },
 ): Promise<void> {
-  const pemberi = await tx
+  const giver = await tx
     .select({ id: confirmations.userId })
     .from(confirmations)
-    .where(and(eq(confirmations.targetKind, jenis), eq(confirmations.targetId, target.id)));
-  await periksaLencana(tx, [target.pengusulId, ...pemberi.map((p) => p.id)]);
+    .where(and(eq(confirmations.targetKind, kind), eq(confirmations.targetId, target.id)));
+  await checkBadges(tx, [target.proposerId, ...giver.map((p) => p.id)]);
 }
 
 /** Lencana yang sudah diraih, per Pengguna. */
-export async function muatLencana(
+export async function loadBadges(
   db: Db | Tx,
-  penggunaIds: string[],
-): Promise<Map<string, Map<JenisLencana, Date>>> {
-  const hasil = new Map(penggunaIds.map((id) => [id, new Map<JenisLencana, Date>()]));
-  if (!penggunaIds.length) return hasil;
-  const rows = await db.select().from(badges).where(inArray(badges.userId, penggunaIds));
-  for (const r of rows) hasil.get(r.userId)?.set(r.kind, r.earnedAt);
-  return hasil;
+  userIds: string[],
+): Promise<Map<string, Map<BadgeKind, Date>>> {
+  const result = new Map(userIds.map((id) => [id, new Map<BadgeKind, Date>()]));
+  if (!userIds.length) return result;
+  const rows = await db.select().from(badges).where(inArray(badges.userId, userIds));
+  for (const r of rows) result.get(r.userId)?.set(r.kind, r.earnedAt);
+  return result;
 }

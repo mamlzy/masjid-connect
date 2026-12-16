@@ -3,37 +3,37 @@ import { speakerFollows, placeFollows, speakers, places, type Db } from "@worksp
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { PemateriRingkasSchema, ZonaWaktuSchema, StatusTampilSchema } from "../kajian/schema.ts";
-import { ringkasPemateri } from "../kajian/sesi.ts";
-import { tujuanPemateri } from "../pemateri/tujuan.ts";
-import { butuhLogin } from "../procedures.ts";
-import { PEMATERI_TAMPIL, TEMPAT_TAMPIL, statusTampil } from "../tampil.ts";
+import { SpeakerSummarySchema, TimeZoneSchema, VisibilityStatusSchema } from "../kajian/schema.ts";
+import { summarizeSpeaker } from "../kajian/sesi.ts";
+import { speakerTarget } from "../pemateri/tujuan.ts";
+import { requireLogin } from "../procedures.ts";
+import { VISIBLE_SPEAKER, VISIBLE_PLACE, visibilityStatus } from "../tampil.ts";
 
-const TargetSchema = z.object({ jenis: z.enum(["pemateri", "tempat"]), id: z.uuid() });
+const TargetSchema = z.object({ kind: z.enum(["speaker", "place"]), id: z.uuid() });
 type Target = z.infer<typeof TargetSchema>;
 
-const StatusIkutiSchema = z.object({ diikuti: z.boolean(), jumlahPengikut: z.number().int() });
+const FollowStatusSchema = z.object({ followed: z.boolean(), followerCount: z.number().int() });
 
-export const TempatRingkasSchema = z.object({
+export const PlaceSummarySchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-  nama: z.string(),
-  alamat: z.string().nullable(),
-  zonaWaktu: ZonaWaktuSchema,
-  status: StatusTampilSchema,
+  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  name: z.string(),
+  address: z.string().nullable(),
+  timeZone: TimeZoneSchema,
+  status: VisibilityStatusSchema,
 });
 
 /** Jumlah Pengguna yang mengikuti satu Tempat (dipakai juga oleh `tempat.detail`). */
-export async function jumlahPengikutTempat(db: Db, tempatId: string): Promise<number> {
+export async function placeFollowerCount(db: Db, placeId: string): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(placeFollows)
-    .where(eq(placeFollows.placeId, tempatId));
+    .where(eq(placeFollows.placeId, placeId));
   return row?.n ?? 0;
 }
 
-async function jumlahPengikut(db: Db, target: Target): Promise<number> {
-  if (target.jenis === "tempat") return jumlahPengikutTempat(db, target.id);
+async function followerCount(db: Db, target: Target): Promise<number> {
+  if (target.kind === "place") return placeFollowerCount(db, target.id);
   const [row] = await db
     .select({ n: count() })
     .from(speakerFollows)
@@ -45,94 +45,94 @@ async function jumlahPengikut(db: Db, target: Target): Promise<number> {
  * Target yang tampil ke publik, atau null. Pemateri yang sudah digabung diganti tujuannya,
  * jadi Ikuti lewat link lama tetap sampai.
  */
-async function targetTampil(db: Db, target: Target): Promise<Target | null> {
-  if (target.jenis === "pemateri") {
-    const id = await tujuanPemateri(db, target.id);
-    return id ? { jenis: "pemateri", id } : null;
+async function visibleTarget(db: Db, target: Target): Promise<Target | null> {
+  if (target.kind === "speaker") {
+    const id = await speakerTarget(db, target.id);
+    return id ? { kind: "speaker", id } : null;
   }
   const [row] = await db
     .select({ id: places.id })
     .from(places)
-    .where(and(eq(places.id, target.id), TEMPAT_TAMPIL));
+    .where(and(eq(places.id, target.id), VISIBLE_PLACE));
   return row ? target : null;
 }
 
 /** Ikuti Pemateri atau Tempat. Mengikuti dua kali tidak menambah apa-apa. */
-const tambah = butuhLogin
+const add = requireLogin
   .input(TargetSchema)
-  .output(StatusIkutiSchema)
-  .handler(async ({ input: diminta, context }) => {
-    const input = await targetTampil(context.db, diminta);
+  .output(FollowStatusSchema)
+  .handler(async ({ input: requested, context }) => {
+    const input = await visibleTarget(context.db, requested);
     if (!input) {
       throw new ORPCError("NOT_FOUND", {
-        message: diminta.jenis === "tempat" ? "Tempat tidak ditemukan" : "Pemateri tidak ditemukan",
+        message: requested.kind === "place" ? "Tempat tidak ditemukan" : "Pemateri tidak ditemukan",
       });
     }
-    const penggunaId = context.pengguna.id;
-    const dibuatPada = context.clock.now();
-    if (input.jenis === "tempat") {
+    const userId = context.user.id;
+    const createdAt = context.clock.now();
+    if (input.kind === "place") {
       await context.db
         .insert(placeFollows)
-        .values({ userId: penggunaId, placeId: input.id, createdAt: dibuatPada })
+        .values({ userId, placeId: input.id, createdAt })
         .onConflictDoNothing();
     } else {
       await context.db
         .insert(speakerFollows)
-        .values({ userId: penggunaId, speakerId: input.id, createdAt: dibuatPada })
+        .values({ userId, speakerId: input.id, createdAt })
         .onConflictDoNothing();
     }
-    return { diikuti: true, jumlahPengikut: await jumlahPengikut(context.db, input) };
+    return { followed: true, followerCount: await followerCount(context.db, input) };
   });
 
 /** Berhenti Ikuti. Tidak error bila memang tidak sedang mengikuti. */
-const hapus = butuhLogin
+const remove = requireLogin
   .input(TargetSchema)
-  .output(StatusIkutiSchema)
-  .handler(async ({ input: diminta, context }) => {
-    const input = (await targetTampil(context.db, diminta)) ?? diminta;
-    const penggunaId = context.pengguna.id;
-    if (input.jenis === "tempat") {
+  .output(FollowStatusSchema)
+  .handler(async ({ input: requested, context }) => {
+    const input = (await visibleTarget(context.db, requested)) ?? requested;
+    const userId = context.user.id;
+    if (input.kind === "place") {
       await context.db
         .delete(placeFollows)
-        .where(and(eq(placeFollows.userId, penggunaId), eq(placeFollows.placeId, input.id)));
+        .where(and(eq(placeFollows.userId, userId), eq(placeFollows.placeId, input.id)));
     } else {
       await context.db
         .delete(speakerFollows)
-        .where(and(eq(speakerFollows.userId, penggunaId), eq(speakerFollows.speakerId, input.id)));
+        .where(and(eq(speakerFollows.userId, userId), eq(speakerFollows.speakerId, input.id)));
     }
-    return { diikuti: false, jumlahPengikut: await jumlahPengikut(context.db, input) };
+    return { followed: false, followerCount: await followerCount(context.db, input) };
   });
 
 /** Pemateri dan Tempat yang diikuti Pengguna yang sedang login, urut nama. */
-const daftar = butuhLogin
+const list = requireLogin
   .output(
-    z.object({ pemateri: z.array(PemateriRingkasSchema), tempat: z.array(TempatRingkasSchema) }),
+    z.object({ speakers: z.array(SpeakerSummarySchema), places: z.array(PlaceSummarySchema) }),
   )
   .handler(async ({ context }) => {
-    const penggunaId = context.pengguna.id;
-    const barisPemateri = await context.db
-      .select({ pemateri: speakers })
+    const userId = context.user.id;
+    const speakerRow = await context.db
+      .select({ speakers })
       .from(speakerFollows)
       .innerJoin(speakers, eq(speakerFollows.speakerId, speakers.id))
-      .where(and(eq(speakerFollows.userId, penggunaId), PEMATERI_TAMPIL))
+      .where(and(eq(speakerFollows.userId, userId), VISIBLE_SPEAKER))
       .orderBy(asc(speakers.name), asc(speakers.id));
-    const barisTempat = await context.db
-      .select({ tempat: places })
+    const placeRow = await context.db
+      .select({ place: places })
       .from(placeFollows)
       .innerJoin(places, eq(placeFollows.placeId, places.id))
-      .where(and(eq(placeFollows.userId, penggunaId), TEMPAT_TAMPIL))
+      .where(and(eq(placeFollows.userId, userId), VISIBLE_PLACE))
       .orderBy(asc(places.name), asc(places.id));
     return {
-      pemateri: barisPemateri.map((r) => ringkasPemateri(r.pemateri)),
-      tempat: barisTempat.map(({ tempat: x }) => ({
+      speakers: speakerRow.map((r) => summarizeSpeaker(r.speakers)),
+      places: placeRow.map(({ place: x }) => ({
         id: x.id,
-        jenis: x.kind,
-        nama: x.name,
-        alamat: x.address,
-        zonaWaktu: x.timeZone,
-        status: statusTampil(x.status),
+        kind: x.kind,
+        name: x.name,
+        address: x.address,
+        timeZone: x.timeZone,
+        status: visibilityStatus(x.status),
       })),
     };
   });
 
-export const ikutiRouter = { tambah, hapus, daftar };
+export const followRouter = { add, remove, list };

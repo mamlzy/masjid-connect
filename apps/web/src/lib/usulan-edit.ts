@@ -1,32 +1,32 @@
 import type { Inputs, Outputs } from "@/lib/orpc";
-import { ISIAN_AWAL, keInput, type IsianKajian } from "@/lib/usulan-kajian";
+import { INITIAL_FIELDS, toInput, type LectureFields } from "@/lib/usulan-kajian";
 
-export type UsulanEditRingkas = Outputs["usulanEdit"]["daftar"][number];
-type KajianSekarang = Outputs["bagikan"]["kajian"]["kajian"];
+export type EditProposalSummary = Outputs["editProposal"]["list"][number];
+type CurrentLecture = Outputs["share"]["lecture"]["lecture"];
 
 /** Isian form Kajian yang sudah terisi data Kajian saat ini, untuk Usulan Edit. */
-export function isianDariKajian(k: KajianSekarang): IsianKajian {
-  const { pola, waktu } = k;
+export function fieldsFromLecture(k: CurrentLecture): LectureFields {
+  const { pattern, timing } = k;
   return {
-    ...ISIAN_AWAL,
-    judul: k.judul,
-    jenisPola: pola.kind,
-    hariMingguan: pola.kind === "weekly" ? pola.days : [],
-    hariBulanan: pola.kind === "monthly" ? pola.day : null,
-    pekanKe: pola.kind === "monthly" ? pola.weeksOfMonth : [],
-    tanggal: pola.kind === "one_off" ? pola.date : "",
-    jenisWaktu: waktu.kind,
-    jam: waktu.kind === "fixed" ? waktu.time : "",
-    sholat: waktu.kind === "after_prayer" ? waktu.prayer : null,
-    pemateri: k.pemateri.map((p) => ({
-      jenis: "ada",
+    ...INITIAL_FIELDS,
+    title: k.title,
+    patternKind: pattern.kind,
+    weeklyDays: pattern.kind === "weekly" ? pattern.days : [],
+    monthlyDay: pattern.kind === "monthly" ? pattern.day : null,
+    weeksOfMonth: pattern.kind === "monthly" ? pattern.weeksOfMonth : [],
+    date: pattern.kind === "one_off" ? pattern.date : "",
+    timingKind: timing.kind,
+    time: timing.kind === "fixed" ? timing.time : "",
+    prayer: timing.kind === "after_prayer" ? timing.prayer : null,
+    speakers: k.speakers.map((p) => ({
+      kind: "existing",
       id: p.id,
-      nama: p.nama,
-      gelar: p.gelar,
+      name: p.name,
+      honorific: p.honorific,
       gender: p.gender,
     })),
-    tema: k.tema ?? "",
-    audiens: k.audiens,
+    topic: k.topic ?? "",
+    audience: k.audience,
   };
 }
 
@@ -34,10 +34,10 @@ export function isianDariKajian(k: KajianSekarang): IsianKajian {
  * Isian yang sudah lolos validasi menjadi input `usulanEdit.usulkanKajian`. Semua kolom
  * dikirim; server hanya menyimpan yang berbeda dari data sekarang. Tema kosong = dihapus.
  */
-export function keInputEdit(
-  kajianId: string,
-  isian: IsianKajian,
-): Inputs["usulanEdit"]["usulkanKajian"] {
-  const { judul, pola, waktu, pemateri, audiens } = keInput("", isian);
-  return { kajianId, judul, pola, waktu, pemateri, audiens, tema: isian.tema.trim() };
+export function toEditInput(
+  lectureId: string,
+  fields: LectureFields,
+): Inputs["editProposal"]["proposeLecture"] {
+  const { title, pattern, timing, speakers, audience } = toInput("", fields);
+  return { lectureId, title, pattern, timing, speakers, audience, topic: fields.topic.trim() };
 }

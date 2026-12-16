@@ -2,267 +2,267 @@ import type { GeoJSONSource, Map as MapLibre, TransformStyleFunction } from "map
 import type * as React from "react";
 import { useEffect, useRef } from "react";
 
-import { FONT_TEBAL, PANDANGAN_AWAL, STYLE_URL, WARNA_PETA, type Tema } from "@/lib/peta/config";
-import type { Batas, FokusPeta } from "@/lib/peta/fokus";
-import { warnaiStyle } from "@/lib/peta/warnai-style";
+import { BOLD_FONT, INITIAL_VIEW, STYLE_URL, MAP_COLORS, type Theme } from "@/lib/peta/config";
+import type { Bounds, MapFocus } from "@/lib/peta/fokus";
+import { colorStyle } from "@/lib/peta/warnai-style";
 
 type Style = Parameters<TransformStyleFunction>[1];
 type Layer = Style["layers"][number];
 type Filter = NonNullable<Extract<Layer, { type: "circle" }>["filter"]>;
 type DataGeoJson = Parameters<GeoJSONSource["setData"]>[0];
 
-export interface Pandangan {
-  batas: Batas;
+export interface View {
+  bounds: Bounds;
   zoom: number;
 }
 
-export interface PinPeta {
+export interface MapPin {
   id: string;
-  nama: string;
+  name: string;
   status: "proposed" | "verified";
   /** Punya Kajian aktif: pin lebih besar dan pekat. */
-  adaKajian: boolean;
-  lokasi: { lng: number; lat: number };
+  hasLecture: boolean;
+  location: { lng: number; lat: number };
 }
 
-export interface ClusterPeta {
-  jumlah: number;
-  lokasi: { lng: number; lat: number };
+export interface MapCluster {
+  count: number;
+  location: { lng: number; lat: number };
 }
 
 interface Props {
-  tema: Tema;
-  tempat: PinPeta[];
-  cluster: ClusterPeta[];
-  terpilih: string | null;
-  onPandanganBerubah: (pandangan: Pandangan) => void;
-  onPilih: (id: string | null) => void;
+  theme: Theme;
+  places: MapPin[];
+  clusters: MapCluster[];
+  selected: string | null;
+  onViewChange: (view: View) => void;
+  onSelect: (id: string | null) => void;
   /** Tinggi bottom sheet: kamera dan atribusi digeser agar tidak tertutup. */
-  ruangBawah: number;
+  bottomSpace: number;
   /** Pandangan awal; default Jakarta Pusat (`PANDANGAN_AWAL`). */
-  awal?: { lng: number; lat: number; zoom: number };
+  start?: { lng: number; lat: number; zoom: number };
   /**
    * Setiap kali berubah, kamera terbang ke titik ini (misal "Lokasi saya"), atau menyesuaikan
    * ke batas area (hasil pencarian alamat) dengan zoom paling dekat `zoomMaks`.
    */
-  fokus?: FokusPeta | null;
+  focus?: MapFocus | null;
   /** Titik tengah peta setelah digeser, untuk memilih titik dengan pin di tengah. */
-  onTengahBerubah?: (lokasi: { lng: number; lat: number }) => void;
+  onCenterChange?: (location: { lng: number; lat: number }) => void;
 }
 
-const SUMBER = "tempat";
-const LAYER_KETUK = ["tempat-cluster", "tempat-pin"];
+const SOURCE = "places";
+const TAP_LAYERS = ["tempat-cluster", "tempat-pin"];
 /** Jarak tepi saat menyesuaikan ke batas area, supaya tepi area tidak menempel ke tepi peta. */
-const PADDING_BATAS = 32;
+const BOUNDS_PADDING = 32;
 
 /**
  * Peta MapLibre dengan layer Tempat sendiri. Hanya dibuat di browser: maplibre-gl
  * menyentuh `window`, jadi modulnya di-import dinamis di dalam effect.
  */
-export function PetaTempat(props: Props) {
-  const wadah = useRef<HTMLElement>(null);
-  const peta = useRef<MapLibre | null>(null);
+export function PlaceMap(props: Props) {
+  const container = useRef<HTMLElement>(null);
+  const mapRef = useRef<MapLibre | null>(null);
   // Penerbangan `fokus` yang sedang berjalan (0 = tidak ada). Perubahan `ruangBawah` selama
   // itu ditunda sampai mendarat: animasi padding akan memotong penerbangannya, karena MapLibre
   // hanya menjalankan satu animasi kamera sekaligus.
-  const terbang = useRef(0);
-  const hitungTerbang = useRef(0);
-  const ruangTertunda = useRef<number | null>(null);
+  const fly = useRef(0);
+  const computeFlight = useRef(0);
+  const pendingSpace = useRef<number | null>(null);
   // Nilai terbaru untuk handler yang dipasang sekali dan untuk transformStyle.
-  const terkini = useRef(props);
+  const current = useRef(props);
   useEffect(() => {
-    terkini.current = props;
+    current.current = props;
   });
 
   useEffect(() => {
-    let batal = false;
+    let cancelled = false;
     void (async () => {
       const [maplibre, { default: workerUrl }] = await Promise.all([
         import("maplibre-gl"),
         import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
       ]);
-      if (batal || !wadah.current) return;
+      if (cancelled || !container.current) return;
       maplibre.setWorkerUrl(workerUrl);
 
       const map = new maplibre.Map({
-        container: wadah.current,
+        container: container.current,
         style: STYLE_URL,
-        transformStyle: (_lama, baru) => tambahLayerTempat(baru, terkini.current),
-        ...(terkini.current.awal
+        transformStyle: (_old, next) => addPlaceLayers(next, current.current),
+        ...(current.current.start
           ? {
-              center: [terkini.current.awal.lng, terkini.current.awal.lat] as [number, number],
-              zoom: terkini.current.awal.zoom,
+              center: [current.current.start.lng, current.current.start.lat] as [number, number],
+              zoom: current.current.start.zoom,
             }
-          : PANDANGAN_AWAL),
+          : INITIAL_VIEW),
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
       });
       map.touchZoomRotate.disableRotation();
-      map.setPadding({ top: 0, right: 0, left: 0, bottom: terkini.current.ruangBawah });
-      peta.current = map;
+      map.setPadding({ top: 0, right: 0, left: 0, bottom: current.current.bottomSpace });
+      mapRef.current = map;
 
-      const laporPandangan = () => {
+      const reportView = () => {
         const b = map.getBounds();
-        terkini.current.onPandanganBerubah({
-          batas: {
-            barat: Math.max(-180, b.getWest()),
-            selatan: Math.max(-90, b.getSouth()),
-            timur: Math.min(180, b.getEast()),
-            utara: Math.min(90, b.getNorth()),
+        current.current.onViewChange({
+          bounds: {
+            west: Math.max(-180, b.getWest()),
+            south: Math.max(-90, b.getSouth()),
+            east: Math.min(180, b.getEast()),
+            north: Math.min(90, b.getNorth()),
           },
           zoom: map.getZoom(),
         });
-        const tengah = map.getCenter();
-        terkini.current.onTengahBerubah?.({ lng: tengah.lng, lat: tengah.lat });
+        const center = map.getCenter();
+        current.current.onCenterChange?.({ lng: center.lng, lat: center.lat });
       };
-      map.on("load", laporPandangan);
-      map.on("moveend", laporPandangan);
+      map.on("load", reportView);
+      map.on("moveend", reportView);
       map.on("moveend", (e) => {
         // `fokus` dari eventData `flyTo`/`fitBounds` di bawah, ikut di setiap event-nya.
-        if ((e as { fokus?: number }).fokus === terbang.current) terbang.current = 0;
-        const bawah = ruangTertunda.current;
-        if (terbang.current || bawah === null || map.isMoving()) return;
-        ruangTertunda.current = null;
-        map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: bawah } });
+        if ((e as { focus?: number }).focus === fly.current) fly.current = 0;
+        const bottom = pendingSpace.current;
+        if (fly.current || bottom === null || map.isMoving()) return;
+        pendingSpace.current = null;
+        map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom } });
       });
 
       map.on("click", (e) => {
         // Kotak ketuk 24 px agar pin kecil tetap mudah disentuh jari.
         const { x, y } = e.point;
-        const [fitur] = map.queryRenderedFeatures(
+        const [feature] = map.queryRenderedFeatures(
           [
             [x - 12, y - 12],
             [x + 12, y + 12],
           ],
-          { layers: LAYER_KETUK },
+          { layers: TAP_LAYERS },
         );
-        if (!fitur) return terkini.current.onPilih(null);
-        if (fitur.layer.id === "tempat-cluster" && fitur.geometry.type === "Point") {
-          const [lng, lat] = fitur.geometry.coordinates as [number, number];
+        if (!feature) return current.current.onSelect(null);
+        if (feature.layer.id === "tempat-cluster" && feature.geometry.type === "Point") {
+          const [lng, lat] = feature.geometry.coordinates as [number, number];
           map.easeTo({ center: [lng, lat], zoom: map.getZoom() + 2 });
           return;
         }
-        terkini.current.onPilih(String(fitur.properties.id));
+        current.current.onSelect(String(feature.properties.id));
       });
-      for (const layer of LAYER_KETUK) {
+      for (const layer of TAP_LAYERS) {
         map.on("mouseenter", layer, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", layer, () => (map.getCanvas().style.cursor = ""));
       }
     })();
     return () => {
-      batal = true;
-      peta.current?.remove();
-      peta.current = null;
+      cancelled = true;
+      mapRef.current?.remove();
+      mapRef.current = null;
     };
   }, []);
 
   // Data dari API.
   useEffect(() => {
-    const sumber = peta.current?.getSource<GeoJSONSource>(SUMBER);
-    sumber?.setData(keGeoJson(props.tempat, props.cluster));
-  }, [props.tempat, props.cluster]);
+    const source = mapRef.current?.getSource<GeoJSONSource>(SOURCE);
+    source?.setData(toGeoJson(props.places, props.clusters));
+  }, [props.places, props.clusters]);
 
   // Pin terpilih.
   useEffect(() => {
-    const map = peta.current;
+    const map = mapRef.current;
     if (map?.getLayer("tempat-terpilih")) {
-      map.setFilter("tempat-terpilih", filterTerpilih(props.terpilih));
+      map.setFilter("tempat-terpilih", selectedFilter(props.selected));
     }
-  }, [props.terpilih]);
+  }, [props.selected]);
 
   // Terang/gelap: ganti style; transformStyle memasang ulang layer Tempat.
-  const temaAwal = useRef(props.tema);
+  const initialTheme = useRef(props.theme);
   useEffect(() => {
-    if (props.tema === temaAwal.current) return;
-    temaAwal.current = props.tema;
-    peta.current?.setStyle(STYLE_URL, {
-      transformStyle: (_lama, baru) => tambahLayerTempat(baru, terkini.current),
+    if (props.theme === initialTheme.current) return;
+    initialTheme.current = props.theme;
+    mapRef.current?.setStyle(STYLE_URL, {
+      transformStyle: (_old, next) => addPlaceLayers(next, current.current),
     });
-  }, [props.tema]);
+  }, [props.theme]);
 
   useEffect(() => {
-    const fokus = props.fokus;
-    const map = peta.current;
-    if (!fokus || !map) return;
+    const focus = props.focus;
+    const map = mapRef.current;
+    if (!focus || !map) return;
     // Ditandai di event-nya, supaya `moveend` penerbangan ini bisa dikenali.
-    const id = ++hitungTerbang.current;
-    terbang.current = id;
-    if ("batas" in fokus) {
-      const { barat, selatan, timur, utara } = fokus.batas;
+    const id = ++computeFlight.current;
+    fly.current = id;
+    if ("bounds" in focus) {
+      const { west, south, east, north } = focus.bounds;
       map.fitBounds(
         [
-          [barat, selatan],
-          [timur, utara],
+          [west, south],
+          [east, north],
         ],
-        { maxZoom: fokus.zoomMaks, padding: PADDING_BATAS },
-        { fokus: id },
+        { maxZoom: focus.maxZoom, padding: BOUNDS_PADDING },
+        { focus: id },
       );
     } else {
-      map.flyTo({ center: [fokus.lng, fokus.lat], zoom: fokus.zoom }, { fokus: id });
+      map.flyTo({ center: [focus.lng, focus.lat], zoom: focus.zoom }, { focus: id });
     }
     // Tidak ada yang bergerak (sudah di sana, atau batas tidak muat): tidak ada yang ditunggu.
-    if (terbang.current === id && !map.isMoving()) terbang.current = 0;
-  }, [props.fokus]);
+    if (fly.current === id && !map.isMoving()) fly.current = 0;
+  }, [props.focus]);
 
   useEffect(() => {
-    const map = peta.current;
+    const map = mapRef.current;
     if (!map) return;
-    if (terbang.current) {
-      ruangTertunda.current = props.ruangBawah;
+    if (fly.current) {
+      pendingSpace.current = props.bottomSpace;
       return;
     }
-    ruangTertunda.current = null;
-    map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: props.ruangBawah } });
-  }, [props.ruangBawah]);
+    pendingSpace.current = null;
+    map.easeTo({ padding: { top: 0, right: 0, left: 0, bottom: props.bottomSpace } });
+  }, [props.bottomSpace]);
 
   return (
     // MapLibre memberi wadahnya `position: relative`, jadi posisi diatur pembungkusnya.
     <div
       className="absolute inset-0 [&_.maplibregl-ctrl-bottom-left]:bottom-(--peta-ruang-bawah)! [&_.maplibregl-ctrl-bottom-right]:bottom-(--peta-ruang-bawah)!"
-      style={{ "--peta-ruang-bawah": `${props.ruangBawah}px` } as React.CSSProperties}
+      style={{ "--peta-ruang-bawah": `${props.bottomSpace}px` } as React.CSSProperties}
     >
-      <section ref={wadah} className="size-full" aria-label="Peta Tempat kajian" />
+      <section ref={container} className="size-full" aria-label="Peta Tempat kajian" />
     </div>
   );
 }
 
-function filterTerpilih(id: string | null) {
+function selectedFilter(id: string | null) {
   return ["==", ["get", "id"], id ?? ""] as Filter;
 }
 
-function keGeoJson(tempat: PinPeta[], cluster: ClusterPeta[]): DataGeoJson {
+function toGeoJson(places: MapPin[], clusters: MapCluster[]): DataGeoJson {
   return {
     type: "FeatureCollection",
     features: [
-      ...cluster.map((c) => ({
+      ...clusters.map((c) => ({
         type: "Feature" as const,
-        geometry: { type: "Point" as const, coordinates: [c.lokasi.lng, c.lokasi.lat] },
-        properties: { jumlah: c.jumlah },
+        geometry: { type: "Point" as const, coordinates: [c.location.lng, c.location.lat] },
+        properties: { count: c.count },
       })),
-      ...tempat.map((t) => ({
+      ...places.map((t) => ({
         type: "Feature" as const,
-        geometry: { type: "Point" as const, coordinates: [t.lokasi.lng, t.lokasi.lat] },
-        properties: { id: t.id, nama: t.nama, status: t.status, adaKajian: t.adaKajian },
+        geometry: { type: "Point" as const, coordinates: [t.location.lng, t.location.lat] },
+        properties: { id: t.id, name: t.name, status: t.status, hasLecture: t.hasLecture },
       })),
     ],
   };
 }
 
 /** Style dasar yang diwarnai ulang, ditambah sumber dan layer Tempat di paling atas. */
-function tambahLayerTempat(style: Style, p: Props): Style {
-  const w = WARNA_PETA[p.tema];
-  const usulan = ["==", ["get", "status"], "proposed"];
-  const adaKajian = ["==", ["get", "adaKajian"], true];
+function addPlaceLayers(style: Style, p: Props): Style {
+  const w = MAP_COLORS[p.theme];
+  const proposal = ["==", ["get", "status"], "proposed"];
+  const hasLecture = ["==", ["get", "hasLecture"], true];
   const layers: Layer[] = [
     {
       id: "tempat-cluster",
       type: "circle",
-      source: SUMBER,
-      filter: ["has", "jumlah"],
+      source: SOURCE,
+      filter: ["has", "count"],
       paint: {
         "circle-color": w.primer,
-        "circle-radius": ["step", ["get", "jumlah"], 17, 10, 21, 100, 26, 1000, 31],
+        "circle-radius": ["step", ["get", "count"], 17, 10, 21, 100, 26, 1000, 31],
         "circle-stroke-color": w.permukaan,
         "circle-stroke-width": 3,
       },
@@ -270,11 +270,11 @@ function tambahLayerTempat(style: Style, p: Props): Style {
     {
       id: "tempat-cluster-jumlah",
       type: "symbol",
-      source: SUMBER,
-      filter: ["has", "jumlah"],
+      source: SOURCE,
+      filter: ["has", "count"],
       layout: {
-        "text-field": ["to-string", ["get", "jumlah"]],
-        "text-font": FONT_TEBAL,
+        "text-field": ["to-string", ["get", "count"]],
+        "text-font": BOLD_FONT,
         "text-size": 13,
         "text-allow-overlap": true,
       },
@@ -283,45 +283,45 @@ function tambahLayerTempat(style: Style, p: Props): Style {
     {
       id: "tempat-terpilih",
       type: "circle",
-      source: SUMBER,
-      filter: filterTerpilih(p.terpilih),
+      source: SOURCE,
+      filter: selectedFilter(p.selected),
       paint: { "circle-color": w.primer, "circle-opacity": 0.25, "circle-radius": 20 },
     },
     {
       id: "tempat-pin",
       type: "circle",
-      source: SUMBER,
-      filter: ["!", ["has", "jumlah"]],
+      source: SOURCE,
+      filter: ["!", ["has", "count"]],
       // Pin ber-Kajian digambar di atas pin lain.
-      layout: { "circle-sort-key": ["case", adaKajian, 1, 0] },
+      layout: { "circle-sort-key": ["case", hasLecture, 1, 0] },
       paint: {
         // Usulan: isi permukaan dan garis tipis, lebih redup dari Terverifikasi.
         // Tempat dengan Kajian aktif lebih besar; tanpa Kajian lebih kecil dan pudar.
-        "circle-color": ["case", usulan, w.permukaan, w.primer],
+        "circle-color": ["case", proposal, w.permukaan, w.primer],
         "circle-radius": [
           "interpolate",
           ["linear"],
           ["zoom"],
           10,
-          ["case", adaKajian, 8, 5],
+          ["case", hasLecture, 8, 5],
           16,
-          ["case", adaKajian, 12, 7.5],
+          ["case", hasLecture, 12, 7.5],
         ],
-        "circle-stroke-color": ["case", usulan, w.primer, w.permukaan],
-        "circle-stroke-width": ["case", usulan, 2, adaKajian, 3, 2],
-        "circle-opacity": ["case", usulan, 0.85, adaKajian, 1, 0.7],
-        "circle-stroke-opacity": ["case", usulan, 0.55, 1],
+        "circle-stroke-color": ["case", proposal, w.primer, w.permukaan],
+        "circle-stroke-width": ["case", proposal, 2, hasLecture, 3, 2],
+        "circle-opacity": ["case", proposal, 0.85, hasLecture, 1, 0.7],
+        "circle-stroke-opacity": ["case", proposal, 0.55, 1],
       },
     },
     {
       id: "tempat-nama",
       type: "symbol",
-      source: SUMBER,
+      source: SOURCE,
       minzoom: 14,
-      filter: ["!", ["has", "jumlah"]],
+      filter: ["!", ["has", "count"]],
       layout: {
-        "text-field": ["get", "nama"],
-        "text-font": FONT_TEBAL,
+        "text-field": ["get", "name"],
+        "text-font": BOLD_FONT,
         "text-size": 12,
         "text-offset": [0, 1.1],
         "text-anchor": "top",
@@ -329,20 +329,20 @@ function tambahLayerTempat(style: Style, p: Props): Style {
         "text-optional": true,
       },
       paint: {
-        "text-color": ["case", usulan, w.redup, w.primerTinta],
+        "text-color": ["case", proposal, w.redup, w.primerTinta],
         "text-halo-color": w.latar,
         "text-halo-width": 1.5,
       },
     },
   ] as Layer[];
 
-  const dasar = warnaiStyle(style, w);
+  const base = colorStyle(style, w);
   return {
-    ...dasar,
+    ...base,
     sources: {
-      ...dasar.sources,
-      [SUMBER]: { type: "geojson", data: keGeoJson(p.tempat, p.cluster) },
+      ...base.sources,
+      [SOURCE]: { type: "geojson", data: toGeoJson(p.places, p.clusters) },
     },
-    layers: [...dasar.layers, ...layers],
+    layers: [...base.layers, ...layers],
   };
 }

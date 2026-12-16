@@ -1,148 +1,152 @@
-import type { HasilPoster } from "@workspace/poster";
+import type { PosterResult } from "@workspace/poster";
 
 import type { Outputs } from "@/lib/orpc";
-import type { IsianKajian, PemateriIsian } from "@/lib/usulan-kajian";
+import type { LectureFields, SpeakerField } from "@/lib/usulan-kajian";
 
 /** Pemateri yang dikenal pembaca poster: hasil `pemateri.cari`. */
-export type PemateriCari = Outputs["pemateri"]["cari"][number];
+export type SpeakerSearch = Outputs["speaker"]["search"][number];
 
 /** Bagian form yang bisa diisi dari poster dan ditandai "Periksa" bila kurang yakin. */
-export type KolomPoster = "judul" | "pola" | "waktu" | "pemateri" | "tema" | "audiens" | "linkLive";
+export type PosterColumn =
+  | "title"
+  | "pattern"
+  | "timing"
+  | "speakers"
+  | "topic"
+  | "audience"
+  | "livestreamUrl";
 
 /** Kolom poster yang ikut berubah saat Pengguna mengubah bagian isian ini. */
-export const KOLOM_POSTER_DARI_ISIAN: Partial<Record<keyof IsianKajian, KolomPoster>> = {
-  judul: "judul",
-  jenisPola: "pola",
-  hariMingguan: "pola",
-  hariBulanan: "pola",
-  pekanKe: "pola",
-  tanggal: "pola",
-  jenisWaktu: "waktu",
-  jam: "waktu",
-  sholat: "waktu",
-  pemateri: "pemateri",
-  tema: "tema",
-  audiens: "audiens",
-  linkLive: "linkLive",
+export const POSTER_COLUMN_FROM_FIELD: Partial<Record<keyof LectureFields, PosterColumn>> = {
+  title: "title",
+  patternKind: "pattern",
+  weeklyDays: "pattern",
+  monthlyDay: "pattern",
+  weeksOfMonth: "pattern",
+  date: "pattern",
+  timingKind: "timing",
+  time: "timing",
+  prayer: "timing",
+  speakers: "speakers",
+  topic: "topic",
+  audience: "audience",
+  livestreamUrl: "livestreamUrl",
 };
 
-let urut = 0;
+let keyCounter = 0;
 
 /**
  * Menimpa isian dengan kolom yang terbaca dari poster. Kolom yang tidak terbaca dibiarkan.
  * `ragu` = kolom yang perlu ditandai "Periksa"; `terisi` = kolom yang terisi.
  */
-export function isiDariPoster(
-  isian: IsianKajian,
-  hasil: HasilPoster<PemateriCari>,
-): { isian: IsianKajian; terisi: KolomPoster[]; ragu: KolomPoster[] } {
-  const baru = { ...isian };
-  const terisi: KolomPoster[] = [];
-  const ragu: KolomPoster[] = [];
-  const catat = (kolom: KolomPoster, yakin: boolean) => {
-    terisi.push(kolom);
-    if (!yakin) ragu.push(kolom);
+export function fillFromPoster(
+  fields: LectureFields,
+  result: PosterResult<SpeakerSearch>,
+): { fields: LectureFields; filled: PosterColumn[]; uncertain: PosterColumn[] } {
+  const next = { ...fields };
+  const filled: PosterColumn[] = [];
+  const uncertain: PosterColumn[] = [];
+  const record = (column: PosterColumn, confirmed: boolean) => {
+    filled.push(column);
+    if (!confirmed) uncertain.push(column);
   };
 
-  if (hasil.judul) {
-    baru.judul = hasil.judul.nilai;
-    catat("judul", hasil.judul.yakin);
+  if (result.title) {
+    next.title = result.title.value;
+    record("title", result.title.confirmed);
   }
-  if (hasil.pola) {
-    const pola = hasil.pola.nilai;
-    baru.jenisPola = pola.kind;
-    if (pola.kind === "weekly") baru.hariMingguan = pola.days;
-    if (pola.kind === "monthly") {
-      baru.hariBulanan = pola.day;
-      baru.pekanKe = pola.weeksOfMonth;
+  if (result.pattern) {
+    const pattern = result.pattern.value;
+    next.patternKind = pattern.kind;
+    if (pattern.kind === "weekly") next.weeklyDays = pattern.days;
+    if (pattern.kind === "monthly") {
+      next.monthlyDay = pattern.day;
+      next.weeksOfMonth = pattern.weeksOfMonth;
     }
-    if (pola.kind === "one_off") baru.tanggal = pola.date;
-    catat("pola", hasil.pola.yakin);
+    if (pattern.kind === "one_off") next.date = pattern.date;
+    record("pattern", result.pattern.confirmed);
   }
-  if (hasil.waktu) {
-    const waktu = hasil.waktu.nilai;
-    baru.jenisWaktu = waktu.kind;
-    if (waktu.kind === "fixed") baru.jam = waktu.time;
-    else baru.sholat = waktu.prayer;
-    catat("waktu", hasil.waktu.yakin);
+  if (result.timing) {
+    const timing = result.timing.value;
+    next.timingKind = timing.kind;
+    if (timing.kind === "fixed") next.time = timing.time;
+    else next.prayer = timing.prayer;
+    record("timing", result.timing.confirmed);
   }
-  if (hasil.pemateri.length) {
-    baru.pemateri = hasil.pemateri.map(({ nilai }): PemateriIsian => {
-      if (nilai.jenis === "ada") {
-        const { id, nama, gelar, gender } = nilai.pemateri;
-        return { jenis: "ada", id, nama, gelar, gender };
+  if (result.speakers.length) {
+    next.speakers = result.speakers.map(({ value }): SpeakerField => {
+      if (value.kind === "existing") {
+        const { id, name, honorific, gender } = value.speakers;
+        return { kind: "existing", id, name, honorific, gender };
       }
-      urut += 1;
+      keyCounter += 1;
       return {
-        jenis: "baru",
-        kunci: `poster-${urut}`,
-        nama: nilai.nama,
-        gelar: nilai.gelar,
+        kind: "new",
+        key: `poster-${keyCounter}`,
+        name: value.name,
+        honorific: value.honorific,
         alias: "",
         gender: null,
       };
     });
-    catat(
-      "pemateri",
-      hasil.pemateri.every((p) => p.yakin),
+    record(
+      "speakers",
+      result.speakers.every((p) => p.confirmed),
     );
   }
-  if (hasil.tema) {
-    baru.tema = hasil.tema.nilai;
-    catat("tema", hasil.tema.yakin);
+  if (result.topic) {
+    next.topic = result.topic.value;
+    record("topic", result.topic.confirmed);
   }
-  if (hasil.audiens) {
-    baru.audiens = hasil.audiens.nilai;
-    catat("audiens", hasil.audiens.yakin);
+  if (result.audience) {
+    next.audience = result.audience.value;
+    record("audience", result.audience.confirmed);
   }
-  if (hasil.linkLive) {
-    baru.linkLive = hasil.linkLive.nilai;
-    catat("linkLive", hasil.linkLive.yakin);
+  if (result.livestreamUrl) {
+    next.livestreamUrl = result.livestreamUrl.value;
+    record("livestreamUrl", result.livestreamUrl.confirmed);
   }
-  return { isian: baru, terisi, ragu };
+  return { fields: next, filled, uncertain };
 }
 
-const SISI_MAKS = 2000;
+const MAX_SIDE = 2000;
 
 /** Foto poster diperkecil (≤ 2000 px) dan dibuat abu-abu supaya OCR lebih cepat. */
-async function siapkanGambar(berkas: Blob): Promise<HTMLCanvasElement> {
-  const bitmap = await createImageBitmap(berkas);
-  const skala = Math.min(1, SISI_MAKS / Math.max(bitmap.width, bitmap.height));
-  const kanvas = document.createElement("canvas");
-  kanvas.width = Math.round(bitmap.width * skala);
-  kanvas.height = Math.round(bitmap.height * skala);
-  const ctx = kanvas.getContext("2d")!;
+async function prepareImage(file: Blob): Promise<HTMLCanvasElement> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
   ctx.filter = "grayscale(1)";
-  ctx.drawImage(bitmap, 0, 0, kanvas.width, kanvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return kanvas;
+  return canvas;
 }
 
-export interface ProgresOcr {
-  tahap: "memuat" | "membaca";
+export interface OcrProgress {
+  stage: "loading" | "reading";
   /** 0–1. */
-  progres: number;
+  progress: number;
 }
 
 /**
  * OCR poster sepenuhnya di browser (tesseract.js, bahasa Indonesia). Pustaka dan berkas
  * bahasanya baru dimuat saat dipanggil, jadi tidak ikut bundle awal dan tidak membebani server.
  */
-export async function ocrPoster(berkas: Blob, onProgres: (p: ProgresOcr) => void): Promise<string> {
-  onProgres({ tahap: "memuat", progres: 0 });
-  const [gambar, { createWorker }] = await Promise.all([
-    siapkanGambar(berkas),
-    import("tesseract.js"),
-  ]);
+export async function ocrPoster(file: Blob, onProgress: (p: OcrProgress) => void): Promise<string> {
+  onProgress({ stage: "loading", progress: 0 });
+  const [image, { createWorker }] = await Promise.all([prepareImage(file), import("tesseract.js")]);
   const worker = await createWorker("ind", undefined, {
     logger: (m: { status: string; progress: number }) =>
-      onProgres({
-        tahap: m.status === "recognizing text" ? "membaca" : "memuat",
-        progres: m.progress,
+      onProgress({
+        stage: m.status === "recognizing text" ? "reading" : "loading",
+        progress: m.progress,
       }),
   });
   try {
-    const { data } = await worker.recognize(gambar);
+    const { data } = await worker.recognize(image);
     return data.text;
   } finally {
     await worker.terminate();

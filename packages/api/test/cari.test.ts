@@ -1,46 +1,46 @@
 import { describe, expect, it } from "vitest";
 
-import { fakePengguna } from "./support/fakes.ts";
+import { fakeUser } from "./support/fakes.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamPemateri, tanamTempat } from "./support/tanam.ts";
+import { seedLecture, seedSpeaker, seedPlace } from "./support/tanam.ts";
 import { createTestUser } from "./support/test-user.ts";
 
 describe("cari.gabungan: Pemateri", () => {
   const t = useSeam1();
 
   it("menemukan Pemateri walau namanya salah ketik", async () => {
-    const uah = await tanamPemateri(t.db, { name: "Adi Hidayat", honorific: "Ustadz" });
-    await tanamPemateri(t.db, { name: "Khalid Basalamah", honorific: "Ustadz" });
+    const uah = await seedSpeaker(t.db, { name: "Adi Hidayat", honorific: "Ustadz" });
+    await seedSpeaker(t.db, { name: "Khalid Basalamah", honorific: "Ustadz" });
 
-    const hasil = await t.anonim().cari.gabungan({ q: "adi hidayt" });
+    const result = await t.anonymous().search.combined({ q: "adi hidayt" });
 
-    expect(hasil.pemateri.map((p) => p.id)).toEqual([uah.id]);
+    expect(result.speakers.map((p) => p.id)).toEqual([uah.id]);
   });
 
   it("menerima kueri dua huruf, seperti yang dikirim tab Cari dan admin", async () => {
-    const aa = await tanamPemateri(t.db, { name: "Abdullah Gymnastiar", aliases: ["AA"] });
+    const aa = await seedSpeaker(t.db, { name: "Abdullah Gymnastiar", aliases: ["AA"] });
 
-    const hasil = await t.anonim().cari.gabungan({ q: "aa" });
+    const result = await t.anonymous().search.combined({ q: "aa" });
 
-    expect(hasil.pemateri.map((p) => p.id)).toEqual([aa.id]);
+    expect(result.speakers.map((p) => p.id)).toEqual([aa.id]);
   });
 
   it.each(["UAH", "uah", "adi hidayat", "ustadz adi hidayat"])(
     "menemukan Pemateri lewat alias atau nama lengkap: %s",
     async (q) => {
-      const uah = await tanamPemateri(t.db, {
+      const uah = await seedSpeaker(t.db, {
         name: "Adi Hidayat",
         honorific: "Ustadz",
         aliases: ["UAH", "Ustadz Adi Hidayat"],
       });
-      await tanamPemateri(t.db, { name: "Abdul Somad", honorific: "Ustadz", aliases: ["UAS"] });
+      await seedSpeaker(t.db, { name: "Abdul Somad", honorific: "Ustadz", aliases: ["UAS"] });
 
-      const hasil = await t.anonim().cari.gabungan({ q });
+      const result = await t.anonymous().search.combined({ q });
 
-      expect(hasil.pemateri).toEqual([
+      expect(result.speakers).toEqual([
         expect.objectContaining({
           id: uah.id,
-          nama: "Adi Hidayat",
+          name: "Adi Hidayat",
           alias: ["UAH", "Ustadz Adi Hidayat"],
         }),
       ]);
@@ -52,66 +52,66 @@ describe("cari.gabungan: hasil dikelompokkan per jenis", () => {
   const t = useSeam1();
 
   it("mengembalikan Tempat yang namanya cocok", async () => {
-    const istiqlal = await tanamTempat(t.db, {
+    const istiqlal = await seedPlace(t.db, {
       name: "Masjid Istiqlal",
       address: "Jl. Taman Wijaya Kusuma",
       location: { x: 106.8313, y: -6.1702 },
     });
-    await tanamTempat(t.db, { name: "Masjid Cut Meutia" });
+    await seedPlace(t.db, { name: "Masjid Cut Meutia" });
 
-    const hasil = await t.anonim().cari.gabungan({ q: "istiklal" });
+    const result = await t.anonymous().search.combined({ q: "istiklal" });
 
-    expect(hasil.tempat).toEqual([
+    expect(result.places).toEqual([
       {
         id: istiqlal.id,
-        jenis: "mosque",
-        nama: "Masjid Istiqlal",
-        alamat: "Jl. Taman Wijaya Kusuma",
-        lokasi: { lng: 106.8313, lat: -6.1702 },
+        kind: "mosque",
+        name: "Masjid Istiqlal",
+        address: "Jl. Taman Wijaya Kusuma",
+        location: { lng: 106.8313, lat: -6.1702 },
         status: "verified",
-        jarakMeter: null,
+        distanceMeters: null,
       },
     ]);
-    expect(hasil.pemateri).toEqual([]);
-    expect(hasil.kajian).toEqual([]);
+    expect(result.speakers).toEqual([]);
+    expect(result.lectures).toEqual([]);
   });
 
   it("mengembalikan Kajian yang judul, tema, atau kitabnya cocok", async () => {
-    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
-    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
-    const riyadhus = await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal" });
+    const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
+    const riyadhus = await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Kajian Kitab Ba'da Maghrib",
       topic: "Riyadhus Shalihin",
-      pemateri: [fauzan.id],
+      speakers: [fauzan.id],
     });
-    const tafsir = await tanamKajian(t.db, { tempatId: istiqlal.id, title: "Tafsir Juz 'Amma" });
-    await tanamKajian(t.db, { tempatId: istiqlal.id, title: "Fiqih Shalat" });
+    const tafsir = await seedLecture(t.db, { placeId: istiqlal.id, title: "Tafsir Juz 'Amma" });
+    await seedLecture(t.db, { placeId: istiqlal.id, title: "Fiqih Shalat" });
 
-    const hasil = await t.anonim().cari.gabungan({ q: "riyadus shalihin" });
+    const result = await t.anonymous().search.combined({ q: "riyadus shalihin" });
 
-    expect(hasil.kajian).toEqual([
+    expect(result.lectures).toEqual([
       {
         id: riyadhus.id,
-        judul: "Kajian Kitab Ba'da Maghrib",
-        tema: "Riyadhus Shalihin",
+        title: "Kajian Kitab Ba'da Maghrib",
+        topic: "Riyadhus Shalihin",
         status: "verified",
-        tempat: { id: istiqlal.id, nama: "Masjid Istiqlal" },
-        pemateri: [
+        place: { id: istiqlal.id, name: "Masjid Istiqlal" },
+        speakers: [
           {
             id: fauzan.id,
-            nama: "Ahmad Fauzan",
-            gelar: "Ustadz",
+            name: "Ahmad Fauzan",
+            honorific: "Ustadz",
             gender: "male",
             status: "proposed",
           },
         ],
-        jarakMeter: null,
+        distanceMeters: null,
       },
     ]);
 
-    const lewatJudul = await t.anonim().cari.gabungan({ q: "tafsir" });
-    expect(lewatJudul.kajian).toEqual([expect.objectContaining({ id: tafsir.id, pemateri: [] })]);
+    const viaTitle = await t.anonymous().search.combined({ q: "tafsir" });
+    expect(viaTitle.lectures).toEqual([expect.objectContaining({ id: tafsir.id, speakers: [] })]);
   });
 });
 
@@ -121,23 +121,23 @@ describe("cari.gabungan: jarak", () => {
   const BANDUNG = { lng: 107.6098, lat: -6.9218 };
 
   /** Tempat, Pemateri, dan Kajian yang namanya sama persis, di satu kota. */
-  async function tanamKembar(lokasi: { lng: number; lat: number }) {
-    const tempat = await tanamTempat(t.db, {
+  async function seedTwins(location: { lng: number; lat: number }) {
+    const place = await seedPlace(t.db, {
       name: "Masjid Al-Ikhlas",
-      location: { x: lokasi.lng, y: lokasi.lat },
+      location: { x: location.lng, y: location.lat },
     });
-    const pemateri = await tanamPemateri(t.db, { name: "Abdullah Hakim" });
-    const kajian = await tanamKajian(t.db, {
-      tempatId: tempat.id,
+    const speakers = await seedSpeaker(t.db, { name: "Abdullah Hakim" });
+    const lecture = await seedLecture(t.db, {
+      placeId: place.id,
       title: "Kajian Ikhlas",
-      pemateri: [pemateri.id],
+      speakers: [speakers.id],
     });
-    return { tempat: tempat.id, pemateri: pemateri.id, kajian: kajian.id };
+    return { place: place.id, speakers: speakers.id, lecture: lecture.id };
   }
 
-  const tanamDuaKota = async () => ({
-    jakarta: await tanamKembar(JAKARTA),
-    bandung: await tanamKembar(BANDUNG),
+  const seedTwoCities = async () => ({
+    jakarta: await seedTwins(JAKARTA),
+    bandung: await seedTwins(BANDUNG),
   });
 
   it.each([
@@ -145,27 +145,27 @@ describe("cari.gabungan: jarak", () => {
     ["Jakarta", JAKARTA, "jakarta", "bandung"],
   ] as const)(
     "mendahulukan hasil yang dekat dengan pencari di %s",
-    async (_, lokasi, dekat, jauh) => {
-      const id = await tanamDuaKota();
-      const klien = t.anonim().cari;
+    async (_, location, near, far) => {
+      const id = await seedTwoCities();
+      const client = t.anonymous().search;
 
-      const tempat = await klien.gabungan({ q: "al ikhlas", lokasi });
-      const pemateri = await klien.gabungan({ q: "abdullah hakim", lokasi });
-      const kajian = await klien.gabungan({ q: "kajian ikhlas", lokasi });
+      const place = await client.combined({ q: "al ikhlas", location });
+      const speakers = await client.combined({ q: "abdullah hakim", location });
+      const lecture = await client.combined({ q: "kajian ikhlas", location });
 
-      expect(tempat.tempat.map((x) => x.id)).toEqual([id[dekat].tempat, id[jauh].tempat]);
-      expect(pemateri.pemateri.map((x) => x.id)).toEqual([id[dekat].pemateri, id[jauh].pemateri]);
-      expect(kajian.kajian.map((x) => x.id)).toEqual([id[dekat].kajian, id[jauh].kajian]);
+      expect(place.places.map((x) => x.id)).toEqual([id[near].place, id[far].place]);
+      expect(speakers.speakers.map((x) => x.id)).toEqual([id[near].speakers, id[far].speakers]);
+      expect(lecture.lectures.map((x) => x.id)).toEqual([id[near].lecture, id[far].lecture]);
     },
   );
 
   it("menyertakan jarak ke Tempat bila lokasi pencari diketahui", async () => {
-    await tanamDuaKota();
+    await seedTwoCities();
 
-    const hasil = await t.anonim().cari.gabungan({ q: "al ikhlas", lokasi: JAKARTA });
+    const result = await t.anonymous().search.combined({ q: "al ikhlas", location: JAKARTA });
 
     // Jakarta–Bandung sekitar 120 km dalam garis lurus.
-    expect(hasil.tempat.map((x) => Math.round((x.jarakMeter ?? -1) / 1000))).toEqual([0, 120]);
+    expect(result.places.map((x) => Math.round((x.distanceMeters ?? -1) / 1000))).toEqual([0, 120]);
   });
 });
 
@@ -173,52 +173,52 @@ describe("cari.gabungan: data yang disembunyikan", () => {
   const t = useSeam1();
 
   it("tidak menampilkan Tempat Ditolak, Kajian Ditolak atau Berhenti, dan Kajian di Tempat Ditolak", async () => {
-    const ditolak = await tanamTempat(t.db, { name: "Masjid Nurul Huda", status: "rejected" });
-    const tampil = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
-    await tanamKajian(t.db, { tempatId: ditolak.id, title: "Kajian Nurul" });
-    await tanamKajian(t.db, { tempatId: tampil.id, title: "Kajian Nurul", status: "rejected" });
-    await tanamKajian(t.db, { tempatId: tampil.id, title: "Kajian Nurul", status: "discontinued" });
-    const usulan = await tanamKajian(t.db, {
-      tempatId: tampil.id,
+    const rejected = await seedPlace(t.db, { name: "Masjid Nurul Huda", status: "rejected" });
+    const visible = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
+    await seedLecture(t.db, { placeId: rejected.id, title: "Kajian Nurul" });
+    await seedLecture(t.db, { placeId: visible.id, title: "Kajian Nurul", status: "rejected" });
+    await seedLecture(t.db, { placeId: visible.id, title: "Kajian Nurul", status: "discontinued" });
+    const proposal = await seedLecture(t.db, {
+      placeId: visible.id,
       title: "Kajian Nurul",
       status: "proposed",
     });
 
-    const hasil = await t.anonim().cari.gabungan({ q: "nurul" });
+    const result = await t.anonymous().search.combined({ q: "nurul" });
 
-    expect(hasil.tempat.map((x) => x.id)).toEqual([tampil.id]);
-    expect(hasil.kajian.map((x) => x.id)).toEqual([usulan.id]);
+    expect(result.places.map((x) => x.id)).toEqual([visible.id]);
+    expect(result.lectures.map((x) => x.id)).toEqual([proposal.id]);
   });
 
   it("tidak menampilkan Usulan milik akun Ditahan", async () => {
-    const ditahan = fakePengguna({ ditahan: true });
-    const biasa = fakePengguna();
-    await createTestUser(t.db, ditahan);
-    await createTestUser(t.db, biasa);
-    const usulanDitahan = { status: "proposed", proposerId: ditahan.id } as const;
+    const onHold = fakeUser({ onHold: true });
+    const regular = fakeUser();
+    await createTestUser(t.db, onHold);
+    await createTestUser(t.db, regular);
+    const onHoldProposal = { status: "proposed", proposerId: onHold.id } as const;
 
-    const tempatDitahan = await tanamTempat(t.db, { name: "Masjid Nurul Falah", ...usulanDitahan });
-    const tempatBiasa = await tanamTempat(t.db, {
+    const onHoldPlace = await seedPlace(t.db, { name: "Masjid Nurul Falah", ...onHoldProposal });
+    const regularPlace = await seedPlace(t.db, {
       name: "Masjid Nurul Fikri",
       status: "proposed",
-      proposerId: biasa.id,
+      proposerId: regular.id,
     });
-    await tanamKajian(t.db, { tempatId: tempatDitahan.id, title: "Kajian Nurul" });
-    await tanamKajian(t.db, { tempatId: tempatBiasa.id, title: "Kajian Nurul", ...usulanDitahan });
+    await seedLecture(t.db, { placeId: onHoldPlace.id, title: "Kajian Nurul" });
+    await seedLecture(t.db, { placeId: regularPlace.id, title: "Kajian Nurul", ...onHoldProposal });
     // Sudah Terverifikasi lewat Konfirmasi akun lain: tetap tampil.
-    const kajianTerverifikasi = await tanamKajian(t.db, {
-      tempatId: tempatBiasa.id,
+    const verifiedLecture = await seedLecture(t.db, {
+      placeId: regularPlace.id,
       title: "Kajian Nurul",
       status: "verified",
-      proposerId: ditahan.id,
+      proposerId: onHold.id,
     });
-    await tanamPemateri(t.db, { name: "Nurul Hakim", ...usulanDitahan });
-    const pemateriBiasa = await tanamPemateri(t.db, { name: "Nurul Hakimah", gender: "female" });
+    await seedSpeaker(t.db, { name: "Nurul Hakim", ...onHoldProposal });
+    const regularSpeaker = await seedSpeaker(t.db, { name: "Nurul Hakimah", gender: "female" });
 
-    const hasil = await t.anonim().cari.gabungan({ q: "nurul" });
+    const result = await t.anonymous().search.combined({ q: "nurul" });
 
-    expect(hasil.tempat.map((x) => x.id)).toEqual([tempatBiasa.id]);
-    expect(hasil.kajian.map((x) => x.id)).toEqual([kajianTerverifikasi.id]);
-    expect(hasil.pemateri.map((x) => x.id)).toEqual([pemateriBiasa.id]);
+    expect(result.places.map((x) => x.id)).toEqual([regularPlace.id]);
+    expect(result.lectures.map((x) => x.id)).toEqual([verifiedLecture.id]);
+    expect(result.speakers.map((x) => x.id)).toEqual([regularSpeaker.id]);
   });
 });

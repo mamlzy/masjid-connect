@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import { API_URL, useServer } from "./support/server.ts";
 
-const KECIL = readFileSync(
+const SMALL = readFileSync(
   new URL("../../../packages/api/test/fixtures/foto/kecil.webp", import.meta.url),
 );
 
 describe("Foto Jamaah lewat HTTP", () => {
   const s = useServer();
 
-  async function tanamTempat() {
+  async function seedPlace() {
     const [t] = await s.db
       .insert(places)
       .values({
@@ -27,24 +27,24 @@ describe("Foto Jamaah lewat HTTP", () => {
   }
 
   it("unggahan multipart tersimpan di disk dan disajikan sebagai file statis", async () => {
-    const t = await tanamTempat();
-    const { cookie } = await s.masuk({ email: "a@contoh.test", name: "Abdullah" });
+    const t = await seedPlace();
+    const { cookie } = await s.signIn({ email: "a@contoh.test", name: "Abdullah" });
 
-    const foto = await s.client(cookie).foto.unggah({
-      tempatId: t.id,
-      berkas: new File([KECIL], "foto.webp", { type: "image/webp" }),
+    const photo = await s.client(cookie).photo.upload({
+      placeId: t.id,
+      file: new File([SMALL], "foto.webp", { type: "image/webp" }),
     });
 
-    expect(foto.url.startsWith(`${API_URL}/foto/`)).toBe(true);
-    const res = await s.app.request(foto.url);
+    expect(photo.url.startsWith(`${API_URL}/foto/`)).toBe(true);
+    const res = await s.app.request(photo.url);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/webp");
-    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array(KECIL));
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array(SMALL));
   });
 
   it("menolak permintaan unggah yang terlalu besar sebelum dibaca", async () => {
-    for (const jalur of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
-      const res = await s.app.request(jalur, {
+    for (const path of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
+      const res = await s.app.request(path, {
         method: "POST",
         headers: { "content-type": "multipart/form-data; boundary=x", "content-length": "5000000" },
         body: "--x--",

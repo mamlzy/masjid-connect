@@ -1,23 +1,23 @@
-const teksAtau = (v: unknown, cadangan: string) => (typeof v === "string" && v ? v : cadangan);
+const textOr = (v: unknown, fallback: string) => (typeof v === "string" && v ? v : fallback);
 
 /** Isi push dari API (`PushMessage` di packages/api) menjadi argumen `showNotification`. */
-export function pesanPush(teks: string | undefined): {
+export function pushMessage(text: string | undefined): {
   title: string;
   options: NotificationOptions & { data: { url: string } };
 } {
-  let isi: Record<string, unknown> = {};
+  let content: Record<string, unknown> = {};
   try {
-    const parsed: unknown = JSON.parse(teks ?? "");
-    if (parsed && typeof parsed === "object") isi = parsed as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(text ?? "");
+    if (parsed && typeof parsed === "object") content = parsed as Record<string, unknown>;
   } catch {
     // Isi rusak: tetap tampilkan notifikasi umum (push tanpa notifikasi melanggar userVisibleOnly).
   }
-  const url = typeof isi.url === "string" && /^\/(?!\/)/.test(isi.url) ? isi.url : "/";
+  const url = typeof content.url === "string" && /^\/(?!\/)/.test(content.url) ? content.url : "/";
   return {
-    title: teksAtau(isi.title, "Masjid Connect"),
+    title: textOr(content.title, "Masjid Connect"),
     options: {
-      body: teksAtau(isi.body, ""),
-      ...(typeof isi.tag === "string" ? { tag: isi.tag } : {}),
+      body: textOr(content.body, ""),
+      ...(typeof content.tag === "string" ? { tag: content.tag } : {}),
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       data: { url },

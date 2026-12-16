@@ -1,53 +1,53 @@
-import { HARI, hariDari, type Hari, type Pola, type Tanggal } from "@workspace/jadwal";
+import { DAYS, dayOf, type Day, type Pattern, type DateOption } from "@workspace/jadwal";
 
-import type { Kolom } from "./baca.ts";
-import { AKHIR, AWAL } from "./teks.ts";
+import type { Column } from "./baca.ts";
+import { END, START } from "./teks.ts";
 
 // "minggu" juga berarti pekan ("minggu ke-2", "minggu ini"); saat itu bukan nama hari.
-const BUKAN_HARI = String.raw`(?!\s*(?:ke|ini|depan|lalu|pertama|kedua|ketiga|keempat|kelima|terakhir)${AKHIR})`;
+const NOT_A_DAY = String.raw`(?!\s*(?:ke|ini|depan|lalu|pertama|kedua|ketiga|keempat|kelima|terakhir)${END})`;
 
-const EJAAN_HARI: [Hari, string][] = [
+const DAY_SPELLINGS: [Day, string][] = [
   ["monday", "senin|senen"],
   ["tuesday", "selasa"],
   ["wednesday", "rabu"],
   ["thursday", "kamis"],
   ["friday", String.raw`jum'?u?'?at|jum'?ah|jumu'?ah`],
   ["saturday", "sabtu"],
-  ["sunday", String.raw`ahad|minggu${BUKAN_HARI}`],
+  ["sunday", String.raw`ahad|minggu${NOT_A_DAY}`],
 ];
 
 // Nama jalan ("Jl. Senin Raya") bukan hari Kajian.
-const POLA_HARI = new RegExp(
-  String.raw`${AWAL}(?<!(?:jl|jln|jalan|gg|gang)\.?\s+)(malam\s+)?(?:hari\s+)?` +
-    `(?:${EJAAN_HARI.map(([, e]) => `(${e})`).join("|")})${AKHIR}`,
+const DAY_PATTERN = new RegExp(
+  String.raw`${START}(?<!(?:jl|jln|jalan|gg|gang)\.?\s+)(malam\s+)?(?:hari\s+)?` +
+    `(?:${DAY_SPELLINGS.map(([, e]) => `(${e})`).join("|")})${END}`,
   "gu",
 );
 
-interface HariDisebut {
-  hari: Hari;
+interface MentionedDays {
+  day: Day;
   /** "malam Jum'at" = Kamis malam: `hari` sudah digeser ke hari sebelumnya. */
-  malam: boolean;
-  mulai: number;
-  akhir: number;
+  night: boolean;
+  start: number;
+  end: number;
 }
 
-function hariDisebut(teks: string): HariDisebut[] {
-  return [...teks.matchAll(POLA_HARI)].map((m) => {
+function mentionedDays(text: string): MentionedDays[] {
+  return [...text.matchAll(DAY_PATTERN)].map((m) => {
     const i = m.slice(2).findIndex(Boolean);
-    const malam = Boolean(m[1]);
-    const hari = EJAAN_HARI[i]![0];
+    const night = Boolean(m[1]);
+    const day = DAY_SPELLINGS[i]![0];
     return {
-      hari: malam ? HARI[(HARI.indexOf(hari) + 6) % 7]! : hari,
-      malam,
-      mulai: m.index,
-      akhir: m.index + m[0].length,
+      day: night ? DAYS[(DAYS.indexOf(day) + 6) % 7]! : day,
+      night,
+      start: m.index,
+      end: m.index + m[0].length,
     };
   });
 }
 
-const urut = (hari: Hari[]) => HARI.filter((h) => hari.includes(h));
+const sortDays = (days: Day[]) => DAYS.filter((h) => days.includes(h));
 
-const NOMOR_PEKAN: Record<string, number | null> = {
+const WEEK_NUMBER: Record<string, number | null> = {
   pertama: 1,
   kesatu: 1,
   satu: 1,
@@ -61,24 +61,24 @@ const NOMOR_PEKAN: Record<string, number | null> = {
   lima: 5,
   terakhir: null,
 };
-const NOMOR = String.raw`(?:[1-5]|${Object.keys(NOMOR_PEKAN).join("|")})${AKHIR}`;
-const KE = String.raw`ke\s*-?\s*`;
+const NUMBER = String.raw`(?:[1-5]|${Object.keys(WEEK_NUMBER).join("|")})${END}`;
+const NTH = String.raw`ke\s*-?\s*`;
 // "pekan ke-2", "pekan pertama & ketiga", "ke-2 dan ke-4", "minggu ke 1"; tepat setelah nama hari.
-const POLA_PEKAN = new RegExp(
-  String.raw`^\s*,?\s*(?:(?:pekan|minggu)\s+(?:${KE})?|${KE})${NOMOR}` +
-    String.raw`(?:\s*(?:,|&|dan|\+)\s*(?:${KE})?${NOMOR})*`,
+const WEEK_PATTERN = new RegExp(
+  String.raw`^\s*,?\s*(?:(?:pekan|minggu)\s+(?:${NTH})?|${NTH})${NUMBER}` +
+    String.raw`(?:\s*(?:,|&|dan|\+)\s*(?:${NTH})?${NUMBER})*`,
   "u",
 );
 
-function pekanSetelah(teks: string, dari: number): (number | null)[] | null {
-  const m = POLA_PEKAN.exec(teks.slice(dari));
+function weekAfter(text: string, from: number): (number | null)[] | null {
+  const m = WEEK_PATTERN.exec(text.slice(from));
   if (!m) return null;
-  return [...m[0].matchAll(new RegExp(NOMOR, "gu"))].map(([n]) =>
-    /\d/.test(n) ? Number(n) : NOMOR_PEKAN[n]!,
+  return [...m[0].matchAll(new RegExp(NUMBER, "gu"))].map(([n]) =>
+    /\d/.test(n) ? Number(n) : WEEK_NUMBER[n]!,
   );
 }
 
-const BULAN: [number, string][] = [
+const MONTHS: [number, string][] = [
   [1, "januari|jan"],
   [2, "februari|pebruari|feb|peb"],
   [3, "maret|mar"],
@@ -93,48 +93,48 @@ const BULAN: [number, string][] = [
   [12, "desember|des|dec"],
 ];
 
-const POLA_TANGGAL_NAMA = new RegExp(
-  String.raw`${AWAL}(\d{1,2})\s*-?\s*(?:${BULAN.map(([, e]) => `(${e})`).join("|")})\.?${AKHIR}(?:\s*,?\s*(\d{4})${AKHIR})?`,
+const NAMED_DATE_PATTERN = new RegExp(
+  String.raw`${START}(\d{1,2})\s*-?\s*(?:${MONTHS.map(([, e]) => `(${e})`).join("|")})\.?${END}(?:\s*,?\s*(\d{4})${END})?`,
   "gu",
 );
-const POLA_TANGGAL_ANGKA = /(?<![\d.:/-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/gu;
+const NUMERIC_DATE_PATTERN = /(?<![\d.:/-])(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})(?!\d)/gu;
 
-const dua = (n: number) => String(n).padStart(2, "0");
+const two = (n: number) => String(n).padStart(2, "0");
 
-function tanggalSah(t: number, b: number, th: number): Tanggal | null {
+function validDate(t: number, b: number, th: number): DateOption | null {
   const d = new Date(Date.UTC(th, b - 1, t));
   if (d.getUTCFullYear() !== th || d.getUTCMonth() !== b - 1 || d.getUTCDate() !== t) return null;
-  return `${th}-${dua(b)}-${dua(t)}`;
+  return `${th}-${two(b)}-${two(t)}`;
 }
 
-interface TanggalDisebut {
-  tanggal: Tanggal;
-  mulai: number;
+interface MentionedDate {
+  date: DateOption;
+  start: number;
 }
 
 /** Tanggal Masehi di poster. Tanpa tahun = tanggal itu yang terdekat mulai `hariIni`. */
-function tanggalDisebut(teks: string, hariIni: Tanggal): TanggalDisebut[] {
-  const tahunIni = Number(hariIni.slice(0, 4));
-  const hasil: TanggalDisebut[] = [];
-  for (const m of teks.matchAll(POLA_TANGGAL_NAMA)) {
-    const bulan = BULAN[m.slice(2, 14).findIndex(Boolean)]![0];
-    const tahun = m[14];
-    let tanggal = tanggalSah(Number(m[1]), bulan, Number(tahun ?? tahunIni));
-    if (tanggal && !tahun && tanggal < hariIni) {
-      tanggal = tanggalSah(Number(m[1]), bulan, tahunIni + 1);
+function mentionedDate(text: string, today: DateOption): MentionedDate[] {
+  const thisYear = Number(today.slice(0, 4));
+  const result: MentionedDate[] = [];
+  for (const m of text.matchAll(NAMED_DATE_PATTERN)) {
+    const month = MONTHS[m.slice(2, 14).findIndex(Boolean)]![0];
+    const year = m[14];
+    let date = validDate(Number(m[1]), month, Number(year ?? thisYear));
+    if (date && !year && date < today) {
+      date = validDate(Number(m[1]), month, thisYear + 1);
     }
-    if (tanggal) hasil.push({ tanggal, mulai: m.index });
+    if (date) result.push({ date, start: m.index });
   }
-  for (const m of teks.matchAll(POLA_TANGGAL_ANGKA)) {
-    const tahun = m[4]!.length === 2 ? 2000 + Number(m[4]) : Number(m[4]);
-    const tanggal = tanggalSah(Number(m[1]), Number(m[3]), tahun);
-    if (tanggal) hasil.push({ tanggal, mulai: m.index });
+  for (const m of text.matchAll(NUMERIC_DATE_PATTERN)) {
+    const year = m[4]!.length === 2 ? 2000 + Number(m[4]) : Number(m[4]);
+    const date = validDate(Number(m[1]), Number(m[3]), year);
+    if (date) result.push({ date, start: m.index });
   }
-  return hasil.toSorted((a, b) => a.mulai - b.mulai);
+  return result.toSorted((a, b) => a.start - b.start);
 }
 
-const POLA_RUTIN = new RegExp(
-  String.raw`${AWAL}(?:setiap|tiap|rutin|pekanan|mingguan)${AKHIR}(?!\s*bulan)`,
+const RECURRING_PATTERN = new RegExp(
+  String.raw`${START}(?:setiap|tiap|rutin|pekanan|mingguan)${END}(?!\s*bulan)`,
   "u",
 );
 
@@ -145,51 +145,50 @@ const POLA_RUTIN = new RegExp(
  * - tanggal Masehi → sekali (kurang yakin bila nama harinya tidak cocok);
  * - nama hari saja → mingguan, kurang yakin.
  */
-export function bacaPola(teks: string, hariIni: Tanggal): Kolom<Pola> | null {
-  const daftarHari = hariDisebut(teks);
-  const adaMalam = daftarHari.some((h) => h.malam);
+export function readPattern(text: string, today: DateOption): Column<Pattern> | null {
+  const dayList = mentionedDays(text);
+  const hasNight = dayList.some((h) => h.night);
 
-  for (const h of daftarHari) {
-    const pekan = pekanSetelah(teks, h.akhir);
-    if (!pekan) continue;
-    const pekanKe = [...new Set(pekan.filter((n): n is number => n !== null))].toSorted(
+  for (const h of dayList) {
+    const week = weekAfter(text, h.end);
+    if (!week) continue;
+    const weeksOfMonth = [...new Set(week.filter((n): n is number => n !== null))].toSorted(
       (a, b) => a - b,
     );
     return {
-      nilai: { kind: "monthly", day: h.hari, weeksOfMonth: pekanKe },
-      yakin: !h.malam && pekan.every((n) => n !== null),
+      value: { kind: "monthly", day: h.day, weeksOfMonth },
+      confirmed: !h.night && week.every((n) => n !== null),
     };
   }
 
-  const daftarTanggal = tanggalDisebut(teks, hariIni);
-  const rutin = POLA_RUTIN.exec(teks);
-  if (rutin && daftarHari.length) {
-    const akhirBaris = teks.indexOf("\n", rutin.index);
-    const sebaris = daftarHari.filter(
-      (h) => h.mulai > rutin.index && (akhirBaris < 0 || h.mulai < akhirBaris),
+  const dateList = mentionedDate(text, today);
+  const recurring = RECURRING_PATTERN.exec(text);
+  if (recurring && dayList.length) {
+    const lineEnd = text.indexOf("\n", recurring.index);
+    const inline = dayList.filter(
+      (h) => h.start > recurring.index && (lineEnd < 0 || h.start < lineEnd),
     );
-    const hari = urut((sebaris.length ? sebaris : daftarHari).map((h) => h.hari));
+    const days = sortDays((inline.length ? inline : dayList).map((h) => h.day));
     return {
-      nilai: { kind: "weekly", days: hari },
-      yakin: !adaMalam && !daftarTanggal.length,
+      value: { kind: "weekly", days: days },
+      confirmed: !hasNight && !dateList.length,
     };
   }
 
-  const [pertama] = daftarTanggal;
-  if (pertama) {
-    const hariCocok =
-      !daftarHari.length || daftarHari.some((h) => h.hari === hariDari(pertama.tanggal));
-    const satuTanggal = daftarTanggal.every((t) => t.tanggal === pertama.tanggal);
+  const [first] = dateList;
+  if (first) {
+    const dayMatches = !dayList.length || dayList.some((h) => h.day === dayOf(first.date));
+    const singleDate = dateList.every((t) => t.date === first.date);
     return {
-      nilai: { kind: "one_off", date: pertama.tanggal },
-      yakin: hariCocok && satuTanggal,
+      value: { kind: "one_off", date: first.date },
+      confirmed: dayMatches && singleDate,
     };
   }
 
-  if (daftarHari.length) {
+  if (dayList.length) {
     return {
-      nilai: { kind: "weekly", days: urut(daftarHari.map((h) => h.hari)) },
-      yakin: false,
+      value: { kind: "weekly", days: sortDays(dayList.map((h) => h.day)) },
+      confirmed: false,
     };
   }
   return null;

@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamTempat } from "./support/tanam.ts";
+import { seedPlace } from "./support/tanam.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB.
 
-const JAM = 60 * 60_000;
+const TIME = 60 * 60_000;
 
 /** Usulan Kajian Sekali ke-`i`, tanggalnya berbeda-beda supaya tidak dianggap duplikat. */
-function kajianKe(
-  tempatId: string,
+function nthLecture(
+  placeId: string,
   i: number,
-  pemateri: { baru: { nama: string; gelar: string } }[] = [],
+  speakers: { new: { name: string; honorific: string } }[] = [],
 ) {
-  const tanggal = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
+  const date = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
   return {
-    tempatId,
-    judul: `Kajian ${i}`,
-    pola: { kind: "one_off" as const, date: tanggal },
-    waktu: { kind: "fixed" as const, time: "19:30" },
-    pemateri,
+    placeId,
+    title: `Kajian ${i}`,
+    pattern: { kind: "one_off" as const, date },
+    timing: { kind: "fixed" as const, time: "19:30" },
+    speakers,
   };
 }
 
@@ -27,77 +27,82 @@ describe("batas Usulan harian", () => {
   const t = useSeam1();
 
   it("20 Usulan per hari; yang ke-21 ditolak dengan pesan jelas, lalu dibuka lagi setelah 24 jam", async () => {
-    const tempat = await tanamTempat(t.db);
-    const pengguna = t.pengguna();
+    const place = await seedPlace(t.db);
+    const user = t.user();
 
-    for (let i = 0; i < 20; i++) await pengguna.kajian.usulkan(kajianKe(tempat.id, i));
-    expect(await pengguna.usulan.jatah()).toEqual({
-      batas: 20,
-      terpakai: 20,
-      sisa: 0,
-      akunBaru: false,
+    for (let i = 0; i < 20; i++) await user.lecture.propose(nthLecture(place.id, i));
+    expect(await user.proposal.quota()).toEqual({
+      limit: 20,
+      used: 20,
+      remaining: 0,
+      newAccount: false,
     });
 
-    await expect(pengguna.kajian.usulkan(kajianKe(tempat.id, 20))).rejects.toMatchObject({
+    await expect(user.lecture.propose(nthLecture(place.id, 20))).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
       message: "Batas 20 Usulan per hari sudah tercapai. Coba lagi besok.",
     });
 
     // Pengguna lain tidak terpengaruh.
-    await t.pengguna().kajian.usulkan(kajianKe(tempat.id, 21));
+    await t.user().lecture.propose(nthLecture(place.id, 21));
 
-    t.clock.advance(24 * JAM);
-    expect((await pengguna.kajian.usulkan(kajianKe(tempat.id, 22))).hasil).toBe("dibuat");
+    t.clock.advance(24 * TIME);
+    expect((await user.lecture.propose(nthLecture(place.id, 22))).result).toBe("created");
   });
 
   it("Pemateri baru ikut dihitung sebagai Usulan, dan Usulan yang melampaui batas tidak disimpan sebagian", async () => {
-    const tempat = await tanamTempat(t.db);
-    const pengguna = t.pengguna();
-    for (let i = 0; i < 18; i++) await pengguna.kajian.usulkan(kajianKe(tempat.id, i));
+    const place = await seedPlace(t.db);
+    const user = t.user();
+    for (let i = 0; i < 18; i++) await user.lecture.propose(nthLecture(place.id, i));
 
-    const duaPemateri = [
-      { baru: { nama: "Fulan", gelar: "Ustadz" } },
-      { baru: { nama: "Fulanah", gelar: "Ustadzah" } },
+    const twoSpeakers = [
+      { new: { name: "Fulan", honorific: "Ustadz" } },
+      { new: { name: "Fulanah", honorific: "Ustadzah" } },
     ];
-    await expect(
-      pengguna.kajian.usulkan(kajianKe(tempat.id, 18, duaPemateri)),
-    ).rejects.toMatchObject({
-      code: "TOO_MANY_REQUESTS",
-    });
-    expect(await t.anonim().pemateri.cari({ q: "fulan" })).toEqual([]);
+    await expect(user.lecture.propose(nthLecture(place.id, 18, twoSpeakers))).rejects.toMatchObject(
+      {
+        code: "TOO_MANY_REQUESTS",
+      },
+    );
+    expect(await t.anonymous().speaker.search({ q: "fulan" })).toEqual([]);
 
-    await pengguna.kajian.usulkan(kajianKe(tempat.id, 18, duaPemateri.slice(0, 1)));
-    expect(await pengguna.usulan.jatah()).toMatchObject({ terpakai: 20, sisa: 0 });
+    await user.lecture.propose(nthLecture(place.id, 18, twoSpeakers.slice(0, 1)));
+    expect(await user.proposal.quota()).toMatchObject({ used: 20, remaining: 0 });
   });
 
   it("akun berumur kurang dari 24 jam dibatasi 5 Usulan per hari", async () => {
-    const tempat = await tanamTempat(t.db);
-    const baru = t.pengguna({ dibuatPada: new Date(t.clock.now().getTime() - 2 * JAM) });
+    const place = await seedPlace(t.db);
+    const newUser = t.user({ createdAt: new Date(t.clock.now().getTime() - 2 * TIME) });
 
-    for (let i = 0; i < 5; i++) await baru.kajian.usulkan(kajianKe(tempat.id, i));
-    expect(await baru.usulan.jatah()).toEqual({ batas: 5, terpakai: 5, sisa: 0, akunBaru: true });
-    await expect(baru.kajian.usulkan(kajianKe(tempat.id, 5))).rejects.toMatchObject({
+    for (let i = 0; i < 5; i++) await newUser.lecture.propose(nthLecture(place.id, i));
+    expect(await newUser.proposal.quota()).toEqual({
+      limit: 5,
+      used: 5,
+      remaining: 0,
+      newAccount: true,
+    });
+    await expect(newUser.lecture.propose(nthLecture(place.id, 5))).rejects.toMatchObject({
       code: "TOO_MANY_REQUESTS",
       message: "Akun baru dibatasi 5 Usulan per hari. Coba lagi besok.",
     });
 
     // Setelah akun berumur 24 jam, batasnya 20 (Usulan sebelumnya tetap terhitung).
-    t.clock.advance(22 * JAM);
-    expect(await baru.usulan.jatah()).toEqual({
-      batas: 20,
-      terpakai: 5,
-      sisa: 15,
-      akunBaru: false,
+    t.clock.advance(22 * TIME);
+    expect(await newUser.proposal.quota()).toEqual({
+      limit: 20,
+      used: 5,
+      remaining: 15,
+      newAccount: false,
     });
-    expect((await baru.kajian.usulkan(kajianKe(tempat.id, 5))).hasil).toBe("dibuat");
+    expect((await newUser.lecture.propose(nthLecture(place.id, 5))).result).toBe("created");
   });
 
   it("jawaban duplikat tidak memakai jatah", async () => {
-    const tempat = await tanamTempat(t.db);
-    const pengguna = t.pengguna();
-    await t.pengguna().kajian.usulkan(kajianKe(tempat.id, 0));
+    const place = await seedPlace(t.db);
+    const user = t.user();
+    await t.user().lecture.propose(nthLecture(place.id, 0));
 
-    expect((await pengguna.kajian.usulkan(kajianKe(tempat.id, 0))).hasil).toBe("duplikat");
-    expect(await pengguna.usulan.jatah()).toMatchObject({ terpakai: 0, sisa: 20 });
+    expect((await user.lecture.propose(nthLecture(place.id, 0))).result).toBe("duplicate");
+    expect(await user.proposal.quota()).toMatchObject({ used: 0, remaining: 20 });
   });
 });

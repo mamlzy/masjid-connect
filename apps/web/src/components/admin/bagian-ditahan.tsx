@@ -4,19 +4,19 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { ShieldCheck, ShieldOff } from "lucide-react";
 
-import { AvatarInisial } from "@/components/avatar-inisial";
-import { useSegarkanSetelahAksi, type AkunDitahan } from "@/lib/admin";
+import { InitialsAvatar } from "@/components/avatar-inisial";
+import { useRefreshAfterAction, type OnHoldAccount } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 
-const LABEL_JENIS = { kajian: "Kajian", tempat: "Tempat", pemateri: "Pemateri" } as const;
+const KIND_LABELS = { lecture: "Kajian", place: "Tempat", speaker: "Pemateri" } as const;
 
 /** Akun Ditahan: pulihkan (isiannya tampil lagi) atau pertahankan. */
-export function BagianDitahan() {
-  const daftar = useQuery(orpc.admin.ditahan.daftar.queryOptions());
+export function OnHoldSection() {
+  const list = useQuery(orpc.admin.onHold.list.queryOptions());
 
-  if (daftar.isError) return <p className="text-destructive text-sm">Gagal memuat akun.</p>;
-  if (daftar.isPending) return <div className="bg-secondary h-40 animate-pulse rounded-xl" />;
-  if (!daftar.data.length) {
+  if (list.isError) return <p className="text-destructive text-sm">Gagal memuat akun.</p>;
+  if (list.isPending) return <div className="bg-secondary h-40 animate-pulse rounded-xl" />;
+  if (!list.data.length) {
     return (
       <div className="text-muted-foreground grid justify-items-center gap-2 rounded-xl border border-dashed px-4 py-10 text-center">
         <ShieldCheck className="size-8" />
@@ -30,51 +30,47 @@ export function BagianDitahan() {
         Akun menjadi Ditahan setelah 3 Usulannya Ditolak atau 2 fotonya dihapus Admin. Selama
         Ditahan, Usulan dan fotonya tidak tampil dan Konfirmasinya tidak dihitung.
       </p>
-      {daftar.data.map((akun) => (
-        <KartuAkun key={akun.id} akun={akun} />
+      {list.data.map((account) => (
+        <AccountCard key={account.id} account={account} />
       ))}
     </section>
   );
 }
 
-function KartuAkun({ akun }: { akun: AkunDitahan }) {
-  const segarkan = useSegarkanSetelahAksi();
-  const pulihkan = useMutation(
-    orpc.admin.ditahan.pulihkan.mutationOptions({ onSuccess: segarkan }),
-  );
-  const pertahankan = useMutation(
-    orpc.admin.ditahan.pertahankan.mutationOptions({ onSuccess: segarkan }),
-  );
-  const sedang = pulihkan.isPending || pertahankan.isPending;
-  const galat = pulihkan.error ?? pertahankan.error;
+function AccountCard({ account }: { account: OnHoldAccount }) {
+  const refresh = useRefreshAfterAction();
+  const restore = useMutation(orpc.admin.onHold.restore.mutationOptions({ onSuccess: refresh }));
+  const uphold = useMutation(orpc.admin.onHold.uphold.mutationOptions({ onSuccess: refresh }));
+  const busy = restore.isPending || uphold.isPending;
+  const error = restore.error ?? uphold.error;
 
   return (
     <article className="bg-card shadow-soft grid gap-3 rounded-xl border p-4">
       <header className="flex items-center gap-3">
-        <AvatarInisial nama={akun.namaTampilan} className="size-10" />
+        <InitialsAvatar name={account.displayName} className="size-10" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-extrabold">{akun.namaTampilan}</h3>
+          <h3 className="truncate font-extrabold">{account.displayName}</h3>
           <p className="text-muted-foreground text-xs">
-            {akun.usulan.ditolak} ditolak · {akun.usulan.terverifikasi} terverifikasi ·{" "}
-            {akun.usulan.menunggu} menunggu
-            {akun.fotoDihapus ? ` · ${akun.fotoDihapus} foto dihapus` : ""}
+            {account.proposal.rejected} ditolak · {account.proposal.verified} terverifikasi ·{" "}
+            {account.proposal.pending} menunggu
+            {account.removedPhotos ? ` · ${account.removedPhotos} foto dihapus` : ""}
           </p>
         </div>
-        {akun.dipertahankan ? (
+        {account.upheld ? (
           <Badge variant="outline">Dipertahankan</Badge>
         ) : (
           <Badge variant="destructive">Perlu ditinjau</Badge>
         )}
       </header>
 
-      {akun.usulanTerbaru.length ? (
+      {account.recentProposals.length ? (
         <ul className="divide-border grid divide-y rounded-lg border text-sm">
-          {akun.usulanTerbaru.map((u, i) => (
+          {account.recentProposals.map((u, i) => (
             <li key={i} className="flex items-center gap-2 px-3 py-2">
               <span className="text-muted-foreground w-16 shrink-0 text-xs">
-                {LABEL_JENIS[u.jenis]}
+                {KIND_LABELS[u.kind]}
               </span>
-              <span className="min-w-0 flex-1 truncate font-semibold">{u.judul}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{u.title}</span>
               <Badge variant={u.status === "rejected" ? "destructive" : "outline"}>
                 {STATUS_LABEL[u.status]}
               </Badge>
@@ -83,20 +79,20 @@ function KartuAkun({ akun }: { akun: AkunDitahan }) {
         </ul>
       ) : null}
 
-      {galat ? <p className="text-destructive text-sm">{galat.message}</p> : null}
+      {error ? <p className="text-destructive text-sm">{error.message}</p> : null}
 
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="outline"
-          disabled={sedang || akun.dipertahankan}
-          onClick={() => pertahankan.mutate({ penggunaId: akun.id })}
+          disabled={busy || account.upheld}
+          onClick={() => uphold.mutate({ userId: account.id })}
         >
           <ShieldOff />
           Pertahankan
         </Button>
-        <Button disabled={sedang} onClick={() => pulihkan.mutate({ penggunaId: akun.id })}>
+        <Button disabled={busy} onClick={() => restore.mutate({ userId: account.id })}>
           <ShieldCheck />
-          {pulihkan.isPending ? "Memulihkan…" : "Pulihkan"}
+          {restore.isPending ? "Memulihkan…" : "Pulihkan"}
         </Button>
       </div>
     </article>

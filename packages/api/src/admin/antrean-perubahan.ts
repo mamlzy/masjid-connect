@@ -1,96 +1,102 @@
 import { lectures, speakers, exceptions, places } from "@workspace/db";
 import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
-import { hitungSesi } from "@workspace/jadwal";
+import { computeOccurrences } from "@workspace/jadwal";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 
-import { formatTanggalPanjang, namaPemateri, teksJadwal } from "../bagikan/teks.ts";
-import { hitungKonfirmasi, ubahStatus } from "../konfirmasi/verifikasi.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
-import { kunciUsulan, muatPengusul, type JenisAntrean } from "./item.ts";
+import { formatLongDate, speakerName, scheduleText } from "../bagikan/teks.ts";
+import { countConfirmations, setStatus } from "../konfirmasi/verifikasi.ts";
+import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../tampil.ts";
+import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 
 /** Usulan Perubahan yang tampil ke publik: bukan milik akun Ditahan, Kajian dan Tempat-nya tampil. */
-const MENUNGGU = and(eq(exceptions.status, "proposed"), PERUBAHAN_TAMPIL, KAJIAN_DAN_TEMPAT_TAMPIL);
+const PENDING = and(
+  eq(exceptions.status, "proposed"),
+  VISIBLE_EXCEPTION,
+  VISIBLE_LECTURE_AND_PLACE,
+);
 
-export const antreanPerubahan: JenisAntrean = {
+export const exceptionQueue: QueueKind = {
   label: "Perubahan",
 
-  async hitung(db) {
+  async count(db) {
     const [r] = await db
       .select({ n: count() })
       .from(exceptions)
       .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
       .innerJoin(places, eq(lectures.placeId, places.id))
-      .where(MENUNGGU);
+      .where(PENDING);
     return r?.n ?? 0;
   },
 
-  async daftar(db, batas) {
+  async list(db, limit) {
     const rows = await db
       .select({
-        perubahan: exceptions,
-        kajian: { judul: lectures.title, pola: lectures.pattern, waktu: lectures.timing },
-        tempat: { nama: places.name, lokasi: places.location, zona: places.timeZone },
+        exception: exceptions,
+        lecture: { title: lectures.title, pattern: lectures.pattern, timing: lectures.timing },
+        place: { name: places.name, location: places.location, zone: places.timeZone },
       })
       .from(exceptions)
       .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
       .innerJoin(places, eq(lectures.placeId, places.id))
-      .where(MENUNGGU)
+      .where(PENDING)
       .orderBy(asc(exceptions.createdAt), asc(exceptions.id))
-      .limit(batas);
+      .limit(limit);
     if (!rows.length) return [];
-    const ids = rows.map((r) => r.perubahan.id);
+    const ids = rows.map((r) => r.exception.id);
 
     // Pemateri pengganti, termasuk yang baru diusulkan bersama Perubahan ini.
-    const idPemateri = [...new Set(rows.flatMap((r) => r.perubahan.speakerIds ?? []))];
-    const daftarPemateri = new Map(
-      (idPemateri.length
-        ? await db.select().from(speakers).where(inArray(speakers.id, idPemateri))
+    const speakerId = [...new Set(rows.flatMap((r) => r.exception.speakerIds ?? []))];
+    const speakerList = new Map(
+      (speakerId.length
+        ? await db.select().from(speakers).where(inArray(speakers.id, speakerId))
         : []
-      ).map((p) => [p.id, namaPemateri(p) + (p.status === "proposed" ? " (baru)" : "")]),
+      ).map((p) => [p.id, speakerName(p) + (p.status === "proposed" ? " (baru)" : "")]),
     );
 
-    const konfirmasi = await hitungKonfirmasi(db, "exception", ids);
-    const pengusul = await muatPengusul(
+    const confirmation = await countConfirmations(db, "exception", ids);
+    const proposer = await loadProposers(
       db,
-      rows.map((r) => r.perubahan.proposerId),
+      rows.map((r) => r.exception.proposerId),
     );
 
-    return rows.map(({ perubahan: p, kajian: k, tempat: t }) => {
-      const [sesi] = hitungSesi({
-        kajian: { pola: k.pola, waktu: k.waktu, pemateri: [] },
-        tempat: { ...latLng(t.lokasi), zonaWaktu: t.zona },
-        rentang: { dari: p.occurrenceDate, sampai: p.occurrenceDate },
+    return rows.map(({ exception: p, lecture: k, place: t }) => {
+      const [occurrence] = computeOccurrences({
+        lecture: { pattern: k.pattern, timing: k.timing, speakers: [] },
+        place: { ...latLng(t.location), timeZone: t.zone },
+        range: { from: p.occurrenceDate, until: p.occurrenceDate },
       });
-      const jamSemula = sesi ? `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${t.zona}` : null;
-      const isi =
+      const originalTime = occurrence
+        ? `${occurrence.estimate ? "~" : ""}${occurrence.startTime} ${t.zone}`
+        : null;
+      const content =
         p.kind === "speaker_changed"
-          ? `Ganti Pemateri: ${(p.speakerIds ?? []).map((id) => daftarPemateri.get(id) ?? "?").join(", ")}`
+          ? `Ganti Pemateri: ${(p.speakerIds ?? []).map((id) => speakerList.get(id) ?? "?").join(", ")}`
           : p.kind === "time_changed"
-            ? `Ganti jam: ${p.time} ${t.zona}`
+            ? `Ganti jam: ${p.time} ${t.zone}`
             : "Libur";
       return {
         id: p.id,
-        judul: `${EXCEPTION_KIND_LABEL[p.kind]} · ${k.judul}`,
-        subjudul: t.nama,
-        rincian: [
-          { label: "Perubahan", nilai: isi },
+        title: `${EXCEPTION_KIND_LABEL[p.kind]} · ${k.title}`,
+        subtitle: t.name,
+        details: [
+          { label: "Perubahan", value: content },
           {
             label: "Sesi",
-            nilai: formatTanggalPanjang(p.occurrenceDate) + (jamSemula ? ` · ${jamSemula}` : ""),
+            value: formatLongDate(p.occurrenceDate) + (originalTime ? ` · ${originalTime}` : ""),
           },
-          { label: "Jadwal biasa", nilai: teksJadwal(k.pola, k.waktu, t.zona) },
+          { label: "Jadwal biasa", value: scheduleText(k.pattern, k.timing, t.zone) },
         ],
-        tautan: { label: "Lihat Kajian", href: `/kajian/${p.lectureId}` },
-        pengusul: (p.proposerId && pengusul.get(p.proposerId)) || null,
-        konfirmasi: konfirmasi.get(p.id)!,
-        dibuatPada: p.createdAt.toISOString(),
+        link: { label: "Lihat Kajian", href: `/kajian/${p.lectureId}` },
+        proposer: (p.proposerId && proposer.get(p.proposerId)) || null,
+        confirmation: confirmation.get(p.id)!,
+        createdAt: p.createdAt.toISOString(),
       };
     });
   },
 
   /** Lewat `ubahStatus`: Ditolak dihitung untuk Ditahan, Terverifikasi dikabarkan (#22). */
-  async putuskan(tx, id, keputusan) {
-    const target = await kunciUsulan(tx, exceptions, id);
-    await ubahStatus(tx, "exception", target, keputusan === "setujui" ? "verified" : "rejected");
+  async decide(tx, id, decision) {
+    const target = await proposalKey(tx, exceptions, id);
+    await setStatus(tx, "exception", target, decision === "approve" ? "verified" : "rejected");
   },
 };

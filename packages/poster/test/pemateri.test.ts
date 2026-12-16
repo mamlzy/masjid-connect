@@ -1,85 +1,91 @@
 import { describe, expect, it } from "vitest";
 
-import { bacaPoster, calonPemateri, type PemateriDikenal } from "../src/index.ts";
+import { readPoster, calonPemateri, type PemateriDikenal } from "../src/index.ts";
 
-const UAH = { id: "uah", nama: "Adi Hidayat", gelar: "Ustadz", alias: ["UAH"] };
-const UAS = { id: "uas", nama: "Abdul Somad", gelar: "Ustadz", alias: ["UAS", "Ustadz Somad"] };
-const KHALID = { id: "khalid", nama: "Khalid Basalamah", gelar: "Ustadz", alias: [] };
-const SYAFIQ = { id: "syafiq", nama: "Syafiq Riza Basalamah", gelar: "Ustadz", alias: [] };
-const OKI = { id: "oki", nama: "Oki Setiana Dewi", gelar: "Ustadzah", alias: ["Teh Oki"] };
-const FIRANDA = { id: "firanda", nama: "Firanda Andirja", gelar: "Ustadz Dr.", alias: [] };
-const DIKENAL: PemateriDikenal[] = [UAH, UAS, KHALID, SYAFIQ, OKI, FIRANDA];
+const UAH = { id: "uah", name: "Adi Hidayat", honorific: "Ustadz", alias: ["UAH"] };
+const UAS = { id: "uas", name: "Abdul Somad", honorific: "Ustadz", alias: ["UAS", "Ustadz Somad"] };
+const KHALID = { id: "khalid", name: "Khalid Basalamah", honorific: "Ustadz", alias: [] };
+const SYAFIQ = { id: "syafiq", name: "Syafiq Riza Basalamah", honorific: "Ustadz", alias: [] };
+const OKI = { id: "oki", name: "Oki Setiana Dewi", honorific: "Ustadzah", alias: ["Teh Oki"] };
+const FIRANDA = { id: "firanda", name: "Firanda Andirja", honorific: "Ustadz Dr.", alias: [] };
+const KNOWN: PemateriDikenal[] = [UAH, UAS, KHALID, SYAFIQ, OKI, FIRANDA];
 
-const pemateri = (teks: string) =>
-  bacaPoster(teks, { hariIni: "2026-12-15", pemateri: DIKENAL }).pemateri;
-const ada = (p: PemateriDikenal, yakin = true) => ({ nilai: { jenis: "ada", pemateri: p }, yakin });
+const speakers = (text: string) =>
+  readPoster(text, { today: "2026-12-15", speakers: KNOWN }).speakers;
+const exists = (p: PemateriDikenal, confirmed = true) => ({
+  value: { kind: "existing", speakers: p },
+  confirmed,
+});
 
 describe("bacaPoster: Pemateri yang sudah dikenal", () => {
   it.each([
-    { teks: "Bersama: Ustadz Dr. Adi Hidayat, Lc., M.A.", p: UAH },
-    { teks: "Ust. Abdul Somad, Lc., MA", p: UAS },
-    { teks: "USTADZ ABDUL SOMAD LC MA", p: UAS },
-    { teks: "Kajian bersama UAH", p: UAH },
-    { teks: "Ustadzah Oki Setiana Dewi", p: OKI },
-    { teks: "Ngaji bareng Teh Oki", p: OKI },
-    { teks: "Ustadz Dr. Firanda Andirja, M.A.", p: FIRANDA },
-    { teks: "Pemateri : Khalid Basalamah", p: KHALID },
-    { teks: "Al-Ustadz Khalid Basalamah, Lc., M.A. hafizhahullah", p: KHALID },
-  ])("$teks → $p.id", ({ teks, p }) => {
-    expect(pemateri(teks)).toEqual([ada(p)]);
+    { text: "Bersama: Ustadz Dr. Adi Hidayat, Lc., M.A.", p: UAH },
+    { text: "Ust. Abdul Somad, Lc., MA", p: UAS },
+    { text: "USTADZ ABDUL SOMAD LC MA", p: UAS },
+    { text: "Kajian bersama UAH", p: UAH },
+    { text: "Ustadzah Oki Setiana Dewi", p: OKI },
+    { text: "Ngaji bareng Teh Oki", p: OKI },
+    { text: "Ustadz Dr. Firanda Andirja, M.A.", p: FIRANDA },
+    { text: "Pemateri : Khalid Basalamah", p: KHALID },
+    { text: "Al-Ustadz Khalid Basalamah, Lc., M.A. hafizhahullah", p: KHALID },
+  ])("$teks → $p.id", ({ text, p }) => {
+    expect(speakers(text)).toEqual([exists(p)]);
   });
 
   it.each([
-    { kasus: "salah baca OCR", teks: "Ustadz Khalid Basalamh", p: KHALID },
-    { kasus: "nama sebagian", teks: "Ustadz Firanda", p: FIRANDA },
-    { kasus: "nama lebih lengkap", teks: "Ustadz Abdul Somad Batubara", p: UAS },
-  ])("$kasus ($teks) → $p.id, kurang yakin", ({ teks, p }) => {
-    expect(pemateri(teks)).toEqual([ada(p, false)]);
+    { testCase: "salah baca OCR", text: "Ustadz Khalid Basalamh", p: KHALID },
+    { testCase: "nama sebagian", text: "Ustadz Firanda", p: FIRANDA },
+    { testCase: "nama lebih lengkap", text: "Ustadz Abdul Somad Batubara", p: UAS },
+  ])("$kasus ($teks) → $p.id, kurang yakin", ({ text, p }) => {
+    expect(speakers(text)).toEqual([exists(p, false)]);
   });
 
   it("beberapa Pemateri dibaca sesuai urutan di poster", () => {
-    expect(pemateri("Pemateri:\nUstadz Abdul Somad, Lc., MA\nUstadz Adi Hidayat")).toEqual([
-      ada(UAS),
-      ada(UAH),
+    expect(speakers("Pemateri:\nUstadz Abdul Somad, Lc., MA\nUstadz Adi Hidayat")).toEqual([
+      exists(UAS),
+      exists(UAH),
     ]);
   });
 
   it("Pemateri yang disebut dua kali hanya muncul sekali", () => {
-    expect(pemateri("Bersama UAH\nUstadz Adi Hidayat, Lc., M.A.")).toEqual([ada(UAH)]);
+    expect(speakers("Bersama UAH\nUstadz Adi Hidayat, Lc., M.A.")).toEqual([exists(UAH)]);
   });
 });
 
 describe("bacaPoster: Pemateri baru", () => {
   it("nama bergelar yang tidak dikenal menjadi usulan Pemateri baru, kurang yakin", () => {
-    expect(pemateri("Syaikh Prof. Dr. Abdurrazzaq bin Abdul Muhsin Al-Badr hafizhahullah")).toEqual(
+    expect(speakers("Syaikh Prof. Dr. Abdurrazzaq bin Abdul Muhsin Al-Badr hafizhahullah")).toEqual(
       [
         {
-          nilai: {
-            jenis: "baru",
-            nama: "Abdurrazzaq bin Abdul Muhsin Al-Badr",
-            gelar: "Syaikh Prof. Dr.",
+          value: {
+            kind: "new",
+            name: "Abdurrazzaq bin Abdul Muhsin Al-Badr",
+            honorific: "Syaikh Prof. Dr.",
           },
-          yakin: false,
+          confirmed: false,
         },
       ],
     );
   });
 
   it("nama setelah label tanpa gelar", () => {
-    expect(pemateri("Narasumber: Abu Fairuz Ahmad Ridwan")).toEqual([
-      { nilai: { jenis: "baru", nama: "Abu Fairuz Ahmad Ridwan", gelar: "" }, yakin: false },
+    expect(speakers("Narasumber: Abu Fairuz Ahmad Ridwan")).toEqual([
+      { value: { kind: "new", name: "Abu Fairuz Ahmad Ridwan", honorific: "" }, confirmed: false },
     ]);
   });
 
   it("nama huruf kapital semua dirapikan", () => {
-    expect(pemateri("KH. AHMAD BAHAUDDIN NURSALIM")).toEqual([
-      { nilai: { jenis: "baru", nama: "Ahmad Bahauddin Nursalim", gelar: "KH." }, yakin: false },
+    expect(speakers("KH. AHMAD BAHAUDDIN NURSALIM")).toEqual([
+      {
+        value: { kind: "new", name: "Ahmad Bahauddin Nursalim", honorific: "KH." },
+        confirmed: false,
+      },
     ]);
   });
 
   it("nama yang cocok dengan dua Pemateri tidak dipilihkan", () => {
-    expect(pemateri("Ustadz Basalamah")).toEqual([
-      { nilai: { jenis: "baru", nama: "Basalamah", gelar: "Ustadz" }, yakin: false },
+    expect(speakers("Ustadz Basalamah")).toEqual([
+      { value: { kind: "new", name: "Basalamah", honorific: "Ustadz" }, confirmed: false },
     ]);
   });
 });
@@ -90,8 +96,8 @@ describe("bacaPoster: tanpa Pemateri", () => {
     "Terbuka untuk umum, ikhwan & akhwat",
     "Bersama keluarga tercinta",
     "Para ustadz dan ustadzah se-Jabodetabek",
-  ])("%s → tidak ada Pemateri", (teks) => {
-    expect(pemateri(teks)).toEqual([]);
+  ])("%s → tidak ada Pemateri", (text) => {
+    expect(speakers(text)).toEqual([]);
   });
 });
 

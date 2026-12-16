@@ -1,18 +1,18 @@
 import { pushSubscriptions, notifications, users, type Db, type Tx } from "@workspace/db";
-import type { JenisNotifikasi } from "@workspace/db/notifikasi";
+import type { NotificationKind } from "@workspace/db/notifikasi";
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 
 /** Satu notifikasi yang akan dikirim ke satu Pengguna. */
-export interface CalonNotifikasi {
-  penggunaId: string;
-  jenis: JenisNotifikasi;
+export interface NotificationCandidate {
+  userId: string;
+  kind: NotificationKind;
   /** Notifikasi dengan kunci yang sama untuk Pengguna yang sama hanya diantrekan sekali. */
-  kunci: string;
-  judul: string;
-  isi: string;
+  key: string;
+  title: string;
+  content: string;
   url: string;
   /** Lewat dari waktu ini, notifikasi tidak dikirim lagi. */
-  berlakuSampai?: Date | null;
+  expiresAt?: Date | null;
 }
 
 /**
@@ -20,11 +20,11 @@ export interface CalonNotifikasi {
  * ikut batal bila transaksinya batal; penjadwal mengirimnya setelah commit. Penerima
  * tanpa langganan push, atau yang mematikan jenis ini, dilewati.
  */
-export async function antrekan(db: Db | Tx, daftar: CalonNotifikasi[]): Promise<void> {
-  if (!daftar.length) return;
-  const ids = [...new Set(daftar.map((n) => n.penggunaId))];
-  const penerima = await db
-    .select({ id: users.id, mati: users.mutedNotificationKinds })
+export async function enqueue(db: Db | Tx, list: NotificationCandidate[]): Promise<void> {
+  if (!list.length) return;
+  const ids = [...new Set(list.map((n) => n.userId))];
+  const recipients = await db
+    .select({ id: users.id, muted: users.mutedNotificationKinds })
     .from(users)
     .where(
       and(
@@ -37,20 +37,20 @@ export async function antrekan(db: Db | Tx, daftar: CalonNotifikasi[]): Promise<
         ),
       ),
     );
-  const mati = new Map(penerima.map((p) => [p.id, new Set(p.mati)]));
-  const baris = daftar.filter((n) => mati.get(n.penggunaId)?.has(n.jenis) === false);
-  if (!baris.length) return;
+  const muted = new Map(recipients.map((p) => [p.id, new Set(p.muted)]));
+  const rows = list.filter((n) => muted.get(n.userId)?.has(n.kind) === false);
+  if (!rows.length) return;
   await db
     .insert(notifications)
     .values(
-      baris.map((n) => ({
-        userId: n.penggunaId,
-        kind: n.jenis,
-        dedupeKey: n.kunci,
-        title: n.judul,
-        body: n.isi,
+      rows.map((n) => ({
+        userId: n.userId,
+        kind: n.kind,
+        dedupeKey: n.key,
+        title: n.title,
+        body: n.content,
         url: n.url,
-        expiresAt: n.berlakuSampai ?? null,
+        expiresAt: n.expiresAt ?? null,
       })),
     )
     .onConflictDoNothing();

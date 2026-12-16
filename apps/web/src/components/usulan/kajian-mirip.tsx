@@ -3,35 +3,35 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { BadgeCheck, CopyCheck } from "lucide-react";
 
-import { useBeriKonfirmasi } from "@/components/konfirmasi/tombol-konfirmasi";
+import { useGiveConfirmation } from "@/components/konfirmasi/tombol-konfirmasi";
 import type { Outputs } from "@/lib/orpc";
-import { namaPemateri } from "@/lib/tempat";
-import { ringkasPola, ringkasWaktu } from "@/lib/usulan-kajian";
+import { speakerName } from "@/lib/tempat";
+import { summarizePattern, summarizeTiming } from "@/lib/usulan-kajian";
 
-export type KajianMirip = Outputs["kajian"]["cekDuplikat"][number];
+export type SimilarLectures = Outputs["lecture"]["checkDuplicates"][number];
 
 /**
  * Isian Pengguna mirip Kajian yang sudah ada: tawarkan Konfirmasi benar atas Kajian
  * itu alih-alih membuat entri baru (GLOSSARY: mengisi data yang sama = Konfirmasi benar). "Bukan, ini kajian lain" mengirim ulang dengan
  * `bukanDuplikat`.
  */
-export function KajianMiripPanel({
-  tempatId,
-  daftar,
-  onBukanDuplikat,
-  mengirim,
+export function SimilarLecturesPanel({
+  placeId,
+  list,
+  onNotDuplicate,
+  sending,
 }: {
-  tempatId: string;
-  daftar: KajianMirip[];
-  onBukanDuplikat: () => void;
-  mengirim: boolean;
+  placeId: string;
+  list: SimilarLectures[];
+  onNotDuplicate: () => void;
+  sending: boolean;
 }) {
   const navigate = useNavigate();
-  const beri = useBeriKonfirmasi();
-  const konfirmasi = (id: string) =>
-    beri.mutate(
-      { jenis: "lecture", id, nilai: "correct" },
-      { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: tempatId } }) },
+  const give = useGiveConfirmation();
+  const confirmation = (id: string) =>
+    give.mutate(
+      { kind: "lecture", id, value: "correct" },
+      { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: placeId } }) },
     );
   return (
     <section
@@ -50,30 +50,30 @@ export function KajianMiripPanel({
         </div>
       </div>
       <ul className="grid gap-2">
-        {daftar.map((k) => (
+        {list.map((k) => (
           <li key={k.id} className="bg-card grid gap-2 rounded-xl border p-3">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-bold">{k.judul}</p>
+              <p className="font-bold">{k.title}</p>
               {k.status === "verified" ? (
-                <Badge variant="terverifikasi">
+                <Badge variant="verified">
                   <BadgeCheck />
                   Terverifikasi
                 </Badge>
               ) : (
-                <Badge variant="usulan">Belum terverifikasi</Badge>
+                <Badge variant="proposed">Belum terverifikasi</Badge>
               )}
             </div>
             <p className="text-muted-foreground text-[13px]">
-              {ringkasPola(k.pola)} · {ringkasWaktu(k.waktu)}
-              {k.pemateri.length ? ` · ${k.pemateri.map(namaPemateri).join(", ")}` : null}
+              {summarizePattern(k.pattern)} · {summarizeTiming(k.timing)}
+              {k.speakers.length ? ` · ${k.speakers.map(speakerName).join(", ")}` : null}
             </p>
             {k.status === "proposed" ? (
               <Button
                 type="button"
                 size="sm"
                 className="justify-self-start"
-                disabled={beri.isPending || mengirim}
-                onClick={() => konfirmasi(k.id)}
+                disabled={give.isPending || sending}
+                onClick={() => confirmation(k.id)}
               >
                 Ya, ini sama · Konfirmasi
               </Button>
@@ -81,12 +81,12 @@ export function KajianMiripPanel({
           </li>
         ))}
       </ul>
-      {beri.isError ? (
+      {give.isError ? (
         <p role="alert" className="text-destructive text-[13px] font-semibold">
-          {beri.error.message}
+          {give.error.message}
         </p>
       ) : null}
-      <Button type="button" variant="outline" disabled={mengirim} onClick={onBukanDuplikat}>
+      <Button type="button" variant="outline" disabled={sending} onClick={onNotDuplicate}>
         Bukan, ini kajian lain
       </Button>
     </section>

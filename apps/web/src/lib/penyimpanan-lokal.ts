@@ -4,39 +4,39 @@ import { useSyncExternalStore } from "react";
  * Nilai kecil di localStorage yang bisa dibaca reaktif (antar tab juga). Di server dan saat
  * hydration nilainya null. Gagal baca/tulis (mode privat, diblokir) dianggap kosong.
  */
-const PERISTIWA = "mc:penyimpanan";
+const EVENT = "mc:penyimpanan";
 
-function baca(kunci: string): string | null {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(kunci);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function simpanLokal(kunci: string, nilai: string | null) {
+export function saveLocal(key: string, value: string | null) {
   try {
-    if (nilai === null) localStorage.removeItem(kunci);
-    else localStorage.setItem(kunci, nilai);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // Penyimpanan tidak tersedia: pilihan hanya berlaku sampai halaman dimuat ulang.
   }
-  window.dispatchEvent(new Event(PERISTIWA));
+  window.dispatchEvent(new Event(EVENT));
 }
 
-function berlangganan(ubah: () => void) {
-  window.addEventListener("storage", ubah);
-  window.addEventListener(PERISTIWA, ubah);
+function subscribe(update: () => void) {
+  window.addEventListener("storage", update);
+  window.addEventListener(EVENT, update);
   return () => {
-    window.removeEventListener("storage", ubah);
-    window.removeEventListener(PERISTIWA, ubah);
+    window.removeEventListener("storage", update);
+    window.removeEventListener(EVENT, update);
   };
 }
 
-export function useNilaiLokal(kunci: string): string | null {
+export function useLocalValue(key: string): string | null {
   return useSyncExternalStore(
-    berlangganan,
-    () => baca(kunci),
+    subscribe,
+    () => read(key),
     () => null,
   );
 }

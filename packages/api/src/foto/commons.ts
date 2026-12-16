@@ -3,38 +3,38 @@
  * pembuat, lisensi); gambarnya ditampilkan langsung dari thumbnail Commons.
  */
 
-export interface BerkasCommons {
+export interface CommonsFile {
   /** Judul berkas tanpa awalan `File:`, misal `Masjid Istiqlal.jpg`. */
-  berkas: string;
+  file: string;
   /** Halaman deskripsi berkas di Commons (tautan atribusi). */
-  halaman: string;
-  pembuat: string | null;
-  lisensi: string | null;
-  lisensiUrl: string | null;
-  lebar: number;
-  tinggi: number;
+  page: string;
+  author: string | null;
+  license: string | null;
+  licenseUrl: string | null;
+  width: number;
+  height: number;
 }
 
 /** Penelusur referensi Commons (`File:…` atau `Category:…`). Dipalsukan di test. */
-export interface SumberCommons {
-  berkas(referensi: string): Promise<BerkasCommons[]>;
+export interface CommonsSource {
+  file(reference: string): Promise<CommonsFile[]>;
 }
 
 const API = "https://commons.wikimedia.org/w/api.php";
 /** Kebijakan User-Agent Wikimedia: nama klien yang jelas dan cara menghubungi. */
-const USER_AGENT_BAWAAN =
+const DEFAULT_USER_AGENT =
   "MasjidConnect/1.0 (https://github.com/mamlzy/masjid-connect; Foto Arsip Tempat)";
 /** Berkas per Category yang diambil. */
-const BATAS_KATEGORI = 6;
+const CATEGORY_LIMIT = 6;
 
 /** URL thumbnail Commons untuk lebar tertentu (Special:FilePath mengalihkan ke thumbnail). */
-export function thumbnailCommons(berkas: string, lebar = 640): string {
+export function thumbnailCommons(file: string, width = 640): string {
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(
-    berkas.replaceAll(" ", "_"),
-  )}?width=${lebar}`;
+    file.replaceAll(" ", "_"),
+  )}?width=${width}`;
 }
 
-const ENTITAS: Record<string, string> = {
+const ENTITIES: Record<string, string> = {
   amp: "&",
   lt: "<",
   gt: ">",
@@ -44,20 +44,20 @@ const ENTITAS: Record<string, string> = {
 };
 
 /** `Artist` dari Commons berupa HTML: ambil teksnya saja. */
-export function teksDariHtml(html: string): string {
+export function textFromHtml(html: string): string {
   return html
     .replaceAll(/<[^>]*>/g, "")
-    .replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (asli, e: string) => {
+    .replaceAll(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (original, e: string) => {
       if (e.startsWith("#x") || e.startsWith("#X"))
         return String.fromCodePoint(parseInt(e.slice(2), 16));
       if (e.startsWith("#")) return String.fromCodePoint(Number(e.slice(1)));
-      return ENTITAS[e.toLowerCase()] ?? asli;
+      return ENTITIES[e.toLowerCase()] ?? original;
     })
     .replaceAll(/\s+/g, " ")
     .trim();
 }
 
-interface HalamanApi {
+interface ApiPage {
   title?: string;
   missing?: boolean;
   imageinfo?: {
@@ -70,41 +70,41 @@ interface HalamanApi {
 }
 
 /** Urai jawaban `prop=imageinfo` menjadi daftar berkas gambar, sesuai urutan jawaban. */
-export function uraiJawabanCommons(json: unknown): BerkasCommons[] {
-  const pages = (json as { query?: { pages?: HalamanApi[] } })?.query?.pages ?? [];
-  const hasil: BerkasCommons[] = [];
+export function parseCommonsResponse(json: unknown): CommonsFile[] {
+  const pages = (json as { query?: { pages?: ApiPage[] } })?.query?.pages ?? [];
+  const result: CommonsFile[] = [];
   for (const p of pages) {
     const info = p.imageinfo?.[0];
     if (p.missing || !p.title || !info?.descriptionurl) continue;
     if (!info.mime?.startsWith("image/") || !info.width || !info.height) continue;
-    const meta = (kunci: string) => {
-      const v = info.extmetadata?.[kunci]?.value;
-      const teks = typeof v === "string" ? teksDariHtml(v) : "";
-      return teks || null;
+    const meta = (key: string) => {
+      const v = info.extmetadata?.[key]?.value;
+      const text = typeof v === "string" ? textFromHtml(v) : "";
+      return text || null;
     };
-    hasil.push({
-      berkas: p.title.replace(/^File:/, ""),
-      halaman: info.descriptionurl,
-      pembuat: meta("Artist"),
-      lisensi: meta("LicenseShortName"),
-      lisensiUrl: meta("LicenseUrl"),
-      lebar: info.width,
-      tinggi: info.height,
+    result.push({
+      file: p.title.replace(/^File:/, ""),
+      page: info.descriptionurl,
+      author: meta("Artist"),
+      license: meta("LicenseShortName"),
+      licenseUrl: meta("LicenseUrl"),
+      width: info.width,
+      height: info.height,
     });
   }
-  return hasil;
+  return result;
 }
 
 /** Parameter pencarian untuk satu referensi, atau null bila bentuknya tidak dikenal. */
-function parameter(referensi: string): Record<string, string> | null {
-  const ref = referensi.trim();
+function parameter(reference: string): Record<string, string> | null {
+  const ref = reference.trim();
   if (/^file:/i.test(ref)) return { titles: `File:${ref.slice(5).trim()}` };
   if (/^category:/i.test(ref)) {
     return {
       generator: "categorymembers",
       gcmtitle: `Category:${ref.slice(9).trim()}`,
       gcmtype: "file",
-      gcmlimit: String(BATAS_KATEGORI),
+      gcmlimit: String(CATEGORY_LIMIT),
     };
   }
   return null;
@@ -113,11 +113,11 @@ function parameter(referensi: string): Record<string, string> | null {
 /** SumberCommons lewat API Commons (dipanggil dari server/CLI, tidak dari browser). */
 export function commonsHttp({
   fetch = globalThis.fetch,
-  userAgent = USER_AGENT_BAWAAN,
-}: { fetch?: typeof globalThis.fetch; userAgent?: string } = {}): SumberCommons {
+  userAgent = DEFAULT_USER_AGENT,
+}: { fetch?: typeof globalThis.fetch; userAgent?: string } = {}): CommonsSource {
   return {
-    async berkas(referensi) {
-      const p = parameter(referensi);
+    async file(reference) {
+      const p = parameter(reference);
       if (!p) return [];
       const url = new URL(API);
       const q = {
@@ -131,8 +131,8 @@ export function commonsHttp({
       };
       for (const [k, v] of Object.entries(q)) url.searchParams.set(k, v);
       const res = await fetch(url, { headers: { "user-agent": userAgent } });
-      if (!res.ok) throw new Error(`Commons menjawab ${res.status} untuk ${referensi}`);
-      return uraiJawabanCommons(await res.json());
+      if (!res.ok) throw new Error(`Commons menjawab ${res.status} untuk ${reference}`);
+      return parseCommonsResponse(await res.json());
     },
   };
 }

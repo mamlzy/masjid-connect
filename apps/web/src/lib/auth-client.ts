@@ -12,11 +12,11 @@ export const authClient = createAuthClient({ baseURL: API_URL });
  * Go to Google. Callback URLs must be absolute web URLs (the API trusts only this origin).
  * `kembaliKe` is the path to return to after login (default: Profil).
  */
-export function masukDenganGoogle(kembaliKe = "/profil") {
+export function signInWithGoogle(returnTo = "/profil") {
   const origin = window.location.origin;
   return authClient.signIn.social({
     provider: "google",
-    callbackURL: `${origin}${kembaliKe.startsWith("/") ? kembaliKe : "/profil"}`,
+    callbackURL: `${origin}${returnTo.startsWith("/") ? returnTo : "/profil"}`,
     errorCallbackURL: `${origin}/profil?gagal=1`,
   });
 }

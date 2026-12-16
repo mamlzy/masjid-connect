@@ -1,57 +1,57 @@
 import { ORPCError } from "@orpc/server";
 import { lectures, lectureSpeakers, speakers, places, type Db, type Tx } from "@workspace/db";
-import { genderDariGelar } from "@workspace/db/gelar";
-import { tanggalLokal, type TempatJadwal } from "@workspace/jadwal";
+import { genderFromHonorific } from "@workspace/db/gelar";
+import { localDate, type SchedulePlace } from "@workspace/jadwal";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { butuhLogin } from "../procedures.ts";
-import { TEMPAT_TAMPIL, PEMATERI_TAMPIL_ATAU_DIGABUNG, latLng } from "../tampil.ts";
-import { pakaiJatahUsulan } from "../usulan/batas.ts";
-import { cariKajianMirip, KajianMiripSchema } from "./duplikat.ts";
-import { HariSchema, NamaSholatSchema } from "./schema.ts";
+import { requireLogin } from "../procedures.ts";
+import { VISIBLE_PLACE, VISIBLE_OR_MERGED_SPEAKER, latLng } from "../tampil.ts";
+import { useProposalQuota } from "../usulan/batas.ts";
+import { findSimilarLectures, SimilarLectureSchema } from "./duplikat.ts";
+import { DaySchema, PrayerNameSchema } from "./schema.ts";
 
-const unik = <T>(xs: T[]) => [...new Set(xs)];
+const unique = <T>(xs: T[]) => [...new Set(xs)];
 
-const HariSchemaIsian = z.enum(HariSchema.options, { error: "Hari tidak valid" });
-const PekanKeSchema = z
+const DayInputSchema = z.enum(DaySchema.options, { error: "Hari tidak valid" });
+const WeeksOfMonthSchema = z
   .number()
   .int()
   .min(1, "Pekan ke-N hanya 1 sampai 5")
   .max(5, "Pekan ke-N hanya 1 sampai 5");
 
 /** `Pola` dari isian form, dengan pesan berbahasa Indonesia. */
-const PolaIsianSchema = z.discriminatedUnion("kind", [
+const PatternInputSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("weekly"),
-    days: z.array(HariSchemaIsian).min(1, "Pilih minimal satu hari").transform(unik),
+    days: z.array(DayInputSchema).min(1, "Pilih minimal satu hari").transform(unique),
   }),
   z.object({
     kind: z.literal("monthly"),
-    day: HariSchemaIsian,
-    weeksOfMonth: z.array(PekanKeSchema).min(1, "Pilih minimal satu pekan").transform(unik),
+    day: DayInputSchema,
+    weeksOfMonth: z.array(WeeksOfMonthSchema).min(1, "Pilih minimal satu pekan").transform(unique),
   }),
   z.object({ kind: z.literal("one_off"), date: z.iso.date({ error: "Tanggal tidak valid" }) }),
 ]);
 
-const WaktuIsianSchema = z.discriminatedUnion("kind", [
+const TimingInputSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("fixed"),
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Jam tidak valid"),
   }),
   z.object({
     kind: z.literal("after_prayer"),
-    prayer: z.enum(NamaSholatSchema.options, { error: "Sholat tidak valid" }),
+    prayer: z.enum(PrayerNameSchema.options, { error: "Sholat tidak valid" }),
   }),
 ]);
 
-export const PemateriBaruSchema = z.object({
-  nama: z
+export const NewSpeakerSchema = z.object({
+  name: z
     .string()
     .trim()
     .min(1, "Nama Pemateri wajib diisi")
     .max(100, "Nama Pemateri terlalu panjang"),
-  gelar: z.string().trim().max(40, "Gelar terlalu panjang").optional(),
+  honorific: z.string().trim().max(40, "Gelar terlalu panjang").optional(),
   /** Hanya dipakai bila gelarnya netral; selain itu gender diturunkan dari gelar. */
   gender: z.enum(["male", "female"]).optional(),
   alias: z
@@ -60,150 +60,154 @@ export const PemateriBaruSchema = z.object({
     .optional(),
 });
 
-export const UsulanKajianSchema = z.object({
-  tempatId: z.uuid(),
-  judul: z.string().trim().min(1, "Judul wajib diisi").max(120, "Judul terlalu panjang"),
-  pola: PolaIsianSchema,
-  waktu: WaktuIsianSchema,
+export const LectureProposalSchema = z.object({
+  placeId: z.uuid(),
+  title: z.string().trim().min(1, "Judul wajib diisi").max(120, "Judul terlalu panjang"),
+  pattern: PatternInputSchema,
+  timing: TimingInputSchema,
   /** Pemateri yang sudah ada (`id`) atau Usulan Pemateri baru (`baru`), sesuai urutan. */
-  pemateri: z
-    .array(z.union([z.object({ id: z.uuid() }), z.object({ baru: PemateriBaruSchema })]))
+  speakers: z
+    .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
     .max(10, "Maksimal 10 Pemateri"),
-  tema: z.string().trim().max(200, "Tema terlalu panjang").optional(),
-  audiens: z.enum(["general", "women", "men"]).optional(),
-  linkLive: z.url({ protocol: /^https?$/, error: "Link live harus berupa URL" }).optional(),
-  catatan: z.string().trim().max(500, "Catatan terlalu panjang").optional(),
+  topic: z.string().trim().max(200, "Tema terlalu panjang").optional(),
+  audience: z.enum(["general", "women", "men"]).optional(),
+  livestreamUrl: z.url({ protocol: /^https?$/, error: "Link live harus berupa URL" }).optional(),
+  notes: z.string().trim().max(500, "Catatan terlalu panjang").optional(),
   /** Pengguna sudah melihat Kajian yang mirip dan menyatakan ini Kajian lain. */
-  bukanDuplikat: z.boolean().optional(),
+  notDuplicate: z.boolean().optional(),
 });
 
-const IsianWaktuSchema = UsulanKajianSchema.pick({ tempatId: true, pola: true, waktu: true });
+const PlacePatternTimingSchema = LectureProposalSchema.pick({
+  placeId: true,
+  pattern: true,
+  timing: true,
+});
 
-const cekDuplikat = butuhLogin
-  .input(IsianWaktuSchema)
-  .output(z.array(KajianMiripSchema))
+const checkDuplicates = requireLogin
+  .input(PlacePatternTimingSchema)
+  .output(z.array(SimilarLectureSchema))
   .handler(async ({ input, context }) => {
-    const lokasi = await muatTempat(context.db, input.tempatId);
-    return cariKajianMirip(context.db, input, lokasi, context.clock.now());
+    const location = await loadPlace(context.db, input.placeId);
+    return findSimilarLectures(context.db, input, location, context.clock.now());
   });
 
-const usulkan = butuhLogin
-  .input(UsulanKajianSchema)
+const propose = requireLogin
+  .input(LectureProposalSchema)
   .output(
-    z.discriminatedUnion("hasil", [
-      z.object({ hasil: z.literal("dibuat"), kajian: z.object({ id: z.uuid() }) }),
+    z.discriminatedUnion("result", [
+      z.object({ result: z.literal("created"), lecture: z.object({ id: z.uuid() }) }),
       /** Tidak ada yang disimpan; tawarkan Konfirmasi atas Kajian ini. */
-      z.object({ hasil: z.literal("duplikat"), duplikat: z.array(KajianMiripSchema) }),
+      z.object({ result: z.literal("duplicate"), duplicates: z.array(SimilarLectureSchema) }),
     ]),
   )
   .handler(async ({ input, context }) => {
-    const sekarang = context.clock.now();
-    const pengusulId = context.pengguna.id;
+    const now = context.clock.now();
+    const proposerId = context.user.id;
 
-    for (const p of input.pemateri) {
-      if ("baru" in p && !genderDariGelar(p.baru.gelar) && !p.baru.gender) {
-        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.baru.nama}` });
+    for (const p of input.speakers) {
+      if ("new" in p && !genderFromHonorific(p.new.honorific) && !p.new.gender) {
+        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.new.name}` });
       }
     }
 
     return context.db.transaction(async (tx) => {
-      const lokasi = await muatTempat(tx, input.tempatId);
+      const location = await loadPlace(tx, input.placeId);
       if (
-        input.pola.kind === "one_off" &&
-        input.pola.date < tanggalLokal(sekarang, lokasi.zonaWaktu)
+        input.pattern.kind === "one_off" &&
+        input.pattern.date < localDate(now, location.timeZone)
       ) {
         throw new ORPCError("BAD_REQUEST", { message: "Tanggal sudah lewat" });
       }
-      if (!input.bukanDuplikat) {
-        const duplikat = await cariKajianMirip(tx, input, lokasi, sekarang);
-        if (duplikat.length) return { hasil: "duplikat" as const, duplikat };
+      if (!input.notDuplicate) {
+        const duplicates = await findSimilarLectures(tx, input, location, now);
+        if (duplicates.length) return { result: "duplicate" as const, duplicates };
       }
-      const pemateriBaru = input.pemateri.filter((p) => "baru" in p).length;
-      await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1 + pemateriBaru);
+      const newSpeaker = input.speakers.filter((p) => "new" in p).length;
+      await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
 
-      const pemateriIds = await siapkanPemateri(tx, input.pemateri, { pengusulId, sekarang });
+      const speakerIds = await prepareSpeakers(tx, input.speakers, { proposerId, now });
 
       const [row] = await tx
         .insert(lectures)
         .values({
-          placeId: input.tempatId,
-          kind: input.pola.kind === "one_off" ? "one_off" : "recurring",
-          pattern: input.pola,
-          timing: input.waktu,
-          title: input.judul,
-          topic: input.tema || null,
-          audience: input.audiens ?? "general",
-          livestreamUrl: input.linkLive || null,
-          notes: input.catatan || null,
+          placeId: input.placeId,
+          kind: input.pattern.kind === "one_off" ? "one_off" : "recurring",
+          pattern: input.pattern,
+          timing: input.timing,
+          title: input.title,
+          topic: input.topic || null,
+          audience: input.audience ?? "general",
+          livestreamUrl: input.livestreamUrl || null,
+          notes: input.notes || null,
           status: "proposed",
-          proposerId: pengusulId,
-          createdAt: sekarang,
+          proposerId,
+          createdAt: now,
         })
         .returning({ id: lectures.id });
-      const kajianId = row!.id;
+      const lectureId = row!.id;
 
-      if (pemateriIds.length) {
+      if (speakerIds.length) {
         await tx.insert(lectureSpeakers).values(
-          pemateriIds.map((pemateriId, urutan) => ({
-            lectureId: kajianId,
-            speakerId: pemateriId,
-            position: urutan,
+          speakerIds.map((speakerId, order) => ({
+            lectureId,
+            speakerId,
+            position: order,
           })),
         );
       }
-      return { hasil: "dibuat" as const, kajian: { id: kajianId } };
+      return { result: "created" as const, lecture: { id: lectureId } };
     });
   });
 
 /** Lokasi Tempat tujuan Usulan; Tempat yang tidak tampil ke publik dianggap tidak ada. */
-async function muatTempat(db: Db | Tx, id: string): Promise<TempatJadwal> {
+async function loadPlace(db: Db | Tx, id: string): Promise<SchedulePlace> {
   const [row] = await db
-    .select({ lokasi: places.location, zonaWaktu: places.timeZone })
+    .select({ location: places.location, timeZone: places.timeZone })
     .from(places)
-    .where(and(eq(places.id, id), TEMPAT_TAMPIL));
+    .where(and(eq(places.id, id), VISIBLE_PLACE));
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
-  return { ...latLng(row.lokasi), zonaWaktu: row.zonaWaktu };
+  return { ...latLng(row.location), timeZone: row.timeZone };
 }
 
 /** Id Pemateri sesuai urutan: yang ada dicek (hasil gabungan diikuti), yang baru dibuat sebagai Usulan. */
-export async function siapkanPemateri(
+export async function prepareSpeakers(
   tx: Tx,
-  daftar: ({ id: string } | { baru: z.infer<typeof PemateriBaruSchema> })[],
-  { pengusulId, sekarang }: { pengusulId: string; sekarang: Date },
+  list: ({ id: string } | { new: z.infer<typeof NewSpeakerSchema> })[],
+  { proposerId, now }: { proposerId: string; now: Date },
 ): Promise<string[]> {
-  const idAda = daftar.flatMap((p) => ("id" in p ? [p.id] : []));
-  const ada = idAda.length
+  const existingIds = list.flatMap((p) => ("id" in p ? [p.id] : []));
+  const exists = existingIds.length
     ? await tx
-        .select({ id: speakers.id, digabungKe: speakers.mergedIntoId })
+        .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
         .from(speakers)
-        .where(and(inArray(speakers.id, idAda), PEMATERI_TAMPIL_ATAU_DIGABUNG))
+        .where(and(inArray(speakers.id, existingIds), VISIBLE_OR_MERGED_SPEAKER))
     : [];
-  const tujuan = new Map(ada.map((p) => [p.id, p.digabungKe ?? p.id]));
+  const target = new Map(exists.map((p) => [p.id, p.mergedIntoId ?? p.id]));
 
-  const hasil: string[] = [];
-  for (const p of daftar) {
+  const result: string[] = [];
+  for (const p of list) {
     if ("id" in p) {
-      const id = tujuan.get(p.id);
+      const id = target.get(p.id);
       if (!id) throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
-      hasil.push(id);
+      result.push(id);
       continue;
     }
-    const { nama, gelar, gender, alias } = p.baru;
-    const [baru] = await tx
+    const { name, honorific, gender, alias } = p.new;
+    const [next] = await tx
       .insert(speakers)
       .values({
-        name: nama,
-        honorific: gelar || null,
-        gender: genderDariGelar(gelar) ?? gender!,
+        name,
+        honorific: honorific || null,
+        gender: genderFromHonorific(honorific) ?? gender!,
         aliases: alias ?? [],
         status: "proposed",
-        proposerId: pengusulId,
-        createdAt: sekarang,
+        proposerId,
+        createdAt: now,
       })
       .returning({ id: speakers.id });
-    hasil.push(baru!.id);
+    result.push(next!.id);
   }
-  return [...new Set(hasil)];
+  return [...new Set(result)];
 }
 
-export const kajianRouter = { usulkan, cekDuplikat };
+export const lectureRouter = { propose, checkDuplicates };

@@ -4,57 +4,57 @@ import { Button } from "@workspace/ui/components/button";
 import { Camera, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { masukDenganGoogle } from "@/lib/auth-client";
-import { kompresFoto } from "@/lib/foto";
+import { signInWithGoogle } from "@/lib/auth-client";
+import { compressPhoto } from "@/lib/foto";
 import { orpc } from "@/lib/orpc";
 
 /**
  * Usulkan foto untuk Pemateri: pilih, kompres di perangkat, lalu kirim ke antrean Admin.
  * Foto baru tampil setelah disetujui Admin.
  */
-export function UsulkanFotoPemateri({
-  pemateriId,
-  adaFoto,
+export function ProposeSpeakerPhoto({
+  speakerId,
+  hasPhoto,
 }: {
-  pemateriId: string;
-  adaFoto: boolean;
+  speakerId: string;
+  hasPhoto: boolean;
 }) {
-  const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
-  const lokasi = useLocation();
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
+  const location = useLocation();
   const input = useRef<HTMLInputElement>(null);
-  const [siap, setSiap] = useState<{ berkas: File; pratinjau: string } | null>(null);
-  const [galat, setGalat] = useState<string | null>(null);
-  const [mengompres, setMengompres] = useState(false);
-  const [terkirim, setTerkirim] = useState(false);
-  const kirim = useMutation(
-    orpc.foto.usulkanPemateri.mutationOptions({
+  const [ready, setReady] = useState<{ file: File; preview: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const send = useMutation(
+    orpc.photo.proposeSpeaker.mutationOptions({
       onSuccess: () => {
-        setSiap(null);
-        setTerkirim(true);
+        setReady(null);
+        setSubmitted(true);
       },
     }),
   );
 
-  useEffect(() => () => void (siap && URL.revokeObjectURL(siap.pratinjau)), [siap]);
+  useEffect(() => () => void (ready && URL.revokeObjectURL(ready.preview)), [ready]);
 
-  const pilih = () => {
-    if (!saya) return void masukDenganGoogle(lokasi.href);
+  const select = () => {
+    if (!me) return void signInWithGoogle(location.href);
     input.current?.click();
   };
 
-  const saatDipilih = async (berkas: File | undefined) => {
-    if (!berkas) return;
-    setGalat(null);
-    setTerkirim(false);
-    kirim.reset();
-    setMengompres(true);
+  const onPicked = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setSubmitted(false);
+    send.reset();
+    setCompressing(true);
     try {
-      const kecil = await kompresFoto(berkas);
-      setSiap({ berkas: kecil, pratinjau: URL.createObjectURL(kecil) });
+      const small = await compressPhoto(file);
+      setReady({ file: small, preview: URL.createObjectURL(small) });
     } catch (e) {
-      setGalat((e as Error).message);
+      setError((e as Error).message);
     } finally {
-      setMengompres(false);
+      setCompressing(false);
       if (input.current) input.current.value = "";
     }
   };
@@ -66,39 +66,39 @@ export function UsulkanFotoPemateri({
         type="file"
         accept="image/*"
         className="hidden"
-        onChange={(e) => void saatDipilih(e.target.files?.[0])}
+        onChange={(e) => void onPicked(e.target.files?.[0])}
       />
-      {siap ? (
+      {ready ? (
         <div className="bg-card shadow-soft grid w-full justify-items-center gap-2.5 rounded-xl border p-3">
-          <img src={siap.pratinjau} alt="Pratinjau" className="size-28 rounded-full object-cover" />
+          <img src={ready.preview} alt="Pratinjau" className="size-28 rounded-full object-cover" />
           <p className="text-muted-foreground text-[11px]">
             Foto tampil setelah disetujui Admin. Pastikan benar orangnya.
           </p>
           <div className="grid w-full grid-cols-2 gap-2">
-            <Button variant="outline" disabled={kirim.isPending} onClick={() => setSiap(null)}>
+            <Button variant="outline" disabled={send.isPending} onClick={() => setReady(null)}>
               Batal
             </Button>
             <Button
-              disabled={kirim.isPending}
-              onClick={() => kirim.mutate({ pemateriId, berkas: siap.berkas })}
+              disabled={send.isPending}
+              onClick={() => send.mutate({ speakerId, file: ready.file })}
             >
-              {kirim.isPending ? "Mengirim…" : "Kirim"}
+              {send.isPending ? "Mengirim…" : "Kirim"}
             </Button>
           </div>
         </div>
-      ) : terkirim ? (
+      ) : submitted ? (
         <output className="bg-primary-soft text-primary-ink block rounded-lg px-3 py-2 text-xs">
           Terima kasih. Foto tampil setelah disetujui Admin.
         </output>
       ) : (
-        <Button variant="ghost" size="sm" disabled={mengompres} onClick={pilih}>
-          {mengompres ? <Camera /> : <ImagePlus />}
-          {mengompres ? "Mengompres foto…" : adaFoto ? "Usulkan foto lain" : "Usulkan foto"}
+        <Button variant="ghost" size="sm" disabled={compressing} onClick={select}>
+          {compressing ? <Camera /> : <ImagePlus />}
+          {compressing ? "Mengompres foto…" : hasPhoto ? "Usulkan foto lain" : "Usulkan foto"}
         </Button>
       )}
-      {galat || kirim.isError ? (
+      {error || send.isError ? (
         <p role="alert" className="text-destructive text-xs font-semibold">
-          {galat ?? kirim.error?.message}
+          {error ?? send.error?.message}
         </p>
       ) : null}
     </div>

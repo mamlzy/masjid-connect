@@ -3,21 +3,21 @@ import { describe, expect, it } from "vitest";
 
 import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamPemateri, tanamPerubahan, tanamTempat } from "./support/tanam.ts";
+import { seedLecture, seedSpeaker, seedException, seedPlace } from "./support/tanam.ts";
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB, pekan Senin 14 s.d. Ahad 20 Des.
 
-type Pekan = InferRouterOutputs<AppRouter>["kajianku"]["pekan"];
+type Week = InferRouterOutputs<AppRouter>["myLectures"]["week"];
 
 /** Ringkasan timeline: tanggal -> [kelompok waktu, judul Kajian @ Tempat]. */
-function ringkas(pekan: Pekan) {
+function compact(week: Week) {
   return Object.fromEntries(
-    pekan.hari
-      .filter((h) => h.kelompok.length)
+    week.days
+      .filter((h) => h.groups.length)
       .map((h) => [
-        h.tanggal,
-        h.kelompok.flatMap((k) =>
-          k.sesi.map((s) => [k.waktu, `${s.kajian.judul} @ ${s.tempat.nama}`]),
+        h.date,
+        h.groups.flatMap((k) =>
+          k.occurrences.map((s) => [k.timing, `${s.lecture.title} @ ${s.place.name}`]),
         ),
       ]),
   );
@@ -27,50 +27,50 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
   const t = useSeam1();
 
   it("hanya berisi Sesi dari yang diikuti, per hari dan waktu sholat", async () => {
-    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
-    const cutMeutia = await tanamTempat(t.db, { name: "Cut Meutia" });
-    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
-    const lain = await tanamPemateri(t.db, { name: "Rizal Maulana" });
+    const istiqlal = await seedPlace(t.db, { name: "Istiqlal" });
+    const cutMeutia = await seedPlace(t.db, { name: "Cut Meutia" });
+    const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan" });
+    const other = await seedSpeaker(t.db, { name: "Rizal Maulana" });
 
     // Di Tempat yang diikuti: semua Sesi-nya ikut.
-    await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Riyadhus Shalihin",
       pattern: { kind: "weekly", days: ["tuesday"] },
       timing: { kind: "after_prayer", prayer: "fajr" },
-      pemateri: [lain.id],
+      speakers: [other.id],
     });
-    await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Tafsir Juz 'Amma",
       pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
       timing: { kind: "fixed", time: "19:30" },
     });
     // Pemateri yang diikuti di Tempat lain.
-    await tanamKajian(t.db, {
-      tempatId: cutMeutia.id,
+    await seedLecture(t.db, {
+      placeId: cutMeutia.id,
       title: "Sirah Nabawiyah",
       pattern: { kind: "weekly", days: ["wednesday"] },
       timing: { kind: "after_prayer", prayer: "maghrib" },
-      pemateri: [fauzan.id],
+      speakers: [fauzan.id],
     });
     // Tidak diikuti sama sekali.
-    await tanamKajian(t.db, {
-      tempatId: cutMeutia.id,
+    await seedLecture(t.db, {
+      placeId: cutMeutia.id,
       title: "Fiqih Muamalah",
       pattern: { kind: "weekly", days: ["wednesday"] },
       timing: { kind: "after_prayer", prayer: "asr" },
-      pemateri: [lain.id],
+      speakers: [other.id],
     });
 
-    const aisyah = t.pengguna();
-    await aisyah.ikuti.tambah({ jenis: "tempat", id: istiqlal.id });
-    await aisyah.ikuti.tambah({ jenis: "pemateri", id: fauzan.id });
+    const aisyah = t.user();
+    await aisyah.follow.add({ kind: "place", id: istiqlal.id });
+    await aisyah.follow.add({ kind: "speaker", id: fauzan.id });
 
-    const pekan = await aisyah.kajianku.pekan({});
+    const week = await aisyah.myLectures.week({});
 
-    expect(pekan.hariIni).toBe("2026-12-15");
-    expect(pekan.hari.map((h) => `${h.hari} ${h.tanggal}`)).toEqual([
+    expect(week.today).toBe("2026-12-15");
+    expect(week.days.map((h) => `${h.day} ${h.date}`)).toEqual([
       "monday 2026-12-14",
       "tuesday 2026-12-15",
       "wednesday 2026-12-16",
@@ -79,71 +79,71 @@ describe("kajianku.pekan: Sesi dari Pemateri dan Tempat yang diikuti", () => {
       "saturday 2026-12-19",
       "sunday 2026-12-20",
     ]);
-    expect(ringkas(pekan)).toEqual({
+    expect(compact(week)).toEqual({
       "2026-12-15": [
-        ["subuh", "Riyadhus Shalihin @ Istiqlal"],
-        ["isya", "Tafsir Juz 'Amma @ Istiqlal"],
+        ["fajr", "Riyadhus Shalihin @ Istiqlal"],
+        ["isha", "Tafsir Juz 'Amma @ Istiqlal"],
       ],
       "2026-12-16": [["maghrib", "Sirah Nabawiyah @ Cut Meutia"]],
-      "2026-12-17": [["isya", "Tafsir Juz 'Amma @ Istiqlal"]],
+      "2026-12-17": [["isha", "Tafsir Juz 'Amma @ Istiqlal"]],
     });
   });
 
   it("tanpa Ikuti apa pun, Kajianku kosong; Pengguna lain tidak memengaruhi", async () => {
-    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
-    await tanamKajian(t.db, { tempatId: istiqlal.id });
-    await t.pengguna().ikuti.tambah({ jenis: "tempat", id: istiqlal.id });
+    const istiqlal = await seedPlace(t.db, { name: "Istiqlal" });
+    await seedLecture(t.db, { placeId: istiqlal.id });
+    await t.user().follow.add({ kind: "place", id: istiqlal.id });
 
-    const pekan = await t.pengguna().kajianku.pekan({});
+    const week = await t.user().myLectures.week({});
 
-    expect(ringkas(pekan)).toEqual({});
+    expect(compact(week)).toEqual({});
   });
 
   it("Sesi pengganti oleh Pemateri yang diikuti ikut muncul", async () => {
-    const tempat = await tanamTempat(t.db, { name: "Al-Azhar" });
-    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan" });
-    const lain = await tanamPemateri(t.db, { name: "Rizal Maulana" });
-    const kajian = await tanamKajian(t.db, {
-      tempatId: tempat.id,
+    const place = await seedPlace(t.db, { name: "Al-Azhar" });
+    const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan" });
+    const other = await seedSpeaker(t.db, { name: "Rizal Maulana" });
+    const lecture = await seedLecture(t.db, {
+      placeId: place.id,
       title: "Tadabbur Al-Kahfi",
       pattern: { kind: "weekly", days: ["friday", "saturday"] },
       timing: { kind: "fixed", time: "09:00" },
-      pemateri: [lain.id],
+      speakers: [other.id],
     });
-    await tanamPerubahan(t.db, {
-      lectureId: kajian.id,
+    await seedException(t.db, {
+      lectureId: lecture.id,
       occurrenceDate: "2026-12-19",
       kind: "speaker_changed",
       speakerIds: [fauzan.id],
     });
 
-    const aisyah = t.pengguna();
-    await aisyah.ikuti.tambah({ jenis: "pemateri", id: fauzan.id });
-    const pekan = await aisyah.kajianku.pekan({});
+    const aisyah = t.user();
+    await aisyah.follow.add({ kind: "speaker", id: fauzan.id });
+    const week = await aisyah.myLectures.week({});
 
-    expect(ringkas(pekan)).toEqual({
-      "2026-12-19": [["pagi_siang", "Tadabbur Al-Kahfi @ Al-Azhar"]],
+    expect(compact(week)).toEqual({
+      "2026-12-19": [["morning", "Tadabbur Al-Kahfi @ Al-Azhar"]],
     });
   });
 
   it("pekan lain bisa diminta lewat tanggal", async () => {
-    const istiqlal = await tanamTempat(t.db, { name: "Istiqlal" });
-    await tanamKajian(t.db, {
-      tempatId: istiqlal.id,
+    const istiqlal = await seedPlace(t.db, { name: "Istiqlal" });
+    await seedLecture(t.db, {
+      placeId: istiqlal.id,
       title: "Tabligh Akbar",
       pattern: { kind: "one_off", date: "2026-12-26" },
       timing: { kind: "fixed", time: "08:00" },
     });
-    const aisyah = t.pengguna();
-    await aisyah.ikuti.tambah({ jenis: "tempat", id: istiqlal.id });
+    const aisyah = t.user();
+    await aisyah.follow.add({ kind: "place", id: istiqlal.id });
 
-    expect(ringkas(await aisyah.kajianku.pekan({}))).toEqual({});
-    expect(ringkas(await aisyah.kajianku.pekan({ tanggal: "2026-12-22" }))).toEqual({
-      "2026-12-26": [["pagi_siang", "Tabligh Akbar @ Istiqlal"]],
+    expect(compact(await aisyah.myLectures.week({}))).toEqual({});
+    expect(compact(await aisyah.myLectures.week({ date: "2026-12-22" }))).toEqual({
+      "2026-12-26": [["morning", "Tabligh Akbar @ Istiqlal"]],
     });
   });
 
   it("butuh login", async () => {
-    await expect(t.anonim().kajianku.pekan({})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(t.anonymous().myLectures.week({})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });

@@ -5,18 +5,18 @@ import { fileURLToPath } from "node:url";
 import { perluImporBulanan } from "@workspace/api";
 import type { Db } from "@workspace/db";
 
-import { denganKunciTunggal, KUNCI } from "./kunci-tunggal.ts";
+import { withSingleLock, LOCK_KEY } from "./kunci-tunggal.ts";
 
-export interface DepsImporBulanan {
+export interface MonthlyImportDeps {
   db: Db;
-  sekarang: () => Date;
+  now: () => Date;
   /** Runs the full import (download, osmium, upsert, Foto Arsip). Rejects on failure. */
-  jalankanImpor: () => Promise<void>;
+  runImport: () => Promise<void>;
 }
 
 /** In-memory state of one API process: when it last started an import. */
-export interface StatusImporBulanan {
-  percobaanTerakhir: Date | null;
+export interface MonthlyImportStatus {
+  lastAttempt: Date | null;
 }
 
 /**
@@ -24,21 +24,21 @@ export interface StatusImporBulanan {
  * and right away on an empty database). Runs it under an advisory lock, so only one API
  * process imports even during a rolling deploy.
  */
-export async function cekImporBulanan(
-  deps: DepsImporBulanan,
-  status: StatusImporBulanan,
+export async function checkMonthlyImport(
+  deps: MonthlyImportDeps,
+  status: MonthlyImportStatus,
 ): Promise<void> {
-  await denganKunciTunggal(deps.db.$client, KUNCI.imporOsmBulanan, async () => {
-    const sekarang = deps.sekarang();
-    const perlu = await perluImporBulanan(deps.db, {
-      sekarang,
-      percobaanTerakhir: status.percobaanTerakhir,
+  await withSingleLock(deps.db.$client, LOCK_KEY.osmMonthlyImport, async () => {
+    const now = deps.now();
+    const needed = await perluImporBulanan(deps.db, {
+      now,
+      lastAttempt: status.lastAttempt,
     });
-    if (!perlu) return;
-    status.percobaanTerakhir = sekarang;
+    if (!needed) return;
+    status.lastAttempt = now;
     console.log("[impor-osm] memulai impor OSM bulanan");
     try {
-      await deps.jalankanImpor();
+      await deps.runImport();
       console.log("[impor-osm] impor OSM bulanan selesai");
     } catch (error) {
       console.error(
@@ -50,40 +50,40 @@ export async function cekImporBulanan(
 }
 
 /** Checks every `cekMs` (default 15 min). Checks never overlap in one process. */
-export function mulaiImporBulanan(deps: DepsImporBulanan, cekMs = 15 * 60_000): () => void {
-  const status: StatusImporBulanan = { percobaanTerakhir: null };
-  let berjalan = false;
-  const cek = async () => {
-    if (berjalan) return;
-    berjalan = true;
+export function startMonthlyImport(deps: MonthlyImportDeps, checkMs = 15 * 60_000): () => void {
+  const status: MonthlyImportStatus = { lastAttempt: null };
+  let running = false;
+  const check = async () => {
+    if (running) return;
+    running = true;
     try {
-      await cekImporBulanan(deps, status);
+      await checkMonthlyImport(deps, status);
     } catch (error) {
       console.error("[impor-osm] pemeriksaan jadwal gagal", error);
     } finally {
-      berjalan = false;
+      running = false;
     }
   };
-  const timer = setInterval(() => void cek(), cekMs);
-  void cek();
+  const timer = setInterval(() => void check(), checkMs);
+  void check();
   return () => clearInterval(timer);
 }
 
 // The same CLI as `pnpm osm:impor`, run in a child process so its memory (~400 MB at peak)
 // is returned when it ends. tsx is resolved from this package (apps/api).
-const CLI_IMPOR = createRequire(import.meta.url).resolve("@workspace/api/osm/cli");
+const IMPORT_CLI = createRequire(import.meta.url).resolve("@workspace/api/osm/cli");
 const FOLDER_API = fileURLToPath(new URL("..", import.meta.url));
 
 /** Full Indonesia import with a fresh download (the cached extract would be stale). */
-export function jalankanCliImpor(): Promise<void> {
+export function runImportCli(): Promise<void> {
   return new Promise((resolve, reject) => {
-    const anak = spawn(process.execPath, ["--import", "tsx", CLI_IMPOR, "--unduh-ulang"], {
+    const child = spawn(process.execPath, ["--import", "tsx", IMPORT_CLI, "--unduh-ulang"], {
       cwd: FOLDER_API,
       stdio: "inherit",
     });
-    anak.on("error", reject);
-    anak.on("exit", (kode, sinyal) =>
-      kode === 0 ? resolve() : reject(new Error(`osm:impor berhenti (${sinyal ?? kode})`)),
+    child.on("error", reject);
+    child.on("exit", (code, signal) =>
+      code === 0 ? resolve() : reject(new Error(`osm:impor berhenti (${signal ?? code})`)),
     );
   });
 }

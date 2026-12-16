@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { JenisLencana } from "@workspace/db/lencana";
+import type { BadgeKind } from "@workspace/db/lencana";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { cn } from "@workspace/ui/lib/utils";
 import {
@@ -16,10 +16,10 @@ import {
 
 import { orpc, type Outputs } from "@/lib/orpc";
 
-export type Kontribusiku = Outputs["kontribusi"]["saya"];
-export type LencanaSaya = Kontribusiku["lencana"][number];
+export type MyContributions = Outputs["contributions"]["me"];
+export type MyBadge = MyContributions["badges"][number];
 
-export const IKON_LENCANA: Record<JenisLencana, LucideIcon> = {
+export const BADGE_ICONS: Record<BadgeKind, LucideIcon> = {
   first_step: Footprints,
   pathfinder: Signpost,
   watchful_eye: Eye,
@@ -29,43 +29,43 @@ export const IKON_LENCANA: Record<JenisLencana, LucideIcon> = {
 };
 
 /** Medali satu Lencana: emas bila diraih (satu-satunya pemakai emas selain Terverifikasi). */
-export function MedaliLencana({
-  jenis,
-  diraih,
+export function BadgeMedal({
+  kind,
+  earned,
   className,
 }: {
-  jenis: JenisLencana;
-  diraih: boolean;
+  kind: BadgeKind;
+  earned: boolean;
   className?: string;
 }) {
-  const Ikon = IKON_LENCANA[jenis];
+  const Icon = BADGE_ICONS[kind];
   return (
     <span
       aria-hidden
       className={cn(
         "grid size-12 shrink-0 place-items-center rounded-full",
-        diraih ? "bg-gold-soft text-gold ring-gold/40 ring-1" : "bg-muted text-muted-foreground/50",
+        earned ? "bg-gold-soft text-gold ring-gold/40 ring-1" : "bg-muted text-muted-foreground/50",
         className,
       )}
     >
-      <Ikon className="size-[45%]" strokeWidth={2.2} />
+      <Icon className="size-[45%]" strokeWidth={2.2} />
     </span>
   );
 }
 
-const formatTanggal = new Intl.DateTimeFormat("id-ID", {
+const formatDate = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
   year: "numeric",
   timeZone: "Asia/Jakarta",
 });
 
-export const tanggalDiraih = (iso: string) => formatTanggal.format(new Date(iso));
+export const earnedDate = (iso: string) => formatDate.format(new Date(iso));
 
 /** Kartu ringkas di Profil: keenam medali dan tautan ke Kontribusiku. */
-export function RingkasanKontribusi() {
-  const { data } = useQuery(orpc.kontribusi.saya.queryOptions());
-  const diraih = data?.lencana.filter((l) => l.diraih).length ?? 0;
+export function ContributionSummary() {
+  const { data } = useQuery(orpc.contributions.me.queryOptions());
+  const earned = data?.badges.filter((l) => l.earned).length ?? 0;
 
   return (
     <Card className="py-0">
@@ -74,13 +74,13 @@ export function RingkasanKontribusi() {
           <div className="flex items-baseline justify-between">
             <h2 className="text-[15px] font-extrabold tracking-tight">Kontribusiku</h2>
             <span className="text-muted-foreground flex items-center gap-0.5 text-xs font-semibold">
-              {data ? `${diraih} dari ${data.lencana.length} Lencana` : "Memuat…"}
+              {data ? `${earned} dari ${data.badges.length} Lencana` : "Memuat…"}
               <ChevronRight className="size-4" />
             </span>
           </div>
           <div className="flex justify-between gap-1.5">
-            {(data?.lencana ?? []).map((l) => (
-              <MedaliLencana key={l.jenis} jenis={l.jenis} diraih={l.diraih} className="size-10" />
+            {(data?.badges ?? []).map((l) => (
+              <BadgeMedal key={l.kind} kind={l.kind} earned={l.earned} className="size-10" />
             ))}
           </div>
         </Link>

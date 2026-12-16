@@ -5,22 +5,22 @@ import { Card, CardContent } from "@workspace/ui/components/card";
 import { ChevronLeft, UserRound } from "lucide-react";
 
 import {
-  MedaliLencana,
-  tanggalDiraih,
-  type Kontribusiku,
-  type LencanaSaya,
+  BadgeMedal,
+  earnedDate,
+  type MyContributions,
+  type MyBadge,
 } from "@/components/lencana/lencana";
-import { MasukDulu } from "@/components/usulan/masuk-dulu";
+import { SignInFirst } from "@/components/usulan/masuk-dulu";
 import { orpc } from "@/lib/orpc";
 
 export const Route = createFileRoute("/profil_/kontribusiku")({
   head: () => ({ meta: [{ title: "Kontribusiku · Masjid Connect" }] }),
-  component: HalamanKontribusiku,
+  component: MyContributionsPage,
 });
 
-function HalamanKontribusiku() {
-  const { data: saya, isPending: memuatSesi } = useQuery(orpc.profil.saya.queryOptions());
-  const kontribusi = useQuery({ ...orpc.kontribusi.saya.queryOptions(), enabled: !!saya });
+function MyContributionsPage() {
+  const { data: me, isPending: loadingOccurrences } = useQuery(orpc.profile.me.queryOptions());
+  const contributions = useQuery({ ...orpc.contributions.me.queryOptions(), enabled: !!me });
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-6 pb-6">
@@ -35,17 +35,20 @@ function HalamanKontribusiku() {
         <h1 className="text-2xl font-extrabold tracking-tight">Kontribusiku</h1>
       </div>
       <div className="mt-5 grid gap-4">
-        {memuatSesi || (saya && kontribusi.isPending) ? (
+        {loadingOccurrences || (me && contributions.isPending) ? (
           <p className="text-muted-foreground">Memuat…</p>
-        ) : !saya ? (
-          <MasukDulu pesan="Masuk untuk melihat kontribusimu." kembaliKe="/profil/kontribusiku" />
-        ) : kontribusi.data ? (
+        ) : !me ? (
+          <SignInFirst
+            message="Masuk untuk melihat kontribusimu."
+            returnTo="/profil/kontribusiku"
+          />
+        ) : contributions.data ? (
           <>
-            <Jumlah jumlah={kontribusi.data.jumlah} />
-            <DaftarLencana lencana={kontribusi.data.lencana} />
+            <Counts count={contributions.data.count} />
+            <BadgeList badges={contributions.data.badges} />
             <Link
               to="/pengguna/$id"
-              params={{ id: saya.id }}
+              params={{ id: me.id }}
               className={buttonVariants({ variant: "soft" })}
             >
               <UserRound />
@@ -60,24 +63,24 @@ function HalamanKontribusiku() {
   );
 }
 
-const BARIS_JUMLAH = [
-  ["kajian", "Kajian"],
-  ["tempat", "Tempat baru"],
-  ["perubahan", "Perubahan"],
-  ["usulanEdit", "Usulan Edit"],
-  ["konfirmasi", "Konfirmasi sejalan"],
-  ["foto", "Foto Jamaah"],
-] as const satisfies [keyof Kontribusiku["jumlah"], string][];
+const COUNT_ROWS = [
+  ["lecture", "Kajian"],
+  ["place", "Tempat baru"],
+  ["exception", "Perubahan"],
+  ["editProposal", "Usulan Edit"],
+  ["confirmation", "Konfirmasi sejalan"],
+  ["photo", "Foto Jamaah"],
+] as const satisfies [keyof MyContributions["count"], string][];
 
-function Jumlah({ jumlah }: { jumlah: Kontribusiku["jumlah"] }) {
+function Counts({ count }: { count: MyContributions["count"] }) {
   return (
     <Card>
       <CardContent className="grid gap-3">
         <h2 className="text-[15px] font-extrabold tracking-tight">Terverifikasi</h2>
         <dl className="grid grid-cols-3 gap-2">
-          {BARIS_JUMLAH.map(([kunci, label]) => (
-            <div key={kunci} className="bg-muted/60 grid rounded-lg px-2.5 py-2">
-              <dd className="text-xl font-extrabold tabular-nums">{jumlah[kunci]}</dd>
+          {COUNT_ROWS.map(([key, label]) => (
+            <div key={key} className="bg-muted/60 grid rounded-lg px-2.5 py-2">
+              <dd className="text-xl font-extrabold tabular-nums">{count[key]}</dd>
               <dt className="text-muted-foreground text-[11px] leading-tight font-semibold">
                 {label}
               </dt>
@@ -92,32 +95,32 @@ function Jumlah({ jumlah }: { jumlah: Kontribusiku["jumlah"] }) {
   );
 }
 
-function DaftarLencana({ lencana }: { lencana: LencanaSaya[] }) {
+function BadgeList({ badges }: { badges: MyBadge[] }) {
   return (
     <Card>
       <CardContent className="grid gap-4">
         <h2 className="text-[15px] font-extrabold tracking-tight">Lencana</h2>
         <ul className="grid gap-4">
-          {lencana.map((l) => (
-            <li key={l.jenis} className="flex items-center gap-3">
-              <MedaliLencana jenis={l.jenis} diraih={l.diraih} />
+          {badges.map((l) => (
+            <li key={l.kind} className="flex items-center gap-3">
+              <BadgeMedal kind={l.kind} earned={l.earned} />
               <div className="grid min-w-0 flex-1 gap-1">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className={l.diraih ? "font-extrabold" : "text-muted-foreground font-bold"}>
-                    {l.nama}
+                  <p className={l.earned ? "font-extrabold" : "text-muted-foreground font-bold"}>
+                    {l.name}
                   </p>
                   <span className="text-muted-foreground shrink-0 text-xs font-semibold tabular-nums">
-                    {l.diraih && l.diraihPada
-                      ? tanggalDiraih(l.diraihPada)
-                      : `${Math.min(l.progres, l.ambang)}/${l.ambang}`}
+                    {l.earned && l.earnedAt
+                      ? earnedDate(l.earnedAt)
+                      : `${Math.min(l.progress, l.threshold)}/${l.threshold}`}
                   </span>
                 </div>
-                <p className="text-muted-foreground text-xs">{l.syarat}</p>
-                {l.diraih ? null : (
+                <p className="text-muted-foreground text-xs">{l.requirement}</p>
+                {l.earned ? null : (
                   <progress
-                    aria-label={`Progres ${l.nama}`}
-                    max={l.ambang}
-                    value={Math.min(l.progres, l.ambang)}
+                    aria-label={`Progres ${l.name}`}
+                    max={l.threshold}
+                    value={Math.min(l.progress, l.threshold)}
                     className="bg-muted [&::-moz-progress-bar]:bg-gold [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-gold h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:rounded-full [&::-webkit-progress-value]:rounded-full"
                   />
                 )}

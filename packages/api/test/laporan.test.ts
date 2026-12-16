@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamTempat } from "./support/tanam.ts";
+import { seedPlace } from "./support/tanam.ts";
 
-const berkas = () =>
+const file = () =>
   new File([readFileSync(new URL("./fixtures/foto/kecil.webp", import.meta.url))], "f.webp", {
     type: "image/webp",
   });
@@ -13,43 +13,43 @@ const berkas = () =>
 describe("foto.laporkan", () => {
   const t = useSeam1();
 
-  async function siapkanFoto() {
-    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
-    const pengunggah = t.pengguna({ namaTampilan: "Pengunggah" });
-    const foto = await pengunggah.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
-    return { tempat, pengunggah, foto };
+  async function preparePhoto() {
+    const place = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
+    const uploader = t.user({ displayName: "Pengunggah" });
+    const photo = await uploader.photo.upload({ placeId: place.id, file: file() });
+    return { place, uploader, photo };
   }
 
   it("menyimpan Laporan untuk ditinjau Admin", async () => {
-    const { tempat, foto } = await siapkanFoto();
-    const pelapor = t.pengguna({ namaTampilan: "Pelapor" });
+    const { place, photo } = await preparePhoto();
+    const reporter = t.user({ displayName: "Pelapor" });
 
-    await pelapor.foto.laporkan({ fotoId: foto.id, alasan: "spam", catatan: "Iklan" });
+    await reporter.photo.report({ photoId: photo.id, reason: "spam", note: "Iklan" });
     t.clock.advance(60_000);
-    await t.pengguna({ namaTampilan: "Pelapor Dua" }).foto.laporkan({
-      fotoId: foto.id,
-      alasan: "inappropriate",
+    await t.user({ displayName: "Pelapor Dua" }).photo.report({
+      photoId: photo.id,
+      reason: "inappropriate",
     });
 
-    const antrean = await t.admin().admin.laporan.daftar();
-    expect(antrean).toEqual([
+    const queue = await t.admin().admin.report.list();
+    expect(queue).toEqual([
       {
-        foto: expect.objectContaining({
-          id: foto.id,
-          url: foto.url,
-          tempat: { id: tempat.id, nama: "Masjid Nurul Iman" },
-          pengunggah: expect.objectContaining({ namaTampilan: "Pengunggah" }),
+        photo: expect.objectContaining({
+          id: photo.id,
+          url: photo.url,
+          place: { id: place.id, name: "Masjid Nurul Iman" },
+          uploader: expect.objectContaining({ displayName: "Pengunggah" }),
         }),
-        laporan: [
+        reports: [
           expect.objectContaining({
-            alasan: "spam",
-            catatan: "Iklan",
-            pelapor: expect.objectContaining({ namaTampilan: "Pelapor" }),
+            reason: "spam",
+            note: "Iklan",
+            reporter: expect.objectContaining({ displayName: "Pelapor" }),
           }),
           expect.objectContaining({
-            alasan: "inappropriate",
-            catatan: null,
-            pelapor: expect.objectContaining({ namaTampilan: "Pelapor Dua" }),
+            reason: "inappropriate",
+            note: null,
+            reporter: expect.objectContaining({ displayName: "Pelapor Dua" }),
           }),
         ],
       },
@@ -57,95 +57,95 @@ describe("foto.laporkan", () => {
   });
 
   it("satu Pengguna hanya bisa melaporkan satu foto sekali", async () => {
-    const { tempat, foto } = await siapkanFoto();
-    const pelapor = t.pengguna();
-    await pelapor.foto.laporkan({ fotoId: foto.id, alasan: "spam" });
+    const { place, photo } = await preparePhoto();
+    const reporter = t.user();
+    await reporter.photo.report({ photoId: photo.id, reason: "spam" });
 
     await expect(
-      pelapor.foto.laporkan({ fotoId: foto.id, alasan: "inappropriate" }),
+      reporter.photo.report({ photoId: photo.id, reason: "inappropriate" }),
     ).rejects.toMatchObject({ code: "CONFLICT", message: "Kamu sudah melaporkan foto ini" });
 
-    const [item] = await t.admin().admin.laporan.daftar();
-    expect(item!.laporan).toHaveLength(1);
+    const [item] = await t.admin().admin.report.list();
+    expect(item!.reports).toHaveLength(1);
     // Tombol Laporkan bisa menandai foto yang sudah dilaporkan.
-    const galeri = await pelapor.foto.tempat({ tempatId: tempat.id });
-    expect(galeri.jamaah[0]).toMatchObject({ dilaporkanSaya: true });
-    expect((await t.anonim().foto.tempat({ tempatId: tempat.id })).jamaah[0]).toMatchObject({
-      dilaporkanSaya: false,
+    const gallery = await reporter.photo.place({ placeId: place.id });
+    expect(gallery.community[0]).toMatchObject({ reportedByMe: true });
+    expect((await t.anonymous().photo.place({ placeId: place.id })).community[0]).toMatchObject({
+      reportedByMe: false,
     });
   });
 
   it("tidak bisa melaporkan foto sendiri, foto yang tidak tampil, atau tanpa login", async () => {
-    const { pengunggah, foto } = await siapkanFoto();
-    const tempat = await tanamTempat(t.db, { name: "Lain", location: { x: 107, y: -6.9 } });
-    const fotoDitahan = await t
-      .pengguna({ ditahan: true })
-      .foto.unggah({ tempatId: tempat.id, berkas: berkas() });
+    const { uploader, photo } = await preparePhoto();
+    const place = await seedPlace(t.db, { name: "Lain", location: { x: 107, y: -6.9 } });
+    const onHoldPhoto = await t
+      .user({ onHold: true })
+      .photo.upload({ placeId: place.id, file: file() });
 
     await expect(
-      pengunggah.foto.laporkan({ fotoId: foto.id, alasan: "spam" }),
+      uploader.photo.report({ photoId: photo.id, reason: "spam" }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
       message: "Kamu tidak bisa melaporkan fotomu sendiri",
     });
     await expect(
-      t.pengguna().foto.laporkan({ fotoId: fotoDitahan.id, alasan: "spam" }),
+      t.user().photo.report({ photoId: onHoldPhoto.id, reason: "spam" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(
-      t.anonim().foto.laporkan({ fotoId: foto.id, alasan: "spam" }),
+      t.anonymous().photo.report({ photoId: photo.id, reason: "spam" }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-    expect(await t.admin().admin.laporan.daftar()).toEqual([]);
+    expect(await t.admin().admin.report.list()).toEqual([]);
   });
 
   it("antrean Laporan khusus Admin", async () => {
-    await expect(t.pengguna().admin.laporan.daftar()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(t.user().admin.report.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });
 
 describe("admin.laporan: hapus dan abaikan", () => {
   const t = useSeam1();
 
-  async function fotoDilaporkan(pengunggah = t.pengguna({ namaTampilan: "Pengunggah" })) {
-    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
-    const foto = await pengunggah.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
-    await t.pengguna().foto.laporkan({ fotoId: foto.id, alasan: "spam" });
-    return { tempat, foto, pengunggah };
+  async function reportedPhoto(uploader = t.user({ displayName: "Pengunggah" })) {
+    const place = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
+    const photo = await uploader.photo.upload({ placeId: place.id, file: file() });
+    await t.user().photo.report({ photoId: photo.id, reason: "spam" });
+    return { place, photo, uploader };
   }
 
   it("menghapus foto: langsung hilang dari publik, berkasnya dibuang, Laporannya selesai", async () => {
-    const { tempat, foto } = await fotoDilaporkan();
+    const { place, photo } = await reportedPhoto();
     expect(t.photoStorage.files.size).toBe(1);
 
-    await t.admin().admin.laporan.hapus({ fotoId: foto.id });
+    await t.admin().admin.report.remove({ photoId: photo.id });
 
-    expect((await t.anonim().foto.tempat({ tempatId: tempat.id })).jamaah).toEqual([]);
+    expect((await t.anonymous().photo.place({ placeId: place.id })).community).toEqual([]);
     expect(t.photoStorage.files.size).toBe(0);
-    expect(await t.admin().admin.laporan.daftar()).toEqual([]);
-    await expect(t.admin().admin.laporan.hapus({ fotoId: foto.id })).rejects.toMatchObject({
+    expect(await t.admin().admin.report.list()).toEqual([]);
+    await expect(t.admin().admin.report.remove({ photoId: photo.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
 
   it("mengabaikan Laporan: foto tetap tampil dan keluar dari antrean", async () => {
-    const { tempat, foto } = await fotoDilaporkan();
+    const { place, photo } = await reportedPhoto();
 
-    await t.admin().admin.laporan.abaikan({ fotoId: foto.id });
+    await t.admin().admin.report.dismiss({ photoId: photo.id });
 
-    expect(await t.admin().admin.laporan.daftar()).toEqual([]);
-    expect((await t.anonim().foto.tempat({ tempatId: tempat.id })).jamaah).toHaveLength(1);
+    expect(await t.admin().admin.report.list()).toEqual([]);
+    expect((await t.anonymous().photo.place({ placeId: place.id })).community).toHaveLength(1);
     expect(t.photoStorage.files.size).toBe(1);
-    await expect(t.admin().admin.laporan.abaikan({ fotoId: foto.id })).rejects.toMatchObject({
+    await expect(t.admin().admin.report.dismiss({ photoId: photo.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
 
   it("hapus dan abaikan khusus Admin", async () => {
-    const { foto } = await fotoDilaporkan();
-    const biasa = t.pengguna();
-    await expect(biasa.admin.laporan.hapus({ fotoId: foto.id })).rejects.toMatchObject({
+    const { photo } = await reportedPhoto();
+    const regular = t.user();
+    await expect(regular.admin.report.remove({ photoId: photo.id })).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
-    await expect(biasa.admin.laporan.abaikan({ fotoId: foto.id })).rejects.toMatchObject({
+    await expect(regular.admin.report.dismiss({ photoId: photo.id })).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
   });
@@ -155,59 +155,59 @@ describe("Ditahan karena foto dihapus Admin", () => {
   const t = useSeam1();
 
   /** Pengunggah dengan `n` foto yang semuanya sudah dilaporkan. */
-  async function pengunggahDenganFoto(n: number) {
-    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
+  async function uploaderWithPhoto(n: number) {
+    const place = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
     const id = "pengunggah-foto";
-    const pengunggah = t.pengguna({ id, namaTampilan: "Pengunggah" });
-    const pelapor = t.pengguna();
-    const foto = [];
+    const uploader = t.user({ id, displayName: "Pengunggah" });
+    const reporter = t.user();
+    const photos = [];
     for (let i = 0; i < n; i++) {
-      const f = await pengunggah.foto.unggah({ tempatId: tempat.id, berkas: berkas() });
-      await pelapor.foto.laporkan({ fotoId: f.id, alasan: "spam" });
-      foto.push(f);
+      const f = await uploader.photo.upload({ placeId: place.id, file: file() });
+      await reporter.photo.report({ photoId: f.id, reason: "spam" });
+      photos.push(f);
     }
-    const galeri = async () =>
-      (await t.anonim().foto.tempat({ tempatId: tempat.id })).jamaah.map((f) => f.id);
-    const ditahan = async () => (await t.admin().admin.ditahan.daftar()).some((a) => a.id === id);
-    return { id, foto, galeri, ditahan };
+    const gallery = async () =>
+      (await t.anonymous().photo.place({ placeId: place.id })).community.map((f) => f.id);
+    const onHold = async () => (await t.admin().admin.onHold.list()).some((a) => a.id === id);
+    return { id, photos, gallery, onHold };
   }
 
   it("akun dengan dua foto dihapus Admin menjadi Ditahan dan foto lainnya ikut tersembunyi", async () => {
-    const { foto, galeri, ditahan } = await pengunggahDenganFoto(3);
+    const { photos, gallery, onHold } = await uploaderWithPhoto(3);
     const admin = t.admin();
 
-    await admin.admin.laporan.hapus({ fotoId: foto[0]!.id });
-    expect(await ditahan()).toBe(false);
-    expect(await galeri()).toHaveLength(2);
+    await admin.admin.report.remove({ photoId: photos[0]!.id });
+    expect(await onHold()).toBe(false);
+    expect(await gallery()).toHaveLength(2);
 
-    await admin.admin.laporan.hapus({ fotoId: foto[1]!.id });
-    expect(await ditahan()).toBe(true);
-    expect(await galeri()).toEqual([]);
+    await admin.admin.report.remove({ photoId: photos[1]!.id });
+    expect(await onHold()).toBe(true);
+    expect(await gallery()).toEqual([]);
     // Admin melihat alasannya saat meninjau akun.
-    expect(await admin.admin.ditahan.daftar()).toEqual([
-      expect.objectContaining({ namaTampilan: "Pengunggah", fotoDihapus: 2 }),
+    expect(await admin.admin.onHold.list()).toEqual([
+      expect.objectContaining({ displayName: "Pengunggah", removedPhotos: 2 }),
     ]);
   });
 
   it("foto yang dihapus sebelum akun dipulihkan tidak dihitung lagi", async () => {
-    const { id, foto, galeri, ditahan } = await pengunggahDenganFoto(5);
+    const { id, photos, gallery, onHold } = await uploaderWithPhoto(5);
     const admin = t.admin();
-    await admin.admin.laporan.hapus({ fotoId: foto[0]!.id });
-    await admin.admin.laporan.hapus({ fotoId: foto[1]!.id });
-    await admin.admin.ditahan.pulihkan({ penggunaId: id });
-    expect(await galeri()).toHaveLength(3);
+    await admin.admin.report.remove({ photoId: photos[0]!.id });
+    await admin.admin.report.remove({ photoId: photos[1]!.id });
+    await admin.admin.onHold.restore({ userId: id });
+    expect(await gallery()).toHaveLength(3);
 
-    await admin.admin.laporan.hapus({ fotoId: foto[2]!.id });
-    expect(await ditahan()).toBe(false);
-    await admin.admin.laporan.hapus({ fotoId: foto[3]!.id });
-    expect(await ditahan()).toBe(true);
+    await admin.admin.report.remove({ photoId: photos[2]!.id });
+    expect(await onHold()).toBe(false);
+    await admin.admin.report.remove({ photoId: photos[3]!.id });
+    expect(await onHold()).toBe(true);
   });
 
   it("mengabaikan Laporan tidak dihitung", async () => {
-    const { foto, ditahan } = await pengunggahDenganFoto(2);
+    const { photos, onHold } = await uploaderWithPhoto(2);
     const admin = t.admin();
-    await admin.admin.laporan.abaikan({ fotoId: foto[0]!.id });
-    await admin.admin.laporan.hapus({ fotoId: foto[1]!.id });
-    expect(await ditahan()).toBe(false);
+    await admin.admin.report.dismiss({ photoId: photos[0]!.id });
+    await admin.admin.report.remove({ photoId: photos[1]!.id });
+    expect(await onHold()).toBe(false);
   });
 });

@@ -1,12 +1,12 @@
-import type { Hari, NamaSholat } from "@workspace/jadwal";
+import type { Day, PrayerName } from "@workspace/jadwal";
 import { z } from "zod";
 
-export const TanggalSchema = z.iso.date();
-export const ZonaWaktuSchema = z.enum(["WIB", "WITA", "WIT"]);
+export const DateSchema = z.iso.date();
+export const TimeZoneSchema = z.enum(["WIB", "WITA", "WIT"]);
 /** Status data yang tampil ke publik (Ditolak dan Berhenti tidak pernah tampil). */
-export const StatusTampilSchema = z.enum(["proposed", "verified"]);
-export const JamSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-export const HariSchema = z.enum([
+export const VisibilityStatusSchema = z.enum(["proposed", "verified"]);
+export const TimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const DaySchema = z.enum([
   "monday",
   "tuesday",
   "wednesday",
@@ -14,81 +14,81 @@ export const HariSchema = z.enum([
   "friday",
   "saturday",
   "sunday",
-] as const satisfies readonly Hari[]);
-export const NamaSholatSchema = z.enum([
+] as const satisfies readonly Day[]);
+export const PrayerNameSchema = z.enum([
   "fajr",
   "dhuhr",
   "asr",
   "maghrib",
   "isha",
-] as const satisfies readonly NamaSholat[]);
+] as const satisfies readonly PrayerName[]);
 
 /** Bentuk `Pola` dari @workspace/jadwal. */
-export const PolaSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("weekly"), days: z.array(HariSchema) }),
+export const PatternSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("weekly"), days: z.array(DaySchema) }),
   z.object({
     kind: z.literal("monthly"),
-    day: HariSchema,
+    day: DaySchema,
     weeksOfMonth: z.array(z.number().int()),
   }),
-  z.object({ kind: z.literal("one_off"), date: TanggalSchema }),
+  z.object({ kind: z.literal("one_off"), date: DateSchema }),
 ]);
 
 /** Bentuk `WaktuKajian` dari @workspace/jadwal. */
-export const WaktuKajianSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("fixed"), time: JamSchema }),
-  z.object({ kind: z.literal("after_prayer"), prayer: NamaSholatSchema }),
+export const LectureTimingSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("fixed"), time: TimeSchema }),
+  z.object({ kind: z.literal("after_prayer"), prayer: PrayerNameSchema }),
 ]);
 
 /** Pemateri secukupnya untuk kartu Sesi dan daftar avatar. */
-export const PemateriRingkasSchema = z.object({
+export const SpeakerSummarySchema = z.object({
   id: z.uuid(),
-  nama: z.string(),
-  gelar: z.string().nullable(),
+  name: z.string(),
+  honorific: z.string().nullable(),
   gender: z.enum(["male", "female"]),
-  status: StatusTampilSchema,
+  status: VisibilityStatusSchema,
 });
-export type PemateriRingkas = z.infer<typeof PemateriRingkasSchema>;
+export type SpeakerSummary = z.infer<typeof SpeakerSummarySchema>;
 
-export const SesiSchema = z.object({
-  tanggal: TanggalSchema,
-  hari: HariSchema,
+export const OccurrenceSchema = z.object({
+  date: DateSchema,
+  day: DaySchema,
   /** Jam mulai lokal Tempat. */
-  jamMulai: JamSchema,
+  startTime: TimeSchema,
   /** Waktu mulai absolut, ISO. */
-  mulai: z.iso.datetime(),
+  start: z.iso.datetime(),
   /** Jam diperkirakan dari waktu sholat ("~"). */
-  perkiraan: z.boolean(),
-  libur: z.boolean(),
-  berubah: z.boolean(),
+  estimate: z.boolean(),
+  cancelled: z.boolean(),
+  changed: z.boolean(),
   /** Pemateri efektif Sesi ini. */
-  pemateri: z.array(PemateriRingkasSchema),
+  speakers: z.array(SpeakerSummarySchema),
   /** Pemateri menurut pola, hanya bila Sesi ini ganti Pemateri. */
-  pemateriSemula: z.array(PemateriRingkasSchema).nullable(),
+  originalSpeakers: z.array(SpeakerSummarySchema).nullable(),
   /** Perubahan yang berlaku (Ditolak tidak ikut). Usulan tampil sebagai "info jamaah". */
-  perubahan: z.array(
+  exceptions: z.array(
     z.object({
       id: z.uuid(),
-      jenis: z.enum(["cancelled", "speaker_changed", "time_changed"]),
-      status: StatusTampilSchema,
+      kind: z.enum(["cancelled", "speaker_changed", "time_changed"]),
+      status: VisibilityStatusSchema,
     }),
   ),
 });
-export type SesiKeluaran = z.infer<typeof SesiSchema>;
+export type OccurrenceOutput = z.infer<typeof OccurrenceSchema>;
 
-export const KajianDenganSesiSchema = z.object({
+export const LectureWithOccurrencesSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["recurring", "one_off"]),
-  judul: z.string(),
-  tema: z.string().nullable(),
-  audiens: z.enum(["general", "women", "men"]),
-  linkLive: z.string().nullable(),
-  catatan: z.string().nullable(),
-  status: StatusTampilSchema,
-  pola: PolaSchema,
-  waktu: WaktuKajianSchema,
+  kind: z.enum(["recurring", "one_off"]),
+  title: z.string(),
+  topic: z.string().nullable(),
+  audience: z.enum(["general", "women", "men"]),
+  livestreamUrl: z.string().nullable(),
+  notes: z.string().nullable(),
+  status: VisibilityStatusSchema,
+  pattern: PatternSchema,
+  timing: LectureTimingSchema,
   /** Pemateri tetap menurut pola. */
-  pemateri: z.array(PemateriRingkasSchema),
-  sesi: z.array(SesiSchema),
+  speakers: z.array(SpeakerSummarySchema),
+  occurrences: z.array(OccurrenceSchema),
 });
-export type KajianDenganSesi = z.infer<typeof KajianDenganSesiSchema>;
+export type LectureWithOccurrences = z.infer<typeof LectureWithOccurrencesSchema>;

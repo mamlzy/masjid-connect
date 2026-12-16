@@ -1,11 +1,11 @@
 import { index, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 
-import { JENIS_NOTIFIKASI } from "../notifikasi.ts";
+import { NOTIFICATION_KINDS } from "../notifikasi.ts";
 import { users } from "./pengguna.ts";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
-export const notificationKind = pgEnum("notification_kind", JENIS_NOTIFIKASI);
+export const notificationKind = pgEnum("notification_kind", NOTIFICATION_KINDS);
 export const notificationStatus = pgEnum("notification_status", [
   /** Waiting for the scheduler to send it. */
   "queued",

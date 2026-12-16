@@ -2,70 +2,70 @@ import { ORPCError } from "@orpc/server";
 import { places } from "@workspace/db";
 import { z } from "zod";
 
-import { butuhLogin } from "../procedures.ts";
-import { pakaiJatahUsulan } from "../usulan/batas.ts";
-import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
-import { cariTempatMirip, TempatMiripSchema } from "./duplikat.ts";
+import { requireLogin } from "../procedures.ts";
+import { useProposalQuota } from "../usulan/batas.ts";
+import { timeZoneFromCoordinates } from "../zona-waktu.ts";
+import { findSimilarPlaces, SimilarPlaceSchema } from "./duplikat.ts";
 
-const LokasiSchema = z.object({
+const LocationSchema = z.object({
   lat: z.number().min(-90, "Lokasi tidak valid").max(90, "Lokasi tidak valid"),
   lng: z.number().min(-180, "Lokasi tidak valid").max(180, "Lokasi tidak valid"),
 });
 
-export const UsulanTempatSchema = z.object({
-  jenis: z.enum(["mosque", "musalla", "building", "open_space"], { error: "Pilih jenis Tempat" }),
-  nama: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang"),
+export const PlaceProposalSchema = z.object({
+  kind: z.enum(["mosque", "musalla", "building", "open_space"], { error: "Pilih jenis Tempat" }),
+  name: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang"),
   /** Alamat atau patokan ("belakang pos ronda"); disimpan sebagai `alamat`. */
-  patokan: z.string().trim().max(200, "Patokan terlalu panjang").optional(),
-  lokasi: LokasiSchema,
+  landmark: z.string().trim().max(200, "Patokan terlalu panjang").optional(),
+  location: LocationSchema,
   /** Pengguna sudah melihat Tempat yang mirip dan menyatakan ini Tempat lain. */
-  bukanDuplikat: z.boolean().optional(),
+  notDuplicate: z.boolean().optional(),
 });
 
 /** Cek duplikat sambil mengisi form (sebelum menekan Kirim). */
-const cekDuplikat = butuhLogin
-  .input(UsulanTempatSchema.pick({ nama: true, lokasi: true }))
-  .output(z.array(TempatMiripSchema))
-  .handler(({ input, context }) => cariTempatMirip(context.db, input));
+const checkDuplicates = requireLogin
+  .input(PlaceProposalSchema.pick({ name: true, location: true }))
+  .output(z.array(SimilarPlaceSchema))
+  .handler(({ input, context }) => findSimilarPlaces(context.db, input));
 
-const usulkan = butuhLogin
-  .input(UsulanTempatSchema)
+const propose = requireLogin
+  .input(PlaceProposalSchema)
   .output(
-    z.discriminatedUnion("hasil", [
-      z.object({ hasil: z.literal("dibuat"), tempat: z.object({ id: z.uuid() }) }),
+    z.discriminatedUnion("result", [
+      z.object({ result: z.literal("created"), place: z.object({ id: z.uuid() }) }),
       /** Tidak ada yang disimpan; tawarkan Tempat ini (dan Konfirmasi atasnya). */
-      z.object({ hasil: z.literal("duplikat"), duplikat: z.array(TempatMiripSchema) }),
+      z.object({ result: z.literal("duplicate"), duplicates: z.array(SimilarPlaceSchema) }),
     ]),
   )
   .handler(async ({ input, context }) => {
-    const sekarang = context.clock.now();
-    const zonaWaktu = zonaWaktuDariKoordinat(input.lokasi.lat, input.lokasi.lng);
-    if (!zonaWaktu) {
+    const now = context.clock.now();
+    const timeZone = timeZoneFromCoordinates(input.location.lat, input.location.lng);
+    if (!timeZone) {
       throw new ORPCError("BAD_REQUEST", { message: "Titik ini di luar wilayah Indonesia" });
     }
 
     return context.db.transaction(async (tx) => {
-      if (!input.bukanDuplikat) {
-        const duplikat = await cariTempatMirip(tx, input);
-        if (duplikat.length) return { hasil: "duplikat" as const, duplikat };
+      if (!input.notDuplicate) {
+        const duplicates = await findSimilarPlaces(tx, input);
+        if (duplicates.length) return { result: "duplicate" as const, duplicates };
       }
-      await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1);
+      await useProposalQuota(tx, context.user, now, 1);
       const [row] = await tx
         .insert(places)
         .values({
-          kind: input.jenis,
-          name: input.nama,
-          address: input.patokan || null,
-          location: { x: input.lokasi.lng, y: input.lokasi.lat },
-          timeZone: zonaWaktu,
+          kind: input.kind,
+          name: input.name,
+          address: input.landmark || null,
+          location: { x: input.location.lng, y: input.location.lat },
+          timeZone,
           status: "proposed",
-          proposerId: context.pengguna.id,
-          createdAt: sekarang,
+          proposerId: context.user.id,
+          createdAt: now,
         })
         .returning({ id: places.id });
-      return { hasil: "dibuat" as const, tempat: { id: row!.id } };
+      return { result: "created" as const, place: { id: row!.id } };
     });
   });
 
 /** Prosedur Usulan Tempat baru (drop pin), digabung ke `tempatRouter`. */
-export const usulanTempatRouter = { usulkan, cekDuplikat };
+export const placeProposalRouter = { propose, checkDuplicates };

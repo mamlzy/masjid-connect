@@ -1,166 +1,168 @@
 import { places } from "@workspace/db";
-import { KOTA, KOTA_IDS } from "@workspace/db/kota";
-import { sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
+import { CITIES, CITY_IDS } from "@workspace/db/kota";
+import { nextPrayer, localDate } from "@workspace/jadwal";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  JamSchema,
-  KajianDenganSesiSchema,
-  NamaSholatSchema,
-  SesiSchema,
-  TanggalSchema,
-  ZonaWaktuSchema,
-  StatusTampilSchema,
+  TimeSchema,
+  LectureWithOccurrencesSchema,
+  PrayerNameSchema,
+  OccurrenceSchema,
+  DateSchema,
+  TimeZoneSchema,
+  VisibilityStatusSchema,
 } from "../kajian/schema.ts";
-import { BatasPetaValidSchema, dalamBatas, rentangPeta } from "../peta/router.ts";
-import { publik } from "../procedures.ts";
+import { ValidMapBoundsSchema, inBounds, mapRange } from "../peta/router.ts";
+import { publicProcedure } from "../procedures.ts";
 import { latLng } from "../tampil.ts";
-import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
-import { cariSesi } from "./cari.ts";
-import { FilterSesiSchema } from "./filter.ts";
+import { timeZoneFromCoordinates } from "../zona-waktu.ts";
+import { findOccurrences } from "./cari.ts";
+import { OccurrenceFilterSchema } from "./filter.ts";
 
 /** Tempat sejauh ini dari titik pusat masih dianggap "di sekitar". */
-export const RADIUS_SEKITAR_METER = 20_000;
+export const NEARBY_RADIUS_METERS = 20_000;
 
-const LokasiSchema = z.object({
+const LocationSchema = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
 });
 
 /** Titik pusat pencarian: koordinat dari browser, atau kota pilihan bila izin lokasi ditolak. */
-export const DariSchema = z.discriminatedUnion("jenis", [
-  z.object({ jenis: z.literal("koordinat"), ...LokasiSchema.shape }),
-  z.object({ jenis: z.literal("kota"), kota: z.enum(KOTA_IDS) }),
+export const FromSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("coordinates"), ...LocationSchema.shape }),
+  z.object({ kind: z.literal("city"), city: z.enum(CITY_IDS) }),
 ]);
 
-export const KajianRingkasSchema = KajianDenganSesiSchema.omit({ sesi: true });
+export const LectureSummarySchema = LectureWithOccurrencesSchema.omit({ occurrences: true });
 
-export const SesiSekitarSchema = z.object({
-  sesi: SesiSchema,
-  kajian: KajianRingkasSchema,
-  tempat: z.object({
+export const NearbyOccurrenceSchema = z.object({
+  occurrence: OccurrenceSchema,
+  lecture: LectureSummarySchema,
+  place: z.object({
     id: z.uuid(),
-    jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-    nama: z.string(),
-    alamat: z.string().nullable(),
-    lokasi: LokasiSchema,
-    zonaWaktu: ZonaWaktuSchema,
-    status: StatusTampilSchema,
+    kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+    name: z.string(),
+    address: z.string().nullable(),
+    location: LocationSchema,
+    timeZone: TimeZoneSchema,
+    status: VisibilityStatusSchema,
   }),
   /** Jarak garis lurus dari titik pusat. */
-  jarakMeter: z.number(),
+  distanceMeters: z.number(),
 });
 
-export type SesiSekitar = z.infer<typeof SesiSekitarSchema>;
+export type NearbyOccurrence = z.infer<typeof NearbyOccurrenceSchema>;
 
-const sekitar = publik
+const nearby = publicProcedure
   .input(
     z.object({
-      dari: DariSchema,
+      from: FromSchema,
       /** Default: hari ini di titik pusat. */
-      tanggal: TanggalSchema.optional(),
-      filter: FilterSesiSchema.optional(),
+      date: DateSchema.optional(),
+      filter: OccurrenceFilterSchema.optional(),
     }),
   )
   .output(
     z.object({
       /** Titik pusat yang dipakai, dengan zona waktunya. */
-      pusat: LokasiSchema.extend({ zonaWaktu: ZonaWaktuSchema }),
-      tanggal: TanggalSchema,
+      center: LocationSchema.extend({ timeZone: TimeZoneSchema }),
+      date: DateSchema,
       /** Sholat pertama setelah jam konteks di titik pusat; `waktu` ISO untuk hitung mundur. */
-      sholatBerikutnya: z.object({
-        sholat: NamaSholatSchema,
-        tanggal: TanggalSchema,
-        jam: JamSchema,
-        waktu: z.iso.datetime(),
+      nextPrayer: z.object({
+        prayer: PrayerNameSchema,
+        date: DateSchema,
+        time: TimeSchema,
+        at: z.iso.datetime(),
       }),
       /** "Sebentar lagi di dekatmu": Sesi pertama yang belum dimulai dan tidak libur. */
-      sorotan: SesiSekitarSchema.nullable(),
+      highlight: NearbyOccurrenceSchema.nullable(),
       /** Urut jam mulai, lalu jarak. Termasuk yang sudah dimulai dan yang libur. */
-      sesi: z.array(SesiSekitarSchema),
+      occurrences: z.array(NearbyOccurrenceSchema),
     }),
   )
   .handler(async ({ input, context }) => {
-    const pusat = titikPusat(input.dari);
-    const titik = sql`ST_SetSRID(ST_MakePoint(${pusat.lng}, ${pusat.lat}), 4326)::geography`;
+    const center = centerPoint(input.from);
+    const point = sql`ST_SetSRID(ST_MakePoint(${center.lng}, ${center.lat}), 4326)::geography`;
 
     // Di luar Indonesia (misal laut lepas jauh) anggap WIB.
-    const zona = zonaWaktuDariKoordinat(pusat.lat, pusat.lng) ?? "WIB";
-    const sekarang = context.clock.now();
-    const tanggal = input.tanggal ?? tanggalLokal(sekarang, zona);
-    const sholat = sholatBerikutnya({ ...pusat, zonaWaktu: zona }, sekarang);
-    const urut = await cariSesi(context.db, {
-      diTempat: sql`ST_DWithin(${places.location}::geography, ${titik}, ${RADIUS_SEKITAR_METER})`,
-      rentang: { dari: tanggal, sampai: tanggal },
+    const zone = timeZoneFromCoordinates(center.lat, center.lng) ?? "WIB";
+    const now = context.clock.now();
+    const date = input.date ?? localDate(now, zone);
+    const prayer = nextPrayer({ ...center, timeZone: zone }, now);
+    const found = await findOccurrences(context.db, {
+      atPlace: sql`ST_DWithin(${places.location}::geography, ${point}, ${NEARBY_RADIUS_METERS})`,
+      range: { from: date, until: date },
       filter: input.filter,
-      titik,
+      point,
     });
-    const sorotan = urut.find((s) => !s.sesi.libur && new Date(s.sesi.mulai) > sekarang);
+    const highlight = found.find(
+      (s) => !s.occurrence.cancelled && new Date(s.occurrence.start) > now,
+    );
 
     return {
-      pusat: { ...pusat, zonaWaktu: zona },
-      tanggal,
-      sholatBerikutnya: {
-        sholat: sholat.sholat,
-        tanggal: sholat.tanggal,
-        jam: sholat.jam,
-        waktu: sholat.waktu.toISOString(),
+      center: { ...center, timeZone: zone },
+      date,
+      nextPrayer: {
+        prayer: prayer.prayer,
+        date: prayer.date,
+        time: prayer.time,
+        at: prayer.at.toISOString(),
       },
-      sorotan: sorotan ?? null,
-      sesi: urut,
+      highlight: highlight ?? null,
+      occurrences: found,
     };
   });
 
 /** Sesi yang ditampilkan bottom sheet Peta, paling banyak sekian. */
-const MAKS_SESI_AREA = 50;
+const MAX_AREA_OCCURRENCES = 50;
 
 /** Sesi di area Peta yang terlihat, tanpa jarak (tidak ada titik pusat). */
-export const SesiDiAreaSchema = SesiSekitarSchema.omit({ jarakMeter: true });
+export const AreaOccurrenceSchema = NearbyOccurrenceSchema.omit({ distanceMeters: true });
 
 /**
  * Bottom sheet Peta: jumlah dan daftar Sesi di bounding box yang terlihat, dengan filter
  * chip yang sama dengan pin. Chip "Hari ini" (default) memakai hari ini; tanpa chip itu,
  * tujuh hari ke depan. "Hari ini" mengikuti zona waktu titik tengah area.
  */
-const diArea = publik
+const inArea = publicProcedure
   .input(
     z.object({
-      batas: BatasPetaValidSchema,
-      hariIni: z.boolean().default(true),
-      filter: FilterSesiSchema.optional(),
+      bounds: ValidMapBoundsSchema,
+      today: z.boolean().default(true),
+      filter: OccurrenceFilterSchema.optional(),
     }),
   )
   .output(
     z.object({
-      dari: TanggalSchema,
-      sampai: TanggalSchema,
+      from: DateSchema,
+      until: DateSchema,
       /** Semua Sesi yang cocok, termasuk yang tidak muat di `sesi`. */
-      jumlah: z.number().int(),
+      count: z.number().int(),
       /** Urut jam mulai; paling banyak 50. */
-      sesi: z.array(SesiDiAreaSchema),
+      occurrences: z.array(AreaOccurrenceSchema),
     }),
   )
   .handler(async ({ input, context }) => {
-    const rentang = rentangPeta(input.batas, input.hariIni, context.clock.now());
-    const sesi = await cariSesi(context.db, {
-      diTempat: dalamBatas(input.batas),
-      rentang,
+    const range = mapRange(input.bounds, input.today, context.clock.now());
+    const occurrences = await findOccurrences(context.db, {
+      atPlace: inBounds(input.bounds),
+      range,
       filter: input.filter,
     });
     return {
-      ...rentang,
-      jumlah: sesi.length,
-      sesi: sesi
-        .slice(0, MAKS_SESI_AREA)
-        .map((s) => ({ sesi: s.sesi, kajian: s.kajian, tempat: s.tempat })),
+      ...range,
+      count: occurrences.length,
+      occurrences: occurrences
+        .slice(0, MAX_AREA_OCCURRENCES)
+        .map((s) => ({ occurrence: s.occurrence, lecture: s.lecture, place: s.place })),
     };
   });
 
-function titikPusat(dari: z.infer<typeof DariSchema>) {
-  if (dari.jenis === "koordinat") return { lat: dari.lat, lng: dari.lng };
-  const { pusat } = KOTA.find((k) => k.id === dari.kota)!;
-  return latLng(pusat);
+function centerPoint(from: z.infer<typeof FromSchema>) {
+  if (from.kind === "coordinates") return { lat: from.lat, lng: from.lng };
+  const { center } = CITIES.find((k) => k.id === from.city)!;
+  return latLng(center);
 }
 
-export const sesiRouter = { sekitar, diArea };
+export const occurrenceRouter = { nearby, inArea };

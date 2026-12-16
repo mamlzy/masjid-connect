@@ -1,18 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KOTA, KOTA_IDS, type KotaId } from "@workspace/db/kota";
+import { CITIES, CITY_IDS, type CityId } from "@workspace/db/kota";
 import { useCallback, useEffect, useState } from "react";
 
 import { orpc } from "@/lib/orpc";
-import { simpanLokal, useNilaiLokal } from "@/lib/penyimpanan-lokal";
-import { jarakMeter } from "@/lib/tempat";
+import { saveLocal, useLocalValue } from "@/lib/penyimpanan-lokal";
+import { distanceMeters } from "@/lib/tempat";
 
 /**
  * Lokasi aktif Beranda: koordinat browser bila diizinkan, kalau tidak kota pilihan
  * (disimpan di profil untuk Pengguna, localStorage untuk pengunjung).
  */
-export type LokasiAktif =
-  | { jenis: "koordinat"; lat: number; lng: number }
-  | { jenis: "kota"; kota: KotaId };
+export type ActiveLocation =
+  | { kind: "coordinates"; lat: number; lng: number }
+  | { kind: "city"; city: CityId };
 
 /**
  * - `memeriksa`: belum tahu (SSR / sebelum Permissions API menjawab)
@@ -20,119 +20,118 @@ export type LokasiAktif =
  * - `diizinkan` / `ditolak`
  * - `gagal`: diizinkan tetapi posisi tidak didapat, atau browser tanpa geolokasi
  */
-export type IzinLokasi = "memeriksa" | "tanya" | "diizinkan" | "ditolak" | "gagal";
+export type LocationPermission = "checking" | "prompt" | "granted" | "denied" | "failed";
 
-const KUNCI_KOTA = "mc:kota";
-const KUNCI_BANNER = "mc:banner-lokasi-ditutup";
+const CITY_KEY = "mc:kota";
+const BANNER_KEY = "mc:banner-lokasi-ditutup";
 
 /** Banner panduan lokasi muncul paling sering sekali tiap 14 hari. */
-export const JEDA_BANNER_LOKASI_MS = 14 * 24 * 60 * 60 * 1000;
+export const LOCATION_BANNER_PAUSE_MS = 14 * 24 * 60 * 60 * 1000;
 
-export function bannerLokasiTampil(ditutupPada: number | null, sekarang: number): boolean {
-  return ditutupPada === null || sekarang - ditutupPada >= JEDA_BANNER_LOKASI_MS;
+export function locationBannerVisible(dismissedAt: number | null, now: number): boolean {
+  return dismissedAt === null || now - dismissedAt >= LOCATION_BANNER_PAUSE_MS;
 }
 
-export function useLokasiAktif() {
+export function useActiveLocation() {
   const queryClient = useQueryClient();
-  const sesiSaya = orpc.profil.saya.queryOptions();
-  const { data: saya } = useQuery(sesiSaya);
-  const ubahProfil = useMutation(
-    orpc.profil.ubah.mutationOptions({
-      onSuccess: (profil) => queryClient.setQueryData(sesiSaya.queryKey, profil),
+  const myOccurrences = orpc.profile.me.queryOptions();
+  const { data: me } = useQuery(myOccurrences);
+  const updateProfile = useMutation(
+    orpc.profile.update.mutationOptions({
+      onSuccess: (profile) => queryClient.setQueryData(myOccurrences.queryKey, profile),
     }),
   );
 
-  const [izin, setIzin] = useState<IzinLokasi>("memeriksa");
-  const [koordinat, setKoordinat] = useState<{ lat: number; lng: number } | null>(null);
+  const [permission, setPermission] = useState<LocationPermission>("checking");
+  const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
   /** Pengguna memilih kota sendiri meski lokasi tersedia (berlaku sampai muat ulang). */
-  const [kotaManual, setKotaManual] = useState(false);
+  const [manualCity, setManualCity] = useState(false);
 
-  const ambilPosisi = useCallback(() => {
+  const getPosition = useCallback(() => {
     if (!("geolocation" in navigator)) {
-      setIzin("gagal");
+      setPermission("failed");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setKoordinat({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setIzin("diizinkan");
+        setCoordinates({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setPermission("granted");
       },
-      (galat) => setIzin(galat.code === galat.PERMISSION_DENIED ? "ditolak" : "gagal"),
+      (error) => setPermission(error.code === error.PERMISSION_DENIED ? "denied" : "failed"),
       { maximumAge: 5 * 60_000, timeout: 15_000 },
     );
   }, []);
 
   useEffect(() => {
-    let aktif = true;
-    const terapkan = (state: PermissionState) => {
-      if (!aktif) return;
-      if (state === "granted") ambilPosisi();
-      else setIzin(state === "denied" ? "ditolak" : "tanya");
+    let active = true;
+    const apply = (state: PermissionState) => {
+      if (!active) return;
+      if (state === "granted") getPosition();
+      else setPermission(state === "denied" ? "denied" : "prompt");
     };
     if (!navigator.permissions) {
       // Tanpa Permissions API (browser lama) kita tidak tahu; tawarkan tombol izin.
-      queueMicrotask(() => terapkan("prompt"));
+      queueMicrotask(() => apply("prompt"));
       return () => {
-        aktif = false;
+        active = false;
       };
     }
     let status: PermissionStatus | undefined;
-    const berubah = () => status && terapkan(status.state);
+    const changed = () => status && apply(status.state);
     navigator.permissions
       .query({ name: "geolocation" })
       .then((s) => {
         status = s;
-        s.addEventListener("change", berubah);
-        terapkan(s.state);
+        s.addEventListener("change", changed);
+        apply(s.state);
       })
-      .catch(() => terapkan("prompt"));
+      .catch(() => apply("prompt"));
     return () => {
-      aktif = false;
-      status?.removeEventListener("change", berubah);
+      active = false;
+      status?.removeEventListener("change", changed);
     };
-  }, [ambilPosisi]);
+  }, [getPosition]);
 
-  const kotaLokal = useNilaiLokal(KUNCI_KOTA);
-  const kota =
-    saya?.kota ?? (KOTA_IDS.includes(kotaLokal as KotaId) ? (kotaLokal as KotaId) : null);
+  const localCity = useLocalValue(CITY_KEY);
+  const city = me?.city ?? (CITY_IDS.includes(localCity as CityId) ? (localCity as CityId) : null);
 
-  const pilihKota = (baru: KotaId) => {
-    setKotaManual(true);
-    simpanLokal(KUNCI_KOTA, baru);
-    if (saya) ubahProfil.mutate({ kota: baru });
+  const selectCity = (next: CityId) => {
+    setManualCity(true);
+    saveLocal(CITY_KEY, next);
+    if (me) updateProfile.mutate({ city: next });
   };
 
-  const ditutupPada = Number(useNilaiLokal(KUNCI_BANNER)) || null;
-  const tutupBanner = (sekarang: number) => simpanLokal(KUNCI_BANNER, String(sekarang));
+  const dismissedAt = Number(useLocalValue(BANNER_KEY)) || null;
+  const dismissBanner = (now: number) => saveLocal(BANNER_KEY, String(now));
 
-  const lokasi: LokasiAktif | null =
-    koordinat && !(kotaManual && kota)
-      ? { jenis: "koordinat", ...koordinat }
-      : kota
-        ? { jenis: "kota", kota }
+  const location: ActiveLocation | null =
+    coordinates && !(manualCity && city)
+      ? { kind: "coordinates", ...coordinates }
+      : city
+        ? { kind: "city", city }
         : null;
 
   return {
-    izin,
-    lokasi,
-    kota,
+    permission,
+    location,
+    city,
     /** Memunculkan permintaan izin lokasi browser (hanya dari tombol), atau kembali ke GPS. */
-    mintaIzin: () => {
-      setKotaManual(false);
-      ambilPosisi();
+    requestPermission: () => {
+      setManualCity(false);
+      getPosition();
     },
-    pilihKota,
-    bannerDitutupPada: ditutupPada,
-    tutupBanner,
+    selectCity,
+    bannerDismissedAt: dismissedAt,
+    dismissBanner,
   };
 }
 
 /** "Jakarta" untuk kota pilihan; untuk koordinat, kota pilihan terdekat bila dalam 30 km. */
-export function namaLokasi(lokasi: LokasiAktif): string {
-  if (lokasi.jenis === "kota") return KOTA.find((k) => k.id === lokasi.kota)!.nama;
-  const terdekat = KOTA.map((k) => ({
-    nama: k.nama,
-    jarak: jarakMeter(lokasi, { lat: k.pusat.y, lng: k.pusat.x }),
-  })).toSorted((a, b) => a.jarak - b.jarak)[0]!;
-  return terdekat.jarak <= 30_000 ? `Sekitar ${terdekat.nama}` : "Lokasimu saat ini";
+export function locationName(location: ActiveLocation): string {
+  if (location.kind === "city") return CITIES.find((k) => k.id === location.city)!.name;
+  const nearest = CITIES.map((k) => ({
+    name: k.name,
+    distance: distanceMeters(location, { lat: k.center.y, lng: k.center.x }),
+  })).toSorted((a, b) => a.distance - b.distance)[0]!;
+  return nearest.distance <= 30_000 ? `Sekitar ${nearest.name}` : "Lokasimu saat ini";
 }

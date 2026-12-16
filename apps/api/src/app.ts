@@ -7,10 +7,10 @@ import { BATAS_UKURAN_FOTO, router, type AppContext } from "@workspace/api";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 
-import { penggunaDariSesi, type AuthServer } from "./auth.ts";
-import type { GambarOg } from "./og/gambar-og.ts";
+import { userFromSession, type AuthServer } from "./auth.ts";
+import type { OgImage } from "./og/gambar-og.ts";
 
-export type Deps = Omit<AppContext, "pengguna">;
+export type Deps = Omit<AppContext, "user">;
 
 export interface AppOptions {
   webOrigin: string;
@@ -18,13 +18,13 @@ export interface AppOptions {
   /** Lower-cased emails that get peran Admin. */
   adminEmails: string[];
   /** Gambar preview share dengan cache di disk. */
-  og: GambarOg;
+  og: OgImage;
   /** Folder DiskPhotoStorage, disajikan sebagai file statis di `/foto/*`. */
-  fotoDir: string;
+  photoDir: string;
 }
 
 /** Batas badan permintaan unggah foto: berkas plus sedikit ruang untuk isian lain. */
-const BATAS_PERMINTAAN_FOTO = BATAS_UKURAN_FOTO + 64 * 1024;
+const PHOTO_REQUEST_LIMIT = BATAS_UKURAN_FOTO + 64 * 1024;
 
 export function createApp(deps: Deps, options: AppOptions) {
   const rpc = new RPCHandler(router, {
@@ -45,11 +45,11 @@ export function createApp(deps: Deps, options: AppOptions) {
   app.get("/health", (c) => c.json({ ok: true }));
 
   // Foto Jamaah (DiskPhotoStorage). Nama berkas berisi id acak, jadi isinya tidak berubah.
-  mkdirSync(options.fotoDir, { recursive: true });
+  mkdirSync(options.photoDir, { recursive: true });
   app.use(
     "/foto/*",
     serveStatic({
-      root: options.fotoDir,
+      root: options.photoDir,
       rewriteRequestPath: (path) => path.replace(/^\/foto/, ""),
       onFound: (_path, c) => {
         c.header("cache-control", "public, max-age=31536000, immutable");
@@ -58,28 +58,28 @@ export function createApp(deps: Deps, options: AppOptions) {
   );
 
   // Gambar preview share (og:image), dibaca sebagai pengunjung anonim.
-  const publik = createRouterClient(router, { context: () => ({ ...deps, pengguna: null }) });
-  app.get("/og/:jenis/:berkas", async (c) => {
-    const jenis = c.req.param("jenis");
-    const id = /^(.+)\.png$/.exec(c.req.param("berkas"))?.[1];
-    if ((jenis !== "kajian" && jenis !== "tempat") || !id) return c.notFound();
+  const publicClient = createRouterClient(router, { context: () => ({ ...deps, user: null }) });
+  app.get("/og/:kind/:file", async (c) => {
+    const kind = c.req.param("kind");
+    const id = /^(.+)\.png$/.exec(c.req.param("file"))?.[1];
+    if ((kind !== "lecture" && kind !== "place") || !id) return c.notFound();
     let og;
     try {
-      ({ og } = await (jenis === "kajian"
-        ? publik.bagikan.kajian({ id })
-        : publik.bagikan.tempat({ id })));
+      ({ og } = await (kind === "lecture"
+        ? publicClient.share.lecture({ id })
+        : publicClient.share.place({ id })));
     } catch (e) {
       if (e instanceof ORPCError && (e.code === "NOT_FOUND" || e.code === "BAD_REQUEST")) {
         return c.notFound();
       }
       throw e;
     }
-    const png = await options.og.ambil(jenis, id, og);
+    const png = await options.og.get(kind, id, og);
     // URL berversi (?v=) tidak pernah berubah isinya; tanpa versi, periksa ulang sesekali.
-    const terkini = c.req.query("v") === og.versi;
+    const current = c.req.query("v") === og.version;
     return c.body(png, 200, {
       "content-type": "image/png",
-      "cache-control": terkini ? "public, max-age=31536000, immutable" : "public, max-age=600",
+      "cache-control": current ? "public, max-age=31536000, immutable" : "public, max-age=600",
     });
   });
 
@@ -88,9 +88,9 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   // Tolak unggahan raksasa dari header saja, sebelum badannya dibaca. Prosedur tetap
   // memeriksa ukuran berkasnya sendiri.
-  for (const jalur of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
-    app.use(jalur, async (c, next) => {
-      if (Number(c.req.header("content-length") ?? 0) > BATAS_PERMINTAAN_FOTO) {
+  for (const path of ["/rpc/foto/unggah", "/rpc/foto/usulkanPemateri"]) {
+    app.use(path, async (c, next) => {
+      if (Number(c.req.header("content-length") ?? 0) > PHOTO_REQUEST_LIMIT) {
         return c.json({ message: "Foto terlalu besar. Ukuran maksimal 1 MB." }, 413);
       }
       await next();
@@ -99,11 +99,11 @@ export function createApp(deps: Deps, options: AppOptions) {
 
   // Nothing before this may read the request body, or oRPC answers 400.
   app.use("/rpc/*", async (c, next) => {
-    const sesi = await options.auth.api.getSession({ headers: c.req.raw.headers });
-    const pengguna = sesi ? penggunaDariSesi(sesi.user, options.adminEmails) : null;
+    const occurrence = await options.auth.api.getSession({ headers: c.req.raw.headers });
+    const user = occurrence ? userFromSession(occurrence.user, options.adminEmails) : null;
     const { matched, response } = await rpc.handle(c.req.raw, {
       prefix: "/rpc",
-      context: { ...deps, pengguna },
+      context: { ...deps, user },
     });
     if (matched) return c.newResponse(response.body, response);
     await next();

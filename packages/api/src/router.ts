@@ -1,47 +1,47 @@
 import { adminRouter } from "./admin/router.ts";
-import { bagikanRouter } from "./bagikan/router.ts";
-import { cariRouter } from "./cari/router.ts";
-import { fotoRouter } from "./foto/router.ts";
-import { ikutiRouter } from "./ikuti/router.ts";
-import { kajianRouter } from "./kajian/router.ts";
-import { kajiankuRouter } from "./kajianku/router.ts";
-import { kehadiranRouter } from "./kehadiran/router.ts";
-import { konfirmasiRouter } from "./konfirmasi/router.ts";
-import { kontribusiRouter } from "./lencana/router.ts";
-import { notifikasiRouter } from "./notifikasi/router.ts";
+import { shareRouter } from "./bagikan/router.ts";
+import { searchRouter } from "./cari/router.ts";
+import { photoRouter } from "./foto/router.ts";
+import { followRouter } from "./ikuti/router.ts";
+import { lectureRouter } from "./kajian/router.ts";
+import { myLecturesRouter } from "./kajianku/router.ts";
+import { attendanceRouter } from "./kehadiran/router.ts";
+import { confirmationRouter } from "./konfirmasi/router.ts";
+import { contributionRouter } from "./lencana/router.ts";
+import { notificationRouter } from "./notifikasi/router.ts";
 import { osmRouter } from "./osm/router.ts";
-import { pemateriRouter } from "./pemateri/router.ts";
-import { pengaturanRouter } from "./pengaturan/router.ts";
-import { perubahanRouter } from "./perubahan/router.ts";
-import { petaRouter } from "./peta/router.ts";
-import { profilRouter } from "./profil/router.ts";
-import { sesiRouter } from "./sesi/router.ts";
-import { tempatRouter } from "./tempat/router.ts";
-import { usulanEditRouter } from "./usulan-edit/router.ts";
-import { usulanRouter } from "./usulan/router.ts";
+import { speakerRouter } from "./pemateri/router.ts";
+import { settingsRouter } from "./pengaturan/router.ts";
+import { exceptionRouter } from "./perubahan/router.ts";
+import { mapRouter } from "./peta/router.ts";
+import { profileRouter } from "./profil/router.ts";
+import { occurrenceRouter } from "./sesi/router.ts";
+import { placeRouter } from "./tempat/router.ts";
+import { editProposalRouter } from "./usulan-edit/router.ts";
+import { proposalRouter } from "./usulan/router.ts";
 
 export const router = {
-  peta: petaRouter,
-  tempat: tempatRouter,
+  map: mapRouter,
+  place: placeRouter,
   osm: osmRouter,
-  profil: profilRouter,
-  cari: cariRouter,
-  pemateri: pemateriRouter,
-  ikuti: ikutiRouter,
-  kajianku: kajiankuRouter,
-  kehadiran: kehadiranRouter,
-  sesi: sesiRouter,
-  bagikan: bagikanRouter,
-  kajian: kajianRouter,
-  usulan: usulanRouter,
-  konfirmasi: konfirmasiRouter,
-  pengaturan: pengaturanRouter,
+  profile: profileRouter,
+  search: searchRouter,
+  speaker: speakerRouter,
+  follow: followRouter,
+  myLectures: myLecturesRouter,
+  attendance: attendanceRouter,
+  occurrence: occurrenceRouter,
+  share: shareRouter,
+  lecture: lectureRouter,
+  proposal: proposalRouter,
+  confirmation: confirmationRouter,
+  settings: settingsRouter,
   admin: adminRouter,
-  perubahan: perubahanRouter,
-  notifikasi: notifikasiRouter,
-  usulanEdit: usulanEditRouter,
-  foto: fotoRouter,
-  kontribusi: kontribusiRouter,
+  exception: exceptionRouter,
+  notification: notificationRouter,
+  editProposal: editProposalRouter,
+  photo: photoRouter,
+  contributions: contributionRouter,
 };
 
 export type AppRouter = typeof router;

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { bacaPoster, calonPemateri, type HasilPoster } from "@workspace/poster";
+import { readPoster, calonPemateri, type PosterResult } from "@workspace/poster";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -7,53 +7,55 @@ import { ImageUp, ScanText } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { orpc } from "@/lib/orpc";
-import { ocrPoster, type PemateriCari, type ProgresOcr } from "@/lib/poster";
+import { ocrPoster, type SpeakerSearch, type OcrProgress } from "@/lib/poster";
 
-type Keadaan =
-  | { jenis: "diam" }
-  | { jenis: "selesai"; terisi: number; ragu: number }
-  | { jenis: "berjalan"; progres: ProgresOcr }
-  | { jenis: "gagal"; pesan: string };
+type State =
+  | { kind: "idle" }
+  | { kind: "done"; filled: number; uncertain: number }
+  | { kind: "running"; ocrProgress: OcrProgress }
+  | { kind: "failed"; message: string };
 
-const MAKS_CALON = 5;
+const MAX_CANDIDATES = 5;
 
 /**
  * Isi form Usulan dari foto poster: OCR di browser, lalu pembaca teks poster. Hanya mengisi
  * form; Pengguna tetap meninjau dan menekan kirim sendiri.
  */
-export function IsiDariPoster({
-  hariIni,
-  onHasil,
+export function FillFromPoster({
+  today,
+  onResult,
 }: {
-  hariIni: string;
+  today: string;
   /** Mengisi form; mengembalikan jumlah kolom yang terisi dan yang kurang yakin. */
-  onHasil: (hasil: HasilPoster<PemateriCari>) => { terisi: number; ragu: number };
+  onResult: (result: PosterResult<SpeakerSearch>) => { filled: number; uncertain: number };
 }) {
   const queryClient = useQueryClient();
-  const masukan = useRef<HTMLInputElement>(null);
-  const [keadaan, setKeadaan] = useState<Keadaan>({ jenis: "diam" });
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<State>({ kind: "idle" });
 
-  const baca = async (berkas: File) => {
+  const read = async (file: File) => {
     try {
-      const teks = await ocrPoster(berkas, (progres) => setKeadaan({ jenis: "berjalan", progres }));
+      const text = await ocrPoster(file, (ocrProgress) =>
+        setState({ kind: "running", ocrProgress }),
+      );
       // Cocokkan nama di poster dengan Pemateri yang sudah ada (nama dan alias).
-      const hasilCari = await Promise.all(
-        calonPemateri(teks)
-          .slice(0, MAKS_CALON)
+      const searchResults = await Promise.all(
+        calonPemateri(text)
+          .slice(0, MAX_CANDIDATES)
           .map((q) =>
             queryClient
-              .fetchQuery(orpc.pemateri.cari.queryOptions({ input: { q } }))
+              .fetchQuery(orpc.speaker.search.queryOptions({ input: { q } }))
               .catch(() => []),
           ),
       );
-      const pemateri = [...new Map(hasilCari.flat().map((p) => [p.id, p])).values()];
-      setKeadaan({ jenis: "selesai", ...onHasil(bacaPoster(teks, { hariIni, pemateri })) });
+      const speakers = [...new Map(searchResults.flat().map((p) => [p.id, p])).values()];
+      setState({ kind: "done", ...onResult(readPoster(text, { today, speakers })) });
     } catch {
-      setKeadaan({ jenis: "gagal", pesan: "Poster gagal dibaca. Coba foto lain atau isi manual." });
+      setState({ kind: "failed", message: "Poster gagal dibaca. Coba foto lain atau isi manual." });
     }
   };
 
-  const berjalan = keadaan.jenis === "berjalan";
+  const running = state.kind === "running";
 
   return (
     <Card>
@@ -68,37 +70,37 @@ export function IsiDariPoster({
           </div>
         </div>
         <input
-          ref={masukan}
+          ref={fileInput}
           type="file"
           accept="image/*"
           className="sr-only"
           tabIndex={-1}
           aria-hidden
           onChange={(e) => {
-            const berkas = e.target.files?.[0];
+            const file = e.target.files?.[0];
             e.target.value = "";
-            if (berkas) void baca(berkas);
+            if (file) void read(file);
           }}
         />
-        {berjalan ? (
-          <Progres progres={keadaan.progres} />
+        {running ? (
+          <Progress ocrProgress={state.ocrProgress} />
         ) : (
-          <Button type="button" variant="soft" onClick={() => masukan.current?.click()}>
+          <Button type="button" variant="soft" onClick={() => fileInput.current?.click()}>
             <ImageUp /> Pilih foto poster
           </Button>
         )}
-        {keadaan.jenis === "selesai" ? (
+        {state.kind === "done" ? (
           <output className="text-xs font-semibold">
-            {keadaan.terisi === 0
+            {state.filled === 0
               ? "Tidak ada yang terbaca dari poster ini. Isi manual, ya."
-              : keadaan.ragu
-                ? `${keadaan.terisi} bagian terisi. Cek yang bertanda Periksa, lalu kirim.`
-                : `${keadaan.terisi} bagian terisi. Tinjau dulu, lalu kirim.`}
+              : state.uncertain
+                ? `${state.filled} bagian terisi. Cek yang bertanda Periksa, lalu kirim.`
+                : `${state.filled} bagian terisi. Tinjau dulu, lalu kirim.`}
           </output>
         ) : null}
-        {keadaan.jenis === "gagal" ? (
+        {state.kind === "failed" ? (
           <p role="alert" className="text-destructive text-xs font-semibold">
-            {keadaan.pesan}
+            {state.message}
           </p>
         ) : null}
       </CardContent>
@@ -106,28 +108,28 @@ export function IsiDariPoster({
   );
 }
 
-function Progres({ progres }: { progres: ProgresOcr }) {
-  const persen = Math.round(progres.progres * 100);
-  const membaca = progres.tahap === "membaca";
+function Progress({ ocrProgress }: { ocrProgress: OcrProgress }) {
+  const percent = Math.round(ocrProgress.progress * 100);
+  const reading = ocrProgress.stage === "reading";
   return (
     <div className="grid gap-1.5">
       {/* Tanpa `value` saat memuat: bar tak tentu, karena unduhan pustaka tidak berpersen. */}
       <progress
         aria-label="Membaca poster"
         max={100}
-        value={membaca ? persen : undefined}
+        value={reading ? percent : undefined}
         className="[&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-secondary [&::-webkit-progress-value]:bg-primary h-2 w-full appearance-none overflow-hidden rounded-full [&::-webkit-progress-value]:transition-[width]"
       />
       <p className="text-muted-foreground text-xs" aria-live="polite">
-        {membaca ? `Membaca poster… ${persen}%` : "Menyiapkan pembaca…"}
+        {reading ? `Membaca poster… ${percent}%` : "Menyiapkan pembaca…"}
       </p>
     </div>
   );
 }
 
 /** Penanda kolom hasil poster yang kurang yakin. */
-export function TandaPeriksa({ tampil }: { tampil: boolean }) {
-  if (!tampil) return null;
+export function CheckMark({ visible }: { visible: boolean }) {
+  if (!visible) return null;
   return (
     <Badge variant="destructive" className="ml-2 align-middle">
       Periksa

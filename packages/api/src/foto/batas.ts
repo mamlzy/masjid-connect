@@ -3,32 +3,28 @@ import { communityPhotos, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
 /** Batas Foto Jamaah per akun per 24 jam (ADR 0005). Foto yang dihapus tetap dihitung. */
-export const BATAS_FOTO_HARIAN = 5;
+export const DAILY_PHOTO_LIMIT = 5;
 
-const SEHARI = 24 * 60 * 60_000;
+const ONE_DAY = 24 * 60 * 60_000;
 
-export interface JatahFoto {
-  batas: number;
-  terpakai: number;
-  sisa: number;
+export interface PhotoQuota {
+  limit: number;
+  used: number;
+  remaining: number;
 }
 
 /** Jatah Foto Jamaah Pengguna dalam 24 jam terakhir menurut jam konteks. */
-export async function hitungJatahFoto(
-  db: Db | Tx,
-  penggunaId: string,
-  sekarang: Date,
-): Promise<JatahFoto> {
-  const sejak = new Date(sekarang.getTime() - SEHARI);
+export async function countPhotoQuota(db: Db | Tx, userId: string, now: Date): Promise<PhotoQuota> {
+  const since = new Date(now.getTime() - ONE_DAY);
   const [r] = await db
     .select({ n: count() })
     .from(communityPhotos)
-    .where(and(eq(communityPhotos.uploaderId, penggunaId), gt(communityPhotos.createdAt, sejak)));
-  const terpakai = r?.n ?? 0;
+    .where(and(eq(communityPhotos.uploaderId, userId), gt(communityPhotos.createdAt, since)));
+  const used = r?.n ?? 0;
   return {
-    batas: BATAS_FOTO_HARIAN,
-    terpakai,
-    sisa: Math.max(0, BATAS_FOTO_HARIAN - terpakai),
+    limit: DAILY_PHOTO_LIMIT,
+    used,
+    remaining: Math.max(0, DAILY_PHOTO_LIMIT - used),
   };
 }
 
@@ -36,11 +32,11 @@ export async function hitungJatahFoto(
  * Pastikan masih ada jatah untuk satu foto. Panggil di dalam transaksi penyimpanannya:
  * kunci per Pengguna mencegah unggahan bersamaan melewati batas.
  */
-export async function pakaiJatahFoto(tx: Tx, penggunaId: string, sekarang: Date): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`foto:${penggunaId}`}))`);
-  const jatah = await hitungJatahFoto(tx, penggunaId, sekarang);
-  if (jatah.sisa > 0) return;
+export async function usePhotoQuota(tx: Tx, userId: string, now: Date): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`foto:${userId}`}))`);
+  const quota = await countPhotoQuota(tx, userId, now);
+  if (quota.remaining > 0) return;
   throw new ORPCError("TOO_MANY_REQUESTS", {
-    message: `Batas ${jatah.batas} foto per hari sudah tercapai. Coba lagi besok.`,
+    message: `Batas ${quota.limit} foto per hari sudah tercapai. Coba lagi besok.`,
   });
 }

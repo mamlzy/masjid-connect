@@ -6,27 +6,27 @@ describe("profil.saya", () => {
   const t = useSeam1();
 
   it("mengembalikan null untuk pengunjung anonim", async () => {
-    await expect(t.anonim().profil.saya()).resolves.toBeNull();
+    await expect(t.anonymous().profile.me()).resolves.toBeNull();
   });
 
   it("mengembalikan profil Pengguna yang sedang login", async () => {
-    const profil = await t
-      .pengguna({
+    const profile = await t
+      .user({
         id: "ahmad",
         email: "ahmad@contoh.test",
-        namaTampilan: "Ahmad",
-        dibuatPada: new Date("2026-12-14T08:00:00+07:00"),
+        displayName: "Ahmad",
+        createdAt: new Date("2026-12-14T08:00:00+07:00"),
       })
-      .profil.saya();
+      .profile.me();
 
-    expect(profil).toEqual({
+    expect(profile).toEqual({
       id: "ahmad",
       email: "ahmad@contoh.test",
-      namaTampilan: "Ahmad",
-      peran: "pengguna",
-      tema: "system",
-      kota: null,
-      dibuatPada: "2026-12-14T01:00:00.000Z",
+      displayName: "Ahmad",
+      role: "user",
+      theme: "system",
+      city: null,
+      createdAt: "2026-12-14T01:00:00.000Z",
     });
   });
 });
@@ -35,75 +35,75 @@ describe("profil.ubah", () => {
   const t = useSeam1();
 
   it("menolak pengunjung anonim", async () => {
-    await expect(t.anonim().profil.ubah({ namaTampilan: "Siapa" })).rejects.toMatchObject({
+    await expect(t.anonymous().profile.update({ displayName: "Siapa" })).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });
   });
 
   it("mengganti nama tampilan (spasi di tepi dibuang)", async () => {
-    const saya = t.pengguna({ namaTampilan: "Ahmad" });
+    const me = t.user({ displayName: "Ahmad" });
 
-    await saya.profil.ubah({ namaTampilan: "  Abu Hasan  " });
+    await me.profile.update({ displayName: "  Abu Hasan  " });
 
-    expect(await saya.profil.saya()).toMatchObject({ namaTampilan: "Abu Hasan" });
+    expect(await me.profile.me()).toMatchObject({ displayName: "Abu Hasan" });
   });
 
   it("menolak nama tampilan kosong atau terlalu panjang", async () => {
-    const saya = t.pengguna({ namaTampilan: "Ahmad" });
+    const me = t.user({ displayName: "Ahmad" });
 
-    await expect(saya.profil.ubah({ namaTampilan: "   " })).rejects.toMatchObject({
+    await expect(me.profile.update({ displayName: "   " })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
-    await expect(saya.profil.ubah({ namaTampilan: "a".repeat(41) })).rejects.toMatchObject({
+    await expect(me.profile.update({ displayName: "a".repeat(41) })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
-    expect(await saya.profil.saya()).toMatchObject({ namaTampilan: "Ahmad" });
+    expect(await me.profile.me()).toMatchObject({ displayName: "Ahmad" });
   });
 
   it("menyimpan preferensi tema, termasuk kembali mengikuti sistem", async () => {
-    const saya = t.pengguna();
+    const me = t.user();
 
-    await saya.profil.ubah({ tema: "dark" });
-    expect(await saya.profil.saya()).toMatchObject({ tema: "dark" });
+    await me.profile.update({ theme: "dark" });
+    expect(await me.profile.me()).toMatchObject({ theme: "dark" });
 
-    await saya.profil.ubah({ tema: "system" });
-    expect(await saya.profil.saya()).toMatchObject({ tema: "system" });
+    await me.profile.update({ theme: "system" });
+    expect(await me.profile.me()).toMatchObject({ theme: "system" });
   });
 
   it("menyimpan kota pilihan dan bisa mengosongkannya", async () => {
-    const saya = t.pengguna();
+    const me = t.user();
 
-    await saya.profil.ubah({ kota: "bandung" });
-    expect(await saya.profil.saya()).toMatchObject({ kota: "bandung" });
+    await me.profile.update({ city: "bandung" });
+    expect(await me.profile.me()).toMatchObject({ city: "bandung" });
 
-    await saya.profil.ubah({ kota: null });
-    expect(await saya.profil.saya()).toMatchObject({ kota: null });
+    await me.profile.update({ city: null });
+    expect(await me.profile.me()).toMatchObject({ city: null });
   });
 
   it("menolak tema atau kota yang tidak dikenal", async () => {
-    const saya = t.pengguna();
+    const me = t.user();
 
     await expect(
       // @ts-expect-error -- not a Tema
-      saya.profil.ubah({ tema: "biru" }),
+      me.profile.update({ theme: "biru" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(
       // @ts-expect-error -- not a kota pilihan
-      saya.profil.ubah({ kota: "surabaya" }),
+      me.profile.update({ city: "surabaya" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("hanya mengubah profil sendiri", async () => {
-    const ahmad = t.pengguna({ namaTampilan: "Ahmad" });
-    const budi = t.pengguna({ namaTampilan: "Budi" });
-    await ahmad.profil.saya();
+    const ahmad = t.user({ displayName: "Ahmad" });
+    const budi = t.user({ displayName: "Budi" });
+    await ahmad.profile.me();
 
-    await budi.profil.ubah({ namaTampilan: "Budi S", tema: "light", kota: "depok" });
+    await budi.profile.update({ displayName: "Budi S", theme: "light", city: "depok" });
 
-    expect(await ahmad.profil.saya()).toMatchObject({
-      namaTampilan: "Ahmad",
-      tema: "system",
-      kota: null,
+    expect(await ahmad.profile.me()).toMatchObject({
+      displayName: "Ahmad",
+      theme: "system",
+      city: null,
     });
   });
 });
@@ -112,28 +112,28 @@ describe("profil.publik", () => {
   const t = useSeam1();
 
   it("hanya menampilkan nama tampilan, tanpa email atau foto Google", async () => {
-    const ahmad = t.pengguna({ id: "ahmad", namaTampilan: "Ahmad", email: "ahmad@contoh.test" });
-    await ahmad.profil.ubah({ kota: "bogor" });
+    const ahmad = t.user({ id: "ahmad", displayName: "Ahmad", email: "ahmad@contoh.test" });
+    await ahmad.profile.update({ city: "bogor" });
 
-    const profil = await t.anonim().profil.publik({ id: "ahmad" });
+    const profile = await t.anonymous().profile.public({ id: "ahmad" });
 
-    expect(profil).toEqual({ id: "ahmad", namaTampilan: "Ahmad", lencana: [] });
-    expect(JSON.stringify(profil)).not.toContain("googleusercontent");
+    expect(profile).toEqual({ id: "ahmad", displayName: "Ahmad", badges: [] });
+    expect(JSON.stringify(profile)).not.toContain("googleusercontent");
   });
 
   it("menampilkan nama tampilan terbaru setelah diubah", async () => {
-    const ahmad = t.pengguna({ id: "ahmad", namaTampilan: "Ahmad" });
-    await ahmad.profil.ubah({ namaTampilan: "Abu Hasan" });
+    const ahmad = t.user({ id: "ahmad", displayName: "Ahmad" });
+    await ahmad.profile.update({ displayName: "Abu Hasan" });
 
-    await expect(t.pengguna().profil.publik({ id: "ahmad" })).resolves.toEqual({
+    await expect(t.user().profile.public({ id: "ahmad" })).resolves.toEqual({
       id: "ahmad",
-      namaTampilan: "Abu Hasan",
-      lencana: [],
+      displayName: "Abu Hasan",
+      badges: [],
     });
   });
 
   it("menolak dengan NOT_FOUND bila Pengguna tidak ada", async () => {
-    await expect(t.anonim().profil.publik({ id: "tidak-ada" })).rejects.toMatchObject({
+    await expect(t.anonymous().profile.public({ id: "tidak-ada" })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });

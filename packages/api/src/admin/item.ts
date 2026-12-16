@@ -3,7 +3,7 @@ import { users, type Db, type Tx } from "@workspace/db";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { SUMBER_DITOLAK, type SumberUsulan } from "../konfirmasi/target.ts";
+import { REJECTED_SOURCES, type ProposalSource } from "../konfirmasi/target.ts";
 
 /**
  * Antrean verifikasi Admin, generik per jenis Usulan. Halaman /admin hanya membaca
@@ -11,90 +11,90 @@ import { SUMBER_DITOLAK, type SumberUsulan } from "../konfirmasi/target.ts";
  * menambah satu entri di `ANTREAN` tanpa mengubah halamannya.
  */
 
-export const PengusulAntreanSchema = z.object({
+export const QueueProposerSchema = z.object({
   id: z.string(),
-  namaTampilan: z.string(),
+  displayName: z.string(),
   /** Riwayat Usulan pengusul (semua jenis), untuk menilai seberapa bisa dipercaya. */
-  terverifikasi: z.number().int(),
-  ditolak: z.number().int(),
+  verified: z.number().int(),
+  rejected: z.number().int(),
 });
-export type PengusulAntrean = z.infer<typeof PengusulAntreanSchema>;
+export type QueueProposer = z.infer<typeof QueueProposerSchema>;
 
-export const ItemAntreanSchema = z.object({
+export const QueueItemSchema = z.object({
   id: z.uuid(),
-  judul: z.string(),
+  title: z.string(),
   /** Baris kedua di bawah judul (misal nama Tempat). */
-  subjudul: z.string().nullable(),
+  subtitle: z.string().nullable(),
   /** Konteks untuk memutuskan, ditampilkan apa adanya sebagai daftar label: nilai. */
-  rincian: z.array(z.object({ label: z.string(), nilai: z.string() })),
+  details: z.array(z.object({ label: z.string(), value: z.string() })),
   /** Halaman publik tempat data ini bisa dilihat (path web). */
-  tautan: z.object({ label: z.string(), href: z.string() }).nullable(),
-  pengusul: PengusulAntreanSchema.nullable(),
+  link: z.object({ label: z.string(), href: z.string() }).nullable(),
+  proposer: QueueProposerSchema.nullable(),
   /** Jumlah Konfirmasi; null untuk jenis yang tidak dikonfirmasi langsung (Pemateri). */
-  konfirmasi: z.object({ benar: z.number().int(), tidakSesuai: z.number().int() }).nullable(),
-  dibuatPada: z.iso.datetime({ offset: true }),
+  confirmation: z.object({ correct: z.number().int(), incorrect: z.number().int() }).nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
 });
-export type ItemAntrean = z.infer<typeof ItemAntreanSchema>;
+export type QueueItem = z.infer<typeof QueueItemSchema>;
 
-export type Keputusan = "setujui" | "tolak";
+export type Decision = "approve" | "reject";
 
-export interface JenisAntrean {
+export interface QueueKind {
   /** Nama jenis untuk tab, misal "Kajian". */
   label: string;
   /** Jumlah Usulan yang menunggu keputusan. */
-  hitung(db: Db): Promise<number>;
+  count(db: Db): Promise<number>;
   /** Usulan yang menunggu, terlama dulu. */
-  daftar(db: Db, batas: number): Promise<ItemAntrean[]>;
+  list(db: Db, limit: number): Promise<QueueItem[]>;
   /**
    * Setujui (→ Terverifikasi) atau tolak (→ Ditolak) satu Usulan beserta efek ikutannya.
    * NOT_FOUND bila tidak ada, CONFLICT bila sudah bukan Usulan.
    */
-  putuskan(tx: Tx, id: string, keputusan: Keputusan): Promise<void>;
+  decide(tx: Tx, id: string, decision: Decision): Promise<void>;
 }
 
 /** Ringkasan pengusul untuk `ItemAntrean.pengusul`, per id. */
-export async function muatPengusul(
+export async function loadProposers(
   db: Db,
   ids: (string | null)[],
-): Promise<Map<string, PengusulAntrean>> {
-  const unik = [...new Set(ids.filter((id): id is string => id !== null))];
-  const hasil = new Map<string, PengusulAntrean>();
-  if (!unik.length) return hasil;
+): Promise<Map<string, QueueProposer>> {
+  const unique = [...new Set(ids.filter((id): id is string => id !== null))];
+  const result = new Map<string, QueueProposer>();
+  if (!unique.length) return result;
   for (const p of await db
-    .select({ id: users.id, namaTampilan: users.displayName })
+    .select({ id: users.id, displayName: users.displayName })
     .from(users)
-    .where(inArray(users.id, unik))) {
-    hasil.set(p.id, { ...p, terverifikasi: 0, ditolak: 0 });
+    .where(inArray(users.id, unique))) {
+    result.set(p.id, { ...p, verified: 0, rejected: 0 });
   }
-  for (const t of SUMBER_DITOLAK) {
+  for (const t of REJECTED_SOURCES) {
     const rows = await db
       .select({ id: t.proposerId, status: t.status, n: count() })
       .from(t)
-      .where(and(inArray(t.proposerId, unik), inArray(t.status, ["verified", "rejected"])))
+      .where(and(inArray(t.proposerId, unique), inArray(t.status, ["verified", "rejected"])))
       .groupBy(t.proposerId, t.status);
     for (const r of rows) {
-      const p = hasil.get(r.id!);
+      const p = result.get(r.id!);
       if (!p) continue;
-      if (r.status === "verified") p.terverifikasi += r.n;
-      else p.ditolak += r.n;
+      if (r.status === "verified") p.verified += r.n;
+      else p.rejected += r.n;
     }
   }
-  return hasil;
+  return result;
 }
 
 /**
  * Kunci satu baris Usulan untuk diputuskan Admin. Admin boleh memutuskan Usulan apa pun
  * (juga milik akun Ditahan), tetapi hanya yang masih berstatus Usulan.
  */
-export async function kunciUsulan<T extends SumberUsulan>(
+export async function proposalKey<T extends ProposalSource>(
   tx: Tx,
-  tabel: T,
+  table: T,
   id: string,
-): Promise<{ id: string; pengusulId: string | null }> {
+): Promise<{ id: string; proposerId: string | null }> {
   const [row] = await tx
-    .select({ id: tabel.id, status: tabel.status, pengusulId: tabel.proposerId })
-    .from(tabel as SumberUsulan)
-    .where(eq(tabel.id, id))
+    .select({ id: table.id, status: table.status, proposerId: table.proposerId })
+    .from(table as ProposalSource)
+    .where(eq(table.id, id))
     .for("update");
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Usulan tidak ditemukan" });
   if (row.status !== "proposed") {

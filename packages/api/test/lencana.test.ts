@@ -7,29 +7,29 @@ import { describe, expect, it } from "vitest";
 
 import type { AppRouter } from "../src/router.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian, tanamTempat } from "./support/tanam.ts";
+import { seedLecture, seedPlace } from "./support/tanam.ts";
 
-type Klien = RouterClient<AppRouter>;
+type Client = RouterClient<AppRouter>;
 
 // Jam test default: Selasa 2026-12-15 19:00 WIB.
 
-const lencanaDiraih = async (klien: Klien) =>
-  (await klien.kontribusi.saya()).lencana.filter((l) => l.diraih).map((l) => l.jenis);
+const earnedBadges = async (client: Client) =>
+  (await client.contributions.me()).badges.filter((l) => l.earned).map((l) => l.kind);
 
-async function usulTempat(pengusul: Klien, nama: string, lng: number) {
-  const hasil = await pengusul.tempat.usulkan({
-    jenis: "building",
-    nama,
-    lokasi: { lat: -6.3, lng },
+async function proposePlace(proposer: Client, name: string, lng: number) {
+  const result = await proposer.place.propose({
+    kind: "building",
+    name,
+    location: { lat: -6.3, lng },
   });
-  if (hasil.hasil !== "dibuat") throw new Error("duplikat");
-  return hasil.tempat.id;
+  if (result.result !== "created") throw new Error("duplicate");
+  return result.place.id;
 }
 
-const mataJamaah = async (klien: Klien) =>
-  (await klien.kontribusi.saya()).lencana.find((l) => l.jenis === "watchful_eye")!;
+const watchfulEye = async (client: Client) =>
+  (await client.contributions.me()).badges.find((l) => l.kind === "watchful_eye")!;
 
-const berkas = () =>
+const file = () =>
   new File([readFileSync(new URL("./fixtures/foto/kecil.webp", import.meta.url))], "f.webp", {
     type: "image/webp",
   });
@@ -37,48 +37,48 @@ const berkas = () =>
 describe("Lencana & Kontribusiku", () => {
   const t = useSeam1();
 
-  let urutanTempat = 0;
+  let placeOrder = 0;
   /** Tempat Terverifikasi baru, berjauhan supaya Usulan Kajian tidak dianggap duplikat. */
-  const tempatBaru = () => {
-    urutanTempat += 1;
-    return tanamTempat(t.db, {
-      name: `Masjid ${urutanTempat}`,
-      location: { x: 106.8 + urutanTempat * 0.01, y: -6.2 },
+  const newPlace = () => {
+    placeOrder += 1;
+    return seedPlace(t.db, {
+      name: `Masjid ${placeOrder}`,
+      location: { x: 106.8 + placeOrder * 0.01, y: -6.2 },
     });
   };
 
   /** Usulan Kajian milik `pengusul` di Tempat baru. */
-  async function usulKajian(pengusul: Klien): Promise<string> {
-    const tempat = await tempatBaru();
-    const hasil = await pengusul.kajian.usulkan({
-      tempatId: tempat.id,
-      judul: "Tafsir Juz 'Amma",
-      pola: { kind: "weekly", days: ["wednesday"] },
-      waktu: { kind: "fixed", time: "19:30" },
-      pemateri: [],
+  async function proposeLecture(proposer: Client): Promise<string> {
+    const place = await newPlace();
+    const result = await proposer.lecture.propose({
+      placeId: place.id,
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["wednesday"] },
+      timing: { kind: "fixed", time: "19:30" },
+      speakers: [],
     });
-    if (hasil.hasil !== "dibuat") throw new Error("duplikat");
-    return hasil.kajian.id;
+    if (result.result !== "created") throw new Error("duplicate");
+    return result.lecture.id;
   }
 
-  type JenisAntrean = Parameters<Klien["admin"]["antrean"]["putuskan"]>[0]["jenis"];
-  const setujui = (jenis: JenisAntrean, id: string) =>
-    t.admin().admin.antrean.putuskan({ jenis, id, keputusan: "setujui" });
-  const tolak = (jenis: JenisAntrean, id: string) =>
-    t.admin().admin.antrean.putuskan({ jenis, id, keputusan: "tolak" });
+  type QueueKind = Parameters<Client["admin"]["queue"]["decide"]>[0]["kind"];
+  const approve = (kind: QueueKind, id: string) =>
+    t.admin().admin.queue.decide({ kind, id, decision: "approve" });
+  const reject = (kind: QueueKind, id: string) =>
+    t.admin().admin.queue.decide({ kind, id, decision: "reject" });
 
   it("Pengguna baru belum punya kontribusi atau Lencana", async () => {
-    const saya = await t.pengguna().kontribusi.saya();
+    const me = await t.user().contributions.me();
 
-    expect(saya.jumlah).toEqual({
-      kajian: 0,
-      tempat: 0,
-      perubahan: 0,
-      usulanEdit: 0,
-      konfirmasi: 0,
-      foto: 0,
+    expect(me.count).toEqual({
+      lecture: 0,
+      place: 0,
+      exception: 0,
+      editProposal: 0,
+      confirmation: 0,
+      photo: 0,
     });
-    expect(saya.lencana.map((l) => [l.jenis, l.nama, l.ambang, l.progres, l.diraih])).toEqual([
+    expect(me.badges.map((l) => [l.kind, l.name, l.threshold, l.progress, l.earned])).toEqual([
       ["first_step", "Langkah Pertama", 1, 0, false],
       ["pathfinder", "Penunjuk Jalan", 1, 0, false],
       ["watchful_eye", "Mata Jamaah", 10, 0, false],
@@ -86,168 +86,168 @@ describe("Lencana & Kontribusiku", () => {
       ["photographer", "Juru Foto", 10, 0, false],
       ["news_keeper", "Penjaga Kabar", 5, 0, false],
     ]);
-    expect(saya.lencana.every((l) => l.diraihPada === null)).toBe(true);
+    expect(me.badges.every((l) => l.earnedAt === null)).toBe(true);
   });
 
   it("anonim harus masuk untuk melihat Kontribusiku", async () => {
-    await expect(t.anonim().kontribusi.saya()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(t.anonymous().contributions.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
   describe("Langkah Pertama", () => {
     it("diraih saat Kajian usulan sendiri Terverifikasi lewat Konfirmasi", async () => {
-      const saya = t.pengguna();
-      const kajianId = await usulKajian(saya);
-      expect(await lencanaDiraih(saya)).toEqual([]);
+      const me = t.user();
+      const lectureId = await proposeLecture(me);
+      expect(await earnedBadges(me)).toEqual([]);
 
       for (let i = 0; i < 3; i++) {
-        await t.pengguna().konfirmasi.beri({ jenis: "lecture", id: kajianId, nilai: "correct" });
+        await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
       }
 
-      const kontribusi = await saya.kontribusi.saya();
-      expect(kontribusi.jumlah.kajian).toBe(1);
-      expect(await lencanaDiraih(saya)).toEqual(["first_step"]);
-      expect(kontribusi.lencana[0]!.diraihPada).not.toBeNull();
+      const contributions = await me.contributions.me();
+      expect(contributions.count.lecture).toBe(1);
+      expect(await earnedBadges(me)).toEqual(["first_step"]);
+      expect(contributions.badges[0]!.earnedAt).not.toBeNull();
     });
 
     it("diraih saat Admin menyetujui Kajian usulan sendiri", async () => {
-      const saya = t.pengguna();
-      await setujui("kajian", await usulKajian(saya));
+      const me = t.user();
+      await approve("lecture", await proposeLecture(me));
 
-      expect(await lencanaDiraih(saya)).toEqual(["first_step"]);
+      expect(await earnedBadges(me)).toEqual(["first_step"]);
     });
 
     it("Usulan yang belum terverifikasi atau Ditolak tidak dihitung", async () => {
-      const saya = t.pengguna();
-      await usulKajian(saya);
-      await tolak("kajian", await usulKajian(saya));
+      const me = t.user();
+      await proposeLecture(me);
+      await reject("lecture", await proposeLecture(me));
 
-      const kontribusi = await saya.kontribusi.saya();
-      expect(kontribusi.jumlah.kajian).toBe(0);
-      expect(await lencanaDiraih(saya)).toEqual([]);
+      const contributions = await me.contributions.me();
+      expect(contributions.count.lecture).toBe(0);
+      expect(await earnedBadges(me)).toEqual([]);
     });
   });
 
   describe("Penunjuk Jalan", () => {
     it("diraih saat Tempat baru usulan sendiri Terverifikasi", async () => {
-      const saya = t.pengguna();
-      const tempatId = await usulTempat(saya, "Aula Pemuda", 106.81);
-      expect(await lencanaDiraih(saya)).toEqual([]);
+      const me = t.user();
+      const placeId = await proposePlace(me, "Aula Pemuda", 106.81);
+      expect(await earnedBadges(me)).toEqual([]);
 
-      await setujui("tempat", tempatId);
+      await approve("place", placeId);
 
-      expect((await saya.kontribusi.saya()).jumlah.tempat).toBe(1);
-      expect(await lencanaDiraih(saya)).toEqual(["pathfinder"]);
+      expect((await me.contributions.me()).count.place).toBe(1);
+      expect(await earnedBadges(me)).toEqual(["pathfinder"]);
     });
 
     it("Tempat yang Ditolak tidak dihitung", async () => {
-      const saya = t.pengguna();
-      await tolak("tempat", await usulTempat(saya, "Aula Palsu", 106.82));
+      const me = t.user();
+      await reject("place", await proposePlace(me, "Aula Palsu", 106.82));
 
-      expect((await saya.kontribusi.saya()).jumlah.tempat).toBe(0);
-      expect(await lencanaDiraih(saya)).toEqual([]);
+      expect((await me.contributions.me()).count.place).toBe(0);
+      expect(await earnedBadges(me)).toEqual([]);
     });
   });
 
   describe("Pencatat Majelis", () => {
     it("diraih pada Kajian Terverifikasi ke-10, tidak dicabut saat Kajian Berhenti", async () => {
-      const saya = t.pengguna();
+      const me = t.user();
       const ids: string[] = [];
-      for (let i = 0; i < 10; i++) ids.push(await usulKajian(saya));
-      for (const id of ids.slice(0, 9)) await setujui("kajian", id);
+      for (let i = 0; i < 10; i++) ids.push(await proposeLecture(me));
+      for (const id of ids.slice(0, 9)) await approve("lecture", id);
 
-      let kontribusi = await saya.kontribusi.saya();
-      expect(kontribusi.jumlah.kajian).toBe(9);
-      expect(kontribusi.lencana.find((l) => l.jenis === "scribe")).toMatchObject({
-        progres: 9,
-        diraih: false,
+      let contributions = await me.contributions.me();
+      expect(contributions.count.lecture).toBe(9);
+      expect(contributions.badges.find((l) => l.kind === "scribe")).toMatchObject({
+        progress: 9,
+        earned: false,
       });
 
-      await setujui("kajian", ids[9]!);
-      expect(await lencanaDiraih(saya)).toEqual(["first_step", "scribe"]);
+      await approve("lecture", ids[9]!);
+      expect(await earnedBadges(me)).toEqual(["first_step", "scribe"]);
 
-      await t.admin().admin.kajian.berhenti({ id: ids[0]! });
-      kontribusi = await saya.kontribusi.saya();
-      expect(kontribusi.jumlah.kajian).toBe(9);
-      expect(await lencanaDiraih(saya)).toEqual(["first_step", "scribe"]);
+      await t.admin().admin.lecture.discontinue({ id: ids[0]! });
+      contributions = await me.contributions.me();
+      expect(contributions.count.lecture).toBe(9);
+      expect(await earnedBadges(me)).toEqual(["first_step", "scribe"]);
     });
   });
 
   describe("Mata Jamaah", () => {
     it("dihitung dari Konfirmasi yang sejalan dengan hasil akhir", async () => {
-      const pengusul = t.pengguna();
-      const saya = t.pengguna();
-      const benar = (id: string) =>
-        saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "correct" });
-      const tidakSesuai = (id: string) =>
-        saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "incorrect" });
+      const proposer = t.user();
+      const me = t.user();
+      const correct = (id: string) =>
+        me.confirmation.give({ kind: "lecture", id, value: "correct" });
+      const incorrect = (id: string) =>
+        me.confirmation.give({ kind: "lecture", id, value: "incorrect" });
 
       // Sejalan: benar → Terverifikasi (8x), tidak sesuai → Ditolak (1x).
       for (let i = 0; i < 8; i++) {
-        const id = await usulKajian(pengusul);
-        await benar(id);
-        await setujui("kajian", id);
+        const id = await proposeLecture(proposer);
+        await correct(id);
+        await approve("lecture", id);
       }
-      const palsu = await usulKajian(pengusul);
-      await tidakSesuai(palsu);
-      await tolak("kajian", palsu);
+      const fake = await proposeLecture(proposer);
+      await incorrect(fake);
+      await reject("lecture", fake);
       // Tidak sejalan: benar → Ditolak, tidak sesuai → Terverifikasi. Menunggu: belum dihitung.
-      const keliru1 = await usulKajian(pengusul);
-      await benar(keliru1);
-      await tolak("kajian", keliru1);
-      const keliru2 = await usulKajian(pengusul);
-      await tidakSesuai(keliru2);
-      await setujui("kajian", keliru2);
-      await benar(await usulKajian(pengusul));
+      const incorrect1 = await proposeLecture(proposer);
+      await correct(incorrect1);
+      await reject("lecture", incorrect1);
+      const incorrect2 = await proposeLecture(proposer);
+      await incorrect(incorrect2);
+      await approve("lecture", incorrect2);
+      await correct(await proposeLecture(proposer));
 
-      expect((await saya.kontribusi.saya()).jumlah.konfirmasi).toBe(9);
-      expect(await mataJamaah(saya)).toMatchObject({ progres: 9, diraih: false });
+      expect((await me.contributions.me()).count.confirmation).toBe(9);
+      expect(await watchfulEye(me)).toMatchObject({ progress: 9, earned: false });
 
       // Konfirmasi ke-10 yang sejalan, pada Usulan Tempat yang lalu Terverifikasi.
-      const tempat = await pengusul.tempat.usulkan({
-        jenis: "building",
-        nama: "Aula Pemuda",
-        lokasi: { lat: -6.3, lng: 106.81 },
+      const place = await proposer.place.propose({
+        kind: "building",
+        name: "Aula Pemuda",
+        location: { lat: -6.3, lng: 106.81 },
       });
-      if (tempat.hasil !== "dibuat") throw new Error("duplikat");
-      await saya.konfirmasi.beri({ jenis: "place", id: tempat.tempat.id, nilai: "correct" });
-      await setujui("tempat", tempat.tempat.id);
+      if (place.result !== "created") throw new Error("duplicate");
+      await me.confirmation.give({ kind: "place", id: place.place.id, value: "correct" });
+      await approve("place", place.place.id);
 
-      expect(await mataJamaah(saya)).toMatchObject({ progres: 10, diraih: true });
-      expect(await lencanaDiraih(saya)).toEqual(["watchful_eye"]);
+      expect(await watchfulEye(me)).toMatchObject({ progress: 10, earned: true });
+      expect(await earnedBadges(me)).toEqual(["watchful_eye"]);
     });
 
     it("Konfirmasi atas data yang sudah Terverifikasi ditolak, jadi tidak bisa dikumpulkan", async () => {
-      const pengusul = t.pengguna();
-      const saya = t.pengguna();
+      const proposer = t.user();
+      const me = t.user();
       for (let i = 0; i < 10; i++) {
-        const id = await usulKajian(pengusul);
-        await setujui("kajian", id);
+        const id = await proposeLecture(proposer);
+        await approve("lecture", id);
         await expect(
-          saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "correct" }),
+          me.confirmation.give({ kind: "lecture", id, value: "correct" }),
         ).rejects.toMatchObject({ code: "CONFLICT" });
       }
       // Tempat dari OpenStreetMap langsung Terverifikasi.
-      const osm = await tempatBaru();
+      const osm = await newPlace();
       await expect(
-        saya.konfirmasi.beri({ jenis: "place", id: osm.id, nilai: "correct" }),
+        me.confirmation.give({ kind: "place", id: osm.id, value: "correct" }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
 
-      expect(await mataJamaah(saya)).toMatchObject({ progres: 0, diraih: false });
+      expect(await watchfulEye(me)).toMatchObject({ progress: 0, earned: false });
     });
 
     it("tidak dicabut walau progresnya kemudian turun", async () => {
-      const pengusul = t.pengguna();
-      const saya = t.pengguna();
+      const proposer = t.user();
+      const me = t.user();
       const ids: string[] = [];
       for (let i = 0; i < 10; i++) {
-        const id = await usulKajian(pengusul);
-        await saya.konfirmasi.beri({ jenis: "lecture", id, nilai: "correct" });
-        await setujui("kajian", id);
+        const id = await proposeLecture(proposer);
+        await me.confirmation.give({ kind: "lecture", id, value: "correct" });
+        await approve("lecture", id);
         ids.push(id);
       }
       // Setelah keputusan, Konfirmasi tidak bisa diubah lewat aplikasi.
       await expect(
-        saya.konfirmasi.beri({ jenis: "lecture", id: ids[0]!, nilai: "incorrect" }),
+        me.confirmation.give({ kind: "lecture", id: ids[0]!, value: "incorrect" }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
       // Misal data lama yang tidak lagi sejalan: progres turun, Lencana tetap.
       await t.db
@@ -255,116 +255,113 @@ describe("Lencana & Kontribusiku", () => {
         .set({ verdict: "incorrect" })
         .where(eq(confirmations.targetId, ids[0]!));
 
-      expect(await mataJamaah(saya)).toMatchObject({ progres: 9, diraih: true });
+      expect(await watchfulEye(me)).toMatchObject({ progress: 9, earned: true });
     });
   });
 
   describe("Juru Foto", () => {
     it("diraih pada Foto Jamaah ke-10 dan tidak dicabut saat foto dihapus", async () => {
-      const tempat = await tempatBaru();
-      const saya = t.pengguna();
-      const fotoIds: string[] = [];
-      const unggahLima = async () => {
+      const place = await newPlace();
+      const me = t.user();
+      const photoIds: string[] = [];
+      const uploadFive = async () => {
         for (let i = 0; i < 5; i++) {
-          fotoIds.push((await saya.foto.unggah({ tempatId: tempat.id, berkas: berkas() })).id);
+          photoIds.push((await me.photo.upload({ placeId: place.id, file: file() })).id);
         }
       };
       // Batas 5 foto per 24 jam: unggah dalam dua hari.
-      await unggahLima();
-      expect(await lencanaDiraih(saya)).toEqual([]);
+      await uploadFive();
+      expect(await earnedBadges(me)).toEqual([]);
       t.clock.advance(25 * 60 * 60_000);
-      await unggahLima();
+      await uploadFive();
 
-      expect((await saya.kontribusi.saya()).jumlah.foto).toBe(10);
-      expect(await lencanaDiraih(saya)).toEqual(["photographer"]);
+      expect((await me.contributions.me()).count.photo).toBe(10);
+      expect(await earnedBadges(me)).toEqual(["photographer"]);
 
       // Admin menghapus foto (#19 belum punya prosedurnya): langsung ke tabel.
       await t.db
         .update(communityPhotos)
         .set({ status: "removed" })
-        .where(eq(communityPhotos.id, fotoIds[0]!));
-      expect((await saya.kontribusi.saya()).jumlah.foto).toBe(9);
-      expect(await lencanaDiraih(saya)).toEqual(["photographer"]);
+        .where(eq(communityPhotos.id, photoIds[0]!));
+      expect((await me.contributions.me()).count.photo).toBe(9);
+      expect(await earnedBadges(me)).toEqual(["photographer"]);
     });
   });
 
   describe("Penjaga Kabar", () => {
     it("diraih pada Perubahan Terverifikasi ke-5; menunggu dan Ditolak tidak dihitung", async () => {
-      const tempat = await tempatBaru();
-      const rabu = await tanamKajian(t.db, {
-        tempatId: tempat.id,
+      const place = await newPlace();
+      const wednesday = await seedLecture(t.db, {
+        placeId: place.id,
         pattern: { kind: "weekly", days: ["wednesday"] },
       });
-      const kamis = await tanamKajian(t.db, {
-        tempatId: tempat.id,
+      const thursday = await seedLecture(t.db, {
+        placeId: place.id,
         pattern: { kind: "weekly", days: ["thursday"] },
       });
       // Syarat mencatat Perubahan: punya satu Usulan Terverifikasi.
-      const saya = t.pengguna();
-      await setujui("kajian", await usulKajian(saya));
-      const libur = async (kajianId: string, tanggal: string) => {
-        const hasil = await saya.perubahan.catat({ kajianId, tanggal, jenis: "cancelled" });
-        return hasil.perubahan.id;
+      const me = t.user();
+      await approve("lecture", await proposeLecture(me));
+      const cancelled = async (lectureId: string, date: string) => {
+        const result = await me.exception.record({ lectureId, date, kind: "cancelled" });
+        return result.exception.id;
       };
 
-      const rabuIds: string[] = [];
-      for (const tanggal of [
-        "2026-12-16",
-        "2026-12-23",
-        "2026-12-30",
-        "2027-01-06",
-        "2027-01-13",
-      ]) {
-        rabuIds.push(await libur(rabu.id, tanggal));
+      const wednesdayIds: string[] = [];
+      for (const date of ["2026-12-16", "2026-12-23", "2026-12-30", "2027-01-06", "2027-01-13"]) {
+        wednesdayIds.push(await cancelled(wednesday.id, date));
       }
-      await libur(kamis.id, "2026-12-17");
-      await tolak("perubahan", await libur(kamis.id, "2026-12-24"));
-      for (const id of rabuIds.slice(0, 4)) await setujui("perubahan", id);
+      await cancelled(thursday.id, "2026-12-17");
+      await reject("exception", await cancelled(thursday.id, "2026-12-24"));
+      for (const id of wednesdayIds.slice(0, 4)) await approve("exception", id);
 
-      expect((await saya.kontribusi.saya()).jumlah.perubahan).toBe(4);
-      expect(await lencanaDiraih(saya)).toEqual(["first_step"]);
+      expect((await me.contributions.me()).count.exception).toBe(4);
+      expect(await earnedBadges(me)).toEqual(["first_step"]);
 
-      await setujui("perubahan", rabuIds[4]!);
+      await approve("exception", wednesdayIds[4]!);
 
-      expect((await saya.kontribusi.saya()).jumlah.perubahan).toBe(5);
-      expect(await lencanaDiraih(saya)).toEqual(["first_step", "news_keeper"]);
+      expect((await me.contributions.me()).count.exception).toBe(5);
+      expect(await earnedBadges(me)).toEqual(["first_step", "news_keeper"]);
     });
   });
 
   it("Usulan Edit Terverifikasi ikut dihitung sebagai kontribusi", async () => {
-    const tempat = await tempatBaru();
-    const kajian = await tanamKajian(t.db, { tempatId: tempat.id, title: "Kajian Lama" });
-    const saya = t.pengguna();
-    const edit = await saya.usulanEdit.usulkanKajian({ kajianId: kajian.id, judul: "Kajian Baru" });
-    if (edit.hasil !== "dibuat") throw new Error("sudah ada");
-    expect((await saya.kontribusi.saya()).jumlah.usulanEdit).toBe(0);
+    const place = await newPlace();
+    const lecture = await seedLecture(t.db, { placeId: place.id, title: "Kajian Lama" });
+    const me = t.user();
+    const edit = await me.editProposal.proposeLecture({
+      lectureId: lecture.id,
+      title: "Kajian Baru",
+    });
+    if (edit.result !== "created") throw new Error("sudah ada");
+    expect((await me.contributions.me()).count.editProposal).toBe(0);
 
-    await setujui("usulan_edit", edit.usulanEdit.id);
+    await approve("edit_proposal", edit.editProposal.id);
 
-    expect((await saya.kontribusi.saya()).jumlah.usulanEdit).toBe(1);
+    expect((await me.contributions.me()).count.editProposal).toBe(1);
   });
 
   describe("profil publik", () => {
     it("menampilkan Lencana yang sudah diraih, urut tampil", async () => {
-      const saya = t.pengguna({ namaTampilan: "Fulan" });
-      const tempat = await saya.tempat.usulkan({
-        jenis: "building",
-        nama: "Aula Pemuda",
-        lokasi: { lat: -6.3, lng: 106.81 },
+      const me = t.user({ displayName: "Fulan" });
+      const place = await me.place.propose({
+        kind: "building",
+        name: "Aula Pemuda",
+        location: { lat: -6.3, lng: 106.81 },
       });
-      if (tempat.hasil !== "dibuat") throw new Error("duplikat");
-      await setujui("tempat", tempat.tempat.id);
-      await setujui("kajian", await usulKajian(saya));
-      const { id } = (await saya.profil.saya())!;
+      if (place.result !== "created") throw new Error("duplicate");
+      await approve("place", place.place.id);
+      await approve("lecture", await proposeLecture(me));
+      const { id } = (await me.profile.me())!;
 
-      const profil = await t.anonim().profil.publik({ id });
+      const profile = await t.anonymous().profile.public({ id });
 
-      expect(profil).toEqual({
+      expect(profile).toEqual({
         id,
-        namaTampilan: "Fulan",
-        lencana: [
-          { jenis: "first_step", nama: "Langkah Pertama", diraihPada: expect.any(String) },
-          { jenis: "pathfinder", nama: "Penunjuk Jalan", diraihPada: expect.any(String) },
+        displayName: "Fulan",
+        badges: [
+          { kind: "first_step", name: "Langkah Pertama", earnedAt: expect.any(String) },
+          { kind: "pathfinder", name: "Penunjuk Jalan", earnedAt: expect.any(String) },
         ],
       });
     });

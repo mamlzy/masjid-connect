@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { KOTA } from "@workspace/db/kota";
+import { CITIES } from "@workspace/db/kota";
 import { THEME_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -8,26 +8,26 @@ import { Card, CardContent } from "@workspace/ui/components/card";
 import { LogOut, Monitor, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { AvatarInisial } from "@/components/avatar-inisial";
-import { RingkasanKontribusi } from "@/components/lencana/lencana";
-import { PengaturanNotifikasi } from "@/components/notifikasi/pengaturan-notifikasi";
-import { RiwayatKehadiran } from "@/components/riwayat-kehadiran";
-import { authClient, masukDenganGoogle } from "@/lib/auth-client";
-import { hapusDataPengguna } from "@/lib/offline-store";
+import { InitialsAvatar } from "@/components/avatar-inisial";
+import { ContributionSummary } from "@/components/lencana/lencana";
+import { NotificationSettings } from "@/components/notifikasi/pengaturan-notifikasi";
+import { AttendanceHistory } from "@/components/riwayat-kehadiran";
+import { authClient, signInWithGoogle } from "@/lib/auth-client";
+import { clearUserData } from "@/lib/offline-store";
 import { orpc } from "@/lib/orpc";
-import { simpanTema, type ProfilSaya, type Tema } from "@/lib/tema";
+import { saveTheme, type MyProfile, type Theme } from "@/lib/tema";
 
 export const Route = createFileRoute("/profil")({
   // ?gagal=1 is where better-auth sends us back when Google login fails.
   validateSearch: (search: Record<string, unknown>): { gagal?: true } =>
     search.gagal ? { gagal: true } : {},
-  component: Profil,
+  component: Profile,
 });
 
-const sesiSaya = orpc.profil.saya.queryOptions();
+const myOccurrences = orpc.profile.me.queryOptions();
 
-function Profil() {
-  const { data: saya, isPending } = useQuery(sesiSaya);
+function Profile() {
+  const { data: me, isPending } = useQuery(myOccurrences);
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-6">
@@ -35,31 +35,31 @@ function Profil() {
       <div className="mt-5 grid gap-4">
         {isPending ? (
           <p className="text-muted-foreground">Memuat…</p>
-        ) : saya ? (
-          <ProfilPengguna saya={saya} />
+        ) : me ? (
+          <UserProfile me={me} />
         ) : (
-          <Masuk />
+          <SignIn />
         )}
       </div>
     </main>
   );
 }
 
-function Masuk() {
-  const { gagal } = Route.useSearch();
-  const [sedang, setSedang] = useState(false);
+function SignIn() {
+  const { gagal: failed } = Route.useSearch();
+  const [busy, setBusy] = useState(false);
 
   return (
     <Card>
       <CardContent className="grid gap-3">
         <p className="font-bold">Masuk untuk mengusulkan kajian dan mengikuti Pemateri.</p>
-        {gagal ? <p className="text-destructive text-sm">Gagal masuk. Coba lagi.</p> : null}
+        {failed ? <p className="text-destructive text-sm">Gagal masuk. Coba lagi.</p> : null}
         <Button
           size="lg"
-          disabled={sedang}
+          disabled={busy}
           onClick={() => {
-            setSedang(true);
-            void masukDenganGoogle().finally(() => setSedang(false));
+            setBusy(true);
+            void signInWithGoogle().finally(() => setBusy(false));
           }}
         >
           Masuk dengan Google
@@ -72,20 +72,20 @@ function Masuk() {
   );
 }
 
-function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
+function UserProfile({ me }: { me: MyProfile }) {
   const queryClient = useQueryClient();
-  const ubah = useMutation(
-    orpc.profil.ubah.mutationOptions({
-      onSuccess: (profil) => queryClient.setQueryData(sesiSaya.queryKey, profil),
+  const update = useMutation(
+    orpc.profile.update.mutationOptions({
+      onSuccess: (profile) => queryClient.setQueryData(myOccurrences.queryKey, profile),
     }),
   );
-  const keluar = useMutation({
+  const signOut = useMutation({
     mutationFn: () => authClient.signOut(),
     onSuccess: async () => {
       // Offline Kajianku data belongs to this Pengguna only.
-      await hapusDataPengguna(null);
-      simpanTema(null);
-      queryClient.setQueryData(sesiSaya.queryKey, null);
+      await clearUserData(null);
+      saveTheme(null);
+      queryClient.setQueryData(myOccurrences.queryKey, null);
       await queryClient.invalidateQueries();
     },
   });
@@ -94,59 +94,59 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
     <>
       <Card>
         <CardContent className="flex items-center gap-3">
-          <AvatarInisial nama={saya.namaTampilan} className="size-14 text-lg" />
+          <InitialsAvatar name={me.displayName} className="size-14 text-lg" />
           <div className="min-w-0">
-            <p className="truncate text-lg font-extrabold">{saya.namaTampilan}</p>
-            <p className="text-muted-foreground truncate text-sm">{saya.email}</p>
+            <p className="truncate text-lg font-extrabold">{me.displayName}</p>
+            <p className="text-muted-foreground truncate text-sm">{me.email}</p>
           </div>
-          {saya.peran === "admin" ? <Badge className="ml-auto">Admin</Badge> : null}
+          {me.role === "admin" ? <Badge className="ml-auto">Admin</Badge> : null}
         </CardContent>
       </Card>
 
       <Card>
         <CardContent className="grid gap-5">
-          <NamaTampilan
-            key={saya.namaTampilan}
-            awal={saya.namaTampilan}
-            menyimpan={ubah.isPending}
-            simpan={(namaTampilan) => ubah.mutate({ namaTampilan })}
+          <DisplayName
+            key={me.displayName}
+            start={me.displayName}
+            saving={update.isPending}
+            save={(displayName) => update.mutate({ displayName })}
           />
-          <PilihTema tema={saya.tema} pilih={(tema) => ubah.mutate({ tema })} />
+          <ThemePicker theme={me.theme} select={(theme) => update.mutate({ theme })} />
           <label className="grid gap-1.5">
             <span className="text-sm font-bold">Kota pilihan</span>
             <select
               className="border-border bg-card h-10 rounded-lg border px-3"
-              value={saya.kota ?? ""}
+              value={me.city ?? ""}
               onChange={(e) =>
-                ubah.mutate({ kota: KOTA.find((k) => k.id === e.target.value)?.id ?? null })
+                update.mutate({ city: CITIES.find((k) => k.id === e.target.value)?.id ?? null })
               }
             >
               <option value="">Belum dipilih</option>
-              {KOTA.map((k) => (
+              {CITIES.map((k) => (
                 <option key={k.id} value={k.id}>
-                  {k.nama}
+                  {k.name}
                 </option>
               ))}
             </select>
           </label>
-          {ubah.isError ? <p className="text-destructive text-sm">Gagal menyimpan.</p> : null}
+          {update.isError ? <p className="text-destructive text-sm">Gagal menyimpan.</p> : null}
         </CardContent>
       </Card>
 
-      <PengaturanNotifikasi />
+      <NotificationSettings />
 
-      {saya.peran === "admin" ? (
+      {me.role === "admin" ? (
         <Link to="/admin" className={buttonVariants({ variant: "soft" })}>
           <ShieldCheck />
           Buka Panel Admin
         </Link>
       ) : null}
 
-      <RingkasanKontribusi />
+      <ContributionSummary />
 
-      <RiwayatKehadiran />
+      <AttendanceHistory />
 
-      <Button variant="destructive" disabled={keluar.isPending} onClick={() => keluar.mutate()}>
+      <Button variant="destructive" disabled={signOut.isPending} onClick={() => signOut.mutate()}>
         <LogOut />
         Keluar
       </Button>
@@ -154,17 +154,17 @@ function ProfilPengguna({ saya }: { saya: ProfilSaya }) {
   );
 }
 
-function NamaTampilan(props: { awal: string; menyimpan: boolean; simpan: (v: string) => void }) {
-  const [nama, setNama] = useState(props.awal);
-  const bersih = nama.trim();
-  const berubah = bersih !== props.awal && bersih.length > 0 && bersih.length <= 40;
+function DisplayName(props: { start: string; saving: boolean; save: (v: string) => void }) {
+  const [name, setName] = useState(props.start);
+  const clean = name.trim();
+  const changed = clean !== props.start && clean.length > 0 && clean.length <= 40;
 
   return (
     <form
       className="grid gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (berubah) props.simpan(bersih);
+        if (changed) props.save(clean);
       }}
     >
       <label htmlFor="nama-tampilan" className="text-sm font-bold">
@@ -174,11 +174,11 @@ function NamaTampilan(props: { awal: string; menyimpan: boolean; simpan: (v: str
         <input
           id="nama-tampilan"
           className="border-border bg-card h-10 min-w-0 flex-1 rounded-lg border px-3"
-          value={nama}
+          value={name}
           maxLength={40}
-          onChange={(e) => setNama(e.target.value)}
+          onChange={(e) => setName(e.target.value)}
         />
-        <Button type="submit" variant="soft" disabled={!berubah || props.menyimpan}>
+        <Button type="submit" variant="soft" disabled={!changed || props.saving}>
           Simpan
         </Button>
       </div>
@@ -187,23 +187,23 @@ function NamaTampilan(props: { awal: string; menyimpan: boolean; simpan: (v: str
   );
 }
 
-const PILIHAN_TEMA = [
-  { tema: "light", label: THEME_LABEL.light, icon: <Sun /> },
-  { tema: "dark", label: THEME_LABEL.dark, icon: <Moon /> },
-  { tema: "system", label: THEME_LABEL.system, icon: <Monitor /> },
-] as const satisfies { tema: Tema; label: string; icon: ReactNode }[];
+const THEME_CHOICES = [
+  { theme: "light", label: THEME_LABEL.light, icon: <Sun /> },
+  { theme: "dark", label: THEME_LABEL.dark, icon: <Moon /> },
+  { theme: "system", label: THEME_LABEL.system, icon: <Monitor /> },
+] as const satisfies { theme: Theme; label: string; icon: ReactNode }[];
 
-function PilihTema({ tema, pilih }: { tema: Tema; pilih: (t: Tema) => void }) {
+function ThemePicker({ theme, select }: { theme: Theme; select: (t: Theme) => void }) {
   return (
     <fieldset className="grid gap-1.5">
       <legend className="mb-1.5 text-sm font-bold">Tema</legend>
       <div className="grid grid-cols-3 gap-2">
-        {PILIHAN_TEMA.map((p) => (
+        {THEME_CHOICES.map((p) => (
           <Button
-            key={p.tema}
-            variant={p.tema === tema ? "soft" : "outline"}
-            aria-pressed={p.tema === tema}
-            onClick={() => pilih(p.tema)}
+            key={p.theme}
+            variant={p.theme === theme ? "soft" : "outline"}
+            aria-pressed={p.theme === theme}
+            onClick={() => select(p.theme)}
           >
             {p.icon}
             {p.label}

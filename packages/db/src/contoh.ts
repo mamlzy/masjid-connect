@@ -2,9 +2,9 @@
  * Data contoh yang ditanam oleh `pnpm db:setup`. Modul ini sengaja hanya berisi
  * konstanta (hanya import tipe) supaya web boleh memakainya tanpa ikut mem-bundle Drizzle.
  */
-import type { Pola, WaktuKajian } from "@workspace/jadwal";
+import type { Pattern, LectureTiming } from "@workspace/jadwal";
 
-export const TEMPAT_CONTOH = {
+export const SAMPLE_PLACE = {
   id: "6f1c2a8e-3b4d-4e5f-9a1b-2c3d4e5f6a7b",
   kind: "mosque",
   name: "Masjid Istiqlal",
@@ -21,7 +21,7 @@ export const TEMPAT_CONTOH = {
  * Foto Arsip contoh untuk Masjid Istiqlal (berkas Commons sungguhan), agar tab Foto Arsip
  * terisi tanpa menjalankan `pnpm foto:arsip`.
  */
-export const FOTO_ARSIP_CONTOH = [
+export const SAMPLE_ARCHIVE_PHOTOS = [
   {
     fileName: "Ablution fountain Istiqlal Mosque Jakarta.jpg",
     pageUrl:
@@ -35,7 +35,7 @@ export const FOTO_ARSIP_CONTOH = [
 ] as const;
 
 /** Tempat contoh tambahan agar Peta punya pin, cluster, dan Usulan saat pengembangan. */
-export const TEMPAT_CONTOH_PETA = [
+export const SAMPLE_MAP_PLACES = [
   {
     id: "0b8f4c1e-6a2d-4f7b-8c3e-1d2a3b4c5d01",
     kind: "mosque",
@@ -93,7 +93,7 @@ export const TEMPAT_CONTOH_PETA = [
 ] as const;
 
 /** Fasilitas contoh untuk Masjid Istiqlal. */
-export const FASILITAS_CONTOH = [
+export const SAMPLE_FACILITIES = [
   "motorcycle_parking",
   "car_parking",
   "womens_area",
@@ -102,7 +102,7 @@ export const FASILITAS_CONTOH = [
 ] as const;
 
 /** Pemateri contoh (fiktif), pria dan wanita, agar placeholder avatar keduanya terlihat. */
-export const PEMATERI_CONTOH = [
+export const SAMPLE_SPEAKERS = [
   {
     id: "5a0e2b7c-1d3f-4a6b-9c8d-000000000001",
     name: "Ahmad Fauzan",
@@ -142,7 +142,7 @@ export const PEMATERI_CONTOH = [
   },
 ] as const;
 
-const [FAUZAN, NURUL, RIZAL, DIMAS, SALMA] = PEMATERI_CONTOH.map((p) => p.id) as [
+const [FAUZAN, NURUL, RIZAL, DIMAS, SALMA] = SAMPLE_SPEAKERS.map((p) => p.id) as [
   string,
   string,
   string,
@@ -150,12 +150,12 @@ const [FAUZAN, NURUL, RIZAL, DIMAS, SALMA] = PEMATERI_CONTOH.map((p) => p.id) as
   string,
 ];
 
-type KajianContoh = {
+type SampleLecture = {
   id: string;
   placeId: string;
   kind: "recurring" | "one_off";
-  pattern: Pola;
-  timing: WaktuKajian;
+  pattern: Pattern;
+  timing: LectureTiming;
   title: string;
   topic: string | null;
   audience: "general" | "women" | "men";
@@ -167,10 +167,10 @@ type KajianContoh = {
 };
 
 /** Kajian contoh (fiktif). */
-export const KAJIAN_CONTOH: KajianContoh[] = [
+export const SAMPLE_LECTURES: SampleLecture[] = [
   {
     id: "7c3d9e1f-2a4b-4c5d-8e6f-000000000001",
-    placeId: TEMPAT_CONTOH.id,
+    placeId: SAMPLE_PLACE.id,
     kind: "recurring",
     pattern: { kind: "weekly", days: ["monday", "wednesday", "friday"] },
     timing: { kind: "after_prayer", prayer: "maghrib" },
@@ -184,7 +184,7 @@ export const KAJIAN_CONTOH: KajianContoh[] = [
   },
   {
     id: "7c3d9e1f-2a4b-4c5d-8e6f-000000000002",
-    placeId: TEMPAT_CONTOH.id,
+    placeId: SAMPLE_PLACE.id,
     kind: "recurring",
     pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
     timing: { kind: "fixed", time: "09:30" },
@@ -198,7 +198,7 @@ export const KAJIAN_CONTOH: KajianContoh[] = [
   },
   {
     id: "7c3d9e1f-2a4b-4c5d-8e6f-000000000003",
-    placeId: TEMPAT_CONTOH.id,
+    placeId: SAMPLE_PLACE.id,
     kind: "recurring",
     pattern: { kind: "weekly", days: ["tuesday", "saturday"] },
     timing: { kind: "after_prayer", prayer: "asr" },
@@ -212,7 +212,7 @@ export const KAJIAN_CONTOH: KajianContoh[] = [
   },
   {
     id: "7c3d9e1f-2a4b-4c5d-8e6f-000000000004",
-    placeId: TEMPAT_CONTOH.id,
+    placeId: SAMPLE_PLACE.id,
     kind: "recurring",
     pattern: { kind: "monthly", day: "sunday", weeksOfMonth: [1, 3] },
     timing: { kind: "after_prayer", prayer: "fajr" },
@@ -226,7 +226,7 @@ export const KAJIAN_CONTOH: KajianContoh[] = [
   },
   {
     id: "7c3d9e1f-2a4b-4c5d-8e6f-000000000005",
-    placeId: TEMPAT_CONTOH_PETA[0].id,
+    placeId: SAMPLE_MAP_PLACES[0].id,
     kind: "recurring",
     pattern: { kind: "weekly", days: ["thursday"] },
     timing: { kind: "fixed", time: "19:30" },

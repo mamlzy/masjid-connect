@@ -15,9 +15,9 @@ if (!url) {
 
 const db = createDb(url);
 try {
-  const mulai = performance.now();
+  const start = performance.now();
   await migrateDb(db);
-  console.log(`[db] migrations applied in ${Math.round(performance.now() - mulai)} ms`);
+  console.log(`[db] migrations applied in ${Math.round(performance.now() - start)} ms`);
 } finally {
   await db.$client.end();
 }

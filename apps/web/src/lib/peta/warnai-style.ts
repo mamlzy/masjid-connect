@@ -1,6 +1,6 @@
 import type { TransformStyleFunction } from "maplibre-gl";
 
-import type { WarnaPeta } from "./config.ts";
+import type { MapColors } from "./config.ts";
 
 type Style = Parameters<TransformStyleFunction>[1];
 type Layer = Style["layers"][number];
@@ -14,11 +14,11 @@ const POI = new Set(["poi_r1", "poi_r7", "poi_r20", "poi_transit"]);
  * Ikon masjid bawaan disembunyikan karena Tempat digambar sebagai layer sendiri.
  * Dipakai sebagai `transformStyle`, jadi tidak ada kedipan warna asli.
  */
-export function warnaiStyle(style: Style, w: WarnaPeta): Style {
-  return { ...style, layers: style.layers.map((layer) => warnaiLayer(layer, w)) };
+export function colorStyle(style: Style, w: MapColors): Style {
+  return { ...style, layers: style.layers.map((layer) => colorLayer(layer, w)) };
 }
 
-function warnaiLayer(layer: Layer, w: WarnaPeta): Layer {
+function colorLayer(layer: Layer, w: MapColors): Layer {
   const id = layer.id;
   switch (layer.type) {
     case "background":
@@ -30,11 +30,11 @@ function warnaiLayer(layer: Layer, w: WarnaPeta): Layer {
         paint: { ...layer.paint, "raster-opacity": 0.08, "raster-saturation": -1 },
       };
     case "fill":
-      return { ...layer, paint: { ...layer.paint, "fill-color": warnaIsian(id, w) } };
+      return { ...layer, paint: { ...layer.paint, "fill-color": fillColor(id, w) } };
     case "fill-extrusion":
       return { ...layer, paint: { ...layer.paint, "fill-extrusion-color": w.gedung } };
     case "line":
-      return { ...layer, paint: { ...layer.paint, "line-color": warnaGaris(id, w) } };
+      return { ...layer, paint: { ...layer.paint, "line-color": lineColor(id, w) } };
     case "symbol": {
       const paint = {
         ...layer.paint,
@@ -57,7 +57,7 @@ function warnaiLayer(layer: Layer, w: WarnaPeta): Layer {
   }
 }
 
-function warnaIsian(id: string, w: WarnaPeta): string {
+function fillColor(id: string, w: MapColors): string {
   if (id === "water") return w.air;
   if (id.startsWith("building")) return w.gedung;
   if (id === "park" || id === "landcover_grass" || id.startsWith("landuse_pitch")) return w.taman;
@@ -68,7 +68,7 @@ function warnaIsian(id: string, w: WarnaPeta): string {
   return w.area;
 }
 
-function warnaGaris(id: string, w: WarnaPeta): string {
+function lineColor(id: string, w: MapColors): string {
   if (id.startsWith("waterway")) return w.air;
   if (id.startsWith("boundary")) return w.batas;
   if (id === "park_outline") return w.taman;

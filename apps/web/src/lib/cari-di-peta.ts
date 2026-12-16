@@ -1,19 +1,19 @@
 import type { Outputs } from "@/lib/orpc";
 
-import { aksiPilih, type HasilCariPeta } from "./cari-peta";
-import type { FokusPeta } from "./peta/fokus";
+import { selectAction, type MapSearchResult } from "./cari-peta";
+import type { MapFocus } from "./peta/fokus";
 
 /** Isi sheet ringkasan Tempat di Peta: dari pin yang diketuk, atau dari hasil pencarian. */
-export type IsiRingkasan = Pick<
-  Outputs["peta"]["tempat"]["tempat"][number],
-  "id" | "jenis" | "nama" | "alamat" | "lokasi" | "status"
+export type SummaryContent = Pick<
+  Outputs["map"]["place"]["places"][number],
+  "id" | "kind" | "name" | "address" | "location" | "status"
 >;
 
 /** Yang dilakukan halaman Peta saat hasil pencarian dipilih. */
-export interface PilihanPeta {
-  fokus: FokusPeta;
+export interface MapSelection {
+  focus: MapFocus;
   /** Ringkasan yang dibuka, atau null supaya sheet kembali ke "Daftar di area ini". */
-  ringkasan: IsiRingkasan | null;
+  summary: SummaryContent | null;
 }
 
 /**
@@ -21,9 +21,9 @@ export interface PilihanPeta {
  * dari hasil pencarian, jadi tidak bergantung pada pin yang sedang dimuat di layer peta.
  * Alamat: hanya menggerakkan peta; daftar di sheet mengikuti area baru.
  */
-export function pilihanPeta(hasil: HasilCariPeta): PilihanPeta {
-  const { fokus } = aksiPilih(hasil);
-  if (hasil.jenis === "alamat") return { fokus, ringkasan: null };
-  const { id, jenis, nama, alamat, lokasi, status } = hasil.tempat;
-  return { fokus, ringkasan: { id, jenis, nama, alamat, lokasi, status } };
+export function mapSelection(result: MapSearchResult): MapSelection {
+  const { focus } = selectAction(result);
+  if (result.kind === "address") return { focus, summary: null };
+  const { id, kind, name, address, location, status } = result.place;
+  return { focus, summary: { id, kind, name, address, location, status } };
 }

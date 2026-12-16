@@ -10,78 +10,74 @@ import {
   type PlaceChanges,
   type Tx,
 } from "@workspace/db";
-import { genderDariGelar } from "@workspace/db/gelar";
-import { tanggalLokal } from "@workspace/jadwal";
+import { genderFromHonorific } from "@workspace/db/gelar";
+import { localDate } from "@workspace/jadwal";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { PemateriBaruSchema, siapkanPemateri, UsulanKajianSchema } from "../kajian/router.ts";
-import { butuhLogin, publik } from "../procedures.ts";
-import {
-  KAJIAN_DAN_TEMPAT_TAMPIL,
-  TEMPAT_TAMPIL,
-  PEMATERI_TAMPIL_ATAU_DIGABUNG,
-} from "../tampil.ts";
-import { FasilitasSchema } from "../tempat/router.ts";
-import { pakaiJatahUsulan } from "../usulan/batas.ts";
-import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
-import { RincianUsulanEditSchema, ringkasUsulanEdit } from "./ringkasan.ts";
-import { USULAN_EDIT_TAMPIL } from "./tampil.ts";
+import { NewSpeakerSchema, prepareSpeakers, LectureProposalSchema } from "../kajian/router.ts";
+import { requireLogin, publicProcedure } from "../procedures.ts";
+import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_PLACE, VISIBLE_OR_MERGED_SPEAKER } from "../tampil.ts";
+import { FacilitySchema } from "../tempat/router.ts";
+import { useProposalQuota } from "../usulan/batas.ts";
+import { timeZoneFromCoordinates } from "../zona-waktu.ts";
+import { EditProposalDetailsSchema, summarizeEditProposal } from "./ringkasan.ts";
+import { VISIBLE_EDIT_PROPOSAL } from "./tampil.ts";
 
-const HasilUsulanEditSchema = z.discriminatedUnion("hasil", [
-  z.object({ hasil: z.literal("dibuat"), usulanEdit: z.object({ id: z.uuid() }) }),
+const EditProposalResultSchema = z.discriminatedUnion("result", [
+  z.object({ result: z.literal("created"), editProposal: z.object({ id: z.uuid() }) }),
   /** Usulan Edit yang sama sudah menunggu; tidak ada yang disimpan. Tawarkan Konfirmasi. */
-  z.object({ hasil: z.literal("sudah_ada"), usulanEdit: z.object({ id: z.uuid() }) }),
+  z.object({ result: z.literal("already_exists"), editProposal: z.object({ id: z.uuid() }) }),
 ]);
 
 /** Teks opsional; string kosong berarti dikosongkan (null). */
-const teksBoleh = (max: number, pesan: string) =>
+const allowedText = (max: number, message: string) =>
   z
     .string()
     .trim()
-    .max(max, pesan)
+    .max(max, message)
     .transform((s) => s || null);
 
-export const UsulanEditKajianSchema = z.object({
-  kajianId: z.uuid(),
+export const LectureEditProposalSchema = z.object({
+  lectureId: z.uuid(),
   /** Kajian ini sudah tidak diadakan lagi (→ Berhenti). Tidak bisa digabung dengan kolom lain. */
-  berhenti: z.literal(true).optional(),
-  pola: UsulanKajianSchema.shape.pola.optional(),
-  waktu: UsulanKajianSchema.shape.waktu.optional(),
-  judul: UsulanKajianSchema.shape.judul.optional(),
-  tema: teksBoleh(200, "Tema terlalu panjang").optional(),
-  audiens: z.enum(["general", "women", "men"]).optional(),
+  discontinue: z.literal(true).optional(),
+  pattern: LectureProposalSchema.shape.pattern.optional(),
+  timing: LectureProposalSchema.shape.timing.optional(),
+  title: LectureProposalSchema.shape.title.optional(),
+  topic: allowedText(200, "Tema terlalu panjang").optional(),
+  audience: z.enum(["general", "women", "men"]).optional(),
   /** Pemateri tetap pengganti (seluruh daftar, urut). */
-  pemateri: z
-    .array(z.union([z.object({ id: z.uuid() }), z.object({ baru: PemateriBaruSchema })]))
+  speakers: z
+    .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
     .max(10, "Maksimal 10 Pemateri")
     .optional(),
 });
 
-export const UsulanEditTempatSchema = z.object({
-  tempatId: z.uuid(),
-  nama: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang").optional(),
-  jenis: z.enum(["mosque", "musalla", "building", "open_space"]).optional(),
+export const PlaceEditProposalSchema = z.object({
+  placeId: z.uuid(),
+  name: z.string().trim().min(1, "Nama wajib diisi").max(120, "Nama terlalu panjang").optional(),
+  kind: z.enum(["mosque", "musalla", "building", "open_space"]).optional(),
   /** Alamat atau patokan; string kosong = dikosongkan. */
-  alamat: teksBoleh(200, "Patokan terlalu panjang").optional(),
-  lokasi: z
+  address: allowedText(200, "Patokan terlalu panjang").optional(),
+  location: z
     .object({
       lat: z.number().min(-90, "Posisi tidak valid").max(90, "Posisi tidak valid"),
       lng: z.number().min(-180, "Posisi tidak valid").max(180, "Posisi tidak valid"),
     })
     .optional(),
-  fasilitas: z
-    .array(FasilitasSchema)
+  facilities: z
+    .array(FacilitySchema)
     .transform((f) => [...new Set(f)].toSorted())
     .optional(),
 });
 
-const TIDAK_BERUBAH = "Tidak ada yang berubah dari data sekarang";
+const UNCHANGED = "Tidak ada yang berubah dari data sekarang";
 
-const sama = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Data yang hanya boleh diedit bila sudah Terverifikasi (GLOSSARY: Usulan Edit). */
-function wajibTerverifikasi(status: string) {
+function requireVerified(status: string) {
   if (status !== "verified") {
     throw new ORPCError("BAD_REQUEST", {
       message: "Usulan Edit hanya untuk data yang sudah Terverifikasi. Beri Konfirmasi saja.",
@@ -94,85 +90,85 @@ function wajibTerverifikasi(status: string) {
  * Pemateri tetap, ubah tema/audiens), atau nyatakan Kajian sudah tidak ada (`berhenti`).
  * Data lama tetap berlaku sampai Usulan Edit ini Terverifikasi. Memakai jatah Usulan harian.
  */
-const usulkanKajian = butuhLogin
-  .input(UsulanEditKajianSchema)
-  .output(HasilUsulanEditSchema)
+const proposeLecture = requireLogin
+  .input(LectureEditProposalSchema)
+  .output(EditProposalResultSchema)
   .handler(async ({ input, context }) => {
-    const sekarang = context.clock.now();
-    const pengusulId = context.pengguna.id;
-    const { kajianId, berhenti, ...kolom } = input;
-    const adaKolom = Object.values(kolom).some((v) => v !== undefined);
-    if (berhenti && adaKolom) {
+    const now = context.clock.now();
+    const proposerId = context.user.id;
+    const { lectureId, discontinue, ...column } = input;
+    const hasColumn = Object.values(column).some((v) => v !== undefined);
+    if (discontinue && hasColumn) {
       throw new ORPCError("BAD_REQUEST", {
         message: "Usulan berhenti tidak bisa digabung dengan perubahan lain",
       });
     }
-    for (const p of input.pemateri ?? []) {
-      if ("baru" in p && !genderDariGelar(p.baru.gelar) && !p.baru.gender) {
-        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.baru.nama}` });
+    for (const p of input.speakers ?? []) {
+      if ("new" in p && !genderFromHonorific(p.new.honorific) && !p.new.gender) {
+        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${p.new.name}` });
       }
     }
 
     return context.db.transaction(async (tx) => {
       const [row] = await tx
-        .select({ kajian: lectures, zona: places.timeZone })
+        .select({ lecture: lectures, zone: places.timeZone })
         .from(lectures)
         .innerJoin(places, eq(lectures.placeId, places.id))
-        .where(and(eq(lectures.id, kajianId), KAJIAN_DAN_TEMPAT_TAMPIL));
+        .where(and(eq(lectures.id, lectureId), VISIBLE_LECTURE_AND_PLACE));
       if (!row) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
-      const k = row.kajian;
-      wajibTerverifikasi(k.status);
+      const k = row.lecture;
+      requireVerified(k.status);
 
-      let nilaiBaru: LectureChanges;
-      const pemateriBaru = (kolom.pemateri ?? []).filter((p) => "baru" in p).length;
-      if (berhenti) {
-        nilaiBaru = { discontinue: true };
+      let changes: LectureChanges;
+      const newSpeaker = (column.speakers ?? []).filter((p) => "new" in p).length;
+      if (discontinue) {
+        changes = { discontinue: true };
       } else {
-        if (kolom.pola?.kind === "one_off" && kolom.pola.date < tanggalLokal(sekarang, row.zona)) {
+        if (column.pattern?.kind === "one_off" && column.pattern.date < localDate(now, row.zone)) {
           throw new ORPCError("BAD_REQUEST", { message: "Tanggal sudah lewat" });
         }
-        const pemateriSekarang = (
+        const currentSpeakers = (
           await tx
             .select({ id: lectureSpeakers.speakerId })
             .from(lectureSpeakers)
             .where(eq(lectureSpeakers.lectureId, k.id))
             .orderBy(asc(lectureSpeakers.position))
         ).map((r) => r.id);
-        const pemateriAda = pemateriBaru
+        const existingSpeakers = newSpeaker
           ? null
-          : await idPemateriAda(tx, (kolom.pemateri ?? []) as { id: string }[]);
+          : await existingSpeakerIds(tx, (column.speakers ?? []) as { id: string }[]);
         // Urutan kunci tetap, supaya Usulan Edit yang sama bisa dikenali.
-        nilaiBaru = {
-          ...(kolom.pola && !sama(kolom.pola, k.pattern) && { pattern: kolom.pola }),
-          ...(kolom.waktu && !sama(kolom.waktu, k.timing) && { timing: kolom.waktu }),
-          ...(kolom.judul !== undefined && kolom.judul !== k.title && { title: kolom.judul }),
-          ...(kolom.tema !== undefined && kolom.tema !== k.topic && { topic: kolom.tema }),
-          ...(kolom.audiens && kolom.audiens !== k.audience && { audience: kolom.audiens }),
-          ...(kolom.pemateri &&
-            (pemateriAda === null || !sama(pemateriAda, pemateriSekarang)) && {
-              speakerIds: pemateriAda ?? [],
+        changes = {
+          ...(column.pattern && !same(column.pattern, k.pattern) && { pattern: column.pattern }),
+          ...(column.timing && !same(column.timing, k.timing) && { timing: column.timing }),
+          ...(column.title !== undefined && column.title !== k.title && { title: column.title }),
+          ...(column.topic !== undefined && column.topic !== k.topic && { topic: column.topic }),
+          ...(column.audience && column.audience !== k.audience && { audience: column.audience }),
+          ...(column.speakers &&
+            (existingSpeakers === null || !same(existingSpeakers, currentSpeakers)) && {
+              speakerIds: existingSpeakers ?? [],
             }),
         };
-        if (!Object.keys(nilaiBaru).length) {
-          throw new ORPCError("BAD_REQUEST", { message: TIDAK_BERUBAH });
+        if (!Object.keys(changes).length) {
+          throw new ORPCError("BAD_REQUEST", { message: UNCHANGED });
         }
       }
 
-      if (!pemateriBaru) {
-        const ada = await cariYangSama(tx, eq(editProposals.lectureId, k.id), nilaiBaru);
-        if (ada) return { hasil: "sudah_ada" as const, usulanEdit: { id: ada } };
+      if (!newSpeaker) {
+        const exists = await findSameProposal(tx, eq(editProposals.lectureId, k.id), changes);
+        if (exists) return { result: "already_exists" as const, editProposal: { id: exists } };
       }
-      await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1 + pemateriBaru);
-      if (!berhenti && pemateriBaru && "speakerIds" in nilaiBaru) {
-        nilaiBaru.speakerIds = await siapkanPemateri(tx, kolom.pemateri!, { pengusulId, sekarang });
+      await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
+      if (!discontinue && newSpeaker && "speakerIds" in changes) {
+        changes.speakerIds = await prepareSpeakers(tx, column.speakers!, { proposerId, now });
       }
-      const id = await simpan(tx, {
+      const id = await save(tx, {
         lectureId: k.id,
-        changes: nilaiBaru,
-        proposerId: pengusulId,
-        createdAt: sekarang,
+        changes,
+        proposerId,
+        createdAt: now,
       });
-      return { hasil: "dibuat" as const, usulanEdit: { id } };
+      return { result: "created" as const, editProposal: { id } };
     });
   });
 
@@ -180,13 +176,13 @@ const usulkanKajian = butuhLogin
  * Usulkan koreksi Tempat Terverifikasi: nama, jenis, posisi, patokan, atau fasilitas.
  * Untuk Tempat dari OSM, kolom yang dikoreksi tidak ditimpa impor ulang setelah Terverifikasi.
  */
-const usulkanTempat = butuhLogin
-  .input(UsulanEditTempatSchema)
-  .output(HasilUsulanEditSchema)
+const proposePlace = requireLogin
+  .input(PlaceEditProposalSchema)
+  .output(EditProposalResultSchema)
   .handler(async ({ input, context }) => {
-    const sekarang = context.clock.now();
-    const { tempatId, ...kolom } = input;
-    if (kolom.lokasi && !zonaWaktuDariKoordinat(kolom.lokasi.lat, kolom.lokasi.lng)) {
+    const now = context.clock.now();
+    const { placeId, ...column } = input;
+    if (column.location && !timeZoneFromCoordinates(column.location.lat, column.location.lng)) {
       throw new ORPCError("BAD_REQUEST", { message: "Titik ini di luar wilayah Indonesia" });
     }
 
@@ -194,59 +190,60 @@ const usulkanTempat = butuhLogin
       const [t] = await tx
         .select()
         .from(places)
-        .where(and(eq(places.id, tempatId), TEMPAT_TAMPIL));
+        .where(and(eq(places.id, placeId), VISIBLE_PLACE));
       if (!t) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
-      wajibTerverifikasi(t.status);
+      requireVerified(t.status);
 
-      const pindah =
-        kolom.lokasi &&
-        (Math.abs(kolom.lokasi.lat - t.location.y) > 1e-7 ||
-          Math.abs(kolom.lokasi.lng - t.location.x) > 1e-7);
-      const nilaiBaru: PlaceChanges = {
-        ...(kolom.nama !== undefined && kolom.nama !== t.name && { name: kolom.nama }),
-        ...(kolom.jenis && kolom.jenis !== t.kind && { kind: kolom.jenis }),
-        ...(kolom.alamat !== undefined && kolom.alamat !== t.address && { address: kolom.alamat }),
-        ...(pindah && { location: { lng: kolom.lokasi!.lng, lat: kolom.lokasi!.lat } }),
-        ...(kolom.fasilitas &&
-          !sama(kolom.fasilitas, t.facilities.toSorted()) && { facilities: kolom.fasilitas }),
+      const move =
+        column.location &&
+        (Math.abs(column.location.lat - t.location.y) > 1e-7 ||
+          Math.abs(column.location.lng - t.location.x) > 1e-7);
+      const changes: PlaceChanges = {
+        ...(column.name !== undefined && column.name !== t.name && { name: column.name }),
+        ...(column.kind && column.kind !== t.kind && { kind: column.kind }),
+        ...(column.address !== undefined &&
+          column.address !== t.address && { address: column.address }),
+        ...(move && { location: { lng: column.location!.lng, lat: column.location!.lat } }),
+        ...(column.facilities &&
+          !same(column.facilities, t.facilities.toSorted()) && { facilities: column.facilities }),
       };
-      if (!Object.keys(nilaiBaru).length) {
-        throw new ORPCError("BAD_REQUEST", { message: TIDAK_BERUBAH });
+      if (!Object.keys(changes).length) {
+        throw new ORPCError("BAD_REQUEST", { message: UNCHANGED });
       }
 
-      const ada = await cariYangSama(tx, eq(editProposals.placeId, t.id), nilaiBaru);
-      if (ada) return { hasil: "sudah_ada" as const, usulanEdit: { id: ada } };
-      await pakaiJatahUsulan(tx, context.pengguna, sekarang, 1);
-      const id = await simpan(tx, {
+      const exists = await findSameProposal(tx, eq(editProposals.placeId, t.id), changes);
+      if (exists) return { result: "already_exists" as const, editProposal: { id: exists } };
+      await useProposalQuota(tx, context.user, now, 1);
+      const id = await save(tx, {
         placeId: t.id,
-        changes: nilaiBaru,
-        proposerId: context.pengguna.id,
-        createdAt: sekarang,
+        changes,
+        proposerId: context.user.id,
+        createdAt: now,
       });
-      return { hasil: "dibuat" as const, usulanEdit: { id } };
+      return { result: "created" as const, editProposal: { id } };
     });
   });
 
 /** Id Pemateri yang sudah ada (hasil penggabungan diikuti), urut; BAD_REQUEST bila tidak ditemukan. */
-async function idPemateriAda(tx: Tx, daftar: { id: string }[]): Promise<string[]> {
-  if (!daftar.length) return [];
-  const ada = await tx
-    .select({ id: speakers.id, digabungKe: speakers.mergedIntoId })
+async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<string[]> {
+  if (!list.length) return [];
+  const exists = await tx
+    .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
     .from(speakers)
     .where(
       and(
         inArray(
           speakers.id,
-          daftar.map((p) => p.id),
+          list.map((p) => p.id),
         ),
-        PEMATERI_TAMPIL_ATAU_DIGABUNG,
+        VISIBLE_OR_MERGED_SPEAKER,
       ),
     );
-  const tujuan = new Map(ada.map((p) => [p.id, p.digabungKe ?? p.id]));
+  const target = new Map(exists.map((p) => [p.id, p.mergedIntoId ?? p.id]));
   return [
     ...new Set(
-      daftar.map((p) => {
-        const id = tujuan.get(p.id);
+      list.map((p) => {
+        const id = target.get(p.id);
         if (!id) throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
         return id;
       }),
@@ -255,10 +252,10 @@ async function idPemateriAda(tx: Tx, daftar: { id: string }[]): Promise<string[]
 }
 
 /** Usulan Edit menunggu yang tampil, atas target yang sama, dengan isi yang sama. */
-async function cariYangSama(
+async function findSameProposal(
   tx: Tx,
   target: ReturnType<typeof eq>,
-  nilaiBaru: ProposedChanges,
+  changes: ProposedChanges,
 ): Promise<string | null> {
   const [row] = await tx
     .select({ id: editProposals.id })
@@ -267,42 +264,42 @@ async function cariYangSama(
       and(
         target,
         eq(editProposals.status, "proposed"),
-        USULAN_EDIT_TAMPIL,
-        sql`${editProposals.changes} = ${JSON.stringify(nilaiBaru)}::jsonb`,
+        VISIBLE_EDIT_PROPOSAL,
+        sql`${editProposals.changes} = ${JSON.stringify(changes)}::jsonb`,
       ),
     )
     .limit(1);
   return row?.id ?? null;
 }
 
-async function simpan(tx: Tx, data: typeof editProposals.$inferInsert): Promise<string> {
+async function save(tx: Tx, data: typeof editProposals.$inferInsert): Promise<string> {
   const [row] = await tx.insert(editProposals).values(data).returning({ id: editProposals.id });
   return row!.id;
 }
 
-export const UsulanEditRingkasSchema = z.object({
+export const EditProposalSummarySchema = z.object({
   id: z.uuid(),
-  target: z.object({ jenis: z.enum(["kajian", "tempat"]), id: z.uuid() }),
+  target: z.object({ kind: z.enum(["lecture", "place"]), id: z.uuid() }),
   /** Usulan bahwa Kajian sudah tidak ada. */
-  berhenti: z.boolean(),
+  discontinue: z.boolean(),
   /** Kolom yang diusulkan berubah: nilai sekarang dan nilai usulan. */
-  rincian: z.array(RincianUsulanEditSchema),
-  dibuatPada: z.iso.datetime({ offset: true }),
+  details: z.array(EditProposalDetailsSchema),
+  createdAt: z.iso.datetime({ offset: true }),
 });
 
 /**
  * Usulan Edit yang menunggu Konfirmasi untuk sebuah Tempat (beserta semua Kajian-nya)
  * atau satu Kajian, untuk catatan "ada usulan perubahan: …" di samping data lama.
  */
-const daftar = publik
-  .input(z.union([z.object({ tempatId: z.uuid() }), z.object({ kajianId: z.uuid() })]))
-  .output(z.array(UsulanEditRingkasSchema))
+const list = publicProcedure
+  .input(z.union([z.object({ placeId: z.uuid() }), z.object({ lectureId: z.uuid() })]))
+  .output(z.array(EditProposalSummarySchema))
   .handler(async ({ input, context }) => {
     const target =
-      "kajianId" in input
-        ? eq(editProposals.lectureId, input.kajianId)
+      "lectureId" in input
+        ? eq(editProposals.lectureId, input.lectureId)
         : or(
-            eq(editProposals.placeId, input.tempatId),
+            eq(editProposals.placeId, input.placeId),
             and(
               isNull(editProposals.placeId),
               inArray(
@@ -310,29 +307,29 @@ const daftar = publik
                 context.db
                   .select({ id: lectures.id })
                   .from(lectures)
-                  .where(eq(lectures.placeId, input.tempatId)),
+                  .where(eq(lectures.placeId, input.placeId)),
               ),
             ),
           );
     const rows = await context.db
       .select()
       .from(editProposals)
-      .where(and(target, eq(editProposals.status, "proposed"), USULAN_EDIT_TAMPIL))
+      .where(and(target, eq(editProposals.status, "proposed"), VISIBLE_EDIT_PROPOSAL))
       .orderBy(asc(editProposals.createdAt), asc(editProposals.id));
-    const ringkasan = await ringkasUsulanEdit(context.db, rows);
+    const summary = await summarizeEditProposal(context.db, rows);
     return rows.flatMap((r) => {
-      const ringkas = ringkasan.get(r.id);
-      if (!ringkas) return [];
+      const compact = summary.get(r.id);
+      if (!compact) return [];
       return [
         {
           id: r.id,
-          target: ringkas.target,
-          berhenti: ringkas.berhenti,
-          rincian: ringkas.rincian,
-          dibuatPada: r.createdAt.toISOString(),
+          target: compact.target,
+          discontinue: compact.discontinue,
+          details: compact.detailList,
+          createdAt: r.createdAt.toISOString(),
         },
       ];
     });
   });
 
-export const usulanEditRouter = { usulkanKajian, usulkanTempat, daftar };
+export const editProposalRouter = { proposeLecture, proposePlace, list };

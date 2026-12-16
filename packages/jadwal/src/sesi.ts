@@ -1,136 +1,136 @@
-import { jadwalSholat, type NamaSholat } from "./sholat.ts";
-import { hariDari, tanggalDalam, type Hari, type Tanggal } from "./tanggal.ts";
-import { instanKeJamLokal, waktuLokalKeInstan, type Jam, type ZonaWaktu } from "./zona.ts";
+import { prayerSchedule, type PrayerName } from "./sholat.ts";
+import { dayOf, datesWithin, type Day, type DateOption } from "./tanggal.ts";
+import { instantToLocalTime, localTimeToInstant, type Time, type TimeZone } from "./zona.ts";
 
 /** Selisih "ba'da sholat X" dari waktu sholat X. */
-export const MENIT_BADA = 15;
+export const AFTER_PRAYER_MINUTES = 15;
 
-export type Pola =
+export type Pattern =
   /** Kajian Rutin mingguan: satu atau beberapa hari. */
-  | { kind: "weekly"; days: Hari[] }
+  | { kind: "weekly"; days: Day[] }
   /** Kajian Rutin bulanan: kemunculan ke-N hari itu dalam bulan kalender (1-5). */
-  | { kind: "monthly"; day: Hari; weeksOfMonth: number[] }
+  | { kind: "monthly"; day: Day; weeksOfMonth: number[] }
   /** Kajian Sekali. */
-  | { kind: "one_off"; date: Tanggal };
+  | { kind: "one_off"; date: DateOption };
 
-export type WaktuKajian =
+export type LectureTiming =
   /** Jam pasti dalam waktu lokal Tempat. */
-  | { kind: "fixed"; time: Jam }
+  | { kind: "fixed"; time: Time }
   /** "Ba'da sholat X": diperkirakan waktu sholat X + 15 menit. */
-  | { kind: "after_prayer"; prayer: NamaSholat };
+  | { kind: "after_prayer"; prayer: PrayerName };
 
 /** Bagian Kajian yang dibutuhkan untuk menghitung Sesi. `P` adalah bentuk Pemateri milik pemanggil. */
-export type Kajian<P> = {
-  pola: Pola;
-  waktu: WaktuKajian;
-  pemateri: P[];
+export type Lecture<P> = {
+  pattern: Pattern;
+  timing: LectureTiming;
+  speakers: P[];
 };
 
 /**
  * Pengecualian untuk satu Sesi. Kolom tambahan (id, status, pengusul) boleh ada dan
  * dikembalikan apa adanya di `Sesi.perubahan`.
  */
-export type Perubahan<P> =
-  | { tanggal: Tanggal; kind: "cancelled" }
-  | { tanggal: Tanggal; kind: "speaker_changed"; pemateri: P[] }
-  | { tanggal: Tanggal; kind: "time_changed"; jam: Jam };
+export type Exception<P> =
+  | { date: DateOption; kind: "cancelled" }
+  | { date: DateOption; kind: "speaker_changed"; speakers: P[] }
+  | { date: DateOption; kind: "time_changed"; time: Time };
 
-export type TempatJadwal = { lat: number; lng: number; zonaWaktu: ZonaWaktu };
+export type SchedulePlace = { lat: number; lng: number; timeZone: TimeZone };
 
-export type Sesi<P, C extends Perubahan<P> = Perubahan<P>> = {
-  tanggal: Tanggal;
-  hari: Hari;
+export type Occurrence<P, C extends Exception<P> = Exception<P>> = {
+  date: DateOption;
+  day: Day;
   /** Jam mulai dalam waktu lokal Tempat. */
-  jamMulai: Jam;
+  startTime: Time;
   /** Waktu mulai absolut. */
-  mulai: Date;
+  start: Date;
   /** Jam mulai diperkirakan dari waktu sholat (tampil dengan "~"). */
-  perkiraan: boolean;
+  estimate: boolean;
   /** Pemateri efektif untuk Sesi ini. */
-  pemateri: P[];
+  speakers: P[];
   /** Pemateri menurut pola, hanya ada bila Sesi ini ganti Pemateri. */
-  pemateriSemula?: P[];
-  libur: boolean;
+  originalSpeakers?: P[];
+  cancelled: boolean;
   /** Ada Perubahan apa pun pada Sesi ini. */
-  berubah: boolean;
+  changed: boolean;
   /** Perubahan yang berlaku pada Sesi ini, urut sesuai masukan. */
-  perubahan: C[];
+  exceptions: C[];
 };
 
-export type HitungSesiInput<P, C extends Perubahan<P>> = {
-  kajian: Kajian<P>;
-  perubahan?: C[];
-  tempat: TempatJadwal;
+export type ComputeOccurrencesInput<P, C extends Exception<P>> = {
+  lecture: Lecture<P>;
+  exceptions?: C[];
+  place: SchedulePlace;
   /** Rentang tanggal lokal Tempat, kedua ujung termasuk. */
-  rentang: { dari: Tanggal; sampai: Tanggal };
+  range: { from: DateOption; until: DateOption };
 };
 
-export function hitungSesi<P, C extends Perubahan<P> = Perubahan<P>>({
-  kajian,
-  perubahan = [],
-  tempat,
-  rentang,
-}: HitungSesiInput<P, C>): Sesi<P, C>[] {
-  return tanggalDalam(rentang.dari, rentang.sampai)
-    .filter((t) => cocokPola(kajian.pola, t))
-    .map((tanggal) => {
-      const berlaku = perubahan.filter((p) => p.tanggal === tanggal);
-      const sesi: Sesi<P, C> = {
-        tanggal,
-        hari: hariDari(tanggal),
-        ...mulaiMenurutPola(kajian.waktu, tempat, tanggal),
-        pemateri: kajian.pemateri,
-        libur: false,
-        berubah: berlaku.length > 0,
-        perubahan: berlaku,
+export function computeOccurrences<P, C extends Exception<P> = Exception<P>>({
+  lecture,
+  exceptions = [],
+  place,
+  range,
+}: ComputeOccurrencesInput<P, C>): Occurrence<P, C>[] {
+  return datesWithin(range.from, range.until)
+    .filter((t) => matchesPattern(lecture.pattern, t))
+    .map((date) => {
+      const appliesOn = exceptions.filter((p) => p.date === date);
+      const occurrence: Occurrence<P, C> = {
+        date,
+        day: dayOf(date),
+        ...startsByPattern(lecture.timing, place, date),
+        speakers: lecture.speakers,
+        cancelled: false,
+        changed: appliesOn.length > 0,
+        exceptions: appliesOn,
       };
-      for (const p of berlaku) {
+      for (const p of appliesOn) {
         switch (p.kind) {
           case "cancelled":
-            sesi.libur = true;
+            occurrence.cancelled = true;
             break;
           case "speaker_changed":
-            sesi.pemateriSemula = kajian.pemateri;
-            sesi.pemateri = p.pemateri;
+            occurrence.originalSpeakers = lecture.speakers;
+            occurrence.speakers = p.speakers;
             break;
           case "time_changed":
-            sesi.jamMulai = p.jam;
-            sesi.mulai = waktuLokalKeInstan(tanggal, p.jam, tempat.zonaWaktu);
-            sesi.perkiraan = false;
+            occurrence.startTime = p.time;
+            occurrence.start = localTimeToInstant(date, p.time, place.timeZone);
+            occurrence.estimate = false;
             break;
         }
       }
-      return sesi;
+      return occurrence;
     });
 }
 
-function cocokPola(pola: Pola, tanggal: Tanggal): boolean {
-  switch (pola.kind) {
+function matchesPattern(pattern: Pattern, date: DateOption): boolean {
+  switch (pattern.kind) {
     case "weekly":
-      return pola.days.includes(hariDari(tanggal));
+      return pattern.days.includes(dayOf(date));
     case "monthly": {
       // Hari ke-1..7 dalam bulan adalah kemunculan pertama, 8..14 kedua, dst.
-      const kemunculanKe = Math.ceil(Number(tanggal.slice(8, 10)) / 7);
-      return hariDari(tanggal) === pola.day && pola.weeksOfMonth.includes(kemunculanKe);
+      const nthOccurrence = Math.ceil(Number(date.slice(8, 10)) / 7);
+      return dayOf(date) === pattern.day && pattern.weeksOfMonth.includes(nthOccurrence);
     }
     case "one_off":
-      return tanggal === pola.date;
+      return date === pattern.date;
   }
 }
 
-function mulaiMenurutPola(
-  waktu: WaktuKajian,
-  tempat: TempatJadwal,
-  tanggal: Tanggal,
-): { jamMulai: Jam; mulai: Date; perkiraan: boolean } {
-  if (waktu.kind === "fixed") {
+function startsByPattern(
+  timing: LectureTiming,
+  place: SchedulePlace,
+  date: DateOption,
+): { startTime: Time; start: Date; estimate: boolean } {
+  if (timing.kind === "fixed") {
     return {
-      jamMulai: waktu.time,
-      mulai: waktuLokalKeInstan(tanggal, waktu.time, tempat.zonaWaktu),
-      perkiraan: false,
+      startTime: timing.time,
+      start: localTimeToInstant(date, timing.time, place.timeZone),
+      estimate: false,
     };
   }
-  const sholat = jadwalSholat(tempat, tanggal)[waktu.prayer].waktu;
-  const mulai = new Date(sholat.getTime() + MENIT_BADA * 60_000);
-  return { jamMulai: instanKeJamLokal(mulai, tempat.zonaWaktu), mulai, perkiraan: true };
+  const prayer = prayerSchedule(place, date)[timing.prayer].at;
+  const start = new Date(prayer.getTime() + AFTER_PRAYER_MINUTES * 60_000);
+  return { startTime: instantToLocalTime(start, place.timeZone), start, estimate: true };
 }

@@ -9,7 +9,7 @@ export interface AppContext {
   db: Db;
   clock: Clock;
   /** Logged-in Pengguna, or null for an anonymous visitor. */
-  pengguna: Pengguna | null;
+  user: User | null;
   photoStorage: PhotoStorage;
   pushSender: PushSender;
 }
@@ -18,17 +18,17 @@ export interface Clock {
   now(): Date;
 }
 
-export type Peran = "pengguna" | "admin";
+export type Role = "user" | "admin";
 
 /** The app's own view of a session, independent of the auth library. */
-export interface Pengguna {
+export interface User {
   id: string;
   email: string;
-  namaTampilan: string | null;
-  peran: Peran;
+  displayName: string | null;
+  role: Role;
   /** Ditahan: may log in, but their contributions are hidden from the public. */
-  ditahan: boolean;
-  dibuatPada: Date;
+  onHold: boolean;
+  createdAt: Date;
 }
 
 /** Where Foto Jamaah files live (local disk in production, memory in tests). */

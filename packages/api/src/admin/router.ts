@@ -4,64 +4,65 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  abaikanLaporan,
-  daftarLaporanFoto,
-  hapusFotoDilaporkan,
-  LaporanFotoSchema,
+  dismissReport,
+  listPhotoReports,
+  removeReportedPhoto,
+  PhotoReportSchema,
 } from "../foto/laporan.ts";
 import {
-  daftarFotoPemateri,
-  FotoPemateriMenungguSchema,
-  putuskanFotoPemateri,
+  listSpeakerPhotos,
+  PendingSpeakerPhotoSchema,
+  decideSpeakerPhoto,
 } from "../foto/pemateri.ts";
-import { khususAdmin } from "../procedures.ts";
-import { ANTREAN, JENIS_ANTREAN } from "./antrean.ts";
-import { AkunDitahanSchema, daftarAkunDitahan, pertahankanAkun, pulihkanAkun } from "./ditahan.ts";
-import { gabungPemateri } from "./gabung-pemateri.ts";
-import { ItemAntreanSchema } from "./item.ts";
+import { adminOnly } from "../procedures.ts";
+import { QUEUE, QUEUE_KINDS } from "./antrean.ts";
+import {
+  OnHoldAccountSchema,
+  listOnHoldAccounts,
+  upholdAccount,
+  restoreAccount,
+} from "./ditahan.ts";
+import { mergeSpeakers } from "./gabung-pemateri.ts";
+import { QueueItemSchema } from "./item.ts";
 
 /** Batas item per jenis dalam satu daftar antrean. */
-const BATAS_DAFTAR = 50;
+const LIST_LIMIT = 50;
 
-const JenisAntreanSchema = z.enum(JENIS_ANTREAN);
+const QueueKindSchema = z.enum(QUEUE_KINDS);
 
 /** Tab antrean: setiap jenis Usulan dengan jumlah yang menunggu keputusan. */
-const ringkasan = khususAdmin
-  .output(z.array(z.object({ jenis: JenisAntreanSchema, label: z.string(), jumlah: z.number() })))
+const summary = adminOnly
+  .output(z.array(z.object({ kind: QueueKindSchema, label: z.string(), count: z.number() })))
   .handler(async ({ context }) =>
     Promise.all(
-      JENIS_ANTREAN.map(async (jenis) => ({
-        jenis,
-        label: ANTREAN[jenis].label,
-        jumlah: await ANTREAN[jenis].hitung(context.db),
+      QUEUE_KINDS.map(async (kind) => ({
+        kind,
+        label: QUEUE[kind].label,
+        count: await QUEUE[kind].count(context.db),
       })),
     ),
   );
 
 /** Usulan satu jenis yang menunggu keputusan, terlama dulu. */
-const daftar = khususAdmin
-  .input(z.object({ jenis: JenisAntreanSchema }))
-  .output(z.array(ItemAntreanSchema))
-  .handler(({ input, context }) => ANTREAN[input.jenis].daftar(context.db, BATAS_DAFTAR));
+const list = adminOnly
+  .input(z.object({ kind: QueueKindSchema }))
+  .output(z.array(QueueItemSchema))
+  .handler(({ input, context }) => QUEUE[input.kind].list(context.db, LIST_LIMIT));
 
 /** Setujui (→ Terverifikasi) atau tolak (→ Ditolak) satu Usulan secara langsung. */
-const putuskan = khususAdmin
-  .input(
-    z.object({ jenis: JenisAntreanSchema, id: z.uuid(), keputusan: z.enum(["setujui", "tolak"]) }),
-  )
+const decide = adminOnly
+  .input(z.object({ kind: QueueKindSchema, id: z.uuid(), decision: z.enum(["approve", "reject"]) }))
   .output(z.object({ status: z.enum(["verified", "rejected"]) }))
   .handler(async ({ input, context }) => {
-    await context.db.transaction((tx) =>
-      ANTREAN[input.jenis].putuskan(tx, input.id, input.keputusan),
-    );
-    return { status: input.keputusan === "setujui" ? "verified" : "rejected" };
+    await context.db.transaction((tx) => QUEUE[input.kind].decide(tx, input.id, input.decision));
+    return { status: input.decision === "approve" ? "verified" : "rejected" };
   });
 
 /**
  * Tetapkan Kajian (Usulan atau Terverifikasi) menjadi Berhenti secara langsung. Kajian
  * Berhenti hilang dari peta dan semua daftar publik (KAJIAN_TAMPIL).
  */
-const berhenti = khususAdmin
+const discontinue = adminOnly
   .input(z.object({ id: z.uuid() }))
   .output(z.object({ status: z.literal("discontinued") }))
   .handler(async ({ input, context }) => {
@@ -75,95 +76,95 @@ const berhenti = khususAdmin
   });
 
 /** Akun Ditahan untuk ditinjau: yang belum ditinjau dulu. */
-const daftarDitahan = khususAdmin
-  .output(z.array(AkunDitahanSchema))
-  .handler(({ context }) => daftarAkunDitahan(context.db));
+const listOnHold = adminOnly
+  .output(z.array(OnHoldAccountSchema))
+  .handler(({ context }) => listOnHoldAccounts(context.db));
 
-const AkunInput = z.object({ penggunaId: z.string().min(1) });
+const AccountInput = z.object({ userId: z.string().min(1) });
 
 /** Pulihkan akun Ditahan: Usulan dan Konfirmasinya tampil dan dihitung lagi. */
-const pulihkan = khususAdmin
-  .input(AkunInput)
-  .output(z.object({ ditahan: z.literal(false) }))
+const restore = adminOnly
+  .input(AccountInput)
+  .output(z.object({ onHold: z.literal(false) }))
   .handler(async ({ input, context }) => {
-    await context.db.transaction((tx) => pulihkanAkun(tx, input.penggunaId));
-    return { ditahan: false as const };
+    await context.db.transaction((tx) => restoreAccount(tx, input.userId));
+    return { onHold: false as const };
   });
 
 /** Pertahankan status Ditahan setelah ditinjau. */
-const pertahankan = khususAdmin
-  .input(AkunInput)
-  .output(z.object({ ditahan: z.literal(true) }))
+const uphold = adminOnly
+  .input(AccountInput)
+  .output(z.object({ onHold: z.literal(true) }))
   .handler(async ({ input, context }) => {
-    await context.db.transaction((tx) => pertahankanAkun(tx, input.penggunaId));
-    return { ditahan: true as const };
+    await context.db.transaction((tx) => upholdAccount(tx, input.userId));
+    return { onHold: true as const };
   });
 
 /** Foto Jamaah yang dilaporkan dan belum ditinjau. */
-const daftarLaporan = khususAdmin
-  .output(z.array(LaporanFotoSchema))
-  .handler(({ context }) => daftarLaporanFoto(context.db, context.photoStorage, BATAS_DAFTAR));
+const listReports = adminOnly
+  .output(z.array(PhotoReportSchema))
+  .handler(({ context }) => listPhotoReports(context.db, context.photoStorage, LIST_LIMIT));
 
-const FotoInput = z.object({ fotoId: z.uuid() });
+const PhotoInput = z.object({ photoId: z.uuid() });
 
 /** Hapus foto yang dilaporkan. Pengunggah yang fotonya sering dihapus menjadi Ditahan. */
-const hapusFoto = khususAdmin
-  .input(FotoInput)
+const removePhoto = adminOnly
+  .input(PhotoInput)
   .output(z.object({ status: z.literal("removed") }))
   .handler(async ({ input, context }) => {
-    const { kunci } = await context.db.transaction((tx) =>
-      hapusFotoDilaporkan(tx, input.fotoId, context.clock.now()),
+    const { key } = await context.db.transaction((tx) =>
+      removeReportedPhoto(tx, input.photoId, context.clock.now()),
     );
-    await context.photoStorage.delete(kunci);
+    await context.photoStorage.delete(key);
     return { status: "removed" as const };
   });
 
 /** Abaikan Laporan sebuah foto: foto tetap tampil. */
-const abaikanFoto = khususAdmin
-  .input(FotoInput)
+const dismissPhoto = adminOnly
+  .input(PhotoInput)
   .output(z.object({ status: z.literal("visible") }))
   .handler(async ({ input, context }) => {
-    await context.db.transaction((tx) => abaikanLaporan(tx, input.fotoId, context.clock.now()));
+    await context.db.transaction((tx) => dismissReport(tx, input.photoId, context.clock.now()));
     return { status: "visible" as const };
   });
 
 /** Foto Pemateri usulan Pengguna yang menunggu persetujuan, terlama dulu. */
-const daftarFotoPemateriMenunggu = khususAdmin
-  .output(z.array(FotoPemateriMenungguSchema))
-  .handler(({ context }) => daftarFotoPemateri(context.db, context.photoStorage, BATAS_DAFTAR));
+const listPendingSpeakerPhotos = adminOnly
+  .output(z.array(PendingSpeakerPhotoSchema))
+  .handler(({ context }) => listSpeakerPhotos(context.db, context.photoStorage, LIST_LIMIT));
 
 /** Setujui (langsung tampil di profil Pemateri) atau tolak foto Pemateri. */
-const putuskanFoto = khususAdmin
-  .input(z.object({ id: z.uuid(), keputusan: z.enum(["setujui", "tolak"]) }))
+const decidePhoto = adminOnly
+  .input(z.object({ id: z.uuid(), decision: z.enum(["approve", "reject"]) }))
   .output(z.object({ status: z.enum(["approved", "rejected"]) }))
   .handler(async ({ input, context }) => {
-    const { buang } = await context.db.transaction((tx) =>
-      putuskanFotoPemateri(tx, input.id, input.keputusan, context.clock.now()),
+    const { drop } = await context.db.transaction((tx) =>
+      decideSpeakerPhoto(tx, input.id, input.decision, context.clock.now()),
     );
-    if (buang) await context.photoStorage.delete(buang);
-    return { status: input.keputusan === "setujui" ? "approved" : "rejected" };
+    if (drop) await context.photoStorage.delete(drop);
+    return { status: input.decision === "approve" ? "approved" : "rejected" };
   });
 
 /**
  * Gabungkan Pemateri dobel (misal "UAH" ke "Adi Hidayat"): Kajian, alias, dan pengikut
  * pindah ke tujuan, dan sumber tidak tampil lagi.
  */
-const gabung = khususAdmin
-  .input(z.object({ sumberId: z.uuid(), tujuanId: z.uuid() }))
+const merge = adminOnly
+  .input(z.object({ sourceId: z.uuid(), targetId: z.uuid() }))
   .output(z.object({ id: z.uuid() }))
   .handler(async ({ input, context }) => {
-    const { buang } = await context.db.transaction((tx) =>
-      gabungPemateri(tx, input.sumberId, input.tujuanId, context.clock.now()),
+    const { drop } = await context.db.transaction((tx) =>
+      mergeSpeakers(tx, input.sourceId, input.targetId, context.clock.now()),
     );
-    for (const kunci of buang) await context.photoStorage.delete(kunci);
-    return { id: input.tujuanId };
+    for (const key of drop) await context.photoStorage.delete(key);
+    return { id: input.targetId };
   });
 
 export const adminRouter = {
-  antrean: { ringkasan, daftar, putuskan },
-  kajian: { berhenti },
-  pemateri: { gabung },
-  ditahan: { daftar: daftarDitahan, pulihkan, pertahankan },
-  laporan: { daftar: daftarLaporan, hapus: hapusFoto, abaikan: abaikanFoto },
-  fotoPemateri: { daftar: daftarFotoPemateriMenunggu, putuskan: putuskanFoto },
+  queue: { summary, list, decide },
+  lecture: { discontinue },
+  speakers: { merge },
+  onHold: { list: listOnHold, restore, uphold },
+  report: { list: listReports, remove: removePhoto, dismiss: dismissPhoto },
+  speakerPhoto: { list: listPendingSpeakerPhotos, decide: decidePhoto },
 };

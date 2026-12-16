@@ -1,9 +1,9 @@
 import { pgEnum, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 
-import { JENIS_LENCANA } from "../lencana.ts";
+import { BADGE_KINDS } from "../lencana.ts";
 import { users } from "./pengguna.ts";
 
-export const badgeKind = pgEnum("badge_kind", JENIS_LENCANA);
+export const badgeKind = pgEnum("badge_kind", BADGE_KINDS);
 
 /**
  * Badges earned. Written once when the requirement is met and never deleted, so a Badge

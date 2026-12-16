@@ -3,81 +3,81 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamPemateri } from "./support/tanam.ts";
+import { seedSpeaker } from "./support/tanam.ts";
 
-const fixture = (nama: string, type = "image/webp") =>
-  new File([readFileSync(new URL(`./fixtures/foto/${nama}`, import.meta.url))], nama, { type });
-const berkas = () => fixture("kecil.webp");
+const fixture = (name: string, type = "image/webp") =>
+  new File([readFileSync(new URL(`./fixtures/foto/${name}`, import.meta.url))], name, { type });
+const file = () => fixture("kecil.webp");
 
 describe("foto Pemateri", () => {
   const t = useSeam1();
 
-  const fotoProfil = async (id: string) => (await t.anonim().pemateri.profil({ id })).foto;
+  const profilePhoto = async (id: string) => (await t.anonymous().speaker.profile({ id })).photo;
 
   it("foto usulan Pengguna masuk antrean dan baru tampil setelah disetujui Admin", async () => {
-    const p = await tanamPemateri(t.db, { name: "Adi Hidayat", status: "verified" });
+    const p = await seedSpeaker(t.db, { name: "Adi Hidayat", status: "verified" });
 
-    const usulan = await t
-      .pengguna({ namaTampilan: "Fotografer" })
-      .foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() });
-    expect(usulan).toEqual({ id: expect.any(String), status: "pending" });
-    expect(await fotoProfil(p.id)).toBeNull();
+    const proposal = await t
+      .user({ displayName: "Fotografer" })
+      .photo.proposeSpeaker({ speakerId: p.id, file: file() });
+    expect(proposal).toEqual({ id: expect.any(String), status: "pending" });
+    expect(await profilePhoto(p.id)).toBeNull();
 
     const admin = t.admin();
-    const antrean = await admin.admin.fotoPemateri.daftar();
-    expect(antrean).toEqual([
+    const queue = await admin.admin.speakerPhoto.list();
+    expect(queue).toEqual([
       expect.objectContaining({
-        id: usulan.id,
+        id: proposal.id,
         url: expect.stringMatching(/^https:\/\/foto\.test\//),
-        pemateri: expect.objectContaining({ id: p.id, nama: "Adi Hidayat", fotoSekarang: null }),
-        pengunggah: expect.objectContaining({ namaTampilan: "Fotografer" }),
+        speakers: expect.objectContaining({ id: p.id, name: "Adi Hidayat", currentPhoto: null }),
+        uploader: expect.objectContaining({ displayName: "Fotografer" }),
       }),
     ]);
 
-    await admin.admin.fotoPemateri.putuskan({ id: usulan.id, keputusan: "setujui" });
+    await admin.admin.speakerPhoto.decide({ id: proposal.id, decision: "approve" });
 
-    expect(await fotoProfil(p.id)).toBe(antrean[0]!.url);
-    expect(await admin.admin.fotoPemateri.daftar()).toEqual([]);
+    expect(await profilePhoto(p.id)).toBe(queue[0]!.url);
+    expect(await admin.admin.speakerPhoto.list()).toEqual([]);
     await expect(
-      admin.admin.fotoPemateri.putuskan({ id: usulan.id, keputusan: "tolak" }),
+      admin.admin.speakerPhoto.decide({ id: proposal.id, decision: "reject" }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
   it("foto yang ditolak tidak tampil dan berkasnya dibuang", async () => {
-    const p = await tanamPemateri(t.db);
-    const { id } = await t.pengguna().foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() });
+    const p = await seedSpeaker(t.db);
+    const { id } = await t.user().photo.proposeSpeaker({ speakerId: p.id, file: file() });
     expect(t.photoStorage.files.size).toBe(1);
 
-    await t.admin().admin.fotoPemateri.putuskan({ id, keputusan: "tolak" });
+    await t.admin().admin.speakerPhoto.decide({ id, decision: "reject" });
 
-    expect(await fotoProfil(p.id)).toBeNull();
+    expect(await profilePhoto(p.id)).toBeNull();
     expect(t.photoStorage.files.size).toBe(0);
-    expect(await t.admin().admin.fotoPemateri.daftar()).toEqual([]);
+    expect(await t.admin().admin.speakerPhoto.list()).toEqual([]);
   });
 
   it("foto yang disetujui belakangan menggantikan foto sebelumnya", async () => {
-    const p = await tanamPemateri(t.db);
+    const p = await seedSpeaker(t.db);
     const admin = t.admin();
-    const lama = await t.pengguna().foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() });
-    const baru = await t.pengguna().foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() });
-    await admin.admin.fotoPemateri.putuskan({ id: lama.id, keputusan: "setujui" });
-    const urlLama = await fotoProfil(p.id);
+    const old = await t.user().photo.proposeSpeaker({ speakerId: p.id, file: file() });
+    const proposed = await t.user().photo.proposeSpeaker({ speakerId: p.id, file: file() });
+    await admin.admin.speakerPhoto.decide({ id: old.id, decision: "approve" });
+    const oldUrl = await profilePhoto(p.id);
 
-    const [menunggu] = await admin.admin.fotoPemateri.daftar();
-    expect(menunggu).toMatchObject({ id: baru.id, pemateri: { fotoSekarang: urlLama } });
+    const [pending] = await admin.admin.speakerPhoto.list();
+    expect(pending).toMatchObject({ id: proposed.id, speakers: { currentPhoto: oldUrl } });
     t.clock.advance(60_000);
-    await admin.admin.fotoPemateri.putuskan({ id: baru.id, keputusan: "setujui" });
+    await admin.admin.speakerPhoto.decide({ id: proposed.id, decision: "approve" });
 
-    expect(await fotoProfil(p.id)).toBe(menunggu!.url);
+    expect(await profilePhoto(p.id)).toBe(pending!.url);
   });
 
   it("satu foto menunggu per Pengguna per Pemateri", async () => {
-    const p = await tanamPemateri(t.db);
-    const pengguna = t.pengguna();
-    await pengguna.foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() });
+    const p = await seedSpeaker(t.db);
+    const user = t.user();
+    await user.photo.proposeSpeaker({ speakerId: p.id, file: file() });
 
     await expect(
-      pengguna.foto.usulkanPemateri({ pemateriId: p.id, berkas: berkas() }),
+      user.photo.proposeSpeaker({ speakerId: p.id, file: file() }),
     ).rejects.toMatchObject({
       code: "CONFLICT",
       message: "Fotomu untuk Pemateri ini masih menunggu persetujuan Admin",
@@ -86,30 +86,30 @@ describe("foto Pemateri", () => {
   });
 
   it("menolak Pemateri yang tidak ada atau sudah digabung, berkas bukan WebP, dan anonim", async () => {
-    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat" });
-    const digabung = await tanamPemateri(t.db, { name: "UAH", mergedIntoId: tujuan.id });
-    for (const pemateriId of [crypto.randomUUID(), digabung.id]) {
+    const target = await seedSpeaker(t.db, { name: "Adi Hidayat" });
+    const merged = await seedSpeaker(t.db, { name: "UAH", mergedIntoId: target.id });
+    for (const speakerId of [crypto.randomUUID(), merged.id]) {
       await expect(
-        t.pengguna().foto.usulkanPemateri({ pemateriId, berkas: berkas() }),
+        t.user().photo.proposeSpeaker({ speakerId, file: file() }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     }
     await expect(
-      t.pengguna().foto.usulkanPemateri({
-        pemateriId: tujuan.id,
-        berkas: fixture("foto.jpg", "image/webp"),
+      t.user().photo.proposeSpeaker({
+        speakerId: target.id,
+        file: fixture("foto.jpg", "image/webp"),
       }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST", message: "Foto harus berformat WebP" });
     await expect(
-      t.anonim().foto.usulkanPemateri({ pemateriId: tujuan.id, berkas: berkas() }),
+      t.anonymous().photo.proposeSpeaker({ speakerId: target.id, file: file() }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
     expect(t.photoStorage.files.size).toBe(0);
   });
 
   it("antrean foto Pemateri khusus Admin", async () => {
-    const biasa = t.pengguna();
-    await expect(biasa.admin.fotoPemateri.daftar()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const regular = t.user();
+    await expect(regular.admin.speakerPhoto.list()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(
-      biasa.admin.fotoPemateri.putuskan({ id: crypto.randomUUID(), keputusan: "setujui" }),
+      regular.admin.speakerPhoto.decide({ id: crypto.randomUUID(), decision: "approve" }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

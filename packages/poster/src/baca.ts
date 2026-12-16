@@ -1,33 +1,33 @@
-import type { Pola, Tanggal, WaktuKajian } from "@workspace/jadwal";
+import type { Pattern, DateOption, LectureTiming } from "@workspace/jadwal";
 
-import { bacaAudiens, bacaJudulTema, bacaLinkLive, type AudiensPoster } from "./lain.ts";
-import { bacaPemateri, type PemateriDikenal, type PemateriTerbaca } from "./pemateri.ts";
-import { bacaPola } from "./pola.ts";
-import { rapikan } from "./teks.ts";
-import { bacaWaktu } from "./waktu.ts";
+import { readAudience, readTitleAndTopic, readLivestreamUrl, type PosterAudience } from "./lain.ts";
+import { readSpeakers, type KnownSpeaker, type ReadSpeaker } from "./pemateri.ts";
+import { readPattern } from "./pola.ts";
+import { tidy } from "./teks.ts";
+import { readTiming } from "./waktu.ts";
 
 /** Satu kolom hasil bacaan. `yakin: false` = tandai di form agar Pengguna memeriksanya. */
-export interface Kolom<T> {
-  nilai: T;
-  yakin: boolean;
+export interface Column<T> {
+  value: T;
+  confirmed: boolean;
 }
 
-export interface OpsiBaca<P extends PemateriDikenal> {
+export interface ReadOptions<P extends KnownSpeaker> {
   /** Tanggal hari ini (lokal Tempat), untuk melengkapi tanggal poster yang tanpa tahun. */
-  hariIni: Tanggal;
+  today: DateOption;
   /** Pemateri yang mungkin disebut di poster, misalnya hasil `pemateri.cari` atas `calonPemateri`. */
-  pemateri?: readonly P[];
+  speakers?: readonly P[];
 }
 
-export interface HasilPoster<P extends PemateriDikenal = PemateriDikenal> {
-  judul: Kolom<string> | null;
-  pola: Kolom<Pola> | null;
-  waktu: Kolom<WaktuKajian> | null;
-  pemateri: Kolom<PemateriTerbaca<P>>[];
-  tema: Kolom<string> | null;
+export interface PosterResult<P extends KnownSpeaker = KnownSpeaker> {
+  title: Column<string> | null;
+  pattern: Column<Pattern> | null;
+  timing: Column<LectureTiming> | null;
+  speakers: Column<ReadSpeaker<P>>[];
+  topic: Column<string> | null;
   /** Hanya bila poster menulis "khusus …"; selain itu biarkan Umum. */
-  audiens: Kolom<AudiensPoster> | null;
-  linkLive: Kolom<string> | null;
+  audience: Column<PosterAudience> | null;
+  livestreamUrl: Column<string> | null;
 }
 
 /**
@@ -35,20 +35,20 @@ export interface HasilPoster<P extends PemateriDikenal = PemateriDikenal> {
  * Fungsi murni. Kolom yang tidak terbaca bernilai `null` (atau `[]`), tidak pernah ditebak;
  * kolom yang terbaca tapi meragukan ber-`yakin: false`. Pengguna selalu meninjau sebelum kirim.
  */
-export function bacaPoster<P extends PemateriDikenal>(
-  teks: string,
-  opsi: OpsiBaca<P>,
-): HasilPoster<P> {
-  const asli = rapikan(teks);
-  const t = asli.toLowerCase();
-  const { judul, tema } = bacaJudulTema(asli);
+export function readPoster<P extends KnownSpeaker>(
+  text: string,
+  options: ReadOptions<P>,
+): PosterResult<P> {
+  const original = tidy(text);
+  const t = original.toLowerCase();
+  const { title, topic: theme } = readTitleAndTopic(original);
   return {
-    judul,
-    pola: bacaPola(t, opsi.hariIni),
-    waktu: bacaWaktu(t),
-    pemateri: bacaPemateri(asli, opsi.pemateri ?? []),
-    tema,
-    audiens: bacaAudiens(t),
-    linkLive: bacaLinkLive(asli),
+    title,
+    pattern: readPattern(t, options.today),
+    timing: readTiming(t),
+    speakers: readSpeakers(original, options.speakers ?? []),
+    topic: theme,
+    audience: readAudience(t),
+    livestreamUrl: readLivestreamUrl(original),
   };
 }

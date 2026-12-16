@@ -1,134 +1,141 @@
 import { ORPCError } from "@orpc/server";
 import { lectures, lectureSpeakers, speakers, exceptions, places } from "@workspace/db";
-import { pekanDari, tanggalLokal } from "@workspace/jadwal";
+import { weekOf, localDate } from "@workspace/jadwal";
 import { and, arrayContains, asc, between, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { AMBANG, skorPemateri, tanpaGelar } from "../cari/router.ts";
-import { fotoTampil } from "../foto/pemateri.ts";
+import { THRESHOLD, speakerScore, withoutHonorific } from "../cari/router.ts";
+import { visiblePhoto } from "../foto/pemateri.ts";
 import {
-  HariSchema,
-  KajianDenganSesiSchema,
-  PemateriRingkasSchema,
-  TanggalSchema,
-  ZonaWaktuSchema,
+  DaySchema,
+  LectureWithOccurrencesSchema,
+  SpeakerSummarySchema,
+  DateSchema,
+  TimeZoneSchema,
 } from "../kajian/schema.ts";
-import { kajianDenganSesi, ringkasPemateri } from "../kajian/sesi.ts";
-import { publik } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PEMATERI_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
-import { tujuanPemateri } from "./tujuan.ts";
+import { lectureWithOccurrences, summarizeSpeaker } from "../kajian/sesi.ts";
+import { publicProcedure } from "../procedures.ts";
+import {
+  VISIBLE_LECTURE_AND_PLACE,
+  VISIBLE_SPEAKER,
+  VISIBLE_EXCEPTION,
+  latLng,
+} from "../tampil.ts";
+import { speakerTarget } from "./tujuan.ts";
 
-export const ProfilPemateriSchema = PemateriRingkasSchema.extend({
+export const SpeakerProfileSchema = SpeakerSummarySchema.extend({
   alias: z.array(z.string()),
   /** Link resmi (YouTube, Instagram, ...). */
-  link: z.array(z.string()),
+  links: z.array(z.string()),
   /** Foto yang disetujui Admin; null = tampilkan placeholder sesuai gender. */
-  foto: z.string().nullable(),
+  photo: z.string().nullable(),
   /** Tanggal hari ini (WIB, menurut jam konteks). */
-  hariIni: TanggalSchema,
+  today: DateSchema,
   /** Senin sampai Ahad pekan yang diminta. */
-  pekan: z.array(z.object({ tanggal: TanggalSchema, hari: HariSchema })),
+  week: z.array(z.object({ date: DateSchema, day: DaySchema })),
   /** Kajian yang ia isi dengan Sesi di pekan itu (Perubahan sudah diterapkan), urut Sesi pertama. */
-  kajian: z.array(
-    KajianDenganSesiSchema.extend({
-      tempat: z.object({
+  lectures: z.array(
+    LectureWithOccurrencesSchema.extend({
+      place: z.object({
         id: z.uuid(),
-        nama: z.string(),
-        jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-        zonaWaktu: ZonaWaktuSchema,
-        lokasi: z.object({ lng: z.number(), lat: z.number() }),
+        name: z.string(),
+        kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+        timeZone: TimeZoneSchema,
+        location: z.object({ lng: z.number(), lat: z.number() }),
       }),
     }),
   ),
 });
 
-const profil = publik
+const profile = publicProcedure
   .input(
     z.object({
       id: z.uuid(),
       /** Tanggal mana pun dalam pekan yang diminta; default hari ini (WIB). */
-      tanggal: TanggalSchema.optional(),
+      date: DateSchema.optional(),
     }),
   )
-  .output(ProfilPemateriSchema)
+  .output(SpeakerProfileSchema)
   .handler(async ({ input, context }) => {
     // Link lama ke Pemateri yang sudah digabung memberi profil tujuannya (id berbeda).
-    const id = await tujuanPemateri(context.db, input.id);
+    const id = await speakerTarget(context.db, input.id);
     const [row] = id
       ? await context.db
           .select()
           .from(speakers)
-          .where(and(eq(speakers.id, id), PEMATERI_TAMPIL))
+          .where(and(eq(speakers.id, id), VISIBLE_SPEAKER))
       : [];
     if (!row) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
-    const hariIni = tanggalLokal(context.clock.now(), "WIB");
-    const pekan = pekanDari(input.tanggal ?? hariIni);
-    const rentang = { dari: pekan[0]!.tanggal, sampai: pekan[6]!.tanggal };
+    const today = localDate(context.clock.now(), "WIB");
+    const week = weekOf(input.date ?? today);
+    const range = { from: week[0]!.date, until: week[6]!.date };
 
     // Kajian yang ia isi menurut pola, ditambah Kajian lain yang pekan ini ia isi
     // sebagai Pemateri pengganti.
-    const milikSendiri = await context.db
-      .select({ kajian: lectures, tempat: places })
+    const ownOnly = await context.db
+      .select({ lecture: lectures, place: places })
       .from(lectureSpeakers)
       .innerJoin(lectures, eq(lectureSpeakers.lectureId, lectures.id))
       .innerJoin(places, eq(lectures.placeId, places.id))
-      .where(and(eq(lectureSpeakers.speakerId, row.id), KAJIAN_DAN_TEMPAT_TAMPIL));
-    const menggantikan = await context.db
-      .selectDistinct({ kajian: lectures, tempat: places })
+      .where(and(eq(lectureSpeakers.speakerId, row.id), VISIBLE_LECTURE_AND_PLACE));
+    const replacing = await context.db
+      .selectDistinct({ lecture: lectures, place: places })
       .from(exceptions)
       .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
       .innerJoin(places, eq(lectures.placeId, places.id))
       .where(
         and(
           arrayContains(exceptions.speakerIds, [row.id]),
-          between(exceptions.occurrenceDate, rentang.dari, rentang.sampai),
-          PERUBAHAN_TAMPIL,
-          KAJIAN_DAN_TEMPAT_TAMPIL,
+          between(exceptions.occurrenceDate, range.from, range.until),
+          VISIBLE_EXCEPTION,
+          VISIBLE_LECTURE_AND_PLACE,
         ),
       );
-    const baris = new Map([...milikSendiri, ...menggantikan].map((b) => [b.kajian.id, b]));
+    const line = new Map([...ownOnly, ...replacing].map((b) => [b.lecture.id, b]));
 
-    const diaMengisi = (daftar: { id: string }[] | null) => !!daftar?.some((p) => p.id === row.id);
-    const dihitung = (
-      await kajianDenganSesi(
+    const theyFilled = (list: { id: string }[] | null) => !!list?.some((p) => p.id === row.id);
+    const counted = (
+      await lectureWithOccurrences(
         context.db,
-        [...baris.values()].map((b) => ({
-          kajian: b.kajian,
-          tempat: { ...latLng(b.tempat.location), zonaWaktu: b.tempat.timeZone },
+        [...line.values()].map((b) => ({
+          lecture: b.lecture,
+          place: { ...latLng(b.place.location), timeZone: b.place.timeZone },
         })),
-        rentang,
+        range,
       )
     )
       // Sesi yang ia isi, atau yang semestinya ia isi tapi digantikan (tampil dicoret).
       .map((k) => ({
         ...k,
-        sesi: k.sesi.filter((s) => diaMengisi(s.pemateri) || diaMengisi(s.pemateriSemula)),
+        occurrences: k.occurrences.filter(
+          (s) => theyFilled(s.speakers) || theyFilled(s.originalSpeakers),
+        ),
       }))
-      .filter((k) => k.sesi.length > 0)
-      .toSorted((a, b) => a.sesi[0]!.mulai.localeCompare(b.sesi[0]!.mulai));
+      .filter((k) => k.occurrences.length > 0)
+      .toSorted((a, b) => a.occurrences[0]!.start.localeCompare(b.occurrences[0]!.start));
 
     return {
       id: row.id,
-      nama: row.name,
-      gelar: row.honorific,
+      name: row.name,
+      honorific: row.honorific,
       gender: row.gender,
-      status: ringkasPemateri(row).status,
+      status: summarizeSpeaker(row).status,
       alias: row.aliases,
-      link: row.links,
-      foto: (await fotoTampil(context.db, context.photoStorage, [row.id])).get(row.id) ?? null,
-      hariIni,
-      pekan,
-      kajian: dihitung.map((k) => {
-        const t = baris.get(k.id)!.tempat;
+      links: row.links,
+      photo: (await visiblePhoto(context.db, context.photoStorage, [row.id])).get(row.id) ?? null,
+      today,
+      week,
+      lectures: counted.map((k) => {
+        const t = line.get(k.id)!.place;
         return {
           ...k,
-          tempat: {
+          place: {
             id: t.id,
-            nama: t.name,
-            jenis: t.kind,
-            zonaWaktu: t.timeZone,
-            lokasi: latLng(t.location),
+            name: t.name,
+            kind: t.kind,
+            timeZone: t.timeZone,
+            location: latLng(t.location),
           },
         };
       }),
@@ -140,21 +147,21 @@ const profil = publik
  * (tanpa beda huruf besar/kecil), atau skor trigram `cari.gabungan` untuk salah ketik.
  * Pemateri yang sudah digabung dan Usulan akun Ditahan tidak ikut.
  */
-const cari = publik
+const search = publicProcedure
   .input(z.object({ q: z.string().trim().min(1).max(80) }))
-  .output(z.array(PemateriRingkasSchema.extend({ alias: z.array(z.string()) })))
+  .output(z.array(SpeakerSummarySchema.extend({ alias: z.array(z.string()) })))
   .handler(async ({ input, context }) => {
-    const pola = `%${input.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const cocok = sql<boolean>`(${speakers.name} ILIKE ${pola}
-      OR EXISTS (SELECT 1 FROM unnest(${speakers.aliases}) a WHERE a ILIKE ${pola}))`;
-    const skor = skorPemateri(tanpaGelar(input.q));
+    const pattern = `%${input.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const matches = sql<boolean>`(${speakers.name} ILIKE ${pattern}
+      OR EXISTS (SELECT 1 FROM unnest(${speakers.aliases}) a WHERE a ILIKE ${pattern}))`;
+    const score = speakerScore(withoutHonorific(input.q));
     const rows = await context.db
       .select()
       .from(speakers)
-      .where(and(PEMATERI_TAMPIL, sql`(${cocok} OR ${skor} >= ${AMBANG})`))
-      .orderBy(desc(cocok), desc(skor), asc(speakers.name))
+      .where(and(VISIBLE_SPEAKER, sql`(${matches} OR ${score} >= ${THRESHOLD})`))
+      .orderBy(desc(matches), desc(score), asc(speakers.name))
       .limit(10);
-    return rows.map((p) => ({ ...ringkasPemateri(p), alias: p.aliases }));
+    return rows.map((p) => ({ ...summarizeSpeaker(p), alias: p.aliases }));
   });
 
-export const pemateriRouter = { profil, cari };
+export const speakerRouter = { profile, search };

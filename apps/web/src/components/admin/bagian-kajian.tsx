@@ -5,18 +5,18 @@ import { Input } from "@workspace/ui/components/input";
 import { Search } from "lucide-react";
 import { useState } from "react";
 
-import { TombolBerhenti } from "@/components/admin/tombol-berhenti";
+import { DiscontinueButton } from "@/components/admin/tombol-berhenti";
 import { orpc } from "@/lib/orpc";
-import { namaPemateri } from "@/lib/tempat";
+import { speakerName } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
 
 /** Cari Kajian yang tampil, lalu tetapkan Berhenti. */
-export function BagianKajian() {
+export function LectureSection() {
   const [q, setQ] = useState("");
-  const kata = useDebounce(q.trim(), 300);
-  const hasil = useQuery({
-    ...orpc.cari.gabungan.queryOptions({ input: { q: kata } }),
-    enabled: kata.length >= 2,
+  const word = useDebounce(q.trim(), 300);
+  const result = useQuery({
+    ...orpc.search.combined.queryOptions({ input: { q: word } }),
+    enabled: word.length >= 2,
     placeholderData: keepPreviousData,
   });
 
@@ -41,13 +41,13 @@ export function BagianKajian() {
         />
       </div>
 
-      {kata.length < 2 ? null : hasil.isError ? (
+      {word.length < 2 ? null : result.isError ? (
         <p className="text-destructive text-sm">Gagal mencari.</p>
-      ) : !hasil.data ? (
+      ) : !result.data ? (
         <div className="bg-secondary h-24 animate-pulse rounded-xl" />
-      ) : hasil.data.kajian.length ? (
+      ) : result.data.lectures.length ? (
         <ul className="grid gap-3">
-          {hasil.data.kajian.map((k) => (
+          {result.data.lectures.map((k) => (
             <li key={k.id} className="bg-card shadow-soft grid gap-2 rounded-xl border p-4">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
@@ -56,17 +56,17 @@ export function BagianKajian() {
                     params={{ id: k.id }}
                     className="font-extrabold hover:underline"
                   >
-                    {k.judul}
+                    {k.title}
                   </Link>
                   <p className="text-muted-foreground text-sm">
-                    {[k.tempat.nama, ...k.pemateri.map(namaPemateri)].join(" · ")}
+                    {[k.place.name, ...k.speakers.map(speakerName)].join(" · ")}
                   </p>
                 </div>
-                <Badge variant={k.status === "proposed" ? "usulan" : "terverifikasi"}>
+                <Badge variant={k.status === "proposed" ? "proposed" : "verified"}>
                   {k.status === "proposed" ? "Usulan" : "Terverifikasi"}
                 </Badge>
               </div>
-              <TombolBerhenti kajianId={k.id} className="justify-self-start" />
+              <DiscontinueButton lectureId={k.id} className="justify-self-start" />
             </li>
           ))}
         </ul>

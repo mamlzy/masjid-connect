@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { KOTA } from "@workspace/db/kota";
+import { CITIES } from "@workspace/db/kota";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -8,54 +8,54 @@ import { cn } from "@workspace/ui/lib/utils";
 import { BookOpen, LoaderCircle, MapPin, Search, SearchX, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
 import { orpc } from "@/lib/orpc";
-import type { HasilCari } from "@/lib/pemateri";
-import { formatJarak, namaPemateri } from "@/lib/tempat";
+import type { SearchResult } from "@/lib/pemateri";
+import { formatDistance, speakerName } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
-import { useLokasiPengunjung } from "@/lib/use-lokasi";
+import { useVisitorLocation } from "@/lib/use-lokasi";
 
 /** Jeda mengetik sebelum mencari, supaya tidak memanggil API tiap huruf. */
-const JEDA_MS = 300;
+const DELAY_MS = 300;
 /** Kueri sependek ini belum dicari: hasil trigram 1 huruf tidak berguna. */
-const MIN_HURUF = 2;
+const MIN_LETTERS = 2;
 
 export const Route = createFileRoute("/cari")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
     typeof search.q === "string" && search.q ? { q: search.q } : {},
   head: () => ({ meta: [{ title: "Cari · Masjid Connect" }] }),
-  component: HalamanCari,
+  component: SearchPage,
 });
 
 /** Lokasi untuk mengurutkan hasil: GPS bila sudah diizinkan, selain itu kota pilihan. */
-function useLokasiPencarian() {
-  const gps = useLokasiPengunjung();
-  const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
+function useSearchLocation() {
+  const gps = useVisitorLocation();
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
   if (gps) return gps;
-  const kota = KOTA.find((k) => k.id === saya?.kota);
-  return kota ? { lng: kota.pusat.x, lat: kota.pusat.y } : undefined;
+  const city = CITIES.find((k) => k.id === me?.city);
+  return city ? { lng: city.center.x, lat: city.center.y } : undefined;
 }
 
-function HalamanCari() {
+function SearchPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const [teks, setTeks] = useState(search.q ?? "");
-  const kueri = useDebounce(teks.trim(), JEDA_MS);
-  const lokasi = useLokasiPencarian();
+  const [text, setText] = useState(search.q ?? "");
+  const query = useDebounce(text.trim(), DELAY_MS);
+  const location = useSearchLocation();
 
   // Simpan kueri di URL agar kembali dari hasil tetap menampilkan pencarian yang sama.
   useEffect(() => {
-    void navigate({ search: kueri ? { q: kueri } : {}, replace: true });
-  }, [kueri, navigate]);
+    void navigate({ search: query ? { q: query } : {}, replace: true });
+  }, [query, navigate]);
 
-  const cukup = kueri.length >= MIN_HURUF;
-  const hasil = useQuery({
-    ...orpc.cari.gabungan.queryOptions({ input: { q: kueri, lokasi } }),
-    enabled: cukup,
+  const enough = query.length >= MIN_LETTERS;
+  const result = useQuery({
+    ...orpc.search.combined.queryOptions({ input: { q: query, location } }),
+    enabled: enough,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
-  const memuat = teks.trim() !== kueri || (cukup && hasil.isFetching);
+  const loading = text.trim() !== query || (enough && result.isFetching);
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
@@ -69,7 +69,7 @@ function HalamanCari() {
             (document.activeElement as HTMLElement | null)?.blur();
           }}
         >
-          {memuat ? (
+          {loading ? (
             <LoaderCircle
               aria-hidden
               className="text-muted-foreground size-5 shrink-0 animate-spin"
@@ -84,15 +84,15 @@ function HalamanCari() {
             autoComplete="off"
             aria-label="Cari Pemateri, Tempat, atau kajian"
             placeholder="Cari kajian, pemateri, masjid…"
-            value={teks}
-            onChange={(e) => setTeks(e.target.value)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
             className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent py-3 text-[15px] font-medium outline-none [&::-webkit-search-cancel-button]:hidden"
           />
-          {teks ? (
+          {text ? (
             <button
               type="button"
               aria-label="Hapus pencarian"
-              onClick={() => setTeks("")}
+              onClick={() => setText("")}
               className="text-muted-foreground -mr-1 grid size-8 shrink-0 place-items-center rounded-full"
             >
               <X className="size-4" />
@@ -101,40 +101,48 @@ function HalamanCari() {
         </form>
       </search>
 
-      <div aria-live="polite" aria-busy={memuat} className="mt-5">
-        {!cukup ? (
-          <Petunjuk ikon={<Search />}>
-            {teks.trim() ? "Ketik minimal 2 huruf." : "Cari Pemateri, Tempat, atau tema kajian."}
+      <div aria-live="polite" aria-busy={loading} className="mt-5">
+        {!enough ? (
+          <Hint icon={<Search />}>
+            {text.trim() ? "Ketik minimal 2 huruf." : "Cari Pemateri, Tempat, atau tema kajian."}
             <span className="text-muted-foreground block text-xs">
               Misal "UAH" atau "Istiqlal".
             </span>
-          </Petunjuk>
-        ) : hasil.isError && !hasil.data ? (
-          <Petunjuk ikon={<SearchX />}>
+          </Hint>
+        ) : result.isError && !result.data ? (
+          <Hint icon={<SearchX />}>
             Pencarian gagal dimuat.
-            <Button variant="soft" size="sm" className="mt-2" onClick={() => void hasil.refetch()}>
+            <Button variant="soft" size="sm" className="mt-2" onClick={() => void result.refetch()}>
               Coba lagi
             </Button>
-          </Petunjuk>
-        ) : !hasil.data ? (
-          <KerangkaMemuat />
+          </Hint>
+        ) : !result.data ? (
+          <LoadingSkeleton />
         ) : (
-          <DaftarHasil hasil={hasil.data} kueri={kueri} redup={memuat} />
+          <ResultList result={result.data} query={query} redup={loading} />
         )}
       </div>
     </main>
   );
 }
 
-function DaftarHasil({ hasil, kueri, redup }: { hasil: HasilCari; kueri: string; redup: boolean }) {
-  if (!hasil.pemateri.length && !hasil.tempat.length && !hasil.kajian.length) {
+function ResultList({
+  result,
+  query,
+  redup,
+}: {
+  result: SearchResult;
+  query: string;
+  redup: boolean;
+}) {
+  if (!result.speakers.length && !result.places.length && !result.lectures.length) {
     return (
-      <Petunjuk ikon={<SearchX />}>
-        Tidak ada hasil untuk "{kueri}".
+      <Hint icon={<SearchX />}>
+        Tidak ada hasil untuk "{query}".
         <span className="text-muted-foreground block text-xs">
           Coba ejaan lain atau nama lengkap.
         </span>
-      </Petunjuk>
+      </Hint>
     );
   }
   return (
@@ -144,102 +152,102 @@ function DaftarHasil({ hasil, kueri, redup }: { hasil: HasilCari; kueri: string;
         redup && "opacity-60",
       )}
     >
-      {hasil.pemateri.length ? (
-        <Kelompok judul="Pemateri">
-          {hasil.pemateri.map((p) => (
-            <BarisHasil
+      {result.speakers.length ? (
+        <Group title="Pemateri">
+          {result.speakers.map((p) => (
+            <ResultRow
               key={p.id}
               to="/pemateri/$id"
               id={p.id}
-              ikon={<AvatarPemateri gender={p.gender} className="size-10" />}
-              judul={namaPemateri(p)}
-              keterangan={[
+              icon={<SpeakerAvatar gender={p.gender} className="size-10" />}
+              title={speakerName(p)}
+              description={[
                 p.alias.length ? p.alias.join(", ") : null,
-                p.jarakMeter == null ? null : formatJarak(p.jarakMeter),
+                p.distanceMeters == null ? null : formatDistance(p.distanceMeters),
               ]}
-              usulan={p.status === "proposed"}
+              proposal={p.status === "proposed"}
             />
           ))}
-        </Kelompok>
+        </Group>
       ) : null}
-      {hasil.tempat.length ? (
-        <Kelompok judul="Tempat">
-          {hasil.tempat.map((t) => (
-            <BarisHasil
+      {result.places.length ? (
+        <Group title="Tempat">
+          {result.places.map((t) => (
+            <ResultRow
               key={t.id}
               to="/tempat/$id"
               id={t.id}
-              ikon={
-                <IkonBulat>
+              icon={
+                <RoundIcon>
                   <MapPin />
-                </IkonBulat>
+                </RoundIcon>
               }
-              judul={t.nama}
-              keterangan={[
-                PLACE_KIND_LABEL[t.jenis],
-                t.alamat,
-                t.jarakMeter == null ? null : formatJarak(t.jarakMeter),
+              title={t.name}
+              description={[
+                PLACE_KIND_LABEL[t.kind],
+                t.address,
+                t.distanceMeters == null ? null : formatDistance(t.distanceMeters),
               ]}
-              usulan={t.status === "proposed"}
+              proposal={t.status === "proposed"}
             />
           ))}
-        </Kelompok>
+        </Group>
       ) : null}
-      {hasil.kajian.length ? (
-        <Kelompok judul="Kajian">
-          {hasil.kajian.map((k) => (
-            <BarisHasil
+      {result.lectures.length ? (
+        <Group title="Kajian">
+          {result.lectures.map((k) => (
+            <ResultRow
               key={k.id}
               to="/tempat/$id"
-              id={k.tempat.id}
-              ikon={
-                <IkonBulat>
+              id={k.place.id}
+              icon={
+                <RoundIcon>
                   <BookOpen />
-                </IkonBulat>
+                </RoundIcon>
               }
-              judul={k.judul}
-              keterangan={[
-                k.tema,
-                k.pemateri.map(namaPemateri).join(", ") || null,
-                k.tempat.nama,
-                k.jarakMeter == null ? null : formatJarak(k.jarakMeter),
+              title={k.title}
+              description={[
+                k.topic,
+                k.speakers.map(speakerName).join(", ") || null,
+                k.place.name,
+                k.distanceMeters == null ? null : formatDistance(k.distanceMeters),
               ]}
-              usulan={k.status === "proposed"}
+              proposal={k.status === "proposed"}
             />
           ))}
-        </Kelompok>
+        </Group>
       ) : null}
     </div>
   );
 }
 
-function Kelompok({ judul, children }: { judul: string; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
       <h2 className="text-muted-foreground mb-2 text-xs font-extrabold tracking-wide uppercase">
-        {judul}
+        {title}
       </h2>
       <ul className="bg-card shadow-soft divide-y overflow-hidden rounded-xl border">{children}</ul>
     </section>
   );
 }
 
-function BarisHasil({
+function ResultRow({
   to,
   id,
-  ikon,
-  judul,
-  keterangan,
-  usulan,
+  icon,
+  title,
+  description,
+  proposal,
 }: {
   to: "/pemateri/$id" | "/tempat/$id";
   id: string;
-  ikon: ReactNode;
-  judul: string;
-  keterangan: (string | null)[];
-  usulan: boolean;
+  icon: ReactNode;
+  title: string;
+  description: (string | null)[];
+  proposal: boolean;
 }) {
-  const ket = keterangan.filter(Boolean).join(" · ");
+  const ket = description.filter(Boolean).join(" · ");
   return (
     <li>
       <Link
@@ -247,22 +255,22 @@ function BarisHasil({
         params={{ id }}
         className="active:bg-muted flex items-center gap-3 px-3 py-2.5 transition-colors"
       >
-        {ikon}
+        {icon}
         <span className="min-w-0 flex-1">
           <span
-            className={cn("block truncate text-sm font-bold", usulan && "text-muted-foreground")}
+            className={cn("block truncate text-sm font-bold", proposal && "text-muted-foreground")}
           >
-            {judul}
+            {title}
           </span>
           {ket ? <span className="text-muted-foreground block truncate text-xs">{ket}</span> : null}
         </span>
-        {usulan ? <Badge variant="usulan">Usulan</Badge> : null}
+        {proposal ? <Badge variant="proposed">Usulan</Badge> : null}
       </Link>
     </li>
   );
 }
 
-function IkonBulat({ children }: { children: ReactNode }) {
+function RoundIcon({ children }: { children: ReactNode }) {
   return (
     <span className="bg-primary-soft text-primary-ink grid size-10 shrink-0 place-items-center rounded-full [&>svg]:size-5">
       {children}
@@ -270,18 +278,18 @@ function IkonBulat({ children }: { children: ReactNode }) {
   );
 }
 
-function Petunjuk({ ikon, children }: { ikon: ReactNode; children: ReactNode }) {
+function Hint({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <div className="text-muted-foreground grid justify-items-center gap-2 pt-10 text-center text-sm font-medium">
       <span className="bg-primary-soft text-primary-ink grid size-14 place-items-center rounded-full [&>svg]:size-6">
-        {ikon}
+        {icon}
       </span>
       <div className="text-foreground">{children}</div>
     </div>
   );
 }
 
-function KerangkaMemuat() {
+function LoadingSkeleton() {
   return (
     <div aria-label="Memuat hasil" className="grid gap-2">
       {[0, 1, 2, 3].map((i) => (

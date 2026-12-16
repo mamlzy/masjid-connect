@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, inject } from "vitest";
 import { DiskPhotoStorage } from "../../src/adapters/disk-photo-storage.ts";
 import { createApp } from "../../src/app.ts";
 import { authOptions, type AuthConfig } from "../../src/auth.ts";
-import { GambarOg, type GambarKartu } from "../../src/og/gambar-og.ts";
+import { OgImage, type CardImage } from "../../src/og/gambar-og.ts";
 
 export const WEB_ORIGIN = "http://web.test";
 export const API_URL = "http://api.test";
@@ -31,11 +31,11 @@ export function useServer(
   overrides: Partial<AuthConfig> = {},
   adminEmails: string[] = ["admin@contoh.test"],
   /** Renderer gambar preview share; default renderer sungguhan. */
-  gambarKartu?: GambarKartu,
+  cardImage?: CardImage,
 ) {
   let database: TestDatabase | undefined;
   const ogDir = mkdtempSync(join(tmpdir(), "mc-og-"));
-  const fotoDir = mkdtempSync(join(tmpdir(), "mc-foto-"));
+  const photoDir = mkdtempSync(join(tmpdir(), "mc-foto-"));
   const config: AuthConfig = {
     baseUrl: API_URL,
     secret: "rahasia-test-yang-cukup-panjang-untuk-better-auth",
@@ -52,15 +52,15 @@ export function useServer(
       {
         db,
         clock: { now: () => new Date() },
-        photoStorage: new DiskPhotoStorage(fotoDir, `${API_URL}/foto`),
+        photoStorage: new DiskPhotoStorage(photoDir, `${API_URL}/foto`),
         pushSender: { vapidPublicKey: null, send: unused },
       },
       {
         webOrigin: config.webOrigin,
         auth,
         adminEmails,
-        og: new GambarOg(ogDir, gambarKartu),
-        fotoDir,
+        og: new OgImage(ogDir, cardImage),
+        photoDir,
       },
     );
     return { auth, app };
@@ -86,7 +86,7 @@ export function useServer(
     ogDir,
 
     /** Save a user through better-auth (runs its hooks) and return a logged-in cookie. */
-    async masuk(user: { email: string; name: string }) {
+    async signIn(user: { email: string; name: string }) {
       const test = (await ready().auth.$context).test;
       const saved = await test.saveUser(test.createUser(user));
       const headers = await test.getAuthHeaders({ userId: saved.id });
@@ -111,7 +111,7 @@ export function useServer(
   afterAll(async () => {
     await database?.dispose();
     rmSync(ogDir, { recursive: true, force: true });
-    rmSync(fotoDir, { recursive: true, force: true });
+    rmSync(photoDir, { recursive: true, force: true });
   });
   beforeEach(async () => {
     if (database) await truncateAll(database.db);

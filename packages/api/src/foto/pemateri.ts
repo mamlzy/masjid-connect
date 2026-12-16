@@ -6,123 +6,123 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
-import { PEMATERI_TAMPIL } from "../tampil.ts";
-import type { BerkasFoto } from "./router.ts";
+import { VISIBLE_SPEAKER } from "../tampil.ts";
+import type { PhotoFile } from "./router.ts";
 
 /** Foto Pemateri yang menunggu persetujuan Admin. */
-export const FotoPemateriMenungguSchema = z.object({
+export const PendingSpeakerPhotoSchema = z.object({
   id: z.uuid(),
   url: z.string(),
-  pemateri: z.object({
+  speakers: z.object({
     id: z.uuid(),
-    nama: z.string(),
-    gelar: z.string().nullable(),
+    name: z.string(),
+    honorific: z.string().nullable(),
     /** Foto yang tampil sekarang (akan diganti bila usulan ini disetujui). */
-    fotoSekarang: z.string().nullable(),
+    currentPhoto: z.string().nullable(),
   }),
-  pengunggah: z.object({ id: z.string(), namaTampilan: z.string(), ditahan: z.boolean() }),
-  dibuatPada: z.iso.datetime({ offset: true }),
+  uploader: z.object({ id: z.string(), displayName: z.string(), onHold: z.boolean() }),
+  createdAt: z.iso.datetime({ offset: true }),
 });
-export type FotoPemateriMenunggu = z.infer<typeof FotoPemateriMenungguSchema>;
+export type PendingSpeakerPhoto = z.infer<typeof PendingSpeakerPhotoSchema>;
 
 /**
  * Simpan usulan foto untuk Pemateri yang tampil. Satu usulan menunggu per Pengguna per
  * Pemateri, supaya antrean Admin tidak dibanjiri.
  */
-export async function usulkanFotoPemateri(
+export async function proposeSpeakerPhoto(
   db: Db,
   storage: PhotoStorage,
-  data: { pemateriId: string; pengunggahId: string; berkas: BerkasFoto; sekarang: Date },
+  data: { speakerId: string; uploaderId: string; file: PhotoFile; now: Date },
 ): Promise<{ id: string }> {
   const [p] = await db
     .select({ id: speakers.id })
     .from(speakers)
-    .where(and(eq(speakers.id, data.pemateriId), PEMATERI_TAMPIL));
+    .where(and(eq(speakers.id, data.speakerId), VISIBLE_SPEAKER));
   if (!p) throw new ORPCError("NOT_FOUND", { message: "Pemateri tidak ditemukan" });
 
   const id = randomUUID();
-  const kunci = `pemateri/${data.pemateriId}/${id}.webp`;
-  const baru = await db
+  const key = `pemateri/${data.speakerId}/${id}.webp`;
+  const inserted = await db
     .insert(speakerPhotos)
     .values({
       id,
-      speakerId: data.pemateriId,
-      uploaderId: data.pengunggahId,
-      storageKey: kunci,
-      width: data.berkas.lebar,
-      height: data.berkas.tinggi,
-      sizeBytes: data.berkas.isi.length,
-      createdAt: data.sekarang,
+      speakerId: data.speakerId,
+      uploaderId: data.uploaderId,
+      storageKey: key,
+      width: data.file.width,
+      height: data.file.height,
+      sizeBytes: data.file.content.length,
+      createdAt: data.now,
     })
     .onConflictDoNothing()
     .returning({ id: speakerPhotos.id });
-  if (!baru.length) {
+  if (!inserted.length) {
     throw new ORPCError("CONFLICT", {
       message: "Fotomu untuk Pemateri ini masih menunggu persetujuan Admin",
     });
   }
-  await storage.put(kunci, data.berkas.isi, "image/webp");
+  await storage.put(key, data.file.content, "image/webp");
   return { id };
 }
 
 /** URL foto yang tampil per Pemateri: yang terakhir disetujui Admin. */
-export async function fotoTampil(
+export async function visiblePhoto(
   db: Db | Tx,
   storage: PhotoStorage,
-  pemateriIds: string[],
+  speakerIds: string[],
 ): Promise<Map<string, string>> {
-  if (!pemateriIds.length) return new Map();
+  if (!speakerIds.length) return new Map();
   const rows = await db
     .selectDistinctOn([speakerPhotos.speakerId], {
-      pemateriId: speakerPhotos.speakerId,
-      kunci: speakerPhotos.storageKey,
+      speakerId: speakerPhotos.speakerId,
+      key: speakerPhotos.storageKey,
     })
     .from(speakerPhotos)
-    .where(and(inArray(speakerPhotos.speakerId, pemateriIds), eq(speakerPhotos.status, "approved")))
+    .where(and(inArray(speakerPhotos.speakerId, speakerIds), eq(speakerPhotos.status, "approved")))
     .orderBy(speakerPhotos.speakerId, desc(speakerPhotos.decidedAt), desc(speakerPhotos.createdAt));
-  return new Map(rows.map((r) => [r.pemateriId, storage.publicUrl(r.kunci)]));
+  return new Map(rows.map((r) => [r.speakerId, storage.publicUrl(r.key)]));
 }
 
 /** Antrean foto Pemateri, terlama dulu. */
-export async function daftarFotoPemateri(
+export async function listSpeakerPhotos(
   db: Db,
   storage: PhotoStorage,
-  batas: number,
-): Promise<FotoPemateriMenunggu[]> {
+  limit: number,
+): Promise<PendingSpeakerPhoto[]> {
   const rows = await db
     .select({
       id: speakerPhotos.id,
-      kunci: speakerPhotos.storageKey,
-      dibuatPada: speakerPhotos.createdAt,
-      pemateriId: speakers.id,
-      nama: speakers.name,
-      gelar: speakers.honorific,
-      pengunggahId: users.id,
-      namaTampilan: users.displayName,
-      ditahan: users.onHold,
+      key: speakerPhotos.storageKey,
+      createdAt: speakerPhotos.createdAt,
+      speakerId: speakers.id,
+      name: speakers.name,
+      honorific: speakers.honorific,
+      uploaderId: users.id,
+      displayName: users.displayName,
+      onHold: users.onHold,
     })
     .from(speakerPhotos)
     .innerJoin(speakers, eq(speakers.id, speakerPhotos.speakerId))
     .innerJoin(users, eq(users.id, speakerPhotos.uploaderId))
     .where(eq(speakerPhotos.status, "pending"))
     .orderBy(asc(speakerPhotos.createdAt), asc(speakerPhotos.id))
-    .limit(batas);
-  const sekarang = await fotoTampil(
+    .limit(limit);
+  const now = await visiblePhoto(
     db,
     storage,
-    rows.map((r) => r.pemateriId),
+    rows.map((r) => r.speakerId),
   );
   return rows.map((r) => ({
     id: r.id,
-    url: storage.publicUrl(r.kunci),
-    pemateri: {
-      id: r.pemateriId,
-      nama: r.nama,
-      gelar: r.gelar,
-      fotoSekarang: sekarang.get(r.pemateriId) ?? null,
+    url: storage.publicUrl(r.key),
+    speakers: {
+      id: r.speakerId,
+      name: r.name,
+      honorific: r.honorific,
+      currentPhoto: now.get(r.speakerId) ?? null,
     },
-    pengunggah: { id: r.pengunggahId, namaTampilan: r.namaTampilan, ditahan: r.ditahan },
-    dibuatPada: r.dibuatPada.toISOString(),
+    uploader: { id: r.uploaderId, displayName: r.displayName, onHold: r.onHold },
+    createdAt: r.createdAt.toISOString(),
   }));
 }
 
@@ -130,25 +130,22 @@ export async function daftarFotoPemateri(
  * Setujui (langsung tampil, menggantikan foto sebelumnya) atau tolak foto Pemateri.
  * Mengembalikan kunci berkas yang perlu dibuang pemanggil setelah transaksi, bila ditolak.
  */
-export async function putuskanFotoPemateri(
+export async function decideSpeakerPhoto(
   tx: Tx,
   id: string,
-  keputusan: "setujui" | "tolak",
-  sekarang: Date,
-): Promise<{ buang: string | null }> {
-  const [foto] = await tx
-    .select({ status: speakerPhotos.status, kunci: speakerPhotos.storageKey })
+  decision: "approve" | "reject",
+  now: Date,
+): Promise<{ drop: string | null }> {
+  const [photo] = await tx
+    .select({ status: speakerPhotos.status, key: speakerPhotos.storageKey })
     .from(speakerPhotos)
     .where(eq(speakerPhotos.id, id))
     .for("update");
-  if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
-  if (foto.status !== "pending") {
+  if (!photo) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
+  if (photo.status !== "pending") {
     throw new ORPCError("CONFLICT", { message: "Foto ini sudah diputuskan" });
   }
-  const status = keputusan === "setujui" ? "approved" : "rejected";
-  await tx
-    .update(speakerPhotos)
-    .set({ status, decidedAt: sekarang })
-    .where(eq(speakerPhotos.id, id));
-  return { buang: status === "rejected" ? foto.kunci : null };
+  const status = decision === "approve" ? "approved" : "rejected";
+  await tx.update(speakerPhotos).set({ status, decidedAt: now }).where(eq(speakerPhotos.id, id));
+  return { drop: status === "rejected" ? photo.key : null };
 }

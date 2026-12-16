@@ -15,29 +15,29 @@ import { Textarea } from "@workspace/ui/components/textarea";
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 
-import { IsiDariPoster, TandaPeriksa } from "@/components/usulan/isi-dari-poster";
-import { IsianJadwal, Pilihan } from "@/components/usulan/isian-jadwal";
-import { KajianMiripPanel, type KajianMirip } from "@/components/usulan/kajian-mirip";
-import { MasukDulu } from "@/components/usulan/masuk-dulu";
-import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
+import { FillFromPoster, CheckMark } from "@/components/usulan/isi-dari-poster";
+import { ScheduleFields, Choice } from "@/components/usulan/isian-jadwal";
+import { SimilarLecturesPanel, type SimilarLectures } from "@/components/usulan/kajian-mirip";
+import { SignInFirst } from "@/components/usulan/masuk-dulu";
+import { SpeakerPicker } from "@/components/usulan/pilih-pemateri";
 import { orpc } from "@/lib/orpc";
-import { isiDariPoster, KOLOM_POSTER_DARI_ISIAN, type KolomPoster } from "@/lib/poster";
+import { fillFromPoster, POSTER_COLUMN_FROM_FIELD, type PosterColumn } from "@/lib/poster";
 import {
-  ISIAN_AWAL,
-  keInput,
-  validasiIsian,
-  type Audiens,
-  type IsianKajian,
-  type KesalahanIsian,
+  INITIAL_FIELDS,
+  toInput,
+  validateFields,
+  type Audience,
+  type LectureFields,
+  type FieldErrors,
 } from "@/lib/usulan-kajian";
 
-const detailTempat = (id: string) => orpc.tempat.detail.queryOptions({ input: { id } });
-const sesiSaya = orpc.profil.saya.queryOptions();
+const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
+const myOccurrences = orpc.profile.me.queryOptions();
 
 export const Route = createFileRoute("/tempat/$id_/usulkan")({
   loader: async ({ context, params }) => {
     try {
-      return await context.queryClient.ensureQueryData(detailTempat(params.id));
+      return await context.queryClient.ensureQueryData(placeDetail(params.id));
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
@@ -45,14 +45,14 @@ export const Route = createFileRoute("/tempat/$id_/usulkan")({
     }
   },
   head: () => ({ meta: [{ title: "Usulkan kajian · Masjid Connect" }] }),
-  component: HalamanUsulkan,
+  component: ProposePage,
 });
 
-function HalamanUsulkan() {
+function ProposePage() {
   const { id } = Route.useParams();
-  const { data: tempat } = useQuery(detailTempat(id));
-  const { data: saya, isPending } = useQuery(sesiSaya);
-  if (!tempat) return null;
+  const { data: place } = useQuery(placeDetail(id));
+  const { data: me, isPending } = useQuery(myOccurrences);
+  if (!place) return null;
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -67,63 +67,63 @@ function HalamanUsulkan() {
         </Link>
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold tracking-tight">Usulkan kajian</h1>
-          <p className="text-muted-foreground truncate text-[13px]">{tempat.nama}</p>
+          <p className="text-muted-foreground truncate text-[13px]">{place.name}</p>
         </div>
       </header>
       {isPending ? (
         <p className="text-muted-foreground">Memuat…</p>
-      ) : saya ? (
-        <FormUsulan tempatId={id} hariIni={tempat.hariIni} />
+      ) : me ? (
+        <ProposalForm placeId={id} today={place.today} />
       ) : (
-        <MasukDulu
-          pesan="Masuk dulu untuk mengusulkan kajian."
-          kembaliKe={`/tempat/${id}/usulkan`}
+        <SignInFirst
+          message="Masuk dulu untuk mengusulkan kajian."
+          returnTo={`/tempat/${id}/usulkan`}
         />
       )}
     </main>
   );
 }
 
-function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }) {
+function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [isian, setIsian] = useState<IsianKajian>(ISIAN_AWAL);
-  const [kesalahan, setKesalahan] = useState<KesalahanIsian>({});
-  const [mirip, setMirip] = useState<KajianMirip[] | null>(null);
+  const [fields, setFields] = useState<LectureFields>(INITIAL_FIELDS);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [similar, setSimilar] = useState<SimilarLectures[] | null>(null);
   // Kolom hasil poster yang kurang yakin; tanda hilang begitu Pengguna mengubahnya.
-  const [ragu, setRagu] = useState<ReadonlySet<KolomPoster>>(new Set());
-  const jatah = useQuery(orpc.usulan.jatah.queryOptions());
+  const [uncertain, setUncertain] = useState<ReadonlySet<PosterColumn>>(new Set());
+  const quota = useQuery(orpc.proposal.quota.queryOptions());
 
   // Setelah percobaan kirim pertama, pesan kesalahan ikut diperbarui saat Pengguna mengoreksi.
-  const [sudahDicoba, setSudahDicoba] = useState(false);
+  const [alreadyTried, setAlreadyTried] = useState(false);
 
-  const ubah = (sebagian: Partial<IsianKajian>) => {
-    const baru = { ...isian, ...sebagian };
-    setIsian(baru);
-    if (sudahDicoba) setKesalahan(validasiIsian(baru, hariIni));
-    setMirip(null);
-    const diubah = Object.keys(sebagian).map(
-      (k) => KOLOM_POSTER_DARI_ISIAN[k as keyof IsianKajian],
+  const update = (partial: Partial<LectureFields>) => {
+    const next = { ...fields, ...partial };
+    setFields(next);
+    if (alreadyTried) setErrors(validateFields(next, today));
+    setSimilar(null);
+    const changed = Object.keys(partial).map(
+      (k) => POSTER_COLUMN_FROM_FIELD[k as keyof LectureFields],
     );
-    if (diubah.some((k) => k && ragu.has(k))) {
-      setRagu(new Set([...ragu].filter((k) => !diubah.includes(k))));
+    if (changed.some((k) => k && uncertain.has(k))) {
+      setUncertain(new Set([...uncertain].filter((k) => !changed.includes(k))));
     }
   };
 
-  const isiPoster = (hasil: Parameters<typeof isiDariPoster>[1]) => {
-    const terbaca = isiDariPoster(isian, hasil);
-    setIsian(terbaca.isian);
-    if (sudahDicoba) setKesalahan(validasiIsian(terbaca.isian, hariIni));
-    setMirip(null);
-    setRagu(new Set(terbaca.ragu));
-    return { terisi: terbaca.terisi.length, ragu: terbaca.ragu.length };
+  const posterFill = (result: Parameters<typeof fillFromPoster>[1]) => {
+    const read = fillFromPoster(fields, result);
+    setFields(read.fields);
+    if (alreadyTried) setErrors(validateFields(read.fields, today));
+    setSimilar(null);
+    setUncertain(new Set(read.uncertain));
+    return { filled: read.filled.length, uncertain: read.uncertain.length };
   };
 
-  const kirim = useMutation(
-    orpc.kajian.usulkan.mutationOptions({
-      onSuccess: async (hasil) => {
-        if (hasil.hasil === "duplikat") {
-          setMirip(hasil.duplikat);
+  const send = useMutation(
+    orpc.lecture.propose.mutationOptions({
+      onSuccess: async (result) => {
+        if (result.result === "duplicate") {
+          setSimilar(result.duplicates);
           requestAnimationFrame(() =>
             document
               .getElementById("kajian-mirip")
@@ -132,23 +132,23 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
           return;
         }
         await Promise.all([
-          queryClient.invalidateQueries({ queryKey: orpc.tempat.key() }),
-          queryClient.invalidateQueries({ queryKey: orpc.usulan.key() }),
+          queryClient.invalidateQueries({ queryKey: orpc.place.key() }),
+          queryClient.invalidateQueries({ queryKey: orpc.proposal.key() }),
         ]);
-        await navigate({ to: "/tempat/$id", params: { id: tempatId } });
+        await navigate({ to: "/tempat/$id", params: { id: placeId } });
       },
     }),
   );
 
-  const ajukan = (bukanDuplikat: boolean) => {
-    const salah = validasiIsian(isian, hariIni);
-    setSudahDicoba(true);
-    setKesalahan(salah);
-    if (Object.keys(salah).length) return;
-    kirim.mutate({ ...keInput(tempatId, isian), bukanDuplikat });
+  const submit = (notDuplicate: boolean) => {
+    const wrong = validateFields(fields, today);
+    setAlreadyTried(true);
+    setErrors(wrong);
+    if (Object.keys(wrong).length) return;
+    send.mutate({ ...toInput(placeId, fields), notDuplicate });
   };
 
-  const sisa = jatah.data?.sisa;
+  const remaining = quota.data?.remaining;
 
   return (
     <form
@@ -156,122 +156,122 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
       className="grid gap-6 pb-8"
       onSubmit={(e) => {
         e.preventDefault();
-        ajukan(false);
+        submit(false);
       }}
     >
-      <IsiDariPoster hariIni={hariIni} onHasil={isiPoster} />
+      <FillFromPoster today={today} onResult={posterFill} />
 
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="judul">
+          <FieldLabel htmlFor="title">
             Judul
-            <TandaPeriksa tampil={ragu.has("judul")} />
+            <CheckMark visible={uncertain.has("title")} />
           </FieldLabel>
           <Input
-            id="judul"
+            id="title"
             placeholder="Misal: Kajian Tafsir Juz 'Amma"
-            value={isian.judul}
-            aria-invalid={kesalahan.judul ? true : undefined}
-            onValueChange={(judul) => ubah({ judul })}
+            value={fields.title}
+            aria-invalid={errors.title ? true : undefined}
+            onValueChange={(title) => update({ title })}
           />
-          <FieldError>{kesalahan.judul}</FieldError>
+          <FieldError>{errors.title}</FieldError>
         </Field>
 
-        <IsianJadwal
-          isian={isian}
-          kesalahan={kesalahan}
-          hariIni={hariIni}
-          ubah={ubah}
-          tanda={{
-            pola: <TandaPeriksa tampil={ragu.has("pola")} />,
-            waktu: <TandaPeriksa tampil={ragu.has("waktu")} />,
+        <ScheduleFields
+          fields={fields}
+          errors={errors}
+          today={today}
+          update={update}
+          mark={{
+            pattern: <CheckMark visible={uncertain.has("pattern")} />,
+            timing: <CheckMark visible={uncertain.has("timing")} />,
           }}
         />
 
         <FieldSet>
           <FieldLegend>
             Pemateri
-            <TandaPeriksa tampil={ragu.has("pemateri")} />
+            <CheckMark visible={uncertain.has("speakers")} />
           </FieldLegend>
-          <PilihPemateri
-            nilai={isian.pemateri}
-            onUbah={(pemateri) => ubah({ pemateri })}
-            kesalahan={kesalahan}
+          <SpeakerPicker
+            value={fields.speakers}
+            onChange={(speakers) => update({ speakers })}
+            errors={errors}
           />
         </FieldSet>
 
         <FieldSet>
           <FieldLegend>Lainnya (opsional)</FieldLegend>
           <Field>
-            <FieldLabel htmlFor="tema">
+            <FieldLabel htmlFor="topic">
               Tema atau kitab
-              <TandaPeriksa tampil={ragu.has("tema")} />
+              <CheckMark visible={uncertain.has("topic")} />
             </FieldLabel>
             <Input
-              id="tema"
+              id="topic"
               placeholder="Misal: Riyadhus Shalihin"
-              value={isian.tema}
-              onValueChange={(tema) => ubah({ tema })}
+              value={fields.topic}
+              onValueChange={(topic) => update({ topic })}
             />
           </Field>
-          <Pilihan
+          <Choice
             label="Audiens"
-            nilai={isian.audiens}
-            opsi={AUDIENCE_LABEL}
-            onUbah={(audiens: Audiens) => ubah({ audiens })}
+            selected={fields.audience}
+            options={AUDIENCE_LABEL}
+            onChange={(audience: Audience) => update({ audience })}
           />
           <Field>
             <FieldLabel htmlFor="link-live">
               Link live
-              <TandaPeriksa tampil={ragu.has("linkLive")} />
+              <CheckMark visible={uncertain.has("livestreamUrl")} />
             </FieldLabel>
             <Input
               id="link-live"
               type="url"
               inputMode="url"
               placeholder="https://youtube.com/…"
-              value={isian.linkLive}
-              aria-invalid={kesalahan.linkLive ? true : undefined}
-              onValueChange={(linkLive) => ubah({ linkLive })}
+              value={fields.livestreamUrl}
+              aria-invalid={errors.livestreamUrl ? true : undefined}
+              onValueChange={(livestreamUrl) => update({ livestreamUrl })}
             />
-            <FieldError>{kesalahan.linkLive}</FieldError>
+            <FieldError>{errors.livestreamUrl}</FieldError>
           </Field>
           <Field>
-            <FieldLabel htmlFor="catatan">Catatan</FieldLabel>
+            <FieldLabel htmlFor="note">Catatan</FieldLabel>
             <Textarea
-              id="catatan"
+              id="note"
               placeholder="Misal: khusus pekan pertama di lantai 2"
-              value={isian.catatan}
-              onChange={(e) => ubah({ catatan: e.target.value })}
+              value={fields.notes}
+              onChange={(e) => update({ notes: e.target.value })}
             />
           </Field>
         </FieldSet>
       </FieldGroup>
 
-      {mirip ? (
+      {similar ? (
         <div id="kajian-mirip" className="scroll-mt-4">
-          <KajianMiripPanel
-            tempatId={tempatId}
-            daftar={mirip}
-            mengirim={kirim.isPending}
-            onBukanDuplikat={() => ajukan(true)}
+          <SimilarLecturesPanel
+            placeId={placeId}
+            list={similar}
+            sending={send.isPending}
+            onNotDuplicate={() => submit(true)}
           />
         </div>
       ) : (
         <div className="grid gap-2">
-          {kirim.error ? (
+          {send.error ? (
             <p role="alert" className="text-destructive text-sm font-semibold">
-              {kirim.error.message}
+              {send.error.message}
             </p>
           ) : null}
-          <Button type="submit" size="lg" disabled={kirim.isPending || sisa === 0}>
-            {kirim.isPending ? "Mengirim…" : "Kirim usulan"}
+          <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
+            {send.isPending ? "Mengirim…" : "Kirim usulan"}
           </Button>
-          {jatah.data ? (
+          {quota.data ? (
             <p className="text-muted-foreground text-center text-xs">
-              {sisa === 0
-                ? `Batas ${jatah.data.batas} Usulan per hari tercapai. Coba lagi besok.`
-                : `Sisa ${sisa} dari ${jatah.data.batas} Usulan hari ini${jatah.data.akunBaru ? " (akun baru)" : ""}.`}
+              {remaining === 0
+                ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
+                : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini${quota.data.newAccount ? " (akun baru)" : ""}.`}
             </p>
           ) : null}
         </div>

@@ -9,94 +9,94 @@ import {
   type Db,
 } from "@workspace/db";
 import {
-  pekanDari,
-  susunKajianku,
-  tambahHari,
-  tanggalLokal,
-  type KelompokWaktu,
-  type Tanggal,
+  weekOf,
+  buildMyLectures,
+  addDays,
+  localDate,
+  type TimeGroup,
+  type DateOption,
 } from "@workspace/jadwal";
 import { and, asc, between, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
-  HariSchema,
-  JamSchema,
-  KajianDenganSesiSchema,
-  PemateriRingkasSchema,
-  SesiSchema,
-  TanggalSchema,
-  ZonaWaktuSchema,
-  StatusTampilSchema,
+  DaySchema,
+  TimeSchema,
+  LectureWithOccurrencesSchema,
+  SpeakerSummarySchema,
+  OccurrenceSchema,
+  DateSchema,
+  TimeZoneSchema,
+  VisibilityStatusSchema,
 } from "../kajian/schema.ts";
-import { muatKajian } from "../kajian/sesi.ts";
-import { butuhLogin } from "../procedures.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, PERUBAHAN_TAMPIL, latLng } from "../tampil.ts";
+import { loadLecture } from "../kajian/sesi.ts";
+import { requireLogin } from "../procedures.ts";
+import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../tampil.ts";
 
-export const KelompokWaktuSchema = z.enum([
-  "subuh",
-  "pagi_siang",
-  "ashar",
+export const TimeGroupSchema = z.enum([
+  "fajr",
+  "morning",
+  "asr",
   "maghrib",
-  "isya",
-] as const satisfies readonly KelompokWaktu[]);
+  "isha",
+] as const satisfies readonly TimeGroup[]);
 
-export const SesiKajiankuSchema = z.object({
-  kajian: KajianDenganSesiSchema.omit({ sesi: true }),
-  tempat: z.object({
+export const MyLecturesOccurrenceSchema = z.object({
+  lecture: LectureWithOccurrencesSchema.omit({ occurrences: true }),
+  place: z.object({
     id: z.uuid(),
-    nama: z.string(),
-    jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-    lokasi: z.object({ lng: z.number(), lat: z.number() }),
-    zonaWaktu: ZonaWaktuSchema,
+    name: z.string(),
+    kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+    location: z.object({ lng: z.number(), lat: z.number() }),
+    timeZone: TimeZoneSchema,
   }),
-  sesi: SesiSchema,
+  occurrence: OccurrenceSchema,
   /** Pengguna sudah mencatat Kehadiran untuk Sesi ini. */
-  hadir: z.boolean(),
+  attended: z.boolean(),
 });
 
-export const KajiankuSchema = z.object({
+export const MyLecturesSchema = z.object({
   /** Hari ini (WIB) menurut jam konteks. */
-  hariIni: TanggalSchema,
+  today: DateSchema,
   /** Jam konteks, ISO. Tombol "Saya hadir" hanya untuk Sesi yang `mulai`-nya sudah lewat. */
-  sekarang: z.iso.datetime(),
+  now: z.iso.datetime(),
   /** Senin sampai Ahad; tiap hari berisi kelompok waktu sholat yang punya Sesi saja. */
-  hari: z.array(
+  days: z.array(
     z.object({
-      tanggal: TanggalSchema,
-      hari: HariSchema,
-      kelompok: z.array(
-        z.object({ waktu: KelompokWaktuSchema, sesi: z.array(SesiKajiankuSchema) }),
+      date: DateSchema,
+      day: DaySchema,
+      groups: z.array(
+        z.object({ timing: TimeGroupSchema, occurrences: z.array(MyLecturesOccurrenceSchema) }),
       ),
     }),
   ),
 });
 
-const PerubahanKajiankuSchema = z
+const MyLecturesExceptionSchema = z
   .discriminatedUnion("kind", [
     z.object({ kind: z.literal("cancelled") }),
-    z.object({ kind: z.literal("speaker_changed"), pemateri: z.array(PemateriRingkasSchema) }),
-    z.object({ kind: z.literal("time_changed"), jam: JamSchema }),
+    z.object({ kind: z.literal("speaker_changed"), speakers: z.array(SpeakerSummarySchema) }),
+    z.object({ kind: z.literal("time_changed"), time: TimeSchema }),
   ])
-  .and(z.object({ id: z.uuid(), tanggal: TanggalSchema, status: StatusTampilSchema }));
+  .and(z.object({ id: z.uuid(), date: DateSchema, status: VisibilityStatusSchema }));
 
 /** Bahan untuk menyusun Kajianku di klien (`susunKajianku`) saat offline. */
-export const KajiankuOfflineSchema = z.object({
+export const MyLecturesOfflineSchema = z.object({
   /** Pemilik data; klien menyimpannya per Pengguna. */
-  penggunaId: z.string(),
+  userId: z.string(),
   /** Jam konteks saat data dibuat, ISO. */
-  dibuatPada: z.iso.datetime(),
-  rentang: z.object({ dari: TanggalSchema, sampai: TanggalSchema }),
-  kajian: z.array(
+  createdAt: z.iso.datetime(),
+  range: z.object({ from: DateSchema, until: DateSchema }),
+  lectures: z.array(
     z.object({
-      kajian: KajianDenganSesiSchema.omit({ sesi: true }),
-      tempat: SesiKajiankuSchema.shape.tempat,
-      perubahan: z.array(PerubahanKajiankuSchema),
+      lecture: LectureWithOccurrencesSchema.omit({ occurrences: true }),
+      place: MyLecturesOccurrenceSchema.shape.place,
+      exceptions: z.array(MyLecturesExceptionSchema),
     }),
   ),
-  pemateriDiikuti: z.array(z.uuid()),
-  tempatDiikuti: z.array(z.uuid()),
-  hadir: z.array(z.object({ kajianId: z.uuid(), tanggal: TanggalSchema })),
+  followedSpeakers: z.array(z.uuid()),
+  followedPlaces: z.array(z.uuid()),
+  attended: z.array(z.object({ lectureId: z.uuid(), date: DateSchema })),
 });
 
 /**
@@ -105,31 +105,31 @@ export const KajiankuOfflineSchema = z.object({
  * tanggal lokal Tempat; pekannya dihitung dari hari ini di WIB. Disusun dengan
  * `susunKajianku`, sama dengan yang dipakai klien saat offline.
  */
-const pekan = butuhLogin
-  .input(z.object({ tanggal: TanggalSchema.optional() }))
-  .output(KajiankuSchema)
+const week = requireLogin
+  .input(z.object({ date: DateSchema.optional() }))
+  .output(MyLecturesSchema)
   .handler(async ({ input, context }) => {
-    const sekarang = context.clock.now();
-    const hariPekan = pekanDari(input.tanggal ?? tanggalLokal(sekarang, "WIB"));
-    const rentang = { dari: hariPekan[0]!.tanggal, sampai: hariPekan[6]!.tanggal };
-    const data = await dataKajianku(context.db, context.pengguna.id, rentang);
-    return susunKajianku(data, { sekarang, tanggal: input.tanggal });
+    const now = context.clock.now();
+    const weekDays = weekOf(input.date ?? localDate(now, "WIB"));
+    const range = { from: weekDays[0]!.date, until: weekDays[6]!.date };
+    const data = await myLecturesData(context.db, context.user.id, range);
+    return buildMyLectures(data, { nowInstant: now, date: input.date });
   });
 
 /** Banyak pekan yang disimpan untuk offline, mulai pekan ini. */
-export const PEKAN_OFFLINE = 4;
+export const OFFLINE_WEEKS = 4;
 
 /**
- * Data Kajianku milik Pengguna ini untuk {@link PEKAN_OFFLINE} pekan mulai Senin pekan
+ * Data Kajianku milik Pengguna ini untuk {@link OFFLINE_WEEKS} pekan mulai Senin pekan
  * ini (WIB): Kajian kandidat dengan Perubahan-nya, Ikuti, dan Kehadiran. Klien menyusun
  * Sesi darinya dengan modul jadwal bila offline.
  */
-const offline = butuhLogin.output(KajiankuOfflineSchema).handler(async ({ context }) => {
-  const sekarang = context.clock.now();
-  const dari = pekanDari(tanggalLokal(sekarang, "WIB"))[0]!.tanggal;
-  const rentang = { dari, sampai: tambahHari(dari, PEKAN_OFFLINE * 7 - 1) };
-  const data = await dataKajianku(context.db, context.pengguna.id, rentang);
-  return { penggunaId: context.pengguna.id, dibuatPada: sekarang.toISOString(), ...data };
+const offline = requireLogin.output(MyLecturesOfflineSchema).handler(async ({ context }) => {
+  const now = context.clock.now();
+  const from = weekOf(localDate(now, "WIB"))[0]!.date;
+  const range = { from, until: addDays(from, OFFLINE_WEEKS * 7 - 1) };
+  const data = await myLecturesData(context.db, context.user.id, range);
+  return { userId: context.user.id, createdAt: now.toISOString(), ...data };
 });
 
 /**
@@ -137,25 +137,25 @@ const offline = butuhLogin.output(KajiankuOfflineSchema).handler(async ({ contex
  * ini (Tempat diikuti, Pemateri tetap diikuti, atau Perubahan ganti Pemateri ke Pemateri
  * yang diikuti), plus Ikuti dan Kehadiran-nya. Penyaringan per Sesi ada di `susunKajianku`.
  */
-export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang) {
-  const pemateriDiikuti = db
+export async function myLecturesData(db: Db, userId: string, range: Range) {
+  const followedSpeakers = db
     .select({ id: speakerFollows.speakerId })
     .from(speakerFollows)
-    .where(eq(speakerFollows.userId, penggunaId));
-  const tempatDiikuti = db
+    .where(eq(speakerFollows.userId, userId));
+  const followedPlaces = db
     .select({ id: placeFollows.placeId })
     .from(placeFollows)
-    .where(eq(placeFollows.userId, penggunaId));
+    .where(eq(placeFollows.userId, userId));
 
-  const baris = await db
-    .select({ kajian: lectures, tempat: places })
+  const rows = await db
+    .select({ lecture: lectures, place: places })
     .from(lectures)
     .innerJoin(places, eq(lectures.placeId, places.id))
     .where(
       and(
-        KAJIAN_DAN_TEMPAT_TAMPIL,
+        VISIBLE_LECTURE_AND_PLACE,
         or(
-          inArray(lectures.placeId, tempatDiikuti),
+          inArray(lectures.placeId, followedPlaces),
           exists(
             db
               .select({ x: sql`1` })
@@ -163,7 +163,7 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
               .where(
                 and(
                   eq(lectureSpeakers.lectureId, lectures.id),
-                  inArray(lectureSpeakers.speakerId, pemateriDiikuti),
+                  inArray(lectureSpeakers.speakerId, followedSpeakers),
                 ),
               ),
           ),
@@ -174,9 +174,9 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
               .where(
                 and(
                   eq(exceptions.lectureId, lectures.id),
-                  PERUBAHAN_TAMPIL,
-                  between(exceptions.occurrenceDate, rentang.dari, rentang.sampai),
-                  sql`${exceptions.speakerIds} && ARRAY(${pemateriDiikuti})`,
+                  VISIBLE_EXCEPTION,
+                  between(exceptions.occurrenceDate, range.from, range.until),
+                  sql`${exceptions.speakerIds} && ARRAY(${followedSpeakers})`,
                 ),
               ),
           ),
@@ -185,39 +185,39 @@ export async function dataKajianku(db: Db, penggunaId: string, rentang: Rentang)
     )
     .orderBy(asc(lectures.id));
 
-  const hadir = await db
-    .select({ kajianId: attendances.lectureId, tanggal: attendances.occurrenceDate })
+  const attended = await db
+    .select({ lectureId: attendances.lectureId, date: attendances.occurrenceDate })
     .from(attendances)
     .where(
       and(
-        eq(attendances.userId, penggunaId),
-        between(attendances.occurrenceDate, rentang.dari, rentang.sampai),
+        eq(attendances.userId, userId),
+        between(attendances.occurrenceDate, range.from, range.until),
       ),
     )
     .orderBy(asc(attendances.occurrenceDate), asc(attendances.lectureId));
 
   return {
-    rentang,
-    kajian: await muatKajian(
+    range,
+    lectures: await loadLecture(
       db,
-      baris.map((b) => ({
-        kajian: b.kajian,
-        tempat: {
-          id: b.tempat.id,
-          nama: b.tempat.name,
-          jenis: b.tempat.kind,
-          lokasi: latLng(b.tempat.location),
-          zonaWaktu: b.tempat.timeZone,
+      rows.map((b) => ({
+        lecture: b.lecture,
+        place: {
+          id: b.place.id,
+          name: b.place.name,
+          kind: b.place.kind,
+          location: latLng(b.place.location),
+          timeZone: b.place.timeZone,
         },
       })),
-      rentang,
+      range,
     ),
-    pemateriDiikuti: (await pemateriDiikuti).map((r) => r.id).toSorted(),
-    tempatDiikuti: (await tempatDiikuti).map((r) => r.id).toSorted(),
-    hadir,
+    followedSpeakers: (await followedSpeakers).map((r) => r.id).toSorted(),
+    followedPlaces: (await followedPlaces).map((r) => r.id).toSorted(),
+    attended,
   };
 }
 
-type Rentang = { dari: Tanggal; sampai: Tanggal };
+type Range = { from: DateOption; until: DateOption };
 
-export const kajiankuRouter = { pekan, offline };
+export const myLecturesRouter = { week, offline };

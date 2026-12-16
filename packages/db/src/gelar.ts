@@ -6,7 +6,7 @@
 export type Gender = "male" | "female";
 
 /** Saran gelar di form. Gelar tetap teks bebas. */
-export const GELAR_UMUM = [
+export const COMMON_HONORIFICS = [
   "Ustadz",
   "Ustadzah",
   "Syaikh",
@@ -18,7 +18,7 @@ export const GELAR_UMUM = [
   "Prof.",
 ] as const;
 
-const PRIA = new Set([
+const MALE = new Set([
   "ustadz",
   "ustad",
   "ustaz",
@@ -33,7 +33,7 @@ const PRIA = new Set([
   "habib",
 ]);
 
-const WANITA = new Set([
+const FEMALE = new Set([
   "ustadzah",
   "ustadah",
   "ustazah",
@@ -49,13 +49,13 @@ const WANITA = new Set([
  * `null` bila gelarnya netral ("Dr.", tanpa gelar) atau saling bertentangan; saat itu
  * gender harus diisi Pengguna.
  */
-export function genderDariGelar(gelar: string | null | undefined): Gender | null {
-  const kata = (gelar ?? "")
+export function genderFromHonorific(honorific: string | null | undefined): Gender | null {
+  const words = (honorific ?? "")
     .toLowerCase()
     .split(/[\s.,]+/)
     .filter(Boolean);
-  const pria = kata.some((k) => PRIA.has(k));
-  const wanita = kata.some((k) => WANITA.has(k));
-  if (pria === wanita) return null;
-  return pria ? "male" : "female";
+  const male = words.some((k) => MALE.has(k));
+  const female = words.some((k) => FEMALE.has(k));
+  if (male === female) return null;
+  return male ? "male" : "female";
 }

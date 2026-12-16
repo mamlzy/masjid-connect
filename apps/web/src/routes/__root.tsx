@@ -6,16 +6,16 @@ import { useEffect } from "react";
 import { AppBottomNav } from "@/components/app-bottom-nav";
 import { orpc } from "@/lib/orpc";
 import { usePwa } from "@/lib/pwa";
-import { kelasTema, simpanTema, SKRIP_TEMA } from "@/lib/tema";
+import { themeClass, saveTheme, THEME_SCRIPT } from "@/lib/tema";
 
 import appCss from "@workspace/ui/globals.css?url";
 
-const sesiSaya = orpc.profil.saya.queryOptions();
+const myOccurrences = orpc.profile.me.queryOptions();
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // The session (or null) is needed on every page: the shell applies its tema.
   // An unreachable API must not take the whole site down, so errors are swallowed.
-  loader: ({ context }) => context.queryClient.ensureQueryData(sesiSaya).catch(() => null),
+  loader: ({ context }) => context.queryClient.ensureQueryData(myOccurrences).catch(() => null),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -32,7 +32,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ],
     // Tema tersimpan untuk halaman tanpa sesi (shell Kajianku offline), sebelum tampil.
-    scripts: [{ children: SKRIP_TEMA }],
+    scripts: [{ children: THEME_SCRIPT }],
   }),
   notFoundComponent: () => (
     <main className="mx-auto max-w-lg px-4 pt-16">
@@ -43,22 +43,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  const { data: saya } = useQuery(sesiSaya);
-  usePwa(saya?.id);
+  const { data: me } = useQuery(myOccurrences);
+  usePwa(me?.id);
   // Hanya diisi saat sesi diketahui; dihapus saat keluar (halaman profil). Kelas yang
   // dipasang skrip dari simpanan lama disamakan dengan tema sesi.
-  const tema = saya?.tema;
+  const theme = me?.theme;
   useEffect(() => {
-    if (!tema) return;
-    simpanTema(tema);
+    if (!theme) return;
+    saveTheme(theme);
     const html = document.documentElement;
-    const kelas = kelasTema(tema);
+    const className = themeClass(theme);
     html.classList.remove("light", "dark");
-    if (kelas) html.classList.add(kelas);
-  }, [tema]);
+    if (className) html.classList.add(className);
+  }, [theme]);
   return (
     // Skrip tema boleh menambah kelas sebelum hydration.
-    <html lang="id" className={kelasTema(saya?.tema)} suppressHydrationWarning>
+    <html lang="id" className={themeClass(me?.theme)} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

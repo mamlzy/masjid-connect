@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  kajiankuView,
-  pekanTersimpan,
+  myLecturesView,
+  savedWeek,
   userCacheName,
   userCachesToDelete,
   userCacheToRead,
@@ -30,32 +30,28 @@ describe("per-Pengguna data caches", () => {
 
 describe("kajiankuView: which Kajianku to show", () => {
   const aisyah = { id: "aisyah" };
-  const tersimpan = { penggunaId: "aisyah" };
-  const dasar = { offline: false, signedOutConfirmed: false };
+  const stored = { userId: "aisyah" };
+  const base = { offline: false, signedOutConfirmed: false };
 
   it.each([
-    ["signed in: live data", { saya: aisyah, stored: undefined }, "online"],
-    ["session still loading", { saya: undefined, stored: tersimpan }, "loading"],
-    ["no session, storage not read yet", { saya: null, stored: undefined }, "loading"],
-    ["no session, nothing stored", { saya: null, stored: null }, "signedOut"],
-    [
-      "no session, stored, network down",
-      { saya: null, stored: tersimpan, offline: true },
-      "offline",
-    ],
+    ["signed in: live data", { me: aisyah, stored: undefined }, "online"],
+    ["session still loading", { me: undefined, stored }, "loading"],
+    ["no session, storage not read yet", { me: null, stored: undefined }, "loading"],
+    ["no session, nothing stored", { me: null, stored: null }, "signedOut"],
+    ["no session, stored, network down", { me: null, stored, offline: true }, "offline"],
     [
       "no session, stored, API says signed out",
-      { saya: null, stored: tersimpan, signedOutConfirmed: true },
+      { me: null, stored, signedOutConfirmed: true },
       "signedOut",
     ],
-    ["no session, stored, still checking", { saya: null, stored: tersimpan }, "loading"],
-  ] as const)("%s", (_, keadaan, view) => {
-    expect(kajiankuView({ ...dasar, ...keadaan })).toBe(view);
+    ["no session, stored, still checking", { me: null, stored }, "loading"],
+  ] as const)("%s", (_, state, view) => {
+    expect(myLecturesView({ ...base, ...state })).toBe(view);
   });
 });
 
 describe("pekanTersimpan: offline, only pekan inside the stored range can be shown", () => {
-  const rentang = { dari: "2026-12-14", sampai: "2027-01-10" };
+  const range = { from: "2026-12-14", until: "2027-01-10" };
 
   it.each([
     ["2026-12-15", true],
@@ -63,7 +59,7 @@ describe("pekanTersimpan: offline, only pekan inside the stored range can be sho
     ["2027-01-10", true], // Ahad of the last stored pekan
     ["2027-01-11", false],
     ["2026-12-13", false], // Ahad of the previous pekan
-  ])("%s -> %s", (tanggal, ada) => {
-    expect(pekanTersimpan(rentang, tanggal)).toBe(ada);
+  ])("%s -> %s", (date, exists) => {
+    expect(savedWeek(range, date)).toBe(exists);
   });
 });

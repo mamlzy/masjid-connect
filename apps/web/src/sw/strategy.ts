@@ -20,7 +20,7 @@ export function cacheNames(version: string) {
 }
 
 /** Shell served for an offline navigation to Kajianku; the page fills in cached data. */
-export const KAJIANKU_SHELL = "/kajianku";
+export const MY_LECTURES_SHELL = "/kajianku";
 /** Shown for any other offline navigation. */
 export const OFFLINE_PAGE = "/offline.html";
 
@@ -50,7 +50,10 @@ export function strategyFor(request: RequestLike, origin: string): Strategy {
   if (url.origin !== origin) return { kind: "ignore" };
   if (request.mode === "navigate") {
     const path = url.pathname.replace(/\/+$/, "");
-    return { kind: "navigate", fallback: path === KAJIANKU_SHELL ? KAJIANKU_SHELL : OFFLINE_PAGE };
+    return {
+      kind: "navigate",
+      fallback: path === MY_LECTURES_SHELL ? MY_LECTURES_SHELL : OFFLINE_PAGE,
+    };
   }
   if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
     return { kind: "asset" };

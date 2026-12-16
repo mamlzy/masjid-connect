@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { kesiapanPush } from "../src/lib/kesiapan-push.ts";
-import { pesanPush } from "../src/sw/pesan-push.ts";
+import { pushReadiness } from "../src/lib/kesiapan-push.ts";
+import { pushMessage } from "../src/sw/pesan-push.ts";
 
 describe("pesanPush: isi push dari API menjadi notifikasi", () => {
   it("memakai judul, isi, tag, dan path tujuan", () => {
     expect(
-      pesanPush(
+      pushMessage(
         JSON.stringify({
           title: "Libur: Tafsir",
           body: "Sesi Rabu libur.",
@@ -31,15 +31,15 @@ describe("pesanPush: isi push dari API menjadi notifikasi", () => {
     ["protocol-relative", "//jahat.test/x"],
     ["bukan path", "javascript:alert(1)"],
   ])("tujuan %s diganti Beranda", (_, url) => {
-    expect(pesanPush(JSON.stringify({ title: "x", body: "y", url })).options.data.url).toBe("/");
+    expect(pushMessage(JSON.stringify({ title: "x", body: "y", url })).options.data.url).toBe("/");
   });
 
   it("isi rusak tetap menampilkan notifikasi umum", () => {
-    expect(pesanPush("bukan json")).toMatchObject({
+    expect(pushMessage("bukan json")).toMatchObject({
       title: "Masjid Connect",
       options: { body: "", data: { url: "/" } },
     });
-    expect(pesanPush(undefined).title).toBe("Masjid Connect");
+    expect(pushMessage(undefined).title).toBe("Masjid Connect");
   });
 });
 
@@ -51,26 +51,31 @@ const ANDROID =
   "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
 describe("kesiapanPush: bisa berlangganan push di perangkat ini?", () => {
-  const dukung = { maxTouchPoints: 0, standalone: false, adaPush: true };
+  const supported = { maxTouchPoints: 0, standalone: false, hasPush: true };
 
   it("iPhone yang belum memasang web ke homescreen diminta memasangnya dulu", () => {
-    expect(kesiapanPush({ ...dukung, userAgent: IPHONE, maxTouchPoints: 5, adaPush: false })).toBe(
-      "pasang_dulu",
-    );
     expect(
-      kesiapanPush({ ...dukung, userAgent: IPAD_DESKTOP_MODE, maxTouchPoints: 5, adaPush: false }),
-    ).toBe("pasang_dulu");
+      pushReadiness({ ...supported, userAgent: IPHONE, maxTouchPoints: 5, hasPush: false }),
+    ).toBe("install_first");
+    expect(
+      pushReadiness({
+        ...supported,
+        userAgent: IPAD_DESKTOP_MODE,
+        maxTouchPoints: 5,
+        hasPush: false,
+      }),
+    ).toBe("install_first");
   });
 
   it("iPhone dengan web terpasang bisa", () => {
     expect(
-      kesiapanPush({ ...dukung, userAgent: IPHONE, maxTouchPoints: 5, standalone: true }),
-    ).toBe("siap");
+      pushReadiness({ ...supported, userAgent: IPHONE, maxTouchPoints: 5, standalone: true }),
+    ).toBe("ready");
   });
 
   it("Android/desktop dengan Push API bisa; tanpa Push API tidak didukung", () => {
-    expect(kesiapanPush({ ...dukung, userAgent: ANDROID })).toBe("siap");
-    expect(kesiapanPush({ ...dukung, userAgent: IPAD_DESKTOP_MODE })).toBe("siap");
-    expect(kesiapanPush({ ...dukung, userAgent: ANDROID, adaPush: false })).toBe("tidak_didukung");
+    expect(pushReadiness({ ...supported, userAgent: ANDROID })).toBe("ready");
+    expect(pushReadiness({ ...supported, userAgent: IPAD_DESKTOP_MODE })).toBe("ready");
+    expect(pushReadiness({ ...supported, userAgent: ANDROID, hasPush: false })).toBe("unsupported");
   });
 });

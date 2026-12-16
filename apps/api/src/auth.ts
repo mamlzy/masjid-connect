@@ -1,4 +1,4 @@
-import type { Pengguna } from "@workspace/api";
+import type { User } from "@workspace/api";
 import { accounts, users, sessions, verifications, type Db } from "@workspace/db";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -16,8 +16,8 @@ export interface AuthConfig {
 }
 
 /** First word of the Google name, used as the default nama tampilan. */
-export function namaDepan(nama: string): string {
-  return nama.trim().split(/\s+/)[0] || "Pengguna";
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || "Pengguna";
 }
 
 /**
@@ -51,7 +51,7 @@ export function authOptions(db: Db, config: AuthConfig) {
       user: {
         create: {
           before: async (user) => ({
-            data: { ...user, displayName: namaDepan(user.name) },
+            data: { ...user, displayName: firstName(user.name) },
           }),
         },
       },
@@ -78,11 +78,11 @@ export function createAuth(db: Db, config: AuthConfig) {
 export interface AuthServer {
   handler(request: Request): Promise<Response>;
   api: {
-    getSession(options: { headers: Headers }): Promise<{ user: SesiUser } | null>;
+    getSession(options: { headers: Headers }): Promise<{ user: SessionUser } | null>;
   };
 }
 
-interface SesiUser {
+interface SessionUser {
   id: string;
   email: string;
   displayName?: string | null;
@@ -91,13 +91,13 @@ interface SesiUser {
 }
 
 /** Map a better-auth session user onto the app's own Pengguna. */
-export function penggunaDariSesi(user: SesiUser, adminEmails: string[]): Pengguna {
+export function userFromSession(user: SessionUser, adminEmails: string[]): User {
   return {
     id: user.id,
     email: user.email,
-    namaTampilan: user.displayName ?? null,
-    peran: adminEmails.includes(user.email.toLowerCase()) ? "admin" : "pengguna",
-    ditahan: user.onHold ?? false,
-    dibuatPada: user.createdAt,
+    displayName: user.displayName ?? null,
+    role: adminEmails.includes(user.email.toLowerCase()) ? "admin" : "user",
+    onHold: user.onHold ?? false,
+    createdAt: user.createdAt,
   };
 }

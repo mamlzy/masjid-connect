@@ -1,162 +1,162 @@
 import { type Db, osmImports, lectures, type CorrectableField, places } from "@workspace/db";
-import { tebakJenisOsm } from "@workspace/db/osm";
+import { guessOsmKind } from "@workspace/db/osm";
 import { and, eq, isNotNull, lt, not, sql } from "drizzle-orm";
 
-import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
+import { timeZoneFromCoordinates } from "../zona-waktu.ts";
 
 /** Satu fitur OSM yang sudah diurai; area sudah diubah menjadi titik tengahnya. */
-export interface FiturOsm {
-  tipe: "node" | "way" | "relation";
+export interface OsmFeature {
+  type: "node" | "way" | "relation";
   id: number;
-  lokasi: { lng: number; lat: number };
+  location: { lng: number; lat: number };
   tags: Record<string, string>;
 }
 
-export interface OpsiImpor {
+export interface ImportOptions {
   /** Waktu impor, dari Clock. */
-  waktu: Date;
+  now: Date;
   /** URL atau nama berkas ekstrak, untuk catatan impor. */
-  sumber: string;
+  source: string;
   /**
    * Sembunyikan Tempat OSM yang tidak ada di `fitur` (default: true). Matikan untuk
    * ekstrak sebagian (misal satu pulau), karena di luar ekstrak semuanya "hilang".
    */
-  sembunyikanYangHilang?: boolean;
+  hideMissing?: boolean;
 }
 
-export interface HasilImpor {
-  dibuat: number;
-  diperbarui: number;
-  disembunyikan: number;
+export interface ImportResult {
+  created: number;
+  updated: number;
+  hidden: number;
   /** Fitur yang bukan masjid/musholla atau berada di luar WIB/WITA/WIT. */
-  dilewati: number;
+  skipped: number;
 }
 
-const UKURAN_BATCH = 1000;
+const BATCH_SIZE = 1000;
 
 /**
  * Tempat yang punya Kajian (selain yang Ditolak) tidak disembunyikan saat hilang dari OSM,
  * supaya kontribusi jamaah tetap bisa ditemukan. Kajian Berhenti tetap dihitung.
  */
-const punyaKajian = sql<boolean>`exists (
+const hasLecture = sql<boolean>`exists (
   select 1 from ${lectures} where ${lectures.placeId} = ${places.id} and ${lectures.status} <> 'rejected'
 )`;
 
 /** Saringan ADR 0002. Ekstrak sudah disaring osmium; ini menjaga inti tetap benar sendiri. */
-function tempatIbadahMuslim(tags: FiturOsm["tags"]): boolean {
+function muslimWorshipPlace(tags: OsmFeature["tags"]): boolean {
   return tags.amenity === "place_of_worship" && tags.religion === "muslim";
 }
 
 /** `addr:full`, atau "jalan No. nomor, kota" dari tag addr:* yang ada; null bila kosong. */
-function alamatDariTag(tags: FiturOsm["tags"]): string | null {
-  const lengkap = tags["addr:full"]?.trim();
-  if (lengkap) return lengkap;
-  const nomor = tags["addr:housenumber"]?.trim();
-  const jalan = [
+function addressFromTags(tags: OsmFeature["tags"]): string | null {
+  const full = tags["addr:full"]?.trim();
+  if (full) return full;
+  const number = tags["addr:housenumber"]?.trim();
+  const street = [
     tags["addr:street"]?.trim(),
-    nomor && (/^no/i.test(nomor) ? nomor : `No. ${nomor}`),
+    number && (/^no/i.test(number) ? number : `No. ${number}`),
   ]
     .filter(Boolean)
     .join(" ");
-  const bagian = [jalan, tags["addr:city"]?.trim()].filter(Boolean);
-  return bagian.length > 0 ? bagian.join(", ") : null;
+  const sections = [street, tags["addr:city"]?.trim()].filter(Boolean);
+  return sections.length > 0 ? sections.join(", ") : null;
 }
 
 /** Nilai dari OSM, kecuali Pengguna sudah mengoreksi `kolom`; nilai koreksinya dipertahankan. */
-function kecualiDikoreksi(kolom: CorrectableField, namaKolomSql: string) {
-  const c = sql.identifier(namaKolomSql);
-  return sql`case when ${kolom} = any(${places.correctedFields}) then ${places}.${c} else excluded.${c} end`;
+function exceptCorrected(column: CorrectableField, sqlColumnName: string) {
+  const c = sql.identifier(sqlColumnName);
+  return sql`case when ${column} = any(${places.correctedFields}) then ${places}.${c} else excluded.${c} end`;
 }
 
 /**
  * Inti impor OSM (ADR 0002): mengubah fitur OSM menjadi Tempat Terverifikasi lewat
  * upsert berdasarkan id OSM.
  */
-export async function imporTempatOsm(
+export async function importOsmPlaces(
   db: Db,
-  fitur: Iterable<FiturOsm>,
-  opsi: OpsiImpor,
-): Promise<HasilImpor> {
-  const hasil: HasilImpor = { dibuat: 0, diperbarui: 0, disembunyikan: 0, dilewati: 0 };
-  const baris: (typeof places.$inferInsert)[] = [];
-  const terlihat = new Set<string>();
-  for (const f of fitur) {
+  feature: Iterable<OsmFeature>,
+  options: ImportOptions,
+): Promise<ImportResult> {
+  const result: ImportResult = { created: 0, updated: 0, hidden: 0, skipped: 0 };
+  const rows: (typeof places.$inferInsert)[] = [];
+  const seen = new Set<string>();
+  for (const f of feature) {
     // osmium bisa mengekspor satu way tertutup dua kali (garis dan area); ambil yang pertama.
-    const kunci = `${f.tipe}/${f.id}`;
-    if (terlihat.has(kunci)) continue;
-    terlihat.add(kunci);
-    const zonaWaktu =
-      tempatIbadahMuslim(f.tags) && zonaWaktuDariKoordinat(f.lokasi.lat, f.lokasi.lng);
-    if (!zonaWaktu) {
-      hasil.dilewati++;
+    const key = `${f.type}/${f.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const timeZone =
+      muslimWorshipPlace(f.tags) && timeZoneFromCoordinates(f.location.lat, f.location.lng);
+    if (!timeZone) {
+      result.skipped++;
       continue;
     }
-    const nama = f.tags.name?.trim() || "Masjid";
-    baris.push({
-      osmType: f.tipe,
+    const name = f.tags.name?.trim() || "Masjid";
+    rows.push({
+      osmType: f.type,
       osmId: f.id,
-      name: nama,
-      kind: tebakJenisOsm(nama),
-      location: { x: f.lokasi.lng, y: f.lokasi.lat },
-      timeZone: zonaWaktu,
-      address: alamatDariTag(f.tags),
+      name,
+      kind: guessOsmKind(name),
+      location: { x: f.location.lng, y: f.location.lat },
+      timeZone,
+      address: addressFromTags(f.tags),
       commonsRef: f.tags.wikimedia_commons ?? null,
       status: "verified",
-      osmLastSeenAt: opsi.waktu,
-      createdAt: opsi.waktu,
+      osmLastSeenAt: options.now,
+      createdAt: options.now,
     });
   }
   await db.transaction(async (tx) => {
-    for (let i = 0; i < baris.length; i += UKURAN_BATCH) {
-      const tersimpan = await tx
+    for (let i = 0; i < rows.length; i += BATCH_SIZE) {
+      const stored = await tx
         .insert(places)
-        .values(baris.slice(i, i + UKURAN_BATCH))
+        .values(rows.slice(i, i + BATCH_SIZE))
         .onConflictDoUpdate({
           target: [places.osmType, places.osmId],
           set: {
-            name: kecualiDikoreksi("name", "name"),
-            kind: kecualiDikoreksi("kind", "kind"),
-            address: kecualiDikoreksi("address", "address"),
-            location: kecualiDikoreksi("location", "location"),
+            name: exceptCorrected("name", "name"),
+            kind: exceptCorrected("kind", "kind"),
+            address: exceptCorrected("address", "address"),
+            location: exceptCorrected("location", "location"),
             // Zona waktu mengikuti lokasi: bila lokasi dikoreksi, zonanya ikut dipertahankan.
-            timeZone: kecualiDikoreksi("location", "time_zone"),
-            commonsRef: kecualiDikoreksi("commonsRef", "commons_ref"),
+            timeZone: exceptCorrected("location", "time_zone"),
+            commonsRef: exceptCorrected("commonsRef", "commons_ref"),
             osmLastSeenAt: sql`excluded.osm_last_seen_at`,
             hidden: false,
           },
         })
         // xmax = 0 hanya pada baris yang baru dibuat oleh INSERT ini.
-        .returning({ baru: sql<boolean>`(xmax = 0)` });
-      for (const { baru } of tersimpan) {
-        if (baru) hasil.dibuat++;
-        else hasil.diperbarui++;
+        .returning({ inserted: sql<boolean>`(xmax = 0)` });
+      for (const { inserted } of stored) {
+        if (inserted) result.created++;
+        else result.updated++;
       }
     }
 
-    if (opsi.sembunyikanYangHilang ?? true) {
-      const disembunyikan = await tx
+    if (options.hideMissing ?? true) {
+      const hidden = await tx
         .update(places)
         .set({ hidden: true })
         .where(
           and(
             isNotNull(places.osmId),
-            lt(places.osmLastSeenAt, opsi.waktu),
+            lt(places.osmLastSeenAt, options.now),
             eq(places.hidden, false),
-            not(punyaKajian),
+            not(hasLecture),
           ),
         )
         .returning({ id: places.id });
-      hasil.disembunyikan = disembunyikan.length;
+      result.hidden = hidden.length;
     }
 
     await tx.insert(osmImports).values({
-      ranAt: opsi.waktu,
-      source: opsi.sumber,
-      created: hasil.dibuat,
-      updated: hasil.diperbarui,
-      hidden: hasil.disembunyikan,
-      skipped: hasil.dilewati,
+      ranAt: options.now,
+      source: options.source,
+      created: result.created,
+      updated: result.updated,
+      hidden: result.hidden,
+      skipped: result.skipped,
     });
   });
-  return hasil;
+  return result;
 }

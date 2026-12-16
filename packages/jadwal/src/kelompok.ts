@@ -1,31 +1,25 @@
 import { CalculationMethod, Coordinates, PrayerTimes } from "adhan";
 
-import { jadwalSholat, type LokasiSholat } from "./sholat.ts";
-import type { Tanggal } from "./tanggal.ts";
-import { instanKeJamLokal, type Jam } from "./zona.ts";
+import { prayerSchedule, type PrayerLocation } from "./sholat.ts";
+import type { DateOption } from "./tanggal.ts";
+import { instantToLocalTime, type Time } from "./zona.ts";
 
 /** Bagian hari menurut waktu sholat, untuk timeline Kajianku. */
-export type KelompokWaktu = "subuh" | "pagi_siang" | "ashar" | "maghrib" | "isya";
+export type TimeGroup = "fajr" | "morning" | "asr" | "maghrib" | "isha";
 
 /** Urutan kelompok dalam sehari. */
-export const KELOMPOK_WAKTU: readonly KelompokWaktu[] = [
-  "subuh",
-  "pagi_siang",
-  "ashar",
-  "maghrib",
-  "isya",
-];
+export const TIME_GROUPS: readonly TimeGroup[] = ["fajr", "morning", "asr", "maghrib", "isha"];
 
-const NAMA: Record<KelompokWaktu, string> = {
-  subuh: "Ba'da Subuh",
-  pagi_siang: "Pagi – Siang",
-  ashar: "Ba'da Ashar",
+const NAMES: Record<TimeGroup, string> = {
+  fajr: "Ba'da Subuh",
+  morning: "Pagi – Siang",
+  asr: "Ba'da Ashar",
   maghrib: "Ba'da Maghrib",
-  isya: "Ba'da Isya",
+  isha: "Ba'da Isya",
 };
 
-export function namaKelompokWaktu(kelompok: KelompokWaktu): string {
-  return NAMA[kelompok];
+export function timeGroupName(group: TimeGroup): string {
+  return NAMES[group];
 }
 
 /**
@@ -34,22 +28,22 @@ export function namaKelompokWaktu(kelompok: KelompokWaktu): string {
  * pagi–siang (termasuk ba'da Dzuhur) sampai Ashar, lalu Ashar, Maghrib, Isya.
  * Sesi sebelum Subuh masuk ba'da Subuh, karena itu kelompok paling awal.
  */
-export function kelompokWaktu(lokasi: LokasiSholat, tanggal: Tanggal, jam: Jam): KelompokWaktu {
-  const sholat = jadwalSholat(lokasi, tanggal);
-  if (jam >= sholat.isha.jam) return "isya";
-  if (jam >= sholat.maghrib.jam) return "maghrib";
-  if (jam >= sholat.asr.jam) return "ashar";
-  if (jam >= terbit(lokasi, tanggal)) return "pagi_siang";
-  return "subuh";
+export function timeGroup(location: PrayerLocation, date: DateOption, time: Time): TimeGroup {
+  const prayer = prayerSchedule(location, date);
+  if (time >= prayer.isha.time) return "isha";
+  if (time >= prayer.maghrib.time) return "maghrib";
+  if (time >= prayer.asr.time) return "asr";
+  if (time >= sunrise(location, date)) return "morning";
+  return "fajr";
 }
 
 /** Jam matahari terbit lokal Tempat (tidak bergantung sudut Subuh/Isya). */
-function terbit(lokasi: LokasiSholat, tanggal: Tanggal): Jam {
-  const [y, m, d] = tanggal.split("-").map(Number);
+function sunrise(location: PrayerLocation, date: DateOption): Time {
+  const [y, m, d] = date.split("-").map(Number);
   const pt = new PrayerTimes(
-    new Coordinates(lokasi.lat, lokasi.lng),
+    new Coordinates(location.lat, location.lng),
     new Date(y!, m! - 1, d!),
     CalculationMethod.Other(),
   );
-  return instanKeJamLokal(pt.sunrise, lokasi.zonaWaktu);
+  return instantToLocalTime(pt.sunrise, location.timeZone);
 }

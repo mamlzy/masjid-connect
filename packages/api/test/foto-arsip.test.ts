@@ -4,120 +4,116 @@ import { places as tabelTempat } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { sinkronkanFotoArsip } from "../src/foto/arsip.ts";
+import { syncArchivePhotos } from "../src/foto/arsip.ts";
 import { commonsHttp } from "../src/foto/commons.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamTempat } from "./support/tanam.ts";
+import { seedPlace } from "./support/tanam.ts";
 
 /** Jawaban asli API Commons (dipangkas) untuk sebuah Category. */
-const JAWABAN_KATEGORI = JSON.parse(
+const CATEGORY_RESPONSE = JSON.parse(
   readFileSync(new URL("./fixtures/commons-kategori.json", import.meta.url), "utf8"),
 );
 
 /** fetch palsu: mencatat permintaan dan menjawab dengan `jawab(url)`. */
-function fetchPalsu(jawab: (url: URL) => unknown = () => JAWABAN_KATEGORI) {
-  const permintaan: { url: URL; headers: Headers }[] = [];
+function fakeFetch(respond: (url: URL) => unknown = () => CATEGORY_RESPONSE) {
+  const requests: { url: URL; headers: Headers }[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
-    permintaan.push({ url, headers: new Headers(init?.headers) });
-    const isi = jawab(url);
-    if (isi instanceof Error) throw isi;
-    return Response.json(isi);
+    requests.push({ url, headers: new Headers(init?.headers) });
+    const content = respond(url);
+    if (content instanceof Error) throw content;
+    return Response.json(content);
   };
-  return { fetch: fetch as typeof globalThis.fetch, permintaan };
+  return { fetch: fetch as typeof globalThis.fetch, requests };
 }
 
 describe("Foto Arsip", () => {
   const t = useSeam1();
 
   it("tampil dengan atribusi dan lisensi untuk Tempat yang punya referensi Commons", async () => {
-    const tempat = await tanamTempat(t.db, { commonsRef: "Category:Istiqlal Mosque" });
-    const tanpa = await tanamTempat(t.db, { name: "Tanpa Commons", location: { x: 107, y: -6.9 } });
-    const { fetch, permintaan } = fetchPalsu();
+    const place = await seedPlace(t.db, { commonsRef: "Category:Istiqlal Mosque" });
+    const without = await seedPlace(t.db, { name: "Tanpa Commons", location: { x: 107, y: -6.9 } });
+    const { fetch, requests } = fakeFetch();
 
-    await sinkronkanFotoArsip(t.db, commonsHttp({ fetch }), { waktu: t.clock.now() });
+    await syncArchivePhotos(t.db, commonsHttp({ fetch }), { now: t.clock.now() });
 
-    expect(permintaan).toHaveLength(1);
-    const [{ url, headers }] = [permintaan[0]!];
+    expect(requests).toHaveLength(1);
+    const [{ url, headers }] = [requests[0]!];
     expect(url.origin + url.pathname).toBe("https://commons.wikimedia.org/w/api.php");
     expect(url.searchParams.get("generator")).toBe("categorymembers");
     expect(url.searchParams.get("gcmtitle")).toBe("Category:Istiqlal Mosque");
     expect(headers.get("user-agent")).toMatch(/MasjidConnect/);
 
-    const { arsip } = await t.anonim().foto.tempat({ tempatId: tempat.id });
+    const { archive } = await t.anonymous().photo.place({ placeId: place.id });
     // Berkas non-gambar (audio) dilewati.
-    expect(arsip).toEqual([
+    expect(archive).toEqual([
       {
-        berkas: "Barack Obama's limousine at Istiqlal Mosque.jpg",
+        file: "Barack Obama's limousine at Istiqlal Mosque.jpg",
         thumbnail:
           "https://commons.wikimedia.org/wiki/Special:FilePath/Barack_Obama's_limousine_at_Istiqlal_Mosque.jpg?width=640",
-        halaman:
-          "https://commons.wikimedia.org/wiki/File:Barack_Obama%27s_limousine_at_Istiqlal_Mosque.jpg",
-        pembuat: "Pete Souza",
-        lisensi: "Public domain",
-        lisensiUrl: null,
-        lebar: 4096,
-        tinggi: 2731,
+        page: "https://commons.wikimedia.org/wiki/File:Barack_Obama%27s_limousine_at_Istiqlal_Mosque.jpg",
+        author: "Pete Souza",
+        license: "Public domain",
+        licenseUrl: null,
+        width: 4096,
+        height: 2731,
       },
       {
-        berkas: "Ablution fountain Istiqlal Mosque Jakarta.jpg",
+        file: "Ablution fountain Istiqlal Mosque Jakarta.jpg",
         thumbnail:
           "https://commons.wikimedia.org/wiki/Special:FilePath/Ablution_fountain_Istiqlal_Mosque_Jakarta.jpg?width=640",
-        halaman:
-          "https://commons.wikimedia.org/wiki/File:Ablution_fountain_Istiqlal_Mosque_Jakarta.jpg",
-        pembuat: "Aisha Tanduk",
-        lisensi: "CC BY-SA 4.0",
-        lisensiUrl: "https://creativecommons.org/licenses/by-sa/4.0",
-        lebar: 3072,
-        tinggi: 4080,
+        page: "https://commons.wikimedia.org/wiki/File:Ablution_fountain_Istiqlal_Mosque_Jakarta.jpg",
+        author: "Aisha Tanduk",
+        license: "CC BY-SA 4.0",
+        licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0",
+        width: 3072,
+        height: 4080,
       },
     ]);
-    expect((await t.anonim().foto.tempat({ tempatId: tanpa.id })).arsip).toEqual([]);
+    expect((await t.anonymous().photo.place({ placeId: without.id })).archive).toEqual([]);
   });
 
   it("hanya menelusuri ulang referensi yang baru atau berubah, dan membuang yang hilang", async () => {
-    const tempat = await tanamTempat(t.db, { commonsRef: "Category:Istiqlal Mosque" });
-    const satuBerkas = {
-      query: { pages: [{ ...JAWABAN_KATEGORI.query.pages[1], title: "File:Menara.jpg" }] },
+    const place = await seedPlace(t.db, { commonsRef: "Category:Istiqlal Mosque" });
+    const singleFile = {
+      query: { pages: [{ ...CATEGORY_RESPONSE.query.pages[1], title: "File:Menara.jpg" }] },
     };
-    const { fetch, permintaan } = fetchPalsu((url) =>
-      url.searchParams.get("titles") === "File:Menara.jpg" ? satuBerkas : JAWABAN_KATEGORI,
+    const { fetch, requests } = fakeFetch((url) =>
+      url.searchParams.get("titles") === "File:Menara.jpg" ? singleFile : CATEGORY_RESPONSE,
     );
-    const sumber = commonsHttp({ fetch });
-    const sinkron = () => sinkronkanFotoArsip(t.db, sumber, { waktu: t.clock.now() });
-    const arsip = async () =>
-      (await t.anonim().foto.tempat({ tempatId: tempat.id })).arsip.map((a) => a.berkas);
+    const source = commonsHttp({ fetch });
+    const sync = () => syncArchivePhotos(t.db, source, { now: t.clock.now() });
+    const archive = async () =>
+      (await t.anonymous().photo.place({ placeId: place.id })).archive.map((a) => a.file);
 
-    expect(await sinkron()).toEqual({ disinkron: 1, dibersihkan: 0, gagal: 0 });
-    expect(await sinkron()).toEqual({ disinkron: 0, dibersihkan: 0, gagal: 0 });
-    expect(permintaan).toHaveLength(1);
+    expect(await sync()).toEqual({ synced: 1, cleaned: 0, failed: 0 });
+    expect(await sync()).toEqual({ synced: 0, cleaned: 0, failed: 0 });
+    expect(requests).toHaveLength(1);
 
     // Impor ulang atau Usulan Edit mengganti referensinya.
-    const ganti = (referensiCommons: string | null) =>
-      t.db
-        .update(tabelTempat)
-        .set({ commonsRef: referensiCommons })
-        .where(eq(tabelTempat.id, tempat.id));
-    await ganti("File:Menara.jpg");
-    expect(await sinkron()).toMatchObject({ disinkron: 1 });
-    expect(permintaan.at(-1)!.url.searchParams.get("titles")).toBe("File:Menara.jpg");
-    expect(await arsip()).toEqual(["Menara.jpg"]);
+    const replace = (commonsRef: string | null) =>
+      t.db.update(tabelTempat).set({ commonsRef }).where(eq(tabelTempat.id, place.id));
+    await replace("File:Menara.jpg");
+    expect(await sync()).toMatchObject({ synced: 1 });
+    expect(requests.at(-1)!.url.searchParams.get("titles")).toBe("File:Menara.jpg");
+    expect(await archive()).toEqual(["Menara.jpg"]);
 
-    await ganti(null);
-    expect(await sinkron()).toEqual({ disinkron: 0, dibersihkan: 1, gagal: 0 });
-    expect(await arsip()).toEqual([]);
+    await replace(null);
+    expect(await sync()).toEqual({ synced: 0, cleaned: 1, failed: 0 });
+    expect(await archive()).toEqual([]);
   });
 
   it("Tempat yang gagal ditelusuri dicoba lagi pada sinkron berikutnya", async () => {
-    const tempat = await tanamTempat(t.db, { commonsRef: "Category:Istiqlal Mosque" });
-    let putus = true;
-    const { fetch } = fetchPalsu(() => (putus ? new Error("jaringan putus") : JAWABAN_KATEGORI));
-    const sinkron = () =>
-      sinkronkanFotoArsip(t.db, commonsHttp({ fetch }), { waktu: t.clock.now() });
+    const place = await seedPlace(t.db, { commonsRef: "Category:Istiqlal Mosque" });
+    let disconnect = true;
+    const { fetch } = fakeFetch(() =>
+      disconnect ? new Error("jaringan putus") : CATEGORY_RESPONSE,
+    );
+    const sync = () => syncArchivePhotos(t.db, commonsHttp({ fetch }), { now: t.clock.now() });
 
-    expect(await sinkron()).toEqual({ disinkron: 0, dibersihkan: 0, gagal: 1 });
-    putus = false;
-    expect(await sinkron()).toEqual({ disinkron: 1, dibersihkan: 0, gagal: 0 });
-    expect((await t.anonim().foto.tempat({ tempatId: tempat.id })).arsip).toHaveLength(2);
+    expect(await sync()).toEqual({ synced: 0, cleaned: 0, failed: 1 });
+    disconnect = false;
+    expect(await sync()).toEqual({ synced: 1, cleaned: 0, failed: 0 });
+    expect((await t.anonymous().photo.place({ placeId: place.id })).archive).toHaveLength(2);
   });
 });

@@ -2,91 +2,91 @@ import { lectures, lectureSpeakers, speakers, places, type Db } from "@workspace
 import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { PemateriRingkasSchema, StatusTampilSchema } from "../kajian/schema.ts";
-import { ringkasPemateri } from "../kajian/sesi.ts";
-import { publik } from "../procedures.ts";
+import { SpeakerSummarySchema, VisibilityStatusSchema } from "../kajian/schema.ts";
+import { summarizeSpeaker } from "../kajian/sesi.ts";
+import { publicProcedure } from "../procedures.ts";
 import {
-  KAJIAN_DAN_TEMPAT_TAMPIL,
-  PEMATERI_TAMPIL,
-  TEMPAT_TAMPIL,
-  statusTampil,
+  VISIBLE_LECTURE_AND_PLACE,
+  VISIBLE_SPEAKER,
+  VISIBLE_PLACE,
+  visibilityStatus,
   latLng,
 } from "../tampil.ts";
 
-const LokasiSchema = z.object({
+const LocationSchema = z.object({
   lng: z.number().min(-180).max(180),
   lat: z.number().min(-90).max(90),
 });
 
-const HasilPemateriSchema = PemateriRingkasSchema.extend({
+const SpeakerResultSchema = SpeakerSummarySchema.extend({
   alias: z.array(z.string()),
   /** Jarak ke Tempat terdekat tempat ia mengisi; null tanpa lokasi pencari atau tanpa Kajian. */
-  jarakMeter: z.number().nullable(),
+  distanceMeters: z.number().nullable(),
 });
 
-const HasilTempatSchema = z.object({
+const PlaceResultSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-  nama: z.string(),
-  alamat: z.string().nullable(),
-  lokasi: LokasiSchema,
-  status: StatusTampilSchema,
+  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  name: z.string(),
+  address: z.string().nullable(),
+  location: LocationSchema,
+  status: VisibilityStatusSchema,
   /** Jarak dari lokasi pencari, null bila lokasinya tidak dikirim. */
-  jarakMeter: z.number().nullable(),
+  distanceMeters: z.number().nullable(),
 });
 
-const HasilKajianSchema = z.object({
+const LectureResultSchema = z.object({
   id: z.uuid(),
-  judul: z.string(),
-  tema: z.string().nullable(),
-  status: StatusTampilSchema,
-  tempat: z.object({ id: z.uuid(), nama: z.string() }),
-  pemateri: z.array(PemateriRingkasSchema),
-  jarakMeter: z.number().nullable(),
+  title: z.string(),
+  topic: z.string().nullable(),
+  status: VisibilityStatusSchema,
+  place: z.object({ id: z.uuid(), name: z.string() }),
+  speakers: z.array(SpeakerSummarySchema),
+  distanceMeters: z.number().nullable(),
 });
 
 /** Batas kecocokan trigram (0..1). Salah ketik ringan seperti "istiklal" skornya 0.5. */
-export const AMBANG = 0.4;
+export const THRESHOLD = 0.4;
 /** Hasil per kelompok. */
-const BATAS = 8;
+const LIMIT = 8;
 /** Hasil `cari.tempat` (kotak pencarian peta). */
-const BATAS_KOTAK_PETA = 3;
+const MAP_BOX_LIMIT = 3;
 
 /** Penalti jarak: tiap 50 km mengurangi skor 1, paling banyak 0.3 (lihat `urutan`). */
-const METER_PER_SKOR = 50_000;
-const PENALTI_JARAK_MAKS = 0.3;
+const METERS_PER_SCORE = 50_000;
+const MAX_DISTANCE_PENALTY = 0.3;
 
-type Lokasi = z.infer<typeof LokasiSchema>;
+type Location = z.infer<typeof LocationSchema>;
 /** Db atau transaksinya; pencarian berjalan dalam satu transaksi (lihat `gabungan`). */
-type Kueri = Pick<Db, "select">;
+type Query = Pick<Db, "select">;
 
 /** Jarak (meter) dari kolom geometri Tempat ke lokasi pencari. */
-function jarakDari(kolom: SQL | typeof places.location, lokasi: Lokasi) {
-  return sql`ST_Distance((${kolom})::geography, ST_SetSRID(ST_MakePoint(${lokasi.lng}, ${lokasi.lat}), 4326)::geography)`;
+function distanceFrom(column: SQL | typeof places.location, location: Location) {
+  return sql`ST_Distance((${column})::geography, ST_SetSRID(ST_MakePoint(${location.lng}, ${location.lat}), 4326)::geography)`;
 }
 
 /**
  * Urutan hasil: kecocokan teks dikurangi penalti jarak, sehingga hasil yang sama
  * cocoknya didahulukan yang dekat, tapi yang jauh dan jauh lebih cocok tetap di atas.
  */
-function urutan(skor: SQL<number>, jarak: SQL | null) {
-  if (!jarak) return [sql`${skor} DESC`];
+function order(score: SQL<number>, distance: SQL | null) {
+  if (!distance) return [sql`${score} DESC`];
   return [
-    sql`${skor} - least(coalesce(${jarak}, 'Infinity') / ${METER_PER_SKOR}, ${PENALTI_JARAK_MAKS}) DESC`,
-    sql`${jarak} ASC NULLS LAST`,
+    sql`${score} - least(coalesce(${distance}, 'Infinity') / ${METERS_PER_SCORE}, ${MAX_DISTANCE_PENALTY}) DESC`,
+    sql`${distance} ASC NULLS LAST`,
   ];
 }
 
-const angkaAtauNull = (x: unknown) => (x == null ? null : Number(x));
+const numberOrNull = (x: unknown) => (x == null ? null : Number(x));
 
 /** Gelar yang sering ikut diketik tapi bukan bagian nama ("ustadz adi hidayat"). */
-const GELAR =
+const HONORIFICS =
   /^(ustadzah|ustadz|ustazah|ustaz|ustad|ust|ustdzh|syaikh|syekh|syeikh|kh|dr|prof|lc)\.?$/i;
 
 /** Kueri tanpa kata gelar, kecuali bila kuerinya hanya gelar. */
-export function tanpaGelar(q: string): string {
-  const kata = q.split(/\s+/).filter((k) => !GELAR.test(k));
-  return kata.length ? kata.join(" ") : q;
+export function withoutHonorific(q: string): string {
+  const words = q.split(/\s+/).filter((k) => !HONORIFICS.test(k));
+  return words.length ? words.join(" ") : q;
 }
 
 /**
@@ -94,161 +94,163 @@ export function tanpaGelar(q: string): string {
  * Teks pendek (singkatan seperti "UAH") dibandingkan utuh, karena word_similarity
  * menganggap "UAH" dan "UAS" cukup mirip.
  */
-export function skorPemateri(q: string) {
+export function speakerScore(q: string) {
   return sql<number>`(
     SELECT max(CASE WHEN length(x) <= 4 THEN similarity(${q}, x) ELSE word_similarity(${q}, x) END)
     FROM unnest(ARRAY[${speakers.name}] || ${speakers.aliases}) AS x
   )`;
 }
 
-async function cariPemateri(db: Kueri, q: string, lokasi: Lokasi | undefined) {
-  const skor = skorPemateri(tanpaGelar(q));
+async function searchSpeakers(db: Query, q: string, location: Location | undefined) {
+  const score = speakerScore(withoutHonorific(q));
   // Jarak Pemateri = Tempat terdekat tempat ia mengisi Kajian yang tampil.
-  const jarak = lokasi
+  const distance = location
     ? sql`(
-        SELECT min(${jarakDari(places.location, lokasi)})
+        SELECT min(${distanceFrom(places.location, location)})
         FROM ${lectureSpeakers}
         JOIN ${lectures} ON ${lectures.id} = ${lectureSpeakers.lectureId}
         JOIN ${places} ON ${places.id} = ${lectures.placeId}
-        WHERE ${lectureSpeakers.speakerId} = ${speakers.id} AND ${KAJIAN_DAN_TEMPAT_TAMPIL}
+        WHERE ${lectureSpeakers.speakerId} = ${speakers.id} AND ${VISIBLE_LECTURE_AND_PLACE}
       )`
     : null;
   const rows = await db
-    .select({ pemateri: speakers, jarak: jarak ?? sql`NULL` })
+    .select({ speakers, distance: distance ?? sql`NULL` })
     .from(speakers)
-    .where(and(PEMATERI_TAMPIL, sql`${skor} >= ${AMBANG}`))
-    .orderBy(...urutan(skor, jarak), asc(speakers.id))
-    .limit(BATAS);
+    .where(and(VISIBLE_SPEAKER, sql`${score} >= ${THRESHOLD}`))
+    .orderBy(...order(score, distance), asc(speakers.id))
+    .limit(LIMIT);
   return rows.map((r) => ({
-    ...ringkasPemateri(r.pemateri),
-    alias: r.pemateri.aliases,
-    jarakMeter: angkaAtauNull(r.jarak),
+    ...summarizeSpeaker(r.speakers),
+    alias: r.speakers.aliases,
+    distanceMeters: numberOrNull(r.distance),
   }));
 }
 
-async function cariTempat(db: Kueri, q: string, lokasi: Lokasi | undefined, batas = BATAS) {
-  const skor = sql<number>`word_similarity(${q}, ${places.name})`;
-  const jarak = lokasi ? jarakDari(places.location, lokasi) : null;
+async function searchPlaces(db: Query, q: string, location: Location | undefined, limit = LIMIT) {
+  const score = sql<number>`word_similarity(${q}, ${places.name})`;
+  const distance = location ? distanceFrom(places.location, location) : null;
   const rows = await db
-    .select({ tempat: places, jarak: jarak ?? sql`NULL` })
+    .select({ place: places, distance: distance ?? sql`NULL` })
     .from(places)
     // `<%` memakai indeks trigram nama (ribuan Tempat hasil impor OSM); ambangnya
     // di-set per transaksi oleh `gabungan`.
-    .where(and(TEMPAT_TAMPIL, sql`${q} <% ${places.name}`))
-    .orderBy(...urutan(skor, jarak), asc(places.id))
-    .limit(batas);
-  return rows.map(({ tempat: t, jarak: j }) => ({
+    .where(and(VISIBLE_PLACE, sql`${q} <% ${places.name}`))
+    .orderBy(...order(score, distance), asc(places.id))
+    .limit(limit);
+  return rows.map(({ place: t, distance: j }) => ({
     id: t.id,
-    jenis: t.kind,
-    nama: t.name,
-    alamat: t.address,
-    lokasi: latLng(t.location),
-    status: statusTampil(t.status),
-    jarakMeter: angkaAtauNull(j),
-    osm: t.osmType && t.osmId != null ? { tipe: t.osmType, id: t.osmId } : null,
+    kind: t.kind,
+    name: t.name,
+    address: t.address,
+    location: latLng(t.location),
+    status: visibilityStatus(t.status),
+    distanceMeters: numberOrNull(j),
+    osm: t.osmType && t.osmId != null ? { type: t.osmType, id: t.osmId } : null,
   }));
 }
 
-async function cariKajian(db: Kueri, q: string, lokasi: Lokasi | undefined) {
-  const skor = sql<number>`greatest(word_similarity(${q}, ${lectures.title}), word_similarity(${q}, coalesce(${lectures.topic}, '')))`;
-  const jarak = lokasi ? jarakDari(places.location, lokasi) : null;
+async function searchLectures(db: Query, q: string, location: Location | undefined) {
+  const score = sql<number>`greatest(word_similarity(${q}, ${lectures.title}), word_similarity(${q}, coalesce(${lectures.topic}, '')))`;
+  const distance = location ? distanceFrom(places.location, location) : null;
   const rows = await db
     .select({
-      kajian: lectures,
-      tempat: { id: places.id, nama: places.name },
-      jarak: jarak ?? sql`NULL`,
+      lecture: lectures,
+      place: { id: places.id, name: places.name },
+      distance: distance ?? sql`NULL`,
     })
     .from(lectures)
     .innerJoin(places, eq(lectures.placeId, places.id))
-    .where(and(KAJIAN_DAN_TEMPAT_TAMPIL, sql`${skor} >= ${AMBANG}`))
-    .orderBy(...urutan(skor, jarak), asc(lectures.id))
-    .limit(BATAS);
+    .where(and(VISIBLE_LECTURE_AND_PLACE, sql`${score} >= ${THRESHOLD}`))
+    .orderBy(...order(score, distance), asc(lectures.id))
+    .limit(LIMIT);
   if (!rows.length) return [];
 
-  const relasi = await db
-    .select({ kajianId: lectureSpeakers.lectureId, pemateri: speakers })
+  const relations = await db
+    .select({ lectureId: lectureSpeakers.lectureId, speakers })
     .from(lectureSpeakers)
     .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
     .where(
       and(
         inArray(
           lectureSpeakers.lectureId,
-          rows.map((r) => r.kajian.id),
+          rows.map((r) => r.lecture.id),
         ),
-        PEMATERI_TAMPIL,
+        VISIBLE_SPEAKER,
       ),
     )
     .orderBy(asc(lectureSpeakers.position));
 
-  return rows.map(({ kajian: k, tempat: t, jarak: j }) => ({
+  return rows.map(({ lecture: k, place: t, distance: j }) => ({
     id: k.id,
-    judul: k.title,
-    tema: k.topic,
-    status: statusTampil(k.status),
-    tempat: t,
-    pemateri: relasi.filter((r) => r.kajianId === k.id).map((r) => ringkasPemateri(r.pemateri)),
-    jarakMeter: angkaAtauNull(j),
+    title: k.title,
+    topic: k.topic,
+    status: visibilityStatus(k.status),
+    place: t,
+    speakers: relations
+      .filter((r) => r.lectureId === k.id)
+      .map((r) => summarizeSpeaker(r.speakers)),
+    distanceMeters: numberOrNull(j),
   }));
 }
 
 /** Jalankan `cari` dengan ambang trigram `AMBANG` (berlaku untuk `<%` dalam transaksi ini). */
-function denganAmbang<T>(db: Db, cari: (tx: Kueri) => Promise<T>): Promise<T> {
+function withThreshold<T>(db: Db, search: (tx: Query) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(
-      sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(AMBANG)}, true)`,
+      sql`SELECT set_config('pg_trgm.word_similarity_threshold', ${String(THRESHOLD)}, true)`,
     );
-    return cari(tx);
+    return search(tx);
   });
 }
 
-const gabungan = publik
+const combined = publicProcedure
   .input(
     z.object({
       q: z.string().trim().min(1).max(100),
       /** Lokasi pencari (GPS atau pusat kota pilihan); hasil di dekatnya didahulukan. */
-      lokasi: LokasiSchema.optional(),
+      location: LocationSchema.optional(),
     }),
   )
   .output(
     z.object({
-      pemateri: z.array(HasilPemateriSchema),
-      tempat: z.array(HasilTempatSchema),
-      kajian: z.array(HasilKajianSchema),
+      speakers: z.array(SpeakerResultSchema),
+      places: z.array(PlaceResultSchema),
+      lectures: z.array(LectureResultSchema),
     }),
   )
-  .handler(({ input: { q, lokasi }, context }) =>
-    denganAmbang(context.db, async (tx) => ({
-      pemateri: await cariPemateri(tx, q, lokasi),
+  .handler(({ input: { q, location }, context }) =>
+    withThreshold(context.db, async (tx) => ({
+      speakers: await searchSpeakers(tx, q, location),
       // `osm` hanya untuk `cari.tempat`; skema keluaran di atas membuangnya.
-      tempat: await cariTempat(tx, q, lokasi),
-      kajian: await cariKajian(tx, q, lokasi),
+      places: await searchPlaces(tx, q, location),
+      lectures: await searchLectures(tx, q, location),
     })),
   );
 
-const HasilTempatPetaSchema = HasilTempatSchema.extend({
-  jarakMeter: z.number(),
+const MapPlaceResultSchema = PlaceResultSchema.extend({
+  distanceMeters: z.number(),
   /** Objek OSM asal Tempat impor; null untuk Usulan jamaah dan data contoh. */
-  osm: z.object({ tipe: z.enum(["node", "way", "relation"]), id: z.number() }).nullable(),
+  osm: z.object({ type: z.enum(["node", "way", "relation"]), id: z.number() }).nullable(),
 });
 
 /**
  * Kotak pencarian di Peta dan Usulkan Tempat: hanya Tempat, paling banyak 3, yang
  * dekat tengah peta didahulukan.
  */
-const tempatPeta = publik
+const mapPlaces = publicProcedure
   .input(
     z.object({
       q: z.string().trim().min(3).max(100),
       /** Tengah peta yang sedang dilihat (bukan GPS); jarak dihitung dari sini. */
-      tengah: LokasiSchema,
+      center: LocationSchema,
     }),
   )
-  .output(z.array(HasilTempatPetaSchema))
-  .handler(async ({ input: { q, tengah }, context }) => {
-    const hasil = await denganAmbang(context.db, (tx) =>
-      cariTempat(tx, q, tengah, BATAS_KOTAK_PETA),
+  .output(z.array(MapPlaceResultSchema))
+  .handler(async ({ input: { q, center }, context }) => {
+    const result = await withThreshold(context.db, (tx) =>
+      searchPlaces(tx, q, center, MAP_BOX_LIMIT),
     );
-    return hasil.map((t) => ({ ...t, jarakMeter: Math.round(t.jarakMeter ?? 0) }));
+    return result.map((t) => ({ ...t, distanceMeters: Math.round(t.distanceMeters ?? 0) }));
   });
 
-export const cariRouter = { gabungan, tempat: tempatPeta };
+export const searchRouter = { combined, place: mapPlaces };

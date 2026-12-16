@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { genderDariGelar, GELAR_UMUM, type Gender } from "@workspace/db/gelar";
+import { genderFromHonorific, COMMON_HONORIFICS, type Gender } from "@workspace/db/gelar";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
@@ -8,62 +8,62 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-gr
 import { Plus, Search, X } from "lucide-react";
 import { useDeferredValue, useId, useState } from "react";
 
-import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
 import { orpc } from "@/lib/orpc";
-import { namaPemateri } from "@/lib/tempat";
-import type { KesalahanIsian, PemateriIsian } from "@/lib/usulan-kajian";
+import { speakerName } from "@/lib/tempat";
+import type { FieldErrors, SpeakerField } from "@/lib/usulan-kajian";
 
-type PemateriBaru = Extract<PemateriIsian, { jenis: "baru" }>;
+type NewSpeaker = Extract<SpeakerField, { kind: "new" }>;
 
 /**
  * Pemateri sebuah Kajian (nol sampai banyak): dipilih dari daftar lewat pencarian nama
  * atau alias, atau diusulkan baru. Gender hanya ditanyakan bila gelarnya netral.
  */
-export function PilihPemateri({
-  nilai,
-  onUbah,
-  kesalahan,
+export function SpeakerPicker({
+  value,
+  onChange,
+  errors,
 }: {
-  nilai: PemateriIsian[];
-  onUbah: (pemateri: PemateriIsian[]) => void;
-  kesalahan: KesalahanIsian;
+  value: SpeakerField[];
+  onChange: (speakers: SpeakerField[]) => void;
+  errors: FieldErrors;
 }) {
-  const [cari, setCari] = useState("");
-  const q = useDeferredValue(cari.trim());
-  const hasil = useQuery({
-    ...orpc.pemateri.cari.queryOptions({ input: { q } }),
+  const [search, setSearch] = useState("");
+  const q = useDeferredValue(search.trim());
+  const result = useQuery({
+    ...orpc.speaker.search.queryOptions({ input: { q } }),
     enabled: q.length >= 2,
     staleTime: 30_000,
   });
-  const idTerpilih = new Set(nilai.flatMap((p) => (p.jenis === "ada" ? [p.id] : [])));
-  const pilihan = (hasil.data ?? []).filter((p) => !idTerpilih.has(p.id));
-  const ubahBaru = (kunci: string, ubah: Partial<PemateriBaru>) =>
-    onUbah(nilai.map((p) => (p.jenis === "baru" && p.kunci === kunci ? { ...p, ...ubah } : p)));
+  const selectedIds = new Set(value.flatMap((p) => (p.kind === "existing" ? [p.id] : [])));
+  const choice = (result.data ?? []).filter((p) => !selectedIds.has(p.id));
+  const updateNew = (key: string, update: Partial<NewSpeaker>) =>
+    onChange(value.map((p) => (p.kind === "new" && p.key === key ? { ...p, ...update } : p)));
 
   return (
     <div className="grid gap-2.5">
-      {nilai.length ? (
+      {value.length ? (
         <ul className="grid gap-2">
-          {nilai.map((p) => {
-            const kunci = p.jenis === "ada" ? p.id : p.kunci;
-            const hapus = () =>
-              onUbah(nilai.filter((x) => (x.jenis === "ada" ? x.id : x.kunci) !== kunci));
-            return p.jenis === "ada" ? (
+          {value.map((p) => {
+            const key = p.kind === "existing" ? p.id : p.key;
+            const remove = () =>
+              onChange(value.filter((x) => (x.kind === "existing" ? x.id : x.key) !== key));
+            return p.kind === "existing" ? (
               <li
-                key={kunci}
+                key={key}
                 className="bg-card flex items-center gap-2.5 rounded-xl border px-3 py-2"
               >
-                <AvatarPemateri gender={p.gender} className="size-8" />
-                <span className="flex-1 text-sm font-bold">{namaPemateri(p)}</span>
-                <TombolHapus onClick={hapus} nama={p.nama} />
+                <SpeakerAvatar gender={p.gender} className="size-8" />
+                <span className="flex-1 text-sm font-bold">{speakerName(p)}</span>
+                <RemoveButton onClick={remove} name={p.name} />
               </li>
             ) : (
-              <PemateriBaruIsian
-                key={kunci}
-                pemateri={p}
-                onUbah={(ubah) => ubahBaru(p.kunci, ubah)}
-                onHapus={hapus}
-                kesalahan={kesalahan}
+              <NewSpeakerFields
+                key={key}
+                speakers={p}
+                onChange={(update) => updateNew(p.key, update)}
+                onRemove={remove}
+                errors={errors}
               />
             );
           })}
@@ -76,34 +76,40 @@ export function PilihPemateri({
           type="search"
           aria-label="Cari Pemateri"
           placeholder="Cari nama atau alias, misal UAH"
-          value={cari}
-          onValueChange={(v) => setCari(v)}
+          value={search}
+          onValueChange={(v) => setSearch(v)}
           className="pl-9"
         />
       </div>
       {q.length >= 2 ? (
         <ul className="bg-card divide-border divide-y overflow-hidden rounded-xl border">
-          {pilihan.map((p) => (
+          {choice.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
                 className="hover:bg-secondary flex w-full items-center gap-2.5 px-3 py-2 text-left"
                 onClick={() => {
-                  onUbah([
-                    ...nilai,
-                    { jenis: "ada", id: p.id, nama: p.nama, gelar: p.gelar, gender: p.gender },
+                  onChange([
+                    ...value,
+                    {
+                      kind: "existing",
+                      id: p.id,
+                      name: p.name,
+                      honorific: p.honorific,
+                      gender: p.gender,
+                    },
                   ]);
-                  setCari("");
+                  setSearch("");
                 }}
               >
-                <AvatarPemateri gender={p.gender} className="size-8" />
+                <SpeakerAvatar gender={p.gender} className="size-8" />
                 <span className="grid flex-1">
-                  <span className="text-sm font-bold">{namaPemateri(p)}</span>
+                  <span className="text-sm font-bold">{speakerName(p)}</span>
                   {p.alias.length ? (
                     <span className="text-muted-foreground text-xs">{p.alias.join(", ")}</span>
                   ) : null}
                 </span>
-                {p.status === "proposed" ? <Badge variant="usulan">Usulan</Badge> : null}
+                {p.status === "proposed" ? <Badge variant="proposed">Usulan</Badge> : null}
               </button>
             </li>
           ))}
@@ -112,14 +118,14 @@ export function PilihPemateri({
               type="button"
               className="text-primary-ink hover:bg-secondary flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-bold"
               onClick={() => {
-                onUbah([...nilai, pemateriBaru(cari.trim())]);
-                setCari("");
+                onChange([...value, newSpeaker(search.trim())]);
+                setSearch("");
               }}
             >
               <Plus className="size-4" />
-              {hasil.isFetching && !pilihan.length
+              {result.isFetching && !choice.length
                 ? "Mencari…"
-                : `Usulkan Pemateri baru "${cari.trim()}"`}
+                : `Usulkan Pemateri baru "${search.trim()}"`}
             </button>
           </li>
         </ul>
@@ -129,7 +135,7 @@ export function PilihPemateri({
           variant="ghost"
           size="sm"
           className="justify-self-start"
-          onClick={() => onUbah([...nilai, pemateriBaru("")])}
+          onClick={() => onChange([...value, newSpeaker("")])}
         >
           <Plus />
           Pemateri baru
@@ -139,35 +145,35 @@ export function PilihPemateri({
   );
 }
 
-let urutBaru = 0;
-function pemateriBaru(nama: string): PemateriBaru {
-  urutBaru += 1;
-  return { jenis: "baru", kunci: `baru-${urutBaru}`, nama, gelar: "", alias: "", gender: null };
+let reorderNew = 0;
+function newSpeaker(name: string): NewSpeaker {
+  reorderNew += 1;
+  return { kind: "new", key: `baru-${reorderNew}`, name, honorific: "", alias: "", gender: null };
 }
 
-function PemateriBaruIsian({
-  pemateri,
-  onUbah,
-  onHapus,
-  kesalahan,
+function NewSpeakerFields({
+  speakers,
+  onChange,
+  onRemove,
+  errors,
 }: {
-  pemateri: PemateriBaru;
-  onUbah: (ubah: Partial<PemateriBaru>) => void;
-  onHapus: () => void;
-  kesalahan: KesalahanIsian;
+  speakers: NewSpeaker;
+  onChange: (update: Partial<NewSpeaker>) => void;
+  onRemove: () => void;
+  errors: FieldErrors;
 }) {
   const id = useId();
-  const dariGelar = genderDariGelar(pemateri.gelar);
-  const salahNama = kesalahan[`pemateri.${pemateri.kunci}.nama`];
-  const salahGender = kesalahan[`pemateri.${pemateri.kunci}.gender`];
+  const fromHonorific = genderFromHonorific(speakers.honorific);
+  const nameError = errors[`speakers.${speakers.key}.name`];
+  const genderError = errors[`speakers.${speakers.key}.gender`];
 
   return (
     <li className="bg-card grid gap-3 rounded-xl border border-dashed p-3">
       <div className="flex items-center gap-2">
-        <AvatarPemateri gender={dariGelar ?? pemateri.gender ?? "male"} className="size-8" />
+        <SpeakerAvatar gender={fromHonorific ?? speakers.gender ?? "male"} className="size-8" />
         <span className="flex-1 text-sm font-bold">Pemateri baru</span>
-        <Badge variant="usulan">Usulan</Badge>
-        <TombolHapus onClick={onHapus} nama={pemateri.nama || "Pemateri baru"} />
+        <Badge variant="proposed">Usulan</Badge>
+        <RemoveButton onClick={onRemove} name={speakers.name || "Pemateri baru"} />
       </div>
       <div className="grid grid-cols-[7rem_1fr] gap-2">
         <Field>
@@ -176,11 +182,11 @@ function PemateriBaruIsian({
             id={`${id}-gelar`}
             list={`${id}-daftar-gelar`}
             placeholder="Ustadz"
-            value={pemateri.gelar}
-            onValueChange={(gelar) => onUbah({ gelar })}
+            value={speakers.honorific}
+            onValueChange={(honorific) => onChange({ honorific })}
           />
           <datalist id={`${id}-daftar-gelar`}>
-            {GELAR_UMUM.map((g) => (
+            {COMMON_HONORIFICS.map((g) => (
               <option key={g} value={g}>
                 {g}
               </option>
@@ -192,11 +198,11 @@ function PemateriBaruIsian({
           <Input
             id={`${id}-nama`}
             placeholder="Nama tanpa gelar"
-            value={pemateri.nama}
-            aria-invalid={salahNama ? true : undefined}
-            onValueChange={(nama) => onUbah({ nama })}
+            value={speakers.name}
+            aria-invalid={nameError ? true : undefined}
+            onValueChange={(name) => onChange({ name })}
           />
-          <FieldError>{salahNama}</FieldError>
+          <FieldError>{nameError}</FieldError>
         </Field>
       </div>
       <Field>
@@ -204,35 +210,35 @@ function PemateriBaruIsian({
         <Input
           id={`${id}-alias`}
           placeholder="Pisahkan dengan koma, misal UAH, Adi Hidayat"
-          value={pemateri.alias}
-          onValueChange={(alias) => onUbah({ alias })}
+          value={speakers.alias}
+          onValueChange={(alias) => onChange({ alias })}
         />
       </Field>
-      {dariGelar ? null : (
+      {fromHonorific ? null : (
         <Field>
           <FieldLabel id={`${id}-gender`}>Gender</FieldLabel>
           <ToggleGroup<Gender>
             aria-labelledby={`${id}-gender`}
-            value={pemateri.gender ? [pemateri.gender] : []}
-            onValueChange={([gender]) => onUbah({ gender: gender ?? null })}
+            value={speakers.gender ? [speakers.gender] : []}
+            onValueChange={([gender]) => onChange({ gender: gender ?? null })}
           >
             <ToggleGroupItem value="male">Pria</ToggleGroupItem>
             <ToggleGroupItem value="female">Wanita</ToggleGroupItem>
           </ToggleGroup>
-          <FieldError>{salahGender}</FieldError>
+          <FieldError>{genderError}</FieldError>
         </Field>
       )}
     </li>
   );
 }
 
-function TombolHapus({ onClick, nama }: { onClick: () => void; nama: string }) {
+function RemoveButton({ onClick, name }: { onClick: () => void; name: string }) {
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon-sm"
-      aria-label={`Hapus ${nama}`}
+      aria-label={`Hapus ${name}`}
       onClick={onClick}
     >
       <X />

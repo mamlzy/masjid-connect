@@ -2,45 +2,45 @@
  * Lencana dan syaratnya, urut tampil. Hanya konstanta (tanpa import) supaya web boleh
  * memakainya. `ambang` = jumlah kontribusi Terverifikasi yang dibutuhkan.
  */
-export const LENCANA = [
+export const BADGES = [
   {
     kind: "first_step",
-    nama: "Langkah Pertama",
-    syarat: "1 Kajian usulanmu Terverifikasi",
-    ambang: 1,
+    name: "Langkah Pertama",
+    requirement: "1 Kajian usulanmu Terverifikasi",
+    threshold: 1,
   },
   {
     kind: "pathfinder",
-    nama: "Penunjuk Jalan",
-    syarat: "1 Tempat baru usulanmu Terverifikasi",
-    ambang: 1,
+    name: "Penunjuk Jalan",
+    requirement: "1 Tempat baru usulanmu Terverifikasi",
+    threshold: 1,
   },
   {
     kind: "watchful_eye",
-    nama: "Mata Jamaah",
-    syarat: "10 Konfirmasi yang sejalan dengan hasil akhir",
-    ambang: 10,
+    name: "Mata Jamaah",
+    requirement: "10 Konfirmasi yang sejalan dengan hasil akhir",
+    threshold: 10,
   },
   {
     kind: "scribe",
-    nama: "Pencatat Majelis",
-    syarat: "10 Kajian usulanmu Terverifikasi",
-    ambang: 10,
+    name: "Pencatat Majelis",
+    requirement: "10 Kajian usulanmu Terverifikasi",
+    threshold: 10,
   },
   {
     kind: "photographer",
-    nama: "Juru Foto",
-    syarat: "10 Foto Jamaah yang tidak dihapus",
-    ambang: 10,
+    name: "Juru Foto",
+    requirement: "10 Foto Jamaah yang tidak dihapus",
+    threshold: 10,
   },
   {
     kind: "news_keeper",
-    nama: "Penjaga Kabar",
-    syarat: "5 Perubahan catatanmu Terverifikasi",
-    ambang: 5,
+    name: "Penjaga Kabar",
+    requirement: "5 Perubahan catatanmu Terverifikasi",
+    threshold: 5,
   },
 ] as const;
 
-export type JenisLencana = (typeof LENCANA)[number]["kind"];
+export type BadgeKind = (typeof BADGES)[number]["kind"];
 
-export const JENIS_LENCANA = LENCANA.map((l) => l.kind) as [JenisLencana, ...JenisLencana[]];
+export const BADGE_KINDS = BADGES.map((l) => l.kind) as [BadgeKind, ...BadgeKind[]];

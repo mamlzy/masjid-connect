@@ -3,41 +3,34 @@ import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { Check, ExternalLink, UserRound, X } from "lucide-react";
 
-import {
-  useSegarkanSetelahAksi,
-  waktuLalu,
-  type ItemAntrean,
-  type JenisAntrean,
-} from "@/lib/admin";
+import { useRefreshAfterAction, timeAgo, type QueueItem, type QueueKind } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 
 /**
  * Satu Usulan di antrean. Hanya membaca bentuk generik `ItemAntrean`, jadi jenis Usulan
  * baru tampil di sini tanpa perubahan.
  */
-export function KartuAntrean({ jenis, item }: { jenis: JenisAntrean; item: ItemAntrean }) {
-  const segarkan = useSegarkanSetelahAksi();
-  const putuskan = useMutation(
-    orpc.admin.antrean.putuskan.mutationOptions({ onSuccess: segarkan }),
-  );
-  const sedang = putuskan.isPending ? putuskan.variables.keputusan : null;
+export function QueueCard({ kind, item }: { kind: QueueKind; item: QueueItem }) {
+  const refresh = useRefreshAfterAction();
+  const decide = useMutation(orpc.admin.queue.decide.mutationOptions({ onSuccess: refresh }));
+  const busy = decide.isPending ? decide.variables.decision : null;
 
   return (
     <article className="bg-card shadow-soft grid gap-3 rounded-xl border p-4">
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="leading-snug font-extrabold">{item.judul}</h3>
-          {item.subjudul ? <p className="text-muted-foreground text-sm">{item.subjudul}</p> : null}
+          <h3 className="leading-snug font-extrabold">{item.title}</h3>
+          {item.subtitle ? <p className="text-muted-foreground text-sm">{item.subtitle}</p> : null}
         </div>
-        {item.konfirmasi ? <SkorKonfirmasi {...item.konfirmasi} /> : null}
+        {item.confirmation ? <ConfirmationScore {...item.confirmation} /> : null}
       </header>
 
-      {item.rincian.length ? (
+      {item.details.length ? (
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          {item.rincian.map((r) => (
+          {item.details.map((r) => (
             <div key={r.label} className="contents">
               <dt className="text-muted-foreground">{r.label}</dt>
-              <dd className="min-w-0 font-semibold break-words">{r.nilai}</dd>
+              <dd className="min-w-0 font-semibold break-words">{r.value}</dd>
             </div>
           ))}
         </dl>
@@ -46,13 +39,13 @@ export function KartuAntrean({ jenis, item }: { jenis: JenisAntrean; item: ItemA
       <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span className="flex items-center gap-1">
           <UserRound className="size-3.5" />
-          {item.pengusul ? (
+          {item.proposer ? (
             <>
-              <b className="text-foreground">{item.pengusul.namaTampilan}</b>
+              <b className="text-foreground">{item.proposer.displayName}</b>
               <span>
-                · {item.pengusul.terverifikasi} terverifikasi
-                {item.pengusul.ditolak ? (
-                  <span className="text-destructive"> · {item.pengusul.ditolak} ditolak</span>
+                · {item.proposer.verified} terverifikasi
+                {item.proposer.rejected ? (
+                  <span className="text-destructive"> · {item.proposer.rejected} ditolak</span>
                 ) : null}
               </span>
             </>
@@ -60,63 +53,61 @@ export function KartuAntrean({ jenis, item }: { jenis: JenisAntrean; item: ItemA
             "Data impor"
           )}
         </span>
-        <span>{waktuLalu(item.dibuatPada)}</span>
-        {item.tautan ? (
+        <span>{timeAgo(item.createdAt)}</span>
+        {item.link ? (
           <a
-            href={item.tautan.href}
+            href={item.link.href}
             target="_blank"
             rel="noreferrer"
             className="text-primary-ink ml-auto flex items-center gap-1 font-bold hover:underline"
           >
-            {item.tautan.label}
+            {item.link.label}
             <ExternalLink className="size-3.5" />
           </a>
         ) : null}
       </div>
 
-      {putuskan.isError ? (
-        <p className="text-destructive text-sm">{putuskan.error.message}</p>
-      ) : null}
+      {decide.isError ? <p className="text-destructive text-sm">{decide.error.message}</p> : null}
 
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="destructive"
-          disabled={!!sedang}
-          onClick={() => putuskan.mutate({ jenis, id: item.id, keputusan: "tolak" })}
+          disabled={!!busy}
+          onClick={() => decide.mutate({ kind, id: item.id, decision: "reject" })}
         >
           <X />
-          {sedang === "tolak" ? "Menolak…" : "Tolak"}
+          {busy === "reject" ? "Menolak…" : "Tolak"}
         </Button>
         <Button
-          disabled={!!sedang}
-          onClick={() => putuskan.mutate({ jenis, id: item.id, keputusan: "setujui" })}
+          disabled={!!busy}
+          onClick={() => decide.mutate({ kind, id: item.id, decision: "approve" })}
         >
           <Check />
-          {sedang === "setujui" ? "Menyetujui…" : "Setujui"}
+          {busy === "approve" ? "Menyetujui…" : "Setujui"}
         </Button>
       </div>
     </article>
   );
 }
 
-function SkorKonfirmasi({ benar, tidakSesuai }: { benar: number; tidakSesuai: number }) {
-  const skor = benar - tidakSesuai;
+function ConfirmationScore({ correct, incorrect }: { correct: number; incorrect: number }) {
+  const score = correct - incorrect;
   return (
     <div
       className="bg-secondary grid shrink-0 justify-items-center rounded-lg px-2.5 py-1.5 text-center"
-      title={`${benar} benar · ${tidakSesuai} tidak sesuai`}
+      title={`${correct} benar · ${incorrect} tidak sesuai`}
     >
       <span
         className={cn(
           "text-lg leading-none font-extrabold tabular-nums",
-          skor > 0 && "text-primary-ink",
-          skor < 0 && "text-destructive",
+          score > 0 && "text-primary-ink",
+          score < 0 && "text-destructive",
         )}
       >
-        {skor > 0 ? `+${skor}` : skor}
+        {score > 0 ? `+${score}` : score}
       </span>
       <span className="text-muted-foreground mt-0.5 text-[11px] font-semibold whitespace-nowrap">
-        {benar} ✓ · {tidakSesuai} ✗
+        {correct} ✓ · {incorrect} ✗
       </span>
     </div>
   );

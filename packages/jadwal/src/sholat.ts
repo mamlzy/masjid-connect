@@ -1,23 +1,23 @@
 import { CalculationParameters, Coordinates, Madhab, PrayerTimes, Rounding } from "adhan";
 
-import { tambahHari, type Tanggal } from "./tanggal.ts";
-import { instanKeJamLokal, tanggalLokal, type Jam, type ZonaWaktu } from "./zona.ts";
+import { addDays, type DateOption } from "./tanggal.ts";
+import { instantToLocalTime, localDate, type Time, type TimeZone } from "./zona.ts";
 
-export type NamaSholat = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
+export type PrayerName = "fajr" | "dhuhr" | "asr" | "maghrib" | "isha";
 
 /** Urutan sholat wajib dalam sehari. */
-export const SHOLAT: readonly NamaSholat[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+export const PRAYERS: readonly PrayerName[] = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
 
-export type WaktuSholat = {
+export type PrayerTime = {
   /** Jam lokal Tempat. */
-  jam: Jam;
+  time: Time;
   /** Waktu absolut. */
-  waktu: Date;
+  at: Date;
 };
 
-export type JadwalSholat = Record<NamaSholat, WaktuSholat>;
+export type PrayerSchedule = Record<PrayerName, PrayerTime>;
 
-export type LokasiSholat = { lat: number; lng: number; zonaWaktu: ZonaWaktu };
+export type PrayerLocation = { lat: number; lng: number; timeZone: TimeZone };
 
 function parameterKemenag(): CalculationParameters {
   // adhan tidak punya preset Kemenag: sudut Subuh 20°, Isya 18°, Ashar mazhab Syafi'i.
@@ -30,39 +30,39 @@ function parameterKemenag(): CalculationParameters {
 }
 
 /** Jadwal sholat di lokasi Tempat pada tanggal lokal Tempat itu. */
-export function jadwalSholat(lokasi: LokasiSholat, tanggal: Tanggal): JadwalSholat {
-  const [y, m, d] = tanggal.split("-").map(Number);
+export function prayerSchedule(location: PrayerLocation, date: DateOption): PrayerSchedule {
+  const [y, m, d] = date.split("-").map(Number);
   // adhan membaca tanggal dari kolom kalender lokal runtime dan mengabaikan jamnya.
   const pt = new PrayerTimes(
-    new Coordinates(lokasi.lat, lokasi.lng),
+    new Coordinates(location.lat, location.lng),
     new Date(y!, m! - 1, d!),
     parameterKemenag(),
   );
-  const waktu = (w: Date): WaktuSholat => ({
-    jam: instanKeJamLokal(w, lokasi.zonaWaktu),
-    waktu: w,
+  const timing = (w: Date): PrayerTime => ({
+    time: instantToLocalTime(w, location.timeZone),
+    at: w,
   });
   return {
-    fajr: waktu(pt.fajr),
-    dhuhr: waktu(pt.dhuhr),
-    asr: waktu(pt.asr),
-    maghrib: waktu(pt.maghrib),
-    isha: waktu(pt.isha),
+    fajr: timing(pt.fajr),
+    dhuhr: timing(pt.dhuhr),
+    asr: timing(pt.asr),
+    maghrib: timing(pt.maghrib),
+    isha: timing(pt.isha),
   };
 }
 
-export type SholatBerikutnya = WaktuSholat & { sholat: NamaSholat; tanggal: Tanggal };
+export type NextPrayer = PrayerTime & { prayer: PrayerName; date: DateOption };
 
 /**
  * Sholat wajib pertama yang waktunya setelah `sekarang` di lokasi itu. Selepas Isya,
  * hasilnya Subuh esok hari (tanggal lokal Tempat).
  */
-export function sholatBerikutnya(lokasi: LokasiSholat, sekarang: Date): SholatBerikutnya {
-  const hariIni = tanggalLokal(sekarang, lokasi.zonaWaktu);
-  for (const tanggal of [hariIni, tambahHari(hariIni, 1)]) {
-    const jadwal = jadwalSholat(lokasi, tanggal);
-    const sholat = SHOLAT.find((s) => jadwal[s].waktu > sekarang);
-    if (sholat) return { sholat, tanggal, ...jadwal[sholat] };
+export function nextPrayer(location: PrayerLocation, now: Date): NextPrayer {
+  const today = localDate(now, location.timeZone);
+  for (const date of [today, addDays(today, 1)]) {
+    const schedule = prayerSchedule(location, date);
+    const prayer = PRAYERS.find((s) => schedule[s].at > now);
+    if (prayer) return { prayer, date, ...schedule[prayer] };
   }
   throw new Error("Tidak ada sholat dalam dua hari ke depan");
 }

@@ -1,10 +1,10 @@
 import { cn } from "@workspace/ui/lib/utils";
 
 /** Up to two initials from a nama tampilan ("Abu Hasan" → "AH"). */
-function inisial(nama: string): string {
-  const kata = nama.trim().split(/\s+/).filter(Boolean);
-  const huruf = kata.length > 1 ? [kata[0], kata.at(-1)] : [kata[0] ?? "?"];
-  return huruf
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? [words[0], words.at(-1)] : [words[0] ?? "?"];
+  return letters
     .map((k) => Array.from(k ?? "")[0] ?? "")
     .join("")
     .toUpperCase();
@@ -14,7 +14,7 @@ function inisial(nama: string): string {
  * Initials avatar: for Pengguna (the Google photo is never shown), and for Pemateri
  * where space is tight.
  */
-export function AvatarInisial({ nama, className }: { nama: string; className?: string }) {
+export function InitialsAvatar({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden
@@ -23,7 +23,7 @@ export function AvatarInisial({ nama, className }: { nama: string; className?: s
         className,
       )}
     >
-      {inisial(nama)}
+      {initials(name)}
     </span>
   );
 }

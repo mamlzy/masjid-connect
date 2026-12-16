@@ -1,4 +1,4 @@
-import type { Tanggal } from "@workspace/jadwal";
+import type { DateOption } from "@workspace/jadwal";
 import { date, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { lectures, speakers } from "./kajian.ts";
@@ -54,7 +54,7 @@ export const attendances = pgTable(
       .notNull()
       .references(() => lectures.id, { onDelete: "cascade" }),
     /** Occurrence date, Place-local. */
-    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<Tanggal>().notNull(),
+    occurrenceDate: date("occurrence_date", { mode: "string" }).$type<DateOption>().notNull(),
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.lectureId, t.occurrenceDate] })],

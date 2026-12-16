@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { createDb } from "../client.ts";
 import { migrateDb } from "../migrate.ts";
-import { seedContoh } from "../seed.ts";
+import { seedSample } from "../seed.ts";
 import { databaseName, devDatabaseUrl, repoRoot } from "./config.ts";
 import { createDatabase, databaseExists, dropDatabase, ensurePostgres } from "./server.ts";
 
@@ -23,7 +23,7 @@ async function setup() {
   const db = createDb(url);
   try {
     await migrateDb(db);
-    await seedContoh(db);
+    await seedSample(db);
   } finally {
     await db.$client.end();
   }

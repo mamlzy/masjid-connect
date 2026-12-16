@@ -1,18 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
-  formatJam,
-  jadwalSholat,
-  instanKeJamLokal,
-  namaHari,
-  namaKelompokWaktu,
-  susunKajianku,
-  tambahHari,
-  tanggalLokal,
-  type Hari,
-  type KelompokWaktu,
-  type NamaSholat,
-  type ZonaWaktu,
+  formatTime,
+  prayerSchedule,
+  instantToLocalTime,
+  dayName,
+  timeGroupName,
+  buildMyLectures,
+  addDays,
+  localDate,
+  type Day,
+  type TimeGroup,
+  type PrayerName,
+  type TimeZone,
 } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -20,56 +20,56 @@ import { cn } from "@workspace/ui/lib/utils";
 import { Check, ChevronLeft, ChevronRight, CloudOff, MapPin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { AvatarPemateri } from "@/components/avatar-pemateri";
-import { Ornamen } from "@/components/ornamen";
-import { KartuSesi } from "@/components/tempat/kartu-sesi";
-import { TombolIkuti } from "@/components/tombol-ikuti";
-import { masukDenganGoogle } from "@/lib/auth-client";
-import { pekanTersimpan } from "@/lib/offline";
-import { simpanKajianku, type DataOfflineKajianku } from "@/lib/offline-store";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
+import { Ornament } from "@/components/ornamen";
+import { OccurrenceCard } from "@/components/tempat/kartu-sesi";
+import { FollowButton } from "@/components/tombol-ikuti";
+import { signInWithGoogle } from "@/lib/auth-client";
+import { savedWeek } from "@/lib/offline";
+import { saveMyLectures, type OfflineMyLecturesData } from "@/lib/offline-store";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { formatTanggalPendek, namaPemateri } from "@/lib/tempat";
-import { useKajiankuOffline } from "@/lib/use-kajianku-offline";
-import { useZonaPengunjung } from "@/lib/use-lokasi";
+import { formatShortDate, speakerName } from "@/lib/tempat";
+import { useMyLecturesOffline } from "@/lib/use-kajianku-offline";
+import { useVisitorZone } from "@/lib/use-lokasi";
 
-type Kajianku = Outputs["kajianku"]["pekan"];
-type HariKajianku = Kajianku["hari"][number];
-type KelompokKajianku = HariKajianku["kelompok"][number];
-type SesiKajianku = KelompokKajianku["sesi"][number];
+type MyLectures = Outputs["myLectures"]["week"];
+type MyLecturesDay = MyLectures["days"][number];
+type MyLecturesGroup = MyLecturesDay["groups"][number];
+type MyLecturesOccurrence = MyLecturesGroup["occurrences"][number];
 
-const kajiankuPekan = (tanggal?: string) =>
-  orpc.kajianku.pekan.queryOptions({ input: tanggal ? { tanggal } : {} });
+const myLecturesWeek = (date?: string) =>
+  orpc.myLectures.week.queryOptions({ input: date ? { date } : {} });
 
 export const Route = createFileRoute("/kajianku")({
   loader: async ({ context }) => {
-    const saya = await context.queryClient
-      .ensureQueryData(orpc.profil.saya.queryOptions())
+    const me = await context.queryClient
+      .ensureQueryData(orpc.profile.me.queryOptions())
       .catch(() => null);
-    if (!saya) return;
+    if (!me) return;
     await Promise.all([
-      context.queryClient.prefetchQuery(kajiankuPekan()),
-      context.queryClient.prefetchQuery(orpc.ikuti.daftar.queryOptions()),
+      context.queryClient.prefetchQuery(myLecturesWeek()),
+      context.queryClient.prefetchQuery(orpc.follow.list.queryOptions()),
     ]);
   },
   head: () => ({ meta: [{ title: "Kajianku · Masjid Connect" }] }),
-  component: HalamanKajianku,
+  component: MyLecturesPage,
 });
 
-function HalamanKajianku() {
-  const { view, stored, setStored } = useKajiankuOffline();
+function MyLecturesPage() {
+  const { view, stored, setStored } = useMyLecturesOffline();
   switch (view) {
     case "loading":
       return null;
     case "signedOut":
-      return <BelumMasuk />;
+      return <NotSignedIn />;
     case "online":
-      return <Timeline stored={stored} onSimpan={setStored} />;
+      return <Timeline stored={stored} onSave={setStored} />;
     case "offline":
       return <Timeline offline stored={stored} />;
   }
 }
 
-const HARI_SINGKAT: Record<Hari, string> = {
+const SHORT_DAYS: Record<Day, string> = {
   monday: "Sen",
   tuesday: "Sel",
   wednesday: "Rab",
@@ -87,69 +87,69 @@ const HARI_SINGKAT: Record<Hari, string> = {
 function Timeline({
   offline = false,
   stored,
-  onSimpan,
+  onSave,
 }: {
   offline?: boolean;
-  stored: DataOfflineKajianku | null;
-  onSimpan?: (data: DataOfflineKajianku) => void;
+  stored: OfflineMyLecturesData | null;
+  onSave?: (data: OfflineMyLecturesData) => void;
 }) {
-  const [tanggal, setTanggal] = useState<string>();
-  const pekan = useQuery({
-    ...kajiankuPekan(tanggal),
+  const [date, setDate] = useState<string>();
+  const week = useQuery({
+    ...myLecturesWeek(date),
     placeholderData: keepPreviousData,
     enabled: !offline,
   });
-  const { data: diikutiOnline } = useQuery({
-    ...orpc.ikuti.daftar.queryOptions(),
+  const { data: followedOnline } = useQuery({
+    ...orpc.follow.list.queryOptions(),
     enabled: !offline,
   });
-  useSimpanOffline(!offline, onSimpan);
-  const [pilihan, setPilihan] = useState<string>();
-  const menit = Math.floor(useSekarang(undefined) / 60_000);
+  useSaveOffline(!offline, onSave);
+  const [choice, setChoice] = useState<string>();
+  const minutes = Math.floor(useNow(undefined) / 60_000);
 
-  const gagal = pekan.failureCount > 0 || pekan.fetchStatus === "paused";
-  const dariSimpanan = stored && (offline || gagal) ? stored : null;
-  const tersusun = useMemo(() => {
+  const failed = week.failureCount > 0 || week.fetchStatus === "paused";
+  const fromStorage = stored && (offline || failed) ? stored : null;
+  const arranged = useMemo(() => {
     // Device clock (ticks each minute); 0 only before the first tick after mount.
-    if (!dariSimpanan || !menit) return null;
-    const sekarang = new Date(menit * 60_000);
-    const pilih = tanggal ?? tanggalLokal(sekarang, "WIB");
+    if (!fromStorage || !minutes) return null;
+    const nowInstant = new Date(minutes * 60_000);
+    const select = date ?? localDate(nowInstant, "WIB");
     return {
-      ada: pekanTersimpan(dariSimpanan.rentang, pilih),
-      data: susunKajianku(dariSimpanan, { sekarang, tanggal }),
+      exists: savedWeek(fromStorage.range, select),
+      data: buildMyLectures(fromStorage, { nowInstant, date }),
     };
-  }, [dariSimpanan, tanggal, menit]);
+  }, [fromStorage, date, minutes]);
 
-  const data = tersusun?.data ?? pekan.data;
-  const sekarang = useSekarang(data?.sekarang);
+  const data = arranged?.data ?? week.data;
+  const nowAt = useNow(data?.now);
   if (!data) return null;
-  const diikuti = dariSimpanan
-    ? { pemateri: dariSimpanan.pemateriDiikuti, tempat: dariSimpanan.tempatDiikuti }
-    : diikutiOnline;
-  const pekanIni = !tanggal;
-  const hari =
-    data.hari.find((h) => h.tanggal === pilihan) ??
-    data.hari.find((h) => h.tanggal === data.hariIni) ??
-    data.hari[0]!;
-  const kosong = diikuti && !diikuti.pemateri.length && !diikuti.tempat.length;
-  const awal = data.hari[0]!.tanggal;
-  const pindahPekan = (n: number) => {
-    const baru = tambahHari(awal, n * 7);
-    setTanggal(baru);
-    setPilihan(baru);
+  const followed = fromStorage
+    ? { speakers: fromStorage.followedSpeakers, places: fromStorage.followedPlaces }
+    : followedOnline;
+  const thisWeek = !date;
+  const day =
+    data.days.find((h) => h.date === choice) ??
+    data.days.find((h) => h.date === data.today) ??
+    data.days[0]!;
+  const empty = followed && !followed.speakers.length && !followed.places.length;
+  const start = data.days[0]!.date;
+  const changeWeek = (n: number) => {
+    const next = addDays(start, n * 7);
+    setDate(next);
+    setChoice(next);
   };
 
   return (
     <main className="mx-auto max-w-lg">
       <header className="bg-background text-foreground sticky top-0 z-10 overflow-hidden px-4 pt-6 pb-3">
-        <Ornamen className="text-primary" />
+        <Ornament className="text-primary" />
         <div className="relative flex items-end justify-between gap-2">
           <div>
             <p className="text-muted-foreground text-xs font-semibold">
-              Kajianku · {formatTanggalPendek(awal)} – {formatTanggalPendek(data.hari[6]!.tanggal)}
+              Kajianku · {formatShortDate(start)} – {formatShortDate(data.days[6]!.date)}
             </p>
             <h1 className="text-2xl font-extrabold tracking-tight">
-              {pekanIni ? "Kajian pekan ini" : "Kajian sepekan"}
+              {thisWeek ? "Kajian pekan ini" : "Kajian sepekan"}
             </h1>
           </div>
           <div className="flex gap-1">
@@ -157,7 +157,7 @@ function Timeline({
               variant="ghost"
               size="icon-sm"
               aria-label="Pekan sebelumnya"
-              onClick={() => pindahPekan(-1)}
+              onClick={() => changeWeek(-1)}
             >
               <ChevronLeft />
             </Button>
@@ -165,38 +165,38 @@ function Timeline({
               variant="ghost"
               size="icon-sm"
               aria-label="Pekan berikutnya"
-              onClick={() => pindahPekan(1)}
+              onClick={() => changeWeek(1)}
             >
               <ChevronRight />
             </Button>
           </div>
         </div>
-        {dariSimpanan ? <PenandaOffline dibuatPada={dariSimpanan.dibuatPada} /> : null}
+        {fromStorage ? <OfflineMarker createdAt={fromStorage.createdAt} /> : null}
         <div role="tablist" aria-label="Hari" className="relative mt-3 grid grid-cols-7 gap-1">
-          {data.hari.map((h) => {
-            const aktif = h.tanggal === hari.tanggal;
-            const adaSesi = h.kelompok.length > 0;
+          {data.days.map((h) => {
+            const active = h.date === day.date;
+            const hasOccurrence = h.groups.length > 0;
             return (
               <button
-                key={h.tanggal}
+                key={h.date}
                 type="button"
                 role="tab"
-                aria-selected={aktif}
-                aria-label={`${namaHari(h.hari)} ${formatTanggalPendek(h.tanggal)}`}
-                onClick={() => setPilihan(h.tanggal)}
+                aria-selected={active}
+                aria-label={`${dayName(h.day)} ${formatShortDate(h.date)}`}
+                onClick={() => setChoice(h.date)}
                 className={cn(
                   "text-muted-foreground relative grid justify-items-center gap-0.5 rounded-[14px] py-1.5 text-[10.5px] font-semibold",
-                  aktif && "bg-primary text-primary-foreground",
+                  active && "bg-primary text-primary-foreground",
                 )}
               >
-                {HARI_SINGKAT[h.hari]}
+                {SHORT_DAYS[h.day]}
                 <b
-                  className={cn("text-foreground text-[15px]", aktif && "text-primary-foreground")}
+                  className={cn("text-foreground text-[15px]", active && "text-primary-foreground")}
                 >
-                  {Number(h.tanggal.slice(8))}
+                  {Number(h.date.slice(8))}
                 </b>
-                {h.tanggal === data.hariIni ? <span className="sr-only">(hari ini)</span> : null}
-                {adaSesi && !aktif ? (
+                {h.date === data.today ? <span className="sr-only">(hari ini)</span> : null}
+                {hasOccurrence && !active ? (
                   <span aria-hidden className="bg-primary absolute bottom-1 size-1 rounded-full" />
                 ) : null}
               </button>
@@ -206,107 +206,106 @@ function Timeline({
       </header>
 
       <div role="tabpanel" className="pt-1.5">
-        {tersusun && !tersusun.ada ? (
+        {arranged && !arranged.exists ? (
           <p className="text-muted-foreground bg-card mx-4 rounded-xl border px-3 py-4 text-center text-sm">
             Pekan ini belum tersimpan untuk dibuka offline.
           </p>
-        ) : kosong ? (
-          <BelumMengikuti />
-        ) : hari.kelompok.length ? (
-          <HariTimeline
-            hari={hari}
-            hariIni={data.hariIni}
-            sekarang={sekarang}
-            offline={!!dariSimpanan}
-          />
+        ) : empty ? (
+          <NotFollowing />
+        ) : day.groups.length ? (
+          <TimelineDay day={day} today={data.today} nowInstant={nowAt} offline={!!fromStorage} />
         ) : (
           <p className="text-muted-foreground bg-card mx-4 rounded-xl border px-3 py-4 text-center text-sm">
-            Tidak ada kajian yang kamu ikuti di hari {namaHari(hari.hari)}.
+            Tidak ada kajian yang kamu ikuti di hari {dayName(day.day)}.
           </p>
         )}
       </div>
 
-      {diikutiOnline && !dariSimpanan && !kosong ? <DaftarDiikuti diikuti={diikutiOnline} /> : null}
+      {followedOnline && !fromStorage && !empty ? (
+        <FollowingList followed={followedOnline} />
+      ) : null}
     </main>
   );
 }
 
-const SHOLAT_KELOMPOK: Record<KelompokWaktu, NamaSholat | null> = {
-  subuh: "fajr",
-  pagi_siang: null,
-  ashar: "asr",
+const PRAYER_GROUPS: Record<TimeGroup, PrayerName | null> = {
+  fajr: "fajr",
+  morning: null,
+  asr: "asr",
   maghrib: "maghrib",
-  isya: "isha",
+  isha: "isha",
 };
 
-const mulai = (s: SesiKajianku) => Date.parse(s.sesi.mulai);
+const startMs = (s: MyLecturesOccurrence) => Date.parse(s.occurrence.start);
 
-function HariTimeline({
-  hari,
-  hariIni,
-  sekarang,
+function TimelineDay({
+  day,
+  today,
+  nowInstant,
   offline,
 }: {
-  hari: HariKajianku;
-  hariIni: string;
-  sekarang: number;
+  day: MyLecturesDay;
+  today: string;
+  nowInstant: number;
   offline: boolean;
 }) {
-  const zonaPengunjung = useZonaPengunjung();
+  const visitorZone = useVisitorZone();
   // Kelompok berikutnya: yang pertama punya Sesi belum dimulai, hanya untuk hari ini.
-  const berikutnya =
-    hari.tanggal === hariIni
-      ? hari.kelompok.find((k) => k.sesi.some((s) => mulai(s) > sekarang))
+  const next =
+    day.date === today
+      ? day.groups.find((k) => k.occurrences.some((s) => startMs(s) > nowInstant))
       : undefined;
 
   return (
     <>
-      {hari.kelompok.map((k) => {
-        const lewat = k.sesi.every((s) => mulai(s) <= sekarang);
-        const lanjut = k === berikutnya;
-        const sesiBerikut = lanjut ? k.sesi.find((s) => mulai(s) > sekarang) : undefined;
+      {day.groups.map((k) => {
+        const past = k.occurrences.every((s) => startMs(s) <= nowInstant);
+        const continues = k === next;
+        const nextOccurrence = continues
+          ? k.occurrences.find((s) => startMs(s) > nowInstant)
+          : undefined;
         return (
-          <section key={k.waktu} className="mx-4 mb-4" aria-label={namaKelompokWaktu(k.waktu)}>
+          <section key={k.timing} className="mx-4 mb-4" aria-label={timeGroupName(k.timing)}>
             <div className="mb-2 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-[13.5px] font-extrabold">
                 <i
                   aria-hidden
-                  className={cn("size-2 rounded-full", lewat ? "bg-border" : "bg-primary")}
+                  className={cn("size-2 rounded-full", past ? "bg-border" : "bg-primary")}
                 />
-                {namaKelompokWaktu(k.waktu)}
+                {timeGroupName(k.timing)}
               </h2>
-              {sesiBerikut ? (
-                <Badge>{sisaWaktu(mulai(sesiBerikut) - sekarang)}</Badge>
+              {nextOccurrence ? (
+                <Badge>{timeLeft(startMs(nextOccurrence) - nowInstant)}</Badge>
               ) : (
-                <JamSholat kelompok={k} tanggal={hari.tanggal} zonaPengunjung={zonaPengunjung} />
+                <PrayerTimeRow group={k} date={day.date} visitorZone={visitorZone} />
               )}
             </div>
             <div
               className={cn(
                 "ml-[3px] grid gap-2 border-l-2 pl-3.5",
-                lanjut ? "border-primary" : "border-border",
+                continues ? "border-primary" : "border-border",
               )}
             >
-              {k.sesi.map((s) => (
-                <KartuSesi
-                  key={`${s.kajian.id}-${s.sesi.tanggal}`}
-                  kajian={s.kajian}
-                  sesi={s.sesi}
-                  zonaTempat={s.tempat.zonaWaktu}
-                  zonaPengunjung={zonaPengunjung}
-                  tempat={s.tempat}
-                  className={cn(lewat && "opacity-75")}
+              {k.occurrences.map((s) => (
+                <OccurrenceCard
+                  key={`${s.lecture.id}-${s.occurrence.date}`}
+                  lecture={s.lecture}
+                  occurrence={s.occurrence}
+                  placeZone={s.place.timeZone}
+                  visitorZone={visitorZone}
+                  place={s.place}
+                  className={cn(past && "opacity-75")}
                 >
                   {offline ? (
-                    s.hadir ? (
+                    s.attended ? (
                       <Badge variant="outline" className="mt-1">
                         <Check /> Hadir
                       </Badge>
                     ) : null
-                  ) : mulai(s) <= sekarang && !s.sesi.libur ? (
-                    <TombolHadir sesi={s} />
+                  ) : startMs(s) <= nowInstant && !s.occurrence.cancelled ? (
+                    <AttendButton occurrence={s} />
                   ) : null}
-                </KartuSesi>
+                </OccurrenceCard>
               ))}
             </div>
           </section>
@@ -317,89 +316,89 @@ function HariTimeline({
 }
 
 /** Jam sholat kelompok itu di Tempat Sesi pertamanya (pagi–siang tanpa jam). */
-function JamSholat({
-  kelompok,
-  tanggal,
-  zonaPengunjung,
+function PrayerTimeRow({
+  group,
+  date,
+  visitorZone,
 }: {
-  kelompok: KelompokKajianku;
-  tanggal: string;
-  zonaPengunjung: ZonaWaktu | null;
+  group: MyLecturesGroup;
+  date: string;
+  visitorZone: TimeZone | null;
 }) {
-  const sholat = SHOLAT_KELOMPOK[kelompok.waktu];
-  const tempat = kelompok.sesi[0]?.tempat;
-  if (!sholat || !tempat) return null;
-  const { jam } = jadwalSholat({ ...tempat.lokasi, zonaWaktu: tempat.zonaWaktu }, tanggal)[sholat];
+  const prayer = PRAYER_GROUPS[group.timing];
+  const place = group.occurrences[0]?.place;
+  if (!prayer || !place) return null;
+  const { time } = prayerSchedule({ ...place.location, timeZone: place.timeZone }, date)[prayer];
   return (
     <span className="text-muted-foreground text-xs font-bold">
-      {formatJam(jam, tempat.zonaWaktu, zonaPengunjung)}
+      {formatTime(time, place.timeZone, visitorZone)}
     </span>
   );
 }
 
 /** Penanda halus: yang tampil berasal dari data offline yang tersimpan. */
-function PenandaOffline({ dibuatPada }: { dibuatPada: string }) {
-  const zona = useZonaPengunjung() ?? "WIB";
-  const waktu = new Date(dibuatPada);
+function OfflineMarker({ createdAt }: { createdAt: string }) {
+  const zone = useVisitorZone() ?? "WIB";
+  const savedAt = new Date(createdAt);
   return (
     <p className="text-muted-foreground relative mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold">
       <CloudOff aria-hidden className="size-3.5" />
-      Offline · data {formatTanggalPendek(tanggalLokal(waktu, zona))},{" "}
-      {instanKeJamLokal(waktu, zona)}
+      Offline · data {formatShortDate(localDate(savedAt, zone))},{" "}
+      {instantToLocalTime(savedAt, zone)}
     </p>
   );
 }
 
 /** Online: fetch the four-pekan offline data and store it for this Pengguna. */
-function useSimpanOffline(aktif: boolean, onSimpan?: (data: DataOfflineKajianku) => void) {
+function useSaveOffline(active: boolean, onSave?: (data: OfflineMyLecturesData) => void) {
   const { data } = useQuery({
-    ...orpc.kajianku.offline.queryOptions(),
-    enabled: aktif,
+    ...orpc.myLectures.offline.queryOptions(),
+    enabled: active,
     staleTime: 5 * 60_000,
   });
   useEffect(() => {
     if (!data) return;
-    simpanKajianku(data).then(
-      () => onSimpan?.(data),
+    saveMyLectures(data).then(
+      () => onSave?.(data),
       (error: unknown) => console.warn("Data offline Kajianku gagal disimpan", error),
     );
-  }, [data, onSimpan]);
+  }, [data, onSave]);
 }
 
-function TombolHadir({ sesi }: { sesi: SesiKajianku }) {
+function AttendButton({ occurrence }: { occurrence: MyLecturesOccurrence }) {
   const queryClient = useQueryClient();
-  const segarkan = () =>
+  const refresh = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: orpc.kajianku.key() }),
-      queryClient.invalidateQueries({ queryKey: orpc.kehadiran.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.myLectures.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.attendance.key() }),
     ]);
-  const catat = useMutation(orpc.kehadiran.catat.mutationOptions({ onSuccess: segarkan }));
-  const batal = useMutation(orpc.kehadiran.batal.mutationOptions({ onSuccess: segarkan }));
-  const input = { kajianId: sesi.kajian.id, tanggal: sesi.sesi.tanggal };
-  const gagal = catat.error ?? batal.error;
+  const record = useMutation(orpc.attendance.record.mutationOptions({ onSuccess: refresh }));
+  const cancelled = useMutation(orpc.attendance.cancelled.mutationOptions({ onSuccess: refresh }));
+  const input = { lectureId: occurrence.lecture.id, date: occurrence.occurrence.date };
+  const failed = record.error ?? cancelled.error;
 
   return (
     <div className="mt-1 grid gap-1">
       <Button
-        variant={sesi.hadir ? "default" : "soft"}
-        aria-pressed={sesi.hadir}
-        disabled={catat.isPending || batal.isPending}
-        onClick={() => (sesi.hadir ? batal : catat).mutate(input)}
+        variant={occurrence.attended ? "default" : "soft"}
+        aria-pressed={occurrence.attended}
+        disabled={record.isPending || cancelled.isPending}
+        onClick={() => (occurrence.attended ? cancelled : record).mutate(input)}
       >
         <Check />
-        {sesi.hadir ? "Hadir" : "Saya hadir"}
+        {occurrence.attended ? "Hadir" : "Saya hadir"}
       </Button>
-      {gagal ? <p className="text-destructive text-xs">{gagal.message}</p> : null}
+      {failed ? <p className="text-destructive text-xs">{failed.message}</p> : null}
     </div>
   );
 }
 
-function DaftarDiikuti({ diikuti }: { diikuti: Outputs["ikuti"]["daftar"] }) {
+function FollowingList({ followed }: { followed: Outputs["follow"]["list"] }) {
   return (
     <section className="mx-4 mt-6 grid gap-2.5">
       <h2 className="text-[15px] font-extrabold tracking-tight">Yang kamu ikuti</h2>
       <ul className="bg-card shadow-soft divide-border divide-y rounded-xl border">
-        {diikuti.tempat.map((t) => (
+        {followed.places.map((t) => (
           <li key={t.id} className="flex items-center gap-2.5 px-3 py-2.5">
             <span className="bg-primary-soft text-primary-ink grid size-8 shrink-0 place-items-center rounded-full">
               <MapPin className="size-4" />
@@ -409,16 +408,16 @@ function DaftarDiikuti({ diikuti }: { diikuti: Outputs["ikuti"]["daftar"] }) {
               params={{ id: t.id }}
               className="min-w-0 flex-1 truncate text-sm font-bold hover:underline"
             >
-              {t.nama}
+              {t.name}
             </Link>
-            <TombolIkuti jenis="tempat" id={t.id} size="sm" />
+            <FollowButton kind="place" id={t.id} size="sm" />
           </li>
         ))}
-        {diikuti.pemateri.map((p) => (
+        {followed.speakers.map((p) => (
           <li key={p.id} className="flex items-center gap-2.5 px-3 py-2.5">
-            <AvatarPemateri gender={p.gender} className="size-8" />
-            <span className="min-w-0 flex-1 truncate text-sm font-bold">{namaPemateri(p)}</span>
-            <TombolIkuti jenis="pemateri" id={p.id} size="sm" />
+            <SpeakerAvatar gender={p.gender} className="size-8" />
+            <span className="min-w-0 flex-1 truncate text-sm font-bold">{speakerName(p)}</span>
+            <FollowButton kind="speaker" id={p.id} size="sm" />
           </li>
         ))}
       </ul>
@@ -426,10 +425,10 @@ function DaftarDiikuti({ diikuti }: { diikuti: Outputs["ikuti"]["daftar"] }) {
   );
 }
 
-function BelumMengikuti() {
+function NotFollowing() {
   return (
     <div className="bg-card text-primary relative mx-4 mt-4 grid justify-items-center gap-2 overflow-hidden rounded-xl border px-5 py-10 text-center">
-      <Ornamen />
+      <Ornament />
       <p className="text-foreground relative font-extrabold">Belum ada yang kamu ikuti</p>
       <p className="text-muted-foreground relative text-sm">
         Ikuti Pemateri atau Tempat, Sesi-nya muncul di sini.
@@ -441,13 +440,13 @@ function BelumMengikuti() {
   );
 }
 
-function BelumMasuk() {
-  const [sedang, setSedang] = useState(false);
+function NotSignedIn() {
+  const [busy, setBusy] = useState(false);
   return (
     <main className="mx-auto max-w-lg px-4 pt-6">
       <h1 className="text-2xl font-extrabold tracking-tight">Kajianku</h1>
       <div className="bg-card text-primary relative mt-5 grid justify-items-center gap-2 overflow-hidden rounded-xl border px-5 py-10 text-center">
-        <Ornamen />
+        <Ornament />
         <p className="text-foreground relative font-extrabold">
           Masuk untuk melihat kajian yang kamu ikuti
         </p>
@@ -456,10 +455,10 @@ function BelumMasuk() {
         </p>
         <Button
           className="relative mt-2"
-          disabled={sedang}
+          disabled={busy}
           onClick={() => {
-            setSedang(true);
-            void masukDenganGoogle().finally(() => setSedang(false));
+            setBusy(true);
+            void signInWithGoogle().finally(() => setBusy(false));
           }}
         >
           Masuk dengan Google
@@ -470,24 +469,24 @@ function BelumMasuk() {
 }
 
 /** "45 menit lagi", "2 jam lagi". */
-function sisaWaktu(ms: number): string {
-  const menit = Math.max(1, Math.round(ms / 60_000));
-  return menit < 60 ? `${menit} menit lagi` : `${Math.round(menit / 60)} jam lagi`;
+function timeLeft(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  return minutes < 60 ? `${minutes} menit lagi` : `${Math.round(minutes / 60)} jam lagi`;
 }
 
 /**
  * Waktu sekarang (ms) untuk menentukan Sesi yang sudah dimulai. Awalnya jam server
  * (agar SSR dan hidrasi sama), lalu jam perangkat, diperbarui tiap menit.
  */
-function useSekarang(awal: string | undefined): number {
-  const [sekarang, setSekarang] = useState<number | null>(null);
+function useNow(start: string | undefined): number {
+  const [nowInstant, setNow] = useState<number | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setSekarang(Date.now()), 60_000);
-    const pertama = setTimeout(() => setSekarang(Date.now()), 0);
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    const first = setTimeout(() => setNow(Date.now()), 0);
     return () => {
       clearInterval(id);
-      clearTimeout(pertama);
+      clearTimeout(first);
     };
   }, []);
-  return sekarang ?? (awal ? Date.parse(awal) : 0);
+  return nowInstant ?? (start ? Date.parse(start) : 0);
 }

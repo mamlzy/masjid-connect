@@ -20,15 +20,15 @@ export interface Config {
   /** Web Push. null = push off (dev without keys); required in production. */
   vapid: VapidConfig | null;
   /** Interval penjadwal notifikasi (pengingat + kirim antrean). */
-  penjadwalMs: number;
-  /** Impor OSM bulanan di dalam proses API (`IMPOR_OSM_BULANAN`; default nyala di production). */
-  imporOsmBulanan: boolean;
+  schedulerIntervalMs: number;
+  /** Impor OSM bulanan di dalam proses API (`OSM_MONTHLY_IMPORT`; default nyala di production). */
+  osmMonthlyImport: boolean;
 }
 
 const DEV_SECRET = "dev-only-secret-ganti-di-production-0123456789";
 
 /** better-auth signs sessions with it; `openssl rand -base64 32` gives 44 characters. */
-const PANJANG_SECRET_MINIMAL = 32;
+const MIN_SECRET_LENGTH = 32;
 
 type Env = Record<string, string | undefined>;
 
@@ -39,18 +39,18 @@ type Env = Record<string, string | undefined>;
  */
 export function loadConfig(env: Env = process.env): Config {
   const production = env.NODE_ENV === "production";
-  const masalah: string[] = [];
+  const problems: string[] = [];
 
   /** Must be set in production; in dev falls back to `devDefault`. */
   const required = (name: string, devDefault: string) => {
     const value = env[name];
     if (value) return value;
-    if (production) masalah.push(`${name} is required in production`);
+    if (production) problems.push(`${name} is required in production`);
     return devDefault;
   };
 
   const port = Number(env.PORT || 3001);
-  if (!Number.isInteger(port) || port <= 0) masalah.push(`PORT must be a port number`);
+  if (!Number.isInteger(port) || port <= 0) problems.push(`PORT must be a port number`);
 
   const databaseUrl = required("DATABASE_URL", production ? "" : devDatabaseUrl());
   const webOrigin = required("WEB_ORIGIN", "http://localhost:3000");
@@ -82,53 +82,53 @@ export function loadConfig(env: Env = process.env): Config {
     .filter(Boolean);
 
   if (production) {
-    periksaOrigin("WEB_ORIGIN", webOrigin, masalah);
-    periksaOrigin("BETTER_AUTH_URL", baseUrl, masalah);
+    checkOrigin("WEB_ORIGIN", webOrigin, problems);
+    checkOrigin("BETTER_AUTH_URL", baseUrl, problems);
     if (env.PHOTO_BASE_URL && !env.PHOTO_BASE_URL.startsWith("https://")) {
-      masalah.push("PHOTO_BASE_URL must be an https:// URL");
+      problems.push("PHOTO_BASE_URL must be an https:// URL");
     }
-    if (env.BETTER_AUTH_SECRET && secret.length < PANJANG_SECRET_MINIMAL) {
-      masalah.push(`BETTER_AUTH_SECRET must be at least ${PANJANG_SECRET_MINIMAL} characters`);
+    if (env.BETTER_AUTH_SECRET && secret.length < MIN_SECRET_LENGTH) {
+      problems.push(`BETTER_AUTH_SECRET must be at least ${MIN_SECRET_LENGTH} characters`);
     }
     if (cookieDomain) {
       for (const [name, url] of [
         ["WEB_ORIGIN", webOrigin],
         ["BETTER_AUTH_URL", baseUrl],
       ] as const) {
-        const host = hostDari(url);
+        const host = hostOf(url);
         if (host && host !== cookieDomain && !host.endsWith(`.${cookieDomain}`)) {
-          masalah.push(
+          problems.push(
             `COOKIE_DOMAIN (${cookieDomain}) must be a parent domain of ${name} (${host})`,
           );
         }
       }
     }
     if (env.VAPID_SUBJECT && !/^(mailto:|https:\/\/)/.test(vapid.subject)) {
-      masalah.push("VAPID_SUBJECT must start with mailto: or https://");
+      problems.push("VAPID_SUBJECT must start with mailto: or https://");
     }
     if (adminEmails.length === 0) console.warn("[api] ADMIN_EMAILS is empty; nobody is Admin");
   }
 
-  if (masalah.length > 0) {
-    throw new Error(`Invalid configuration:\n- ${masalah.join("\n- ")}`);
+  if (problems.length > 0) {
+    throw new Error(`Invalid configuration:\n- ${problems.join("\n- ")}`);
   }
 
   return {
     port,
     databaseUrl,
     webOrigin,
-    photoDir: resolve(env.PHOTO_DIR ?? "./data/foto"),
+    photoDir: resolve(env.PHOTO_DIR ?? "./data/photos"),
     photoBaseUrl,
     ogDir: resolve(env.OG_DIR ?? "./data/og"),
     adminEmails,
     vapid: vapid.publicKey && vapid.privateKey ? vapid : null,
-    penjadwalMs: Number(env.PENJADWAL_MS ?? 60_000),
-    imporOsmBulanan: env.IMPOR_OSM_BULANAN ? env.IMPOR_OSM_BULANAN === "true" : production,
+    schedulerIntervalMs: Number(env.SCHEDULER_INTERVAL_MS ?? 60_000),
+    osmMonthlyImport: env.OSM_MONTHLY_IMPORT ? env.OSM_MONTHLY_IMPORT === "true" : production,
     auth: { baseUrl, secret, webOrigin, google, cookieDomain, production },
   };
 }
 
-function hostDari(url: string): string | null {
+function hostOf(url: string): string | null {
   try {
     return new URL(url).hostname;
   } catch {
@@ -137,15 +137,16 @@ function hostDari(url: string): string | null {
 }
 
 /** An https origin exactly: scheme + host (+ port), no path or trailing slash. */
-function periksaOrigin(name: string, value: string, masalah: string[]) {
+function checkOrigin(name: string, value: string, problems: string[]) {
   if (!value) return;
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    masalah.push(`${name} must be a URL like https://example.id`);
+    problems.push(`${name} must be a URL like https://example.id`);
     return;
   }
-  if (url.protocol !== "https:") masalah.push(`${name} must use https://`);
-  if (url.origin !== value) masalah.push(`${name} must be an origin only (${url.origin}), no path`);
+  if (url.protocol !== "https:") problems.push(`${name} must use https://`);
+  if (url.origin !== value)
+    problems.push(`${name} must be an origin only (${url.origin}), no path`);
 }

@@ -2,20 +2,20 @@ import { places as tabelTempat } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { imporTempatOsm, type FiturOsm } from "../src/osm/impor.ts";
+import { importOsmPlaces, type OsmFeature } from "../src/osm/impor.ts";
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamKajian } from "./support/tanam.ts";
+import { seedLecture } from "./support/tanam.ts";
 
-function masjid(
+function mosque(
   id: number,
-  lokasi: FiturOsm["lokasi"],
+  location: OsmFeature["location"],
   tags: Record<string, string> = {},
-  tipe: FiturOsm["tipe"] = "node",
-): FiturOsm {
+  type: OsmFeature["type"] = "node",
+): OsmFeature {
   return {
-    tipe,
+    type,
     id,
-    lokasi,
+    location,
     tags: { amenity: "place_of_worship", religion: "muslim", ...tags },
   };
 }
@@ -23,29 +23,29 @@ function masjid(
 describe("impor OSM", () => {
   const t = useSeam1();
 
-  const impor = (fitur: FiturOsm[]) =>
-    imporTempatOsm(t.db, fitur, { waktu: t.clock.now(), sumber: "contoh" });
-  const nodeOsm = (id: number) => t.anonim().tempat.dariOsm({ tipe: "node", id });
+  const runImport = (features: OsmFeature[]) =>
+    importOsmPlaces(t.db, features, { now: t.clock.now(), source: "contoh" });
+  const nodeOsm = (id: number) => t.anonymous().place.fromOsm({ type: "node", id });
 
   it("menjadikan fitur OSM Tempat Terverifikasi dengan jenis, koordinat, zona waktu, dan referensi Commons", async () => {
-    await impor([
-      masjid(
+    await runImport([
+      mosque(
         101,
         { lng: 106.8013, lat: -6.2355 },
         { name: "Masjid Agung Al-Azhar", wikimedia_commons: "File:Masjid Al-Azhar Jakarta.jpg" },
       ),
     ]);
 
-    const tempat = await t.anonim().tempat.dariOsm({ tipe: "node", id: 101 });
+    const place = await t.anonymous().place.fromOsm({ type: "node", id: 101 });
 
-    expect(tempat).toMatchObject({
-      nama: "Masjid Agung Al-Azhar",
-      jenis: "mosque",
-      lokasi: { lng: 106.8013, lat: -6.2355 },
-      zonaWaktu: "WIB",
+    expect(place).toMatchObject({
+      name: "Masjid Agung Al-Azhar",
+      kind: "mosque",
+      location: { lng: 106.8013, lat: -6.2355 },
+      timeZone: "WIB",
       status: "verified",
-      referensiCommons: "File:Masjid Al-Azhar Jakarta.jpg",
-      osm: { tipe: "node", id: 101 },
+      commonsRef: "File:Masjid Al-Azhar Jakarta.jpg",
+      osm: { type: "node", id: 101 },
     });
   });
 
@@ -57,73 +57,77 @@ describe("impor OSM", () => {
     ["Langgar Kidul", "musalla"],
     ["Masjid Raya Bandung", "mosque"],
     ["Al-Furqon", "mosque"],
-  ])("menebak jenis dari nama %s", async (nama, jenis) => {
-    await impor([masjid(201, { lng: 107.6069, lat: -6.9218 }, { name: nama })]);
+  ])("menebak jenis dari nama %s", async (name, kind) => {
+    await runImport([mosque(201, { lng: 107.6069, lat: -6.9218 }, { name })]);
 
-    const tempat = await t.anonim().tempat.dariOsm({ tipe: "node", id: 201 });
+    const place = await t.anonymous().place.fromOsm({ type: "node", id: 201 });
 
-    expect(tempat.jenis).toBe(jenis);
+    expect(place.kind).toBe(kind);
   });
 
   it("menurunkan zona waktu dari koordinat, mengikuti batas provinsi", async () => {
-    await impor([
-      masjid(301, { lng: 119.4327, lat: -5.1477 }, { name: "Masjid Raya Makassar" }),
-      masjid(302, { lng: 140.7052, lat: -2.5337 }, { name: "Masjid Raya Baiturrahim" }),
-      masjid(303, { lng: 115.2167, lat: -8.65 }, { name: "Masjid Raya An-Nur Denpasar" }),
-      masjid(304, { lng: 113.9213, lat: -2.2161 }, { name: "Masjid Raya Darussalam" }),
+    await runImport([
+      mosque(301, { lng: 119.4327, lat: -5.1477 }, { name: "Masjid Raya Makassar" }),
+      mosque(302, { lng: 140.7052, lat: -2.5337 }, { name: "Masjid Raya Baiturrahim" }),
+      mosque(303, { lng: 115.2167, lat: -8.65 }, { name: "Masjid Raya An-Nur Denpasar" }),
+      mosque(304, { lng: 113.9213, lat: -2.2161 }, { name: "Masjid Raya Darussalam" }),
     ]);
 
-    expect((await nodeOsm(301)).zonaWaktu).toBe("WITA");
-    expect((await nodeOsm(302)).zonaWaktu).toBe("WIT");
+    expect((await nodeOsm(301)).timeZone).toBe("WITA");
+    expect((await nodeOsm(302)).timeZone).toBe("WIT");
     // Bali (~115° BT) WITA, sedangkan Kalimantan Tengah (~114° BT) WIB.
-    expect((await nodeOsm(303)).zonaWaktu).toBe("WITA");
-    expect((await nodeOsm(304)).zonaWaktu).toBe("WIB");
+    expect((await nodeOsm(303)).timeZone).toBe("WITA");
+    expect((await nodeOsm(304)).timeZone).toBe("WIB");
   });
 
   it("melewati fitur di luar Indonesia yang ikut terbawa ekstrak Geofabrik", async () => {
-    const hasil = await impor([
-      masjid(351, { lng: 125.5602, lat: -8.5498 }, { name: "Mesquita An-Nur" }), // Dili
-      masjid(352, { lng: 116.0724, lat: 5.9804 }, { name: "Masjid Bandaraya" }), // Kota Kinabalu
-      masjid(353, { lng: 103.8591, lat: 1.3023 }, { name: "Masjid Sultan" }), // Singapura
-      masjid(354, { lng: 104.0305, lat: 1.1301 }, { name: "Masjid Raya Batam" }),
+    const result = await runImport([
+      mosque(351, { lng: 125.5602, lat: -8.5498 }, { name: "Mesquita An-Nur" }), // Dili
+      mosque(352, { lng: 116.0724, lat: 5.9804 }, { name: "Masjid Bandaraya" }), // Kota Kinabalu
+      mosque(353, { lng: 103.8591, lat: 1.3023 }, { name: "Masjid Sultan" }), // Singapura
+      mosque(354, { lng: 104.0305, lat: 1.1301 }, { name: "Masjid Raya Batam" }),
     ]);
 
-    expect(hasil).toMatchObject({ dibuat: 1, dilewati: 3 });
-    expect((await nodeOsm(354)).zonaWaktu).toBe("WIB");
+    expect(result).toMatchObject({ created: 1, skipped: 3 });
+    expect((await nodeOsm(354)).timeZone).toBe("WIB");
     await expect(nodeOsm(351)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("impor ulang memperbarui Tempat yang sama berdasarkan id OSM, tanpa duplikat", async () => {
-    const lokasiLama = { lng: 106.8, lat: -6.2 };
-    const lokasiBaru = { lng: 106.8005, lat: -6.2003 };
-    const pertama = await impor([
-      masjid(401, lokasiLama, { name: "Masjid Al-Ikhlas" }),
-      masjid(401, { lng: 106.81, lat: -6.21 }, { name: "Masjid At-Taqwa" }, "way"),
+    const oldLocation = { lng: 106.8, lat: -6.2 };
+    const newLocation = { lng: 106.8005, lat: -6.2003 };
+    const first = await runImport([
+      mosque(401, oldLocation, { name: "Masjid Al-Ikhlas" }),
+      mosque(401, { lng: 106.81, lat: -6.21 }, { name: "Masjid At-Taqwa" }, "way"),
     ]);
-    const awal = await t.anonim().tempat.dariOsm({ tipe: "node", id: 401 });
+    const start = await t.anonymous().place.fromOsm({ type: "node", id: 401 });
 
     t.clock.advance(30 * 24 * 60 * 60_000);
-    const kedua = await impor([
-      masjid(401, lokasiBaru, { name: "Masjid Jami Al-Ikhlas" }),
-      masjid(401, { lng: 106.81, lat: -6.21 }, { name: "Masjid At-Taqwa" }, "way"),
+    const second = await runImport([
+      mosque(401, newLocation, { name: "Masjid Jami Al-Ikhlas" }),
+      mosque(401, { lng: 106.81, lat: -6.21 }, { name: "Masjid At-Taqwa" }, "way"),
     ]);
 
-    expect(pertama).toMatchObject({ dibuat: 2, diperbarui: 0 });
-    expect(kedua).toMatchObject({ dibuat: 0, diperbarui: 2 });
-    const node = await t.anonim().tempat.dariOsm({ tipe: "node", id: 401 });
-    expect(node).toMatchObject({ id: awal.id, nama: "Masjid Jami Al-Ikhlas", lokasi: lokasiBaru });
-    expect(await t.anonim().tempat.detail({ id: awal.id })).toMatchObject(node);
-    const way = await t.anonim().tempat.dariOsm({ tipe: "way", id: 401 });
-    expect(way.id).not.toBe(awal.id);
+    expect(first).toMatchObject({ created: 2, updated: 0 });
+    expect(second).toMatchObject({ created: 0, updated: 2 });
+    const node = await t.anonymous().place.fromOsm({ type: "node", id: 401 });
+    expect(node).toMatchObject({
+      id: start.id,
+      name: "Masjid Jami Al-Ikhlas",
+      location: newLocation,
+    });
+    expect(await t.anonymous().place.detail({ id: start.id })).toMatchObject(node);
+    const way = await t.anonymous().place.fromOsm({ type: "way", id: 401 });
+    expect(way.id).not.toBe(start.id);
   });
 
   it("menyembunyikan Tempat yang hilang dari OSM, dan menampilkannya lagi bila kembali", async () => {
-    const tetap = masjid(501, { lng: 106.8, lat: -6.2 }, { name: "Masjid Tetap" });
-    const hilang = masjid(502, { lng: 106.9, lat: -6.3 }, { name: "Masjid Hilang" });
-    await impor([tetap, hilang]);
-    const { id } = await t.anonim().tempat.dariOsm({ tipe: "node", id: 502 });
+    const unchanged = mosque(501, { lng: 106.8, lat: -6.2 }, { name: "Masjid Tetap" });
+    const missing = mosque(502, { lng: 106.9, lat: -6.3 }, { name: "Masjid Hilang" });
+    await runImport([unchanged, missing]);
+    const { id } = await t.anonymous().place.fromOsm({ type: "node", id: 502 });
     // Tempat usulan jamaah (bukan dari OSM) tidak terpengaruh impor.
-    const [usulan] = await t.db
+    const [proposal] = await t.db
       .insert(tabelTempat)
       .values({
         kind: "building",
@@ -134,29 +138,29 @@ describe("impor OSM", () => {
       .returning();
 
     t.clock.advance(30 * 24 * 60 * 60_000);
-    const hasil = await impor([tetap]);
+    const result = await runImport([unchanged]);
 
-    expect(hasil.disembunyikan).toBe(1);
-    await expect(t.anonim().tempat.detail({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
-    await expect(t.anonim().tempat.dariOsm({ tipe: "node", id: 502 })).rejects.toMatchObject({
+    expect(result.hidden).toBe(1);
+    await expect(t.anonymous().place.detail({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(t.anonymous().place.fromOsm({ type: "node", id: 502 })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
-    expect(await t.anonim().tempat.dariOsm({ tipe: "node", id: 501 })).toMatchObject({
-      nama: "Masjid Tetap",
+    expect(await t.anonymous().place.fromOsm({ type: "node", id: 501 })).toMatchObject({
+      name: "Masjid Tetap",
     });
-    expect(await t.anonim().tempat.detail({ id: usulan!.id })).toMatchObject({
-      nama: "Aula Kampus",
+    expect(await t.anonymous().place.detail({ id: proposal!.id })).toMatchObject({
+      name: "Aula Kampus",
     });
 
     t.clock.advance(30 * 24 * 60 * 60_000);
-    await impor([tetap, hilang]);
+    await runImport([unchanged, missing]);
 
-    expect(await t.anonim().tempat.detail({ id })).toMatchObject({ nama: "Masjid Hilang" });
+    expect(await t.anonymous().place.detail({ id })).toMatchObject({ name: "Masjid Hilang" });
   });
 
   it("tidak menimpa kolom yang sudah dikoreksi Pengguna", async () => {
-    await impor([masjid(601, { lng: 106.8, lat: -6.2 }, { name: "Masjid Nurul Iman" })]);
-    const { id } = await t.anonim().tempat.dariOsm({ tipe: "node", id: 601 });
+    await runImport([mosque(601, { lng: 106.8, lat: -6.2 }, { name: "Masjid Nurul Iman" })]);
+    const { id } = await t.anonymous().place.fromOsm({ type: "node", id: 601 });
     // Belum ada prosedur Usulan Edit (tiket #13), jadi koreksinya ditanam langsung.
     await t.db
       .update(tabelTempat)
@@ -164,47 +168,47 @@ describe("impor OSM", () => {
       .where(eq(tabelTempat.id, id));
 
     t.clock.advance(30 * 24 * 60 * 60_000);
-    await impor([
-      masjid(
+    await runImport([
+      mosque(
         601,
         { lng: 106.8002, lat: -6.2001 },
         { name: "Masjid Jami Nurul Iman", wikimedia_commons: "Category:Masjid Nurul Iman" },
       ),
     ]);
 
-    expect(await t.anonim().tempat.detail({ id })).toMatchObject({
-      nama: "Musholla Nurul Iman",
-      jenis: "musalla",
-      lokasi: { lng: 106.8002, lat: -6.2001 },
-      referensiCommons: "Category:Masjid Nurul Iman",
+    expect(await t.anonymous().place.detail({ id })).toMatchObject({
+      name: "Musholla Nurul Iman",
+      kind: "musalla",
+      location: { lng: 106.8002, lat: -6.2001 },
+      commonsRef: "Category:Masjid Nurul Iman",
     });
   });
 
   it("melewati fitur yang bukan tempat ibadah muslim", async () => {
-    const gereja: FiturOsm = {
-      tipe: "node",
+    const church: OsmFeature = {
+      type: "node",
       id: 701,
-      lokasi: { lng: 106.83, lat: -6.17 },
+      location: { lng: 106.83, lat: -6.17 },
       tags: { amenity: "place_of_worship", religion: "christian", name: "Gereja Katedral" },
     };
-    const sekolah: FiturOsm = {
-      tipe: "node",
+    const school: OsmFeature = {
+      type: "node",
       id: 702,
-      lokasi: { lng: 106.83, lat: -6.18 },
+      location: { lng: 106.83, lat: -6.18 },
       tags: { amenity: "school", religion: "muslim", name: "Madrasah Al-Hikmah" },
     };
 
-    const hasil = await impor([gereja, sekolah, masjid(703, { lng: 106.84, lat: -6.18 })]);
+    const result = await runImport([church, school, mosque(703, { lng: 106.84, lat: -6.18 })]);
 
-    expect(hasil).toMatchObject({ dibuat: 1, dilewati: 2 });
-    await expect(t.anonim().tempat.dariOsm({ tipe: "node", id: 701 })).rejects.toMatchObject({
+    expect(result).toMatchObject({ created: 1, skipped: 2 });
+    await expect(t.anonymous().place.fromOsm({ type: "node", id: 701 })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
 
   it("menyusun alamat dari tag addr:*", async () => {
-    await impor([
-      masjid(
+    await runImport([
+      mosque(
         801,
         { lng: 106.8013, lat: -6.2355 },
         {
@@ -214,105 +218,105 @@ describe("impor OSM", () => {
           "addr:city": "Jakarta Selatan",
         },
       ),
-      masjid(
+      mosque(
         802,
         { lng: 107.6069, lat: -6.9218 },
         { name: "Masjid Raya Bandung", "addr:full": "Jl. Dalem Kaum No.14, Bandung" },
       ),
-      masjid(803, { lng: 107.61, lat: -6.92 }, { name: "Masjid Tanpa Alamat" }),
+      mosque(803, { lng: 107.61, lat: -6.92 }, { name: "Masjid Tanpa Alamat" }),
     ]);
 
-    expect((await nodeOsm(801)).alamat).toBe("Jalan Sisingamangaraja No. 1, Jakarta Selatan");
-    expect((await nodeOsm(802)).alamat).toBe("Jl. Dalem Kaum No.14, Bandung");
-    expect((await nodeOsm(803)).alamat).toBeNull();
+    expect((await nodeOsm(801)).address).toBe("Jalan Sisingamangaraja No. 1, Jakarta Selatan");
+    expect((await nodeOsm(802)).address).toBe("Jl. Dalem Kaum No.14, Bandung");
+    expect((await nodeOsm(803)).address).toBeNull();
   });
 
   it("memberi nama sesuai jenis bila fitur OSM tidak bernama", async () => {
-    await impor([masjid(901, { lng: 106.8, lat: -6.2 })]);
+    await runImport([mosque(901, { lng: 106.8, lat: -6.2 })]);
 
-    expect(await t.anonim().tempat.dariOsm({ tipe: "node", id: 901 })).toMatchObject({
-      nama: "Masjid",
-      jenis: "mosque",
+    expect(await t.anonymous().place.fromOsm({ type: "node", id: 901 })).toMatchObject({
+      name: "Masjid",
+      kind: "mosque",
     });
   });
 
   it("mencatat atribusi ODbL beserta waktu impor terakhir untuk ditampilkan di peta", async () => {
-    const atribusiAwal = await t.anonim().osm.atribusi();
-    expect(atribusiAwal).toEqual({
-      teks: "© OpenStreetMap contributors",
-      lisensi: "ODbL 1.0",
+    const initialAttribution = await t.anonymous().osm.attribution();
+    expect(initialAttribution).toEqual({
+      text: "© OpenStreetMap contributors",
+      license: "ODbL 1.0",
       url: "https://www.openstreetmap.org/copyright",
-      diimporPada: null,
+      importedAt: null,
     });
 
-    await impor([masjid(1001, { lng: 106.8, lat: -6.2 })]);
+    await runImport([mosque(1001, { lng: 106.8, lat: -6.2 })]);
     t.clock.set("2027-01-15T02:00:00+07:00");
-    await impor([masjid(1001, { lng: 106.8, lat: -6.2 })]);
+    await runImport([mosque(1001, { lng: 106.8, lat: -6.2 })]);
 
-    expect(await t.anonim().osm.atribusi()).toMatchObject({
-      diimporPada: "2027-01-14T19:00:00.000Z",
+    expect(await t.anonymous().osm.attribution()).toMatchObject({
+      importedAt: "2027-01-14T19:00:00.000Z",
     });
   });
 
   it("Tempat yang disembunyikan tidak tampil di peta, termasuk dalam cluster", async () => {
-    const tetap = masjid(551, { lng: 106.8313, lat: -6.1702 }, { name: "Masjid Tetap" });
-    const hilang = masjid(552, { lng: 106.8317, lat: -6.1868 }, { name: "Masjid Hilang" });
-    await impor([tetap, hilang]);
+    const unchanged = mosque(551, { lng: 106.8313, lat: -6.1702 }, { name: "Masjid Tetap" });
+    const missing = mosque(552, { lng: 106.8317, lat: -6.1868 }, { name: "Masjid Hilang" });
+    await runImport([unchanged, missing]);
     t.clock.advance(24 * 60 * 60_000);
-    await impor([tetap]);
+    await runImport([unchanged]);
 
-    const batas = { barat: 106.8, selatan: -6.2, timur: 106.85, utara: -6.15 };
-    const dekat = await t.anonim().peta.tempat({ batas, zoom: 15 });
-    const jauh = await t.anonim().peta.tempat({ batas, zoom: 5 });
+    const bounds = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
+    const near = await t.anonymous().map.place({ bounds, zoom: 15 });
+    const far = await t.anonymous().map.place({ bounds, zoom: 5 });
 
-    expect(dekat.tempat.map((p) => p.nama)).toEqual(["Masjid Tetap"]);
-    expect(jauh).toMatchObject({ cluster: [], tempat: [{ nama: "Masjid Tetap" }] });
+    expect(near.places.map((p) => p.name)).toEqual(["Masjid Tetap"]);
+    expect(far).toMatchObject({ clusters: [], places: [{ name: "Masjid Tetap" }] });
   });
 
   it("impor sebagian (ekstrak satu pulau) tidak menyembunyikan Tempat di luar ekstrak itu", async () => {
-    const diJawa = masjid(1101, { lng: 106.8, lat: -6.2 }, { name: "Masjid di Jawa" });
-    const diSulawesi = masjid(1102, { lng: 119.43, lat: -5.15 }, { name: "Masjid di Sulawesi" });
-    await impor([diJawa, diSulawesi]);
+    const inJava = mosque(1101, { lng: 106.8, lat: -6.2 }, { name: "Masjid di Jawa" });
+    const inSulawesi = mosque(1102, { lng: 119.43, lat: -5.15 }, { name: "Masjid di Sulawesi" });
+    await runImport([inJava, inSulawesi]);
 
     t.clock.advance(24 * 60 * 60_000);
-    const hasil = await imporTempatOsm(t.db, [diJawa], {
-      waktu: t.clock.now(),
-      sumber: "java-latest.osm.pbf",
-      sembunyikanYangHilang: false,
+    const result = await importOsmPlaces(t.db, [inJava], {
+      now: t.clock.now(),
+      source: "java-latest.osm.pbf",
+      hideMissing: false,
     });
 
-    expect(hasil.disembunyikan).toBe(0);
-    expect(await t.anonim().tempat.dariOsm({ tipe: "node", id: 1102 })).toMatchObject({
-      nama: "Masjid di Sulawesi",
+    expect(result.hidden).toBe(0);
+    expect(await t.anonymous().place.fromOsm({ type: "node", id: 1102 })).toMatchObject({
+      name: "Masjid di Sulawesi",
     });
   });
 
   it("fitur yang sama dua kali dalam satu impor menjadi satu Tempat", async () => {
-    const hasil = await impor([
-      masjid(1201, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ganda" }, "way"),
-      masjid(1201, { lng: 106.8001, lat: -6.2001 }, { name: "Masjid Ganda" }, "way"),
+    const result = await runImport([
+      mosque(1201, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ganda" }, "way"),
+      mosque(1201, { lng: 106.8001, lat: -6.2001 }, { name: "Masjid Ganda" }, "way"),
     ]);
 
-    expect(hasil).toMatchObject({ dibuat: 1, diperbarui: 0 });
-    expect(await t.anonim().tempat.dariOsm({ tipe: "way", id: 1201 })).toMatchObject({
-      lokasi: { lng: 106.8, lat: -6.2 },
+    expect(result).toMatchObject({ created: 1, updated: 0 });
+    expect(await t.anonymous().place.fromOsm({ type: "way", id: 1201 })).toMatchObject({
+      location: { lng: 106.8, lat: -6.2 },
     });
   });
 
   it("tidak menyembunyikan Tempat yang hilang dari OSM bila punya Kajian", async () => {
-    const berKajian = masjid(1301, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ada Kajian" });
-    const kajianDitolak = masjid(1302, { lng: 106.81, lat: -6.21 }, { name: "Masjid Ditolak" });
-    const lainnya = masjid(1303, { lng: 106.82, lat: -6.22 }, { name: "Masjid Lain" });
-    await impor([berKajian, kajianDitolak, lainnya]);
+    const withLecture = mosque(1301, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ada Kajian" });
+    const rejectedLecture = mosque(1302, { lng: 106.81, lat: -6.21 }, { name: "Masjid Ditolak" });
+    const others = mosque(1303, { lng: 106.82, lat: -6.22 }, { name: "Masjid Lain" });
+    await runImport([withLecture, rejectedLecture, others]);
     const { id } = await nodeOsm(1301);
-    await tanamKajian(t.db, { tempatId: id, status: "proposed" });
-    await tanamKajian(t.db, { tempatId: (await nodeOsm(1302)).id, status: "rejected" });
+    await seedLecture(t.db, { placeId: id, status: "proposed" });
+    await seedLecture(t.db, { placeId: (await nodeOsm(1302)).id, status: "rejected" });
 
     t.clock.advance(30 * 24 * 60 * 60_000);
-    const hasil = await impor([lainnya]);
+    const result = await runImport([others]);
 
-    expect(hasil.disembunyikan).toBe(1);
-    expect(await t.anonim().tempat.detail({ id })).toMatchObject({ nama: "Masjid Ada Kajian" });
+    expect(result.hidden).toBe(1);
+    expect(await t.anonymous().place.detail({ id })).toMatchObject({ name: "Masjid Ada Kajian" });
     // Kajian Ditolak bukan alasan untuk tetap menampilkan Tempat.
     await expect(nodeOsm(1302)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });

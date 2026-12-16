@@ -3,175 +3,183 @@ import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { lectures, places } from "@workspace/db";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
-import { tambahHari, tanggalLokal } from "@workspace/jadwal";
+import { addDays, localDate } from "@workspace/jadwal";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { KajianDenganSesiSchema, TanggalSchema, StatusTampilSchema } from "../kajian/schema.ts";
-import { kajianDenganSesi } from "../kajian/sesi.ts";
-import { publik } from "../procedures.ts";
 import {
-  KAJIAN_DAN_TEMPAT_TAMPIL,
-  KAJIAN_TAMPIL,
-  TEMPAT_TAMPIL,
-  statusTampil,
+  LectureWithOccurrencesSchema,
+  DateSchema,
+  VisibilityStatusSchema,
+} from "../kajian/schema.ts";
+import { lectureWithOccurrences } from "../kajian/sesi.ts";
+import { publicProcedure } from "../procedures.ts";
+import {
+  VISIBLE_LECTURE_AND_PLACE,
+  VISIBLE_LECTURE,
+  VISIBLE_PLACE,
+  visibilityStatus,
   latLng,
 } from "../tampil.ts";
-import { TempatSchema } from "../tempat/router.ts";
-import { namaPemateri, teksJadwal } from "./teks.ts";
+import { PlaceSchema } from "../tempat/router.ts";
+import { speakerName, scheduleText } from "./teks.ts";
 
 /** Isi gambar preview share (digambar oleh API server, lihat apps/api/src/og). */
-export const KartuOgSchema = z.object({
+export const OgCardSchema = z.object({
   /** "Kajian Rutin", "Kajian", atau jenis Tempat. */
   label: z.string(),
-  judul: z.string(),
+  title: z.string(),
   /** Pemateri (kartu Kajian) atau alamat (kartu Tempat). */
-  subjudul: z.string().nullable(),
+  subtitle: z.string().nullable(),
   /** Baris jadwal. */
-  baris: z.array(z.string()),
-  tempat: z.string(),
-  alamat: z.string().nullable(),
-  terverifikasi: z.boolean(),
+  lines: z.array(z.string()),
+  place: z.string(),
+  address: z.string().nullable(),
+  verified: z.boolean(),
 });
-export type KartuOg = z.infer<typeof KartuOgSchema>;
+export type OgCard = z.infer<typeof OgCardSchema>;
 
 export const OgSchema = z.object({
   /** og:title. */
-  judul: z.string(),
+  title: z.string(),
   /** og:description. */
-  deskripsi: z.string(),
+  description: z.string(),
   /** Hash isi kartu: berubah saat datanya berubah, jadi dipakai untuk cache gambar. */
-  versi: z.string(),
-  kartu: KartuOgSchema,
+  version: z.string(),
+  card: OgCardSchema,
 });
 
-function og(kartu: KartuOg, judul: string, deskripsi: string) {
-  const versi = createHash("sha256").update(JSON.stringify(kartu)).digest("hex").slice(0, 16);
-  return { judul, deskripsi, versi, kartu };
+function og(card: OgCard, title: string, description: string) {
+  const version = createHash("sha256").update(JSON.stringify(card)).digest("hex").slice(0, 16);
+  return { title, description, version, card };
 }
 
-const kajianTidakAda = () => new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
+const lectureNotFound = () => new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
 
 /** Rentang Sesi yang ditampilkan di halaman Kajian: empat pekan ke depan. */
-const HARI_KE_DEPAN = 28;
+const DAYS_AHEAD = 28;
 
-const kajianProcedure = publik
+const lectureProcedure = publicProcedure
   .input(z.object({ id: z.uuid() }))
   .output(
     z.object({
-      kajian: KajianDenganSesiSchema,
-      tempat: TempatSchema.omit({ osm: true, referensiCommons: true }).extend({
-        status: StatusTampilSchema,
+      lecture: LectureWithOccurrencesSchema,
+      place: PlaceSchema.omit({ osm: true, commonsRef: true }).extend({
+        status: VisibilityStatusSchema,
       }),
       /** Tanggal hari ini di Tempat (menurut jam konteks). */
-      hariIni: TanggalSchema,
+      today: DateSchema,
       og: OgSchema,
     }),
   )
   .handler(async ({ input, context }) => {
-    const [baris] = await context.db
-      .select({ kajian: lectures, tempat: places })
+    const [line] = await context.db
+      .select({ lecture: lectures, place: places })
       .from(lectures)
       .innerJoin(places, eq(lectures.placeId, places.id))
-      .where(and(eq(lectures.id, input.id), KAJIAN_DAN_TEMPAT_TAMPIL));
-    if (!baris) throw kajianTidakAda();
-    const { kajian: k, tempat: t } = baris;
+      .where(and(eq(lectures.id, input.id), VISIBLE_LECTURE_AND_PLACE));
+    if (!line) throw lectureNotFound();
+    const { lecture: k, place: t } = line;
 
-    const lokasi = latLng(t.location);
-    const hariIni = tanggalLokal(context.clock.now(), t.timeZone);
-    const muat = (dari: string, sampai: string) =>
-      kajianDenganSesi(context.db, [{ kajian: k, tempat: { ...lokasi, zonaWaktu: t.timeZone } }], {
-        dari,
-        sampai,
-      });
+    const location = latLng(t.location);
+    const today = localDate(context.clock.now(), t.timeZone);
+    const load = (from: string, until: string) =>
+      lectureWithOccurrences(
+        context.db,
+        [{ lecture: k, place: { ...location, timeZone: t.timeZone } }],
+        {
+          from,
+          until,
+        },
+      );
 
     let [detail] =
       k.pattern.kind === "one_off"
-        ? await muat(k.pattern.date, k.pattern.date)
-        : await muat(hariIni, tambahHari(hariIni, HARI_KE_DEPAN - 1));
+        ? await load(k.pattern.date, k.pattern.date)
+        : await load(today, addDays(today, DAYS_AHEAD - 1));
     if (!detail && k.pattern.kind !== "one_off") {
       // Pekan ke-5 bisa jarang: tampilkan Sesi berikutnya saja.
-      const [jauh] = await muat(hariIni, tambahHari(hariIni, 400));
-      detail = jauh && { ...jauh, sesi: jauh.sesi.slice(0, 1) };
+      const [far] = await load(today, addDays(today, 400));
+      detail = far && { ...far, occurrences: far.occurrences.slice(0, 1) };
     }
-    if (!detail) throw kajianTidakAda();
+    if (!detail) throw lectureNotFound();
 
-    const pemateri = detail.pemateri
-      .map((p) => namaPemateri({ honorific: p.gelar, name: p.nama }))
+    const speakers = detail.speakers
+      .map((p) => speakerName({ honorific: p.honorific, name: p.name }))
       .join(", ");
-    const jadwal = teksJadwal(k.pattern, k.timing, t.timeZone);
-    const kartu: KartuOg = {
+    const schedule = scheduleText(k.pattern, k.timing, t.timeZone);
+    const card: OgCard = {
       label: k.kind === "recurring" ? "Kajian Rutin" : "Kajian",
-      judul: k.title,
-      subjudul: pemateri || k.topic,
-      baris: [jadwal],
-      tempat: t.name,
-      alamat: t.address,
-      terverifikasi: k.status === "verified",
+      title: k.title,
+      subtitle: speakers || k.topic,
+      lines: [schedule],
+      place: t.name,
+      address: t.address,
+      verified: k.status === "verified",
     };
 
     return {
-      kajian: detail,
-      tempat: {
+      lecture: detail,
+      place: {
         id: t.id,
-        jenis: t.kind,
-        nama: t.name,
-        alamat: t.address,
-        lokasi,
-        zonaWaktu: t.timeZone,
-        status: statusTampil(t.status),
+        kind: t.kind,
+        name: t.name,
+        address: t.address,
+        location,
+        timeZone: t.timeZone,
+        status: visibilityStatus(t.status),
       },
-      hariIni,
+      today,
       og: og(
-        kartu,
-        pemateri ? `${k.title} · ${pemateri}` : k.title,
-        [jadwal, [t.name, t.address].filter(Boolean).join(", ")].join(" · "),
+        card,
+        speakers ? `${k.title} · ${speakers}` : k.title,
+        [schedule, [t.name, t.address].filter(Boolean).join(", ")].join(" · "),
       ),
     };
   });
 
 /** Baris jadwal di kartu Tempat. Lebih dari ini diringkas jadi "+N kajian lain". */
-const BARIS_TEMPAT = 3;
+const PLACE_LINE = 3;
 
-const tempatProcedure = publik
+const placeProcedure = publicProcedure
   .input(z.object({ id: z.uuid() }))
   .output(z.object({ og: OgSchema }))
   .handler(async ({ input, context }) => {
     const [t] = await context.db
       .select()
       .from(places)
-      .where(and(eq(places.id, input.id), TEMPAT_TAMPIL));
+      .where(and(eq(places.id, input.id), VISIBLE_PLACE));
     if (!t) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 
-    const hariIni = tanggalLokal(context.clock.now(), t.timeZone);
-    const daftar = (
+    const today = localDate(context.clock.now(), t.timeZone);
+    const list = (
       await context.db
         .select()
         .from(lectures)
-        .where(and(eq(lectures.placeId, t.id), KAJIAN_TAMPIL))
+        .where(and(eq(lectures.placeId, t.id), VISIBLE_LECTURE))
         .orderBy(asc(lectures.title), asc(lectures.id))
     )
       // Kajian Sekali yang sudah lewat tidak ikut.
-      .filter((k) => k.pattern.kind !== "one_off" || k.pattern.date >= hariIni)
+      .filter((k) => k.pattern.kind !== "one_off" || k.pattern.date >= today)
       .toSorted((a, b) => Number(b.status === "verified") - Number(a.status === "verified"));
 
-    const baris = daftar.map((k) => `${k.title} · ${teksJadwal(k.pattern, k.timing, t.timeZone)}`);
-    const kartu: KartuOg = {
+    const lines = list.map((k) => `${k.title} · ${scheduleText(k.pattern, k.timing, t.timeZone)}`);
+    const card: OgCard = {
       label: PLACE_KIND_LABEL[t.kind],
-      judul: t.name,
-      subjudul: t.address,
-      baris:
-        baris.length > BARIS_TEMPAT
-          ? [...baris.slice(0, BARIS_TEMPAT - 1), `+${baris.length - BARIS_TEMPAT + 1} kajian lain`]
-          : baris,
-      tempat: t.name,
-      alamat: t.address,
-      terverifikasi: t.status === "verified",
+      title: t.name,
+      subtitle: t.address,
+      lines:
+        lines.length > PLACE_LINE
+          ? [...lines.slice(0, PLACE_LINE - 1), `+${lines.length - PLACE_LINE + 1} kajian lain`]
+          : lines,
+      place: t.name,
+      address: t.address,
+      verified: t.status === "verified",
     };
-    const deskripsi = daftar.length
-      ? [`${daftar.length} kajian`, t.address].filter(Boolean).join(" · ")
+    const description = list.length
+      ? [`${list.length} kajian`, t.address].filter(Boolean).join(" · ")
       : "Jadwal sholat dan kajian";
-    return { og: og(kartu, `${t.name} · Jadwal kajian`, deskripsi) };
+    return { og: og(card, `${t.name} · Jadwal kajian`, description) };
   });
 
-export const bagikanRouter = { kajian: kajianProcedure, tempat: tempatProcedure };
+export const shareRouter = { lecture: lectureProcedure, place: placeProcedure };

@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-import { KOTA_IDS, TEMA } from "../kota.ts";
-import type { JenisNotifikasi } from "../notifikasi.ts";
+import { CITY_IDS, THEMES } from "../kota.ts";
+import type { NotificationKind } from "../notifikasi.ts";
 
-export const userCity = pgEnum("user_city", KOTA_IDS);
-export const userTheme = pgEnum("user_theme", TEMA);
+export const userCity = pgEnum("user_city", CITY_IDS);
+export const userTheme = pgEnum("user_theme", THEMES);
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -37,7 +37,7 @@ export const users = pgTable("users", {
   theme: userTheme("theme").notNull().default("system"),
   /** Push notification kinds the User turned off; all are on by default. */
   mutedNotificationKinds: text("muted_notification_kinds")
-    .$type<JenisNotifikasi>()
+    .$type<NotificationKind>()
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),

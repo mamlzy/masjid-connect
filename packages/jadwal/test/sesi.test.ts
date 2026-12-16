@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  hitungSesi,
-  jadwalSholat,
-  type Kajian,
-  type Perubahan,
-  type TempatJadwal,
+  computeOccurrences,
+  prayerSchedule,
+  type Lecture,
+  type Exception,
+  type SchedulePlace,
 } from "../src/index.ts";
 
-const MASJID_BANDUNG: TempatJadwal = { lat: -6.9218, lng: 107.6071, zonaWaktu: "WIB" };
+const BANDUNG_MOSQUE: SchedulePlace = { lat: -6.9218, lng: 107.6071, timeZone: "WIB" };
 
-function kajian(overrides: Partial<Kajian<string>> = {}): Kajian<string> {
+function lecture(overrides: Partial<Lecture<string>> = {}): Lecture<string> {
   return {
-    pola: { kind: "weekly", days: ["tuesday"] },
-    waktu: { kind: "fixed", time: "19:30" },
-    pemateri: ["ust-a"],
+    pattern: { kind: "weekly", days: ["tuesday"] },
+    timing: { kind: "fixed", time: "19:30" },
+    speakers: ["ust-a"],
     ...overrides,
   };
 }
@@ -22,159 +22,159 @@ function kajian(overrides: Partial<Kajian<string>> = {}): Kajian<string> {
 describe("hitungSesi: pola mingguan", () => {
   it.each([
     {
-      kasus: "satu hari: Selasa di Desember 2026",
-      hari: ["tuesday"] as const,
-      dari: "2026-12-01",
-      sampai: "2026-12-31",
-      tanggal: ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"],
+      testCase: "satu hari: Selasa di Desember 2026",
+      days: ["tuesday"] as const,
+      from: "2026-12-01",
+      until: "2026-12-31",
+      dates: ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22", "2026-12-29"],
     },
     {
-      kasus: "beberapa hari dalam sepekan, urut tanggal",
-      hari: ["thursday", "monday"] as const,
-      dari: "2026-12-14",
-      sampai: "2026-12-20",
-      tanggal: ["2026-12-14", "2026-12-17"],
+      testCase: "beberapa hari dalam sepekan, urut tanggal",
+      days: ["thursday", "monday"] as const,
+      from: "2026-12-14",
+      until: "2026-12-20",
+      dates: ["2026-12-14", "2026-12-17"],
     },
     {
-      kasus: "Ahad di batas rentang ikut dihitung",
-      hari: ["sunday"] as const,
-      dari: "2026-12-13",
-      sampai: "2026-12-20",
-      tanggal: ["2026-12-13", "2026-12-20"],
+      testCase: "Ahad di batas rentang ikut dihitung",
+      days: ["sunday"] as const,
+      from: "2026-12-13",
+      until: "2026-12-20",
+      dates: ["2026-12-13", "2026-12-20"],
     },
     {
-      kasus: "rentang yang melewati pergantian tahun",
-      hari: ["friday"] as const,
-      dari: "2026-12-28",
-      sampai: "2027-01-10",
-      tanggal: ["2027-01-01", "2027-01-08"],
+      testCase: "rentang yang melewati pergantian tahun",
+      days: ["friday"] as const,
+      from: "2026-12-28",
+      until: "2027-01-10",
+      dates: ["2027-01-01", "2027-01-08"],
     },
     {
-      kasus: "tidak ada hari itu dalam rentang",
-      hari: ["wednesday"] as const,
-      dari: "2026-12-17",
-      sampai: "2026-12-22",
-      tanggal: [],
+      testCase: "tidak ada hari itu dalam rentang",
+      days: ["wednesday"] as const,
+      from: "2026-12-17",
+      until: "2026-12-22",
+      dates: [],
     },
-  ])("$kasus", ({ hari, dari, sampai, tanggal }) => {
-    const sesi = hitungSesi({
-      kajian: kajian({ pola: { kind: "weekly", days: [...hari] } }),
-      tempat: MASJID_BANDUNG,
-      rentang: { dari, sampai },
+  ])("$kasus", ({ days, from, until, dates }) => {
+    const occurrences = computeOccurrences({
+      lecture: lecture({ pattern: { kind: "weekly", days: [...days] } }),
+      place: BANDUNG_MOSQUE,
+      range: { from, until },
     });
-    expect(sesi.map((s) => s.tanggal)).toEqual(tanggal);
+    expect(occurrences.map((s) => s.date)).toEqual(dates);
   });
 
   it("Sesi berjam pasti memakai jam lokal Tempat, tidak ditandai perkiraan", () => {
-    const [sesi] = hitungSesi({
-      kajian: kajian(),
-      tempat: MASJID_BANDUNG,
-      rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
+    const [occurrence] = computeOccurrences({
+      lecture: lecture(),
+      place: BANDUNG_MOSQUE,
+      range: { from: "2026-12-15", until: "2026-12-15" },
     });
-    expect(sesi).toMatchObject({
-      tanggal: "2026-12-15",
-      hari: "tuesday",
-      jamMulai: "19:30",
-      perkiraan: false,
-      pemateri: ["ust-a"],
-      libur: false,
+    expect(occurrence).toMatchObject({
+      date: "2026-12-15",
+      day: "tuesday",
+      startTime: "19:30",
+      estimate: false,
+      speakers: ["ust-a"],
+      cancelled: false,
     });
-    expect(sesi?.mulai.toISOString()).toBe("2026-12-15T12:30:00.000Z");
+    expect(occurrence?.start.toISOString()).toBe("2026-12-15T12:30:00.000Z");
   });
 });
 
 describe("hitungSesi: pola bulanan pekan ke-N", () => {
   it.each([
     {
-      kasus: "Sabtu pekan ke-1 dan ke-3 (Desember 2026)",
-      hari: "saturday" as const,
-      pekanKe: [1, 3],
-      dari: "2026-12-01",
-      sampai: "2026-12-31",
-      tanggal: ["2026-12-05", "2026-12-19"],
+      testCase: "Sabtu pekan ke-1 dan ke-3 (Desember 2026)",
+      day: "saturday" as const,
+      weeksOfMonth: [1, 3],
+      from: "2026-12-01",
+      until: "2026-12-31",
+      dates: ["2026-12-05", "2026-12-19"],
     },
     {
       // 1 Desember 2026 jatuh hari Selasa, jadi Senin pertama adalah tanggal 7,
       // bukan Senin di "minggu pertama" kalender.
-      kasus: "kemunculan ke-N hari itu, bukan baris ke-N kalender",
-      hari: "monday" as const,
-      pekanKe: [1],
-      dari: "2026-12-01",
-      sampai: "2026-12-31",
-      tanggal: ["2026-12-07"],
+      testCase: "kemunculan ke-N hari itu, bukan baris ke-N kalender",
+      day: "monday" as const,
+      weeksOfMonth: [1],
+      from: "2026-12-01",
+      until: "2026-12-31",
+      dates: ["2026-12-07"],
     },
     {
-      kasus: "pekan ke-5 hanya di bulan yang punya 5 kemunculan",
-      hari: "tuesday" as const,
-      pekanKe: [5],
-      dari: "2026-12-01",
-      sampai: "2027-03-31",
+      testCase: "pekan ke-5 hanya di bulan yang punya 5 kemunculan",
+      day: "tuesday" as const,
+      weeksOfMonth: [5],
+      from: "2026-12-01",
+      until: "2027-03-31",
       // Selasa ke-5: Desember 2026 (29) dan Maret 2027 (30). Januari dan Februari 2027 tidak punya.
-      tanggal: ["2026-12-29", "2027-03-30"],
+      dates: ["2026-12-29", "2027-03-30"],
     },
     {
-      kasus: "rentang di tengah bulan tetap menghitung dari awal bulan",
-      hari: "sunday" as const,
-      pekanKe: [2, 4],
-      dari: "2026-12-10",
-      sampai: "2027-01-15",
-      tanggal: ["2026-12-13", "2026-12-27", "2027-01-10"],
+      testCase: "rentang di tengah bulan tetap menghitung dari awal bulan",
+      day: "sunday" as const,
+      weeksOfMonth: [2, 4],
+      from: "2026-12-10",
+      until: "2027-01-15",
+      dates: ["2026-12-13", "2026-12-27", "2027-01-10"],
     },
-  ])("$kasus", ({ hari, pekanKe, dari, sampai, tanggal }) => {
-    const sesi = hitungSesi({
-      kajian: kajian({ pola: { kind: "monthly", day: hari, weeksOfMonth: pekanKe } }),
-      tempat: MASJID_BANDUNG,
-      rentang: { dari, sampai },
+  ])("$kasus", ({ day, weeksOfMonth, from, until, dates }) => {
+    const occurrences = computeOccurrences({
+      lecture: lecture({ pattern: { kind: "monthly", day, weeksOfMonth } }),
+      place: BANDUNG_MOSQUE,
+      range: { from, until },
     });
-    expect(sesi.map((s) => s.tanggal)).toEqual(tanggal);
+    expect(occurrences.map((s) => s.date)).toEqual(dates);
   });
 });
 
 describe("hitungSesi: Kajian Sekali", () => {
   it.each([
     {
-      kasus: "tanggal di dalam rentang",
-      dari: "2026-12-01",
-      sampai: "2026-12-31",
-      tanggal: ["2026-12-20"],
+      testCase: "tanggal di dalam rentang",
+      from: "2026-12-01",
+      until: "2026-12-31",
+      dates: ["2026-12-20"],
     },
     {
-      kasus: "tanggal di ujung rentang",
-      dari: "2026-12-20",
-      sampai: "2026-12-20",
-      tanggal: ["2026-12-20"],
+      testCase: "tanggal di ujung rentang",
+      from: "2026-12-20",
+      until: "2026-12-20",
+      dates: ["2026-12-20"],
     },
-    { kasus: "tanggal di luar rentang", dari: "2026-12-21", sampai: "2027-01-31", tanggal: [] },
-  ])("$kasus", ({ dari, sampai, tanggal }) => {
-    const sesi = hitungSesi({
-      kajian: kajian({ pola: { kind: "one_off", date: "2026-12-20" } }),
-      tempat: MASJID_BANDUNG,
-      rentang: { dari, sampai },
+    { testCase: "tanggal di luar rentang", from: "2026-12-21", until: "2027-01-31", dates: [] },
+  ])("$kasus", ({ from, until, dates }) => {
+    const occurrences = computeOccurrences({
+      lecture: lecture({ pattern: { kind: "one_off", date: "2026-12-20" } }),
+      place: BANDUNG_MOSQUE,
+      range: { from, until },
     });
-    expect(sesi.map((s) => s.tanggal)).toEqual(tanggal);
+    expect(occurrences.map((s) => s.date)).toEqual(dates);
   });
 });
 
 describe("hitungSesi: Perubahan", () => {
-  const DESEMBER_PEKAN_3 = { dari: "2026-12-14", sampai: "2026-12-31" };
-  const SELASA_RUTIN = kajian({
-    pola: { kind: "weekly", days: ["tuesday"] },
-    waktu: { kind: "fixed", time: "19:30" },
-    pemateri: ["ust-a", "ust-b"],
+  const DECEMBER_WEEK_3 = { from: "2026-12-14", until: "2026-12-31" };
+  const TUESDAY_RECURRING = lecture({
+    pattern: { kind: "weekly", days: ["tuesday"] },
+    timing: { kind: "fixed", time: "19:30" },
+    speakers: ["ust-a", "ust-b"],
   });
 
-  function sesiDengan(perubahan: Perubahan<string>[]) {
-    return hitungSesi({
-      kajian: SELASA_RUTIN,
-      perubahan,
-      tempat: MASJID_BANDUNG,
-      rentang: DESEMBER_PEKAN_3,
+  function occurrenceWith(exceptions: Exception<string>[]) {
+    return computeOccurrences({
+      lecture: TUESDAY_RECURRING,
+      exceptions,
+      place: BANDUNG_MOSQUE,
+      range: DECEMBER_WEEK_3,
     });
   }
 
   it("tanpa Perubahan semua Sesi berjalan biasa", () => {
-    const sesi = sesiDengan([]);
-    expect(sesi.map((s) => [s.tanggal, s.libur, s.berubah])).toEqual([
+    const occurrences = occurrenceWith([]);
+    expect(occurrences.map((s) => [s.date, s.cancelled, s.changed])).toEqual([
       ["2026-12-15", false, false],
       ["2026-12-22", false, false],
       ["2026-12-29", false, false],
@@ -183,132 +183,146 @@ describe("hitungSesi: Perubahan", () => {
 
   it.each([
     {
-      kasus: "libur hanya menandai Sesi itu",
-      perubahan: [{ tanggal: "2026-12-22", kind: "cancelled" }] satisfies Perubahan<string>[],
-      diharapkan: { libur: true, berubah: true, jamMulai: "19:30", pemateri: ["ust-a", "ust-b"] },
-    },
-    {
-      kasus: "ganti Pemateri mengganti Pemateri efektif dan menyimpan Pemateri semula",
-      perubahan: [
-        { tanggal: "2026-12-22", kind: "speaker_changed", pemateri: ["ust-c"] },
-      ] satisfies Perubahan<string>[],
-      diharapkan: {
-        libur: false,
-        berubah: true,
-        jamMulai: "19:30",
-        pemateri: ["ust-c"],
-        pemateriSemula: ["ust-a", "ust-b"],
+      testCase: "libur hanya menandai Sesi itu",
+      exceptions: [{ date: "2026-12-22", kind: "cancelled" }] satisfies Exception<string>[],
+      expected: {
+        cancelled: true,
+        changed: true,
+        startTime: "19:30",
+        speakers: ["ust-a", "ust-b"],
       },
     },
     {
-      kasus: "ganti jam mengganti jam Sesi itu",
-      perubahan: [
-        { tanggal: "2026-12-22", kind: "time_changed", jam: "20:00" },
-      ] satisfies Perubahan<string>[],
-      diharapkan: { libur: false, berubah: true, jamMulai: "20:00", pemateri: ["ust-a", "ust-b"] },
+      testCase: "ganti Pemateri mengganti Pemateri efektif dan menyimpan Pemateri semula",
+      exceptions: [
+        { date: "2026-12-22", kind: "speaker_changed", speakers: ["ust-c"] },
+      ] satisfies Exception<string>[],
+      expected: {
+        cancelled: false,
+        changed: true,
+        startTime: "19:30",
+        speakers: ["ust-c"],
+        originalSpeakers: ["ust-a", "ust-b"],
+      },
     },
     {
-      kasus: "ganti Pemateri dan ganti jam pada Sesi yang sama",
-      perubahan: [
-        { tanggal: "2026-12-22", kind: "time_changed", jam: "16:00" },
-        { tanggal: "2026-12-22", kind: "speaker_changed", pemateri: [] },
-      ] satisfies Perubahan<string>[],
-      diharapkan: { libur: false, berubah: true, jamMulai: "16:00", pemateri: [] },
+      testCase: "ganti jam mengganti jam Sesi itu",
+      exceptions: [
+        { date: "2026-12-22", kind: "time_changed", time: "20:00" },
+      ] satisfies Exception<string>[],
+      expected: {
+        cancelled: false,
+        changed: true,
+        startTime: "20:00",
+        speakers: ["ust-a", "ust-b"],
+      },
     },
-  ])("$kasus", ({ perubahan, diharapkan }) => {
-    const [sebelum, sesi, sesudah] = sesiDengan(perubahan);
-    expect(sesi).toMatchObject({ tanggal: "2026-12-22", ...diharapkan });
-    expect(sesi?.perubahan).toEqual(perubahan);
-    for (const lain of [sebelum, sesudah]) {
-      expect(lain).toMatchObject({
-        libur: false,
-        berubah: false,
-        jamMulai: "19:30",
-        pemateri: ["ust-a", "ust-b"],
-        perubahan: [],
+    {
+      testCase: "ganti Pemateri dan ganti jam pada Sesi yang sama",
+      exceptions: [
+        { date: "2026-12-22", kind: "time_changed", time: "16:00" },
+        { date: "2026-12-22", kind: "speaker_changed", speakers: [] },
+      ] satisfies Exception<string>[],
+      expected: { cancelled: false, changed: true, startTime: "16:00", speakers: [] },
+    },
+  ])("$kasus", ({ exceptions, expected }) => {
+    const [before, occurrence, after] = occurrenceWith(exceptions);
+    expect(occurrence).toMatchObject({ date: "2026-12-22", ...expected });
+    expect(occurrence?.exceptions).toEqual(exceptions);
+    for (const other of [before, after]) {
+      expect(other).toMatchObject({
+        cancelled: false,
+        changed: false,
+        startTime: "19:30",
+        speakers: ["ust-a", "ust-b"],
+        exceptions: [],
       });
     }
   });
 
   it("ganti jam ikut menggeser waktu mulai absolut", () => {
-    const sesi = sesiDengan([{ tanggal: "2026-12-22", kind: "time_changed", jam: "20:00" }]);
-    expect(sesi[1]?.mulai.toISOString()).toBe("2026-12-22T13:00:00.000Z");
+    const occurrences = occurrenceWith([
+      { date: "2026-12-22", kind: "time_changed", time: "20:00" },
+    ]);
+    expect(occurrences[1]?.start.toISOString()).toBe("2026-12-22T13:00:00.000Z");
   });
 
   it("Perubahan pada tanggal yang bukan Sesi diabaikan", () => {
-    const sesi = sesiDengan([{ tanggal: "2026-12-23", kind: "cancelled" }]);
-    expect(sesi.every((s) => !s.libur && !s.berubah)).toBe(true);
+    const occurrences = occurrenceWith([{ date: "2026-12-23", kind: "cancelled" }]);
+    expect(occurrences.every((s) => !s.cancelled && !s.changed)).toBe(true);
   });
 
   it("kolom tambahan pada Perubahan (misal status) ikut dikembalikan", () => {
-    const perubahan = { tanggal: "2026-12-29", kind: "cancelled", status: "proposed" } as const;
-    const sesi = hitungSesi({
-      kajian: SELASA_RUTIN,
-      perubahan: [perubahan],
-      tempat: MASJID_BANDUNG,
-      rentang: DESEMBER_PEKAN_3,
+    const exception = { date: "2026-12-29", kind: "cancelled", status: "proposed" } as const;
+    const occurrences = computeOccurrences({
+      lecture: TUESDAY_RECURRING,
+      exceptions: [exception],
+      place: BANDUNG_MOSQUE,
+      range: DECEMBER_WEEK_3,
     });
-    expect(sesi[2]?.perubahan[0]?.status).toBe("proposed");
+    expect(occurrences[2]?.exceptions[0]?.status).toBe("proposed");
   });
 });
 
 describe("hitungSesi: ba'da sholat", () => {
-  const KOTA = {
-    Bandung: { lat: -6.9147, lng: 107.6098, zonaWaktu: "WIB" },
-    Makassar: { lat: -5.1477, lng: 119.4327, zonaWaktu: "WITA" },
-    Jayapura: { lat: -2.5337, lng: 140.7181, zonaWaktu: "WIT" },
-  } satisfies Record<string, TempatJadwal>;
+  const CITIES = {
+    Bandung: { lat: -6.9147, lng: 107.6098, timeZone: "WIB" },
+    Makassar: { lat: -5.1477, lng: 119.4327, timeZone: "WITA" },
+    Jayapura: { lat: -2.5337, lng: 140.7181, timeZone: "WIT" },
+  } satisfies Record<string, SchedulePlace>;
 
   // Acuan Kemenag 2026-12-15 (lihat sholat.test.ts) + 15 menit.
   it.each([
-    { kota: "Bandung", sholat: "maghrib", kemenagPlus15: "18:23", toleransi: 6 },
-    { kota: "Makassar", sholat: "maghrib", kemenagPlus15: "18:28", toleransi: 3 },
-    { kota: "Makassar", sholat: "isha", kemenagPlus15: "19:43", toleransi: 3 },
-    { kota: "Jayapura", sholat: "fajr", kemenagPlus15: "04:17", toleransi: 3 },
-    { kota: "Jayapura", sholat: "asr", kemenagPlus15: "15:16", toleransi: 3 },
+    { city: "Bandung", prayer: "maghrib", kemenagPlus15: "18:23", tolerance: 6 },
+    { city: "Makassar", prayer: "maghrib", kemenagPlus15: "18:28", tolerance: 3 },
+    { city: "Makassar", prayer: "isha", kemenagPlus15: "19:43", tolerance: 3 },
+    { city: "Jayapura", prayer: "fajr", kemenagPlus15: "04:17", tolerance: 3 },
+    { city: "Jayapura", prayer: "asr", kemenagPlus15: "15:16", tolerance: 3 },
   ] as const)(
     "ba'da $sholat di $kota = waktu sholat + 15 menit, ditandai perkiraan",
-    ({ kota, sholat, kemenagPlus15, toleransi }) => {
-      const tempat = KOTA[kota];
-      const [sesi] = hitungSesi({
-        kajian: kajian({ waktu: { kind: "after_prayer", prayer: sholat } }),
-        tempat,
-        rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
+    ({ city, prayer, kemenagPlus15, tolerance }) => {
+      const place = CITIES[city];
+      const [occurrence] = computeOccurrences({
+        lecture: lecture({ timing: { kind: "after_prayer", prayer } }),
+        place,
+        range: { from: "2026-12-15", until: "2026-12-15" },
       });
-      const waktuSholat = jadwalSholat(tempat, "2026-12-15")[sholat].waktu;
+      const prayerTime = prayerSchedule(place, "2026-12-15")[prayer].at;
 
-      expect(sesi?.perkiraan).toBe(true);
-      expect(sesi?.mulai.getTime()).toBe(waktuSholat.getTime() + 15 * 60_000);
-      expect(Math.abs(menit(sesi!.jamMulai) - menit(kemenagPlus15))).toBeLessThanOrEqual(toleransi);
+      expect(occurrence?.estimate).toBe(true);
+      expect(occurrence?.start.getTime()).toBe(prayerTime.getTime() + 15 * 60_000);
+      expect(Math.abs(minutes(occurrence!.startTime) - minutes(kemenagPlus15))).toBeLessThanOrEqual(
+        tolerance,
+      );
     },
   );
 
   it("perkiraan ba'da ikut bergeser mengikuti tanggal", () => {
-    const sesi = hitungSesi({
-      kajian: kajian({
-        pola: { kind: "weekly", days: ["monday"] },
-        waktu: { kind: "after_prayer", prayer: "maghrib" },
+    const occurrences = computeOccurrences({
+      lecture: lecture({
+        pattern: { kind: "weekly", days: ["monday"] },
+        timing: { kind: "after_prayer", prayer: "maghrib" },
       }),
-      tempat: KOTA.Makassar,
-      rentang: { dari: "2026-06-01", sampai: "2026-12-31" },
+      place: CITIES.Makassar,
+      range: { from: "2026-06-01", until: "2026-12-31" },
     });
-    const jam = new Set(sesi.map((s) => s.jamMulai));
-    expect(jam.size).toBeGreaterThan(5);
+    const time = new Set(occurrences.map((s) => s.startTime));
+    expect(time.size).toBeGreaterThan(5);
   });
 
   it("ganti jam pada Kajian ba'da menjadi jam pasti, bukan perkiraan", () => {
-    const [sesi] = hitungSesi({
-      kajian: kajian({ waktu: { kind: "after_prayer", prayer: "isha" } }),
-      perubahan: [{ tanggal: "2026-12-15", kind: "time_changed", jam: "20:00" }],
-      tempat: KOTA.Makassar,
-      rentang: { dari: "2026-12-15", sampai: "2026-12-15" },
+    const [occurrence] = computeOccurrences({
+      lecture: lecture({ timing: { kind: "after_prayer", prayer: "isha" } }),
+      exceptions: [{ date: "2026-12-15", kind: "time_changed", time: "20:00" }],
+      place: CITIES.Makassar,
+      range: { from: "2026-12-15", until: "2026-12-15" },
     });
-    expect(sesi).toMatchObject({ jamMulai: "20:00", perkiraan: false });
-    expect(sesi?.mulai.toISOString()).toBe("2026-12-15T12:00:00.000Z");
+    expect(occurrence).toMatchObject({ startTime: "20:00", estimate: false });
+    expect(occurrence?.start.toISOString()).toBe("2026-12-15T12:00:00.000Z");
   });
 });
 
-function menit(jam: string): number {
-  const [h, m] = jam.split(":").map(Number);
+function minutes(time: string): number {
+  const [h, m] = time.split(":").map(Number);
   return h! * 60 + m!;
 }

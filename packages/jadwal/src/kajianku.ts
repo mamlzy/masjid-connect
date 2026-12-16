@@ -1,20 +1,20 @@
-import { KELOMPOK_WAKTU, kelompokWaktu, type KelompokWaktu } from "./kelompok.ts";
-import { hitungSesi, type Kajian, type Perubahan, type Sesi } from "./sesi.ts";
-import { pekanDari, type Hari, type Tanggal } from "./tanggal.ts";
-import { tanggalLokal, type Jam, type ZonaWaktu } from "./zona.ts";
+import { TIME_GROUPS, timeGroup, type TimeGroup } from "./kelompok.ts";
+import { computeOccurrences, type Lecture, type Exception, type Occurrence } from "./sesi.ts";
+import { weekOf, type Day, type DateOption } from "./tanggal.ts";
+import { localDate, type Time, type TimeZone } from "./zona.ts";
 
 /** Kajian dengan id; kolom lain (judul, audiens, ...) dikembalikan apa adanya. */
-export type KajianKajianku<P> = Kajian<P> & { id: string };
+export type MyLecturesLecture<P> = Lecture<P> & { id: string };
 
 /** Tempat dengan id dan lokasi; kolom lain (nama, jenis) dikembalikan apa adanya. */
-export type TempatKajianku = {
+export type MyLecturesPlace = {
   id: string;
-  lokasi: { lat: number; lng: number };
-  zonaWaktu: ZonaWaktu;
+  location: { lat: number; lng: number };
+  timeZone: TimeZone;
 };
 
 /** Perubahan yang tercatat (Ditolak sudah dibuang), urut waktu dibuat. */
-export type PerubahanTercatat<P> = Perubahan<P> & {
+export type RecordedException<P> = Exception<P> & {
   id: string;
   status: "proposed" | "verified";
 };
@@ -23,59 +23,66 @@ export type PerubahanTercatat<P> = Perubahan<P> & {
  * Semua yang dibutuhkan untuk menyusun Kajianku dalam `rentang`: Kajian kandidat beserta
  * Tempat dan Perubahan-nya, apa yang diikuti, dan Kehadiran Pengguna.
  */
-export type DataKajianku<
-  K extends KajianKajianku<P>,
-  T extends TempatKajianku,
+export type MyLecturesData<
+  K extends MyLecturesLecture<P>,
+  T extends MyLecturesPlace,
   P extends { id: string },
 > = {
   /** Tanggal lokal Tempat yang Perubahan dan Kehadirannya termuat, inklusif. */
-  rentang: { dari: Tanggal; sampai: Tanggal };
-  kajian: { kajian: K; tempat: T; perubahan: PerubahanTercatat<P>[] }[];
-  pemateriDiikuti: string[];
-  tempatDiikuti: string[];
-  hadir: { kajianId: string; tanggal: Tanggal }[];
+  range: { from: DateOption; until: DateOption };
+  lectures: { lecture: K; place: T; exceptions: RecordedException<P>[] }[];
+  followedSpeakers: string[];
+  followedPlaces: string[];
+  attended: { lectureId: string; date: DateOption }[];
 };
 
 /** Sesi dalam bentuk JSON (seperti keluaran API). */
-export type SesiKajianku<P> = {
-  tanggal: Tanggal;
-  hari: Hari;
-  jamMulai: Jam;
+export type MyLecturesOccurrence<P> = {
+  date: DateOption;
+  day: Day;
+  startTime: Time;
   /** ISO. */
-  mulai: string;
-  perkiraan: boolean;
-  libur: boolean;
-  berubah: boolean;
-  pemateri: P[];
-  pemateriSemula: P[] | null;
-  perubahan: { id: string; jenis: Perubahan<P>["kind"]; status: "proposed" | "verified" }[];
+  start: string;
+  estimate: boolean;
+  cancelled: boolean;
+  changed: boolean;
+  speakers: P[];
+  originalSpeakers: P[] | null;
+  exceptions: { id: string; kind: Exception<P>["kind"]; status: "proposed" | "verified" }[];
 };
 
 /** Sesi dari `hitungSesi` ke bentuk JSON keluaran API. */
-export function sesiKeJson<P>(s: Sesi<P, PerubahanTercatat<P>>): SesiKajianku<P> {
+export function occurrenceToJson<P>(
+  s: Occurrence<P, RecordedException<P>>,
+): MyLecturesOccurrence<P> {
   return {
-    tanggal: s.tanggal,
-    hari: s.hari,
-    jamMulai: s.jamMulai,
-    mulai: s.mulai.toISOString(),
-    perkiraan: s.perkiraan,
-    libur: s.libur,
-    berubah: s.berubah,
-    pemateri: s.pemateri,
-    pemateriSemula: s.pemateriSemula ?? null,
-    perubahan: s.perubahan.map(({ id, kind: jenis, status }) => ({ id, jenis, status })),
+    date: s.date,
+    day: s.day,
+    startTime: s.startTime,
+    start: s.start.toISOString(),
+    estimate: s.estimate,
+    cancelled: s.cancelled,
+    changed: s.changed,
+    speakers: s.speakers,
+    originalSpeakers: s.originalSpeakers ?? null,
+    exceptions: s.exceptions.map(({ id, kind, status }) => ({ id, kind, status })),
   };
 }
 
-export type Kajianku<K, T, P> = {
-  hariIni: Tanggal;
-  sekarang: string;
-  hari: {
-    tanggal: Tanggal;
-    hari: Hari;
-    kelompok: {
-      waktu: KelompokWaktu;
-      sesi: { kajian: K; tempat: T; sesi: SesiKajianku<P>; hadir: boolean }[];
+export type MyLectures<K, T, P> = {
+  today: DateOption;
+  now: string;
+  days: {
+    date: DateOption;
+    day: Day;
+    groups: {
+      timing: TimeGroup;
+      occurrences: {
+        lecture: K;
+        place: T;
+        occurrence: MyLecturesOccurrence<P>;
+        attended: boolean;
+      }[];
     }[];
   }[];
 };
@@ -86,46 +93,46 @@ export type Kajianku<K, T, P> = {
  * efektif Sesi itu (ganti Pemateri) diikuti. Dipakai server (`kajianku.pekan`) dan klien
  * saat offline, supaya hasilnya sama persis.
  */
-export function susunKajianku<
-  K extends KajianKajianku<P>,
-  T extends TempatKajianku,
+export function buildMyLectures<
+  K extends MyLecturesLecture<P>,
+  T extends MyLecturesPlace,
   P extends { id: string },
 >(
-  data: DataKajianku<K, T, P>,
-  { sekarang, tanggal }: { sekarang: Date; tanggal?: Tanggal },
-): Kajianku<K, T, P> {
-  const hariIni = tanggalLokal(sekarang, "WIB");
-  const hariPekan = pekanDari(tanggal ?? hariIni);
-  const rentang = { dari: hariPekan[0]!.tanggal, sampai: hariPekan[6]!.tanggal };
-  const hadir = new Set(data.hadir.map((h) => `${h.kajianId}|${h.tanggal}`));
+  data: MyLecturesData<K, T, P>,
+  { nowInstant: now, date }: { nowInstant: Date; date?: DateOption },
+): MyLectures<K, T, P> {
+  const today = localDate(now, "WIB");
+  const weekDays = weekOf(date ?? today);
+  const range = { from: weekDays[0]!.date, until: weekDays[6]!.date };
+  const attended = new Set(data.attended.map((h) => `${h.lectureId}|${h.date}`));
 
-  const semua = sesiDiikuti(data, rentang).map(({ kajian, tempat, sesi: s }) => ({
-    waktu: kelompokWaktu({ ...tempat.lokasi, zonaWaktu: tempat.zonaWaktu }, s.tanggal, s.jamMulai),
+  const all = followedOccurrences(data, range).map(({ lecture, place, occurrence: s }) => ({
+    timing: timeGroup({ ...place.location, timeZone: place.timeZone }, s.date, s.startTime),
     item: {
-      kajian,
-      tempat,
-      sesi: sesiKeJson(s),
-      hadir: hadir.has(`${kajian.id}|${s.tanggal}`),
+      lecture,
+      place,
+      occurrence: occurrenceToJson(s),
+      attended: attended.has(`${lecture.id}|${s.date}`),
     },
   }));
   // Urut waktu mulai; bila sama, menurut id Kajian supaya server dan klien sama.
-  const urut = semua.toSorted(
+  const sorted = all.toSorted(
     (a, b) =>
-      a.item.sesi.mulai.localeCompare(b.item.sesi.mulai) ||
-      a.item.kajian.id.localeCompare(b.item.kajian.id),
+      a.item.occurrence.start.localeCompare(b.item.occurrence.start) ||
+      a.item.lecture.id.localeCompare(b.item.lecture.id),
   );
 
   return {
-    hariIni,
-    sekarang: sekarang.toISOString(),
-    hari: hariPekan.map(({ tanggal: t, hari }) => ({
-      tanggal: t,
-      hari,
-      kelompok: KELOMPOK_WAKTU.flatMap((waktu) => {
-        const sesi = urut
-          .filter((x) => x.item.sesi.tanggal === t && x.waktu === waktu)
+    today,
+    now: now.toISOString(),
+    days: weekDays.map(({ date: t, day }) => ({
+      date: t,
+      day,
+      groups: TIME_GROUPS.flatMap((timing) => {
+        const occurrences = sorted
+          .filter((x) => x.item.occurrence.date === t && x.timing === timing)
           .map((x) => x.item);
-        return sesi.length ? [{ waktu, sesi }] : [];
+        return occurrences.length ? [{ timing, occurrences }] : [];
       }),
     })),
   };
@@ -136,21 +143,21 @@ export function susunKajianku<
  * diikuti, atau Pemateri efektif Sesi itu (ganti Pemateri) diikuti. Termasuk Sesi libur.
  * Dipakai `susunKajianku` dan pengingat push di server.
  */
-export function sesiDiikuti<
-  K extends KajianKajianku<P>,
-  T extends TempatKajianku,
+export function followedOccurrences<
+  K extends MyLecturesLecture<P>,
+  T extends MyLecturesPlace,
   P extends { id: string },
 >(
-  data: Pick<DataKajianku<K, T, P>, "kajian" | "pemateriDiikuti" | "tempatDiikuti">,
-  rentang: { dari: Tanggal; sampai: Tanggal },
-): { kajian: K; tempat: T; sesi: Sesi<P, PerubahanTercatat<P>> }[] {
-  const idPemateri = new Set(data.pemateriDiikuti);
-  const idTempat = new Set(data.tempatDiikuti);
-  return data.kajian.flatMap(({ kajian, tempat, perubahan }) => {
-    const lokasi = { ...tempat.lokasi, zonaWaktu: tempat.zonaWaktu };
-    const ikutSemua = idTempat.has(tempat.id) || kajian.pemateri.some((p) => idPemateri.has(p.id));
-    return hitungSesi({ kajian, perubahan, tempat: lokasi, rentang })
-      .filter((s) => ikutSemua || s.pemateri.some((p) => idPemateri.has(p.id)))
-      .map((sesi) => ({ kajian, tempat, sesi }));
+  data: Pick<MyLecturesData<K, T, P>, "lectures" | "followedSpeakers" | "followedPlaces">,
+  range: { from: DateOption; until: DateOption },
+): { lecture: K; place: T; occurrence: Occurrence<P, RecordedException<P>> }[] {
+  const speakerId = new Set(data.followedSpeakers);
+  const placeId = new Set(data.followedPlaces);
+  return data.lectures.flatMap(({ lecture, place, exceptions }) => {
+    const location = { ...place.location, timeZone: place.timeZone };
+    const followAll = placeId.has(place.id) || lecture.speakers.some((p) => speakerId.has(p.id));
+    return computeOccurrences({ lecture, exceptions, place: location, range })
+      .filter((s) => followAll || s.speakers.some((p) => speakerId.has(p.id)))
+      .map((occurrence) => ({ lecture, place, occurrence }));
   });
 }

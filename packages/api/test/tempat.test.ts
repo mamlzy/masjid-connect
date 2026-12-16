@@ -1,5 +1,5 @@
 import { seedContoh } from "@workspace/db";
-import { TEMPAT_CONTOH } from "@workspace/db/contoh";
+import { SAMPLE_PLACE } from "@workspace/db/contoh";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
@@ -10,29 +10,29 @@ describe("tempat.detail", () => {
   it("menampilkan Tempat contoh kepada pengunjung anonim", async () => {
     await seedContoh(t.db);
 
-    const tempat = await t.anonim().tempat.detail({ id: TEMPAT_CONTOH.id });
+    const place = await t.anonymous().place.detail({ id: SAMPLE_PLACE.id });
 
-    expect(tempat).toMatchObject({
-      id: TEMPAT_CONTOH.id,
-      jenis: "mosque",
-      nama: "Masjid Istiqlal",
-      alamat: "Jl. Taman Wijaya Kusuma, Pasar Baru, Sawah Besar, Jakarta Pusat",
-      lokasi: { lng: 106.8313, lat: -6.1702 },
-      zonaWaktu: "WIB",
+    expect(place).toMatchObject({
+      id: SAMPLE_PLACE.id,
+      kind: "mosque",
+      name: "Masjid Istiqlal",
+      address: "Jl. Taman Wijaya Kusuma, Pasar Baru, Sawah Besar, Jakarta Pusat",
+      location: { lng: 106.8313, lat: -6.1702 },
+      timeZone: "WIB",
       status: "verified",
-      osm: { tipe: "relation", id: 9_627_236 },
-      referensiCommons: "Category:Istiqlal Mosque",
+      osm: { type: "relation", id: 9_627_236 },
+      commonsRef: "Category:Istiqlal Mosque",
     });
   });
 
   it("menolak dengan NOT_FOUND bila Tempat tidak ada", async () => {
     await expect(
-      t.anonim().tempat.detail({ id: "00000000-0000-4000-8000-000000000000" }),
+      t.anonymous().place.detail({ id: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("menolak id yang bukan UUID dengan BAD_REQUEST", async () => {
-    await expect(t.anonim().tempat.detail({ id: "istiqlal" })).rejects.toMatchObject({
+    await expect(t.anonymous().place.detail({ id: "istiqlal" })).rejects.toMatchObject({
       code: "BAD_REQUEST",
     });
   });

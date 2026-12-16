@@ -14,62 +14,62 @@ import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import type { PhotoStorage } from "../context.ts";
-import { periksaLencana } from "../lencana/kontribusi.ts";
-import { butuhLogin, publik } from "../procedures.ts";
-import { FOTO_JAMAAH_TAMPIL, KAJIAN_TAMPIL, TEMPAT_TAMPIL } from "../tampil.ts";
-import { FotoArsipSchema, muatFotoArsip } from "./arsip.ts";
-import { hitungJatahFoto, pakaiJatahFoto } from "./batas.ts";
-import { usulkanFotoPemateri } from "./pemateri.ts";
-import { bersihkanWebp } from "./webp.ts";
+import { checkBadges } from "../lencana/kontribusi.ts";
+import { requireLogin, publicProcedure } from "../procedures.ts";
+import { VISIBLE_COMMUNITY_PHOTOS, VISIBLE_LECTURE, VISIBLE_PLACE } from "../tampil.ts";
+import { ArchivePhotoSchema, loadArchivePhotos } from "./arsip.ts";
+import { countPhotoQuota, usePhotoQuota } from "./batas.ts";
+import { proposeSpeakerPhoto } from "./pemateri.ts";
+import { cleanWebp } from "./webp.ts";
 
 /** Batas ukuran berkas. Klien menargetkan ±300 KB; ini batas longgar untuk server. */
-export const BATAS_UKURAN_FOTO = 1_000_000;
+export const PHOTO_SIZE_LIMIT = 1_000_000;
 /** Klien mengecilkan sisi terpanjang ke ±1600 px. */
-export const BATAS_SISI_FOTO = 2000;
+export const PHOTO_SIDE_LIMIT = 2000;
 
-export const FotoJamaahSchema = z.object({
+export const CommunityPhotoSchema = z.object({
   id: z.uuid(),
   url: z.string(),
-  lebar: z.number().int(),
-  tinggi: z.number().int(),
-  kajian: z.object({ id: z.uuid(), judul: z.string() }).nullable(),
-  pengunggah: z.object({ id: z.string(), namaTampilan: z.string() }),
-  dibuatPada: z.iso.datetime({ offset: true }),
+  width: z.number().int(),
+  height: z.number().int(),
+  lecture: z.object({ id: z.uuid(), title: z.string() }).nullable(),
+  uploader: z.object({ id: z.string(), displayName: z.string() }),
+  createdAt: z.iso.datetime({ offset: true }),
   /** Pengguna yang melihat sudah melaporkan foto ini (selalu false untuk anonim). */
-  dilaporkanSaya: z.boolean(),
+  reportedByMe: z.boolean(),
 });
-export type FotoJamaah = z.infer<typeof FotoJamaahSchema>;
+export type CommunityPhoto = z.infer<typeof CommunityPhotoSchema>;
 
-export interface BerkasFoto {
-  lebar: number;
-  tinggi: number;
+export interface PhotoFile {
+  width: number;
+  height: number;
   /** Isi WebP yang sudah dibersihkan dari EXIF/XMP. */
-  isi: Uint8Array;
+  content: Uint8Array;
 }
 
 /**
  * Periksa berkas unggahan: ukuran, benar-benar WebP (bukan sekadar mime dari klien), dan
  * sisi terpanjang. EXIF/XMP yang tersisa dibuang.
  */
-export async function bacaBerkasFoto(berkas: File): Promise<BerkasFoto> {
-  if (berkas.size > BATAS_UKURAN_FOTO) {
+export async function readPhotoFile(file: File): Promise<PhotoFile> {
+  if (file.size > PHOTO_SIZE_LIMIT) {
     throw new ORPCError("BAD_REQUEST", { message: "Foto terlalu besar. Ukuran maksimal 1 MB." });
   }
-  const info = bersihkanWebp(new Uint8Array(await berkas.arrayBuffer()));
+  const info = cleanWebp(new Uint8Array(await file.arrayBuffer()));
   if (!info) throw new ORPCError("BAD_REQUEST", { message: "Foto harus berformat WebP" });
-  if (Math.max(info.lebar, info.tinggi) > BATAS_SISI_FOTO) {
+  if (Math.max(info.width, info.height) > PHOTO_SIDE_LIMIT) {
     throw new ORPCError("BAD_REQUEST", {
-      message: `Foto terlalu besar. Sisi terpanjang maksimal ${BATAS_SISI_FOTO} px.`,
+      message: `Foto terlalu besar. Sisi terpanjang maksimal ${PHOTO_SIDE_LIMIT} px.`,
     });
   }
   return info;
 }
 
-async function pastikanTempatTampil(db: Db, tempatId: string): Promise<void> {
+async function ensurePlaceVisible(db: Db, placeId: string): Promise<void> {
   const [row] = await db
     .select({ id: places.id })
     .from(places)
-    .where(and(eq(places.id, tempatId), TEMPAT_TAMPIL));
+    .where(and(eq(places.id, placeId), VISIBLE_PLACE));
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
 }
 
@@ -77,180 +77,182 @@ async function pastikanTempatTampil(db: Db, tempatId: string): Promise<void> {
  * Foto Jamaah, terbaru dulu. `where` menyaring (Tempat, id); jalur baca publik wajib
  * menyertakan FOTO_JAMAAH_TAMPIL.
  */
-async function muatFotoJamaah(
+async function loadCommunityPhotos(
   db: Db,
   storage: PhotoStorage,
   where: SQL,
-  penggunaId: string | null,
-): Promise<FotoJamaah[]> {
-  const dilaporkanSaya = penggunaId
-    ? sql<boolean>`EXISTS (SELECT 1 FROM ${reports} WHERE ${reports.photoId} = ${communityPhotos.id} AND ${reports.reporterId} = ${penggunaId})`
+  userId: string | null,
+): Promise<CommunityPhoto[]> {
+  const reportedByMe = userId
+    ? sql<boolean>`EXISTS (SELECT 1 FROM ${reports} WHERE ${reports.photoId} = ${communityPhotos.id} AND ${reports.reporterId} = ${userId})`
     : sql<boolean>`false`;
   const rows = await db
     .select({
       id: communityPhotos.id,
-      kunci: communityPhotos.storageKey,
-      lebar: communityPhotos.width,
-      tinggi: communityPhotos.height,
-      dibuatPada: communityPhotos.createdAt,
-      pengunggahId: users.id,
-      namaTampilan: users.displayName,
-      kajianId: lectures.id,
-      kajianJudul: lectures.title,
-      dilaporkanSaya,
+      key: communityPhotos.storageKey,
+      width: communityPhotos.width,
+      height: communityPhotos.height,
+      createdAt: communityPhotos.createdAt,
+      uploaderId: users.id,
+      displayName: users.displayName,
+      lectureId: lectures.id,
+      lectureTitle: lectures.title,
+      reportedByMe,
     })
     .from(communityPhotos)
     .innerJoin(users, eq(users.id, communityPhotos.uploaderId))
     // Kajian yang tidak lagi tampil (Ditolak, Berhenti) tidak disebut.
-    .leftJoin(lectures, and(eq(lectures.id, communityPhotos.lectureId), KAJIAN_TAMPIL))
+    .leftJoin(lectures, and(eq(lectures.id, communityPhotos.lectureId), VISIBLE_LECTURE))
     .where(where)
     .orderBy(desc(communityPhotos.createdAt), desc(communityPhotos.id));
   return rows.map((r) => ({
     id: r.id,
-    url: storage.publicUrl(r.kunci),
-    lebar: r.lebar,
-    tinggi: r.tinggi,
-    kajian: r.kajianId ? { id: r.kajianId, judul: r.kajianJudul! } : null,
-    pengunggah: { id: r.pengunggahId, namaTampilan: r.namaTampilan },
-    dibuatPada: r.dibuatPada.toISOString(),
-    dilaporkanSaya: r.dilaporkanSaya,
+    url: storage.publicUrl(r.key),
+    width: r.width,
+    height: r.height,
+    lecture: r.lectureId ? { id: r.lectureId, title: r.lectureTitle! } : null,
+    uploader: { id: r.uploaderId, displayName: r.displayName },
+    createdAt: r.createdAt.toISOString(),
+    reportedByMe: r.reportedByMe,
   }));
 }
 
-async function pastikanKajianDiTempat(db: Db, kajianId: string, tempatId: string) {
+async function ensureLectureAtPlace(db: Db, lectureId: string, placeId: string) {
   const [row] = await db
     .select({ id: lectures.id })
     .from(lectures)
-    .where(and(eq(lectures.id, kajianId), eq(lectures.placeId, tempatId), KAJIAN_TAMPIL));
+    .where(and(eq(lectures.id, lectureId), eq(lectures.placeId, placeId), VISIBLE_LECTURE));
   if (!row) throw new ORPCError("BAD_REQUEST", { message: "Kajian ini tidak ada di Tempat ini" });
 }
 
 /** Unggah Foto Jamaah untuk sebuah Tempat. */
-const unggah = butuhLogin
+const upload = requireLogin
   .input(
     z.object({
-      tempatId: z.uuid(),
+      placeId: z.uuid(),
       /** Kajian di Tempat ini yang tampak di foto (opsional). */
-      kajianId: z.uuid().optional(),
-      berkas: z.file(),
+      lectureId: z.uuid().optional(),
+      file: z.file(),
     }),
   )
-  .output(FotoJamaahSchema)
+  .output(CommunityPhotoSchema)
   .handler(async ({ input, context }) => {
     const { db, clock, photoStorage } = context;
-    await pastikanTempatTampil(db, input.tempatId);
-    if (input.kajianId) await pastikanKajianDiTempat(db, input.kajianId, input.tempatId);
-    const info = await bacaBerkasFoto(input.berkas);
+    await ensurePlaceVisible(db, input.placeId);
+    if (input.lectureId) await ensureLectureAtPlace(db, input.lectureId, input.placeId);
+    const info = await readPhotoFile(input.file);
 
     const id = randomUUID();
-    const kunci = `jamaah/${input.tempatId}/${id}.webp`;
-    const sekarang = clock.now();
+    const key = `jamaah/${input.placeId}/${id}.webp`;
+    const now = clock.now();
     await db.transaction(async (tx) => {
-      await pakaiJatahFoto(tx, context.pengguna.id, sekarang);
+      await usePhotoQuota(tx, context.user.id, now);
       await tx.insert(communityPhotos).values({
         id,
-        placeId: input.tempatId,
-        lectureId: input.kajianId,
-        uploaderId: context.pengguna.id,
-        storageKey: kunci,
-        width: info.lebar,
-        height: info.tinggi,
-        sizeBytes: info.isi.length,
-        createdAt: sekarang,
+        placeId: input.placeId,
+        lectureId: input.lectureId,
+        uploaderId: context.user.id,
+        storageKey: key,
+        width: info.width,
+        height: info.height,
+        sizeBytes: info.content.length,
+        createdAt: now,
       });
-      await periksaLencana(tx, [context.pengguna.id], sekarang);
-      await photoStorage.put(kunci, info.isi, "image/webp");
+      await checkBadges(tx, [context.user.id], now);
+      await photoStorage.put(key, info.content, "image/webp");
     });
-    const [foto] = await muatFotoJamaah(
+    const [photo] = await loadCommunityPhotos(
       db,
       photoStorage,
       eq(communityPhotos.id, id),
-      context.pengguna.id,
+      context.user.id,
     );
-    return foto!;
+    return photo!;
   });
 
 /** Foto sebuah Tempat untuk tab Foto Jamaah dan Foto Arsip. */
-const tempatFoto = publik
-  .input(z.object({ tempatId: z.uuid() }))
-  .output(z.object({ jamaah: z.array(FotoJamaahSchema), arsip: z.array(FotoArsipSchema) }))
+const photoPlace = publicProcedure
+  .input(z.object({ placeId: z.uuid() }))
+  .output(
+    z.object({ community: z.array(CommunityPhotoSchema), archive: z.array(ArchivePhotoSchema) }),
+  )
   .handler(async ({ input, context }) => {
-    await pastikanTempatTampil(context.db, input.tempatId);
+    await ensurePlaceVisible(context.db, input.placeId);
     return {
-      jamaah: await muatFotoJamaah(
+      community: await loadCommunityPhotos(
         context.db,
         context.photoStorage,
-        and(eq(communityPhotos.placeId, input.tempatId), FOTO_JAMAAH_TAMPIL)!,
-        context.pengguna?.id ?? null,
+        and(eq(communityPhotos.placeId, input.placeId), VISIBLE_COMMUNITY_PHOTOS)!,
+        context.user?.id ?? null,
       ),
-      arsip: await muatFotoArsip(context.db, input.tempatId),
+      archive: await loadArchivePhotos(context.db, input.placeId),
     };
   });
 
 /** Jatah unggah hari ini, untuk memberi tahu Pengguna sebelum ditolak. */
-const jatah = butuhLogin
+const quota = requireLogin
   .output(
     z.object({
-      batas: z.number().int(),
-      terpakai: z.number().int(),
-      sisa: z.number().int(),
+      limit: z.number().int(),
+      used: z.number().int(),
+      remaining: z.number().int(),
     }),
   )
-  .handler(({ context }) => hitungJatahFoto(context.db, context.pengguna.id, context.clock.now()));
+  .handler(({ context }) => countPhotoQuota(context.db, context.user.id, context.clock.now()));
 
 /** Laporkan Foto Jamaah yang tidak pantas atau spam. Satu Laporan per Pengguna per foto. */
-const laporkan = butuhLogin
+const report = requireLogin
   .input(
     z.object({
-      fotoId: z.uuid(),
-      alasan: z.enum(reportReason.enumValues),
-      catatan: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
+      photoId: z.uuid(),
+      reason: z.enum(reportReason.enumValues),
+      note: z.string().trim().max(300, "Catatan maksimal 300 karakter").optional(),
     }),
   )
-  .output(z.object({ dilaporkan: z.literal(true) }))
+  .output(z.object({ reported: z.literal(true) }))
   .handler(async ({ input, context }) => {
-    const [foto] = await context.db
-      .select({ pengunggahId: communityPhotos.uploaderId })
+    const [photo] = await context.db
+      .select({ uploaderId: communityPhotos.uploaderId })
       .from(communityPhotos)
       .innerJoin(places, eq(places.id, communityPhotos.placeId))
-      .where(and(eq(communityPhotos.id, input.fotoId), FOTO_JAMAAH_TAMPIL, TEMPAT_TAMPIL));
-    if (!foto) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
-    if (foto.pengunggahId === context.pengguna.id) {
+      .where(and(eq(communityPhotos.id, input.photoId), VISIBLE_COMMUNITY_PHOTOS, VISIBLE_PLACE));
+    if (!photo) throw new ORPCError("NOT_FOUND", { message: "Foto tidak ditemukan" });
+    if (photo.uploaderId === context.user.id) {
       throw new ORPCError("BAD_REQUEST", { message: "Kamu tidak bisa melaporkan fotomu sendiri" });
     }
-    const baru = await context.db
+    const inserted = await context.db
       .insert(reports)
       .values({
-        photoId: input.fotoId,
-        reporterId: context.pengguna.id,
-        reason: input.alasan,
-        note: input.catatan || null,
+        photoId: input.photoId,
+        reporterId: context.user.id,
+        reason: input.reason,
+        note: input.note || null,
         createdAt: context.clock.now(),
       })
       .onConflictDoNothing()
       .returning({ id: reports.id });
-    if (!baru.length) {
+    if (!inserted.length) {
       throw new ORPCError("CONFLICT", { message: "Kamu sudah melaporkan foto ini" });
     }
-    return { dilaporkan: true as const };
+    return { reported: true as const };
   });
 
 /**
  * Usulkan foto untuk Pemateri. Foto baru tampil di profilnya setelah disetujui Admin,
  * supaya foto orang tidak disalahgunakan.
  */
-const usulkanPemateri = butuhLogin
-  .input(z.object({ pemateriId: z.uuid(), berkas: z.file() }))
+const proposeSpeaker = requireLogin
+  .input(z.object({ speakerId: z.uuid(), file: z.file() }))
   .output(z.object({ id: z.uuid(), status: z.literal("pending") }))
   .handler(async ({ input, context }) => {
-    const berkas = await bacaBerkasFoto(input.berkas);
-    const { id } = await usulkanFotoPemateri(context.db, context.photoStorage, {
-      pemateriId: input.pemateriId,
-      pengunggahId: context.pengguna.id,
-      berkas,
-      sekarang: context.clock.now(),
+    const file = await readPhotoFile(input.file);
+    const { id } = await proposeSpeakerPhoto(context.db, context.photoStorage, {
+      speakerId: input.speakerId,
+      uploaderId: context.user.id,
+      file,
+      now: context.clock.now(),
     });
     return { id, status: "pending" as const };
   });
 
-export const fotoRouter = { unggah, jatah, tempat: tempatFoto, laporkan, usulkanPemateri };
+export const photoRouter = { upload, quota, place: photoPlace, report, proposeSpeaker };

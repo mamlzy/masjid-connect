@@ -1,15 +1,15 @@
 import type { Outputs } from "@/lib/orpc";
 
-export type ProfilPemateri = Outputs["pemateri"]["profil"];
-export type KajianPemateri = ProfilPemateri["kajian"][number];
-export type HasilCari = Outputs["cari"]["gabungan"];
+export type SpeakerProfile = Outputs["speaker"]["profile"];
+export type SpeakerLecture = SpeakerProfile["lectures"][number];
+export type SearchResult = Outputs["search"]["combined"];
 
 /** "Ustadz Adi Hidayat": gelar ditulis lengkap, untuk judul profil. */
-export function namaLengkap(p: { gelar: string | null; nama: string }): string {
-  return p.gelar ? `${p.gelar} ${p.nama}` : p.nama;
+export function fullName(p: { honorific: string | null; name: string }): string {
+  return p.honorific ? `${p.honorific} ${p.name}` : p.name;
 }
 
-const LABEL_SITUS: [RegExp, string][] = [
+const SITE_LABELS: [RegExp, string][] = [
   [/(^|\.)youtube\.com$|(^|\.)youtu\.be$/, "YouTube"],
   [/(^|\.)instagram\.com$/, "Instagram"],
   [/(^|\.)tiktok\.com$/, "TikTok"],
@@ -26,5 +26,5 @@ export function labelLink(url: string): string {
   } catch {
     return url;
   }
-  return LABEL_SITUS.find(([pola]) => pola.test(host))?.[1] ?? host;
+  return SITE_LABELS.find(([pattern]) => pattern.test(host))?.[1] ?? host;
 }

@@ -1,8 +1,8 @@
-import type { DetailTempat } from "@/lib/tempat";
+import type { PlaceDetail } from "@/lib/tempat";
 
 /** Ilustrasi pengganti foto hero sampai Foto Jamaah dan Foto Arsip tersedia. */
-export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] }) {
-  const masjid = jenis === "mosque" || jenis === "musalla";
+export function PhotoHeroPlaceholder({ kind }: { kind: PlaceDetail["kind"] }) {
+  const mosque = kind === "mosque" || kind === "musalla";
   return (
     <svg
       viewBox="0 0 340 210"
@@ -13,7 +13,7 @@ export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] })
       <rect width="340" height="210" style={{ fill: "light-dark(#cfe6ee, #18303a)" }} />
       <circle cx="270" cy="50" r="18" fill="#fff" opacity=".6" />
       <rect y="170" width="340" height="40" style={{ fill: "light-dark(#b9c7b0, #1f3326)" }} />
-      {masjid ? (
+      {mosque ? (
         <>
           <rect
             x="70"
@@ -24,7 +24,7 @@ export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] })
           />
           <path d="M120 112c0-34 50-34 50-58 0 24 50 24 50 58z" className="fill-primary" />
           <rect x="166" y="40" width="8" height="14" className="fill-primary-ink" />
-          {jenis === "mosque" ? (
+          {kind === "mosque" ? (
             <>
               <rect
                 x="52"
@@ -52,7 +52,7 @@ export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] })
             />
           ))}
         </>
-      ) : jenis === "building" ? (
+      ) : kind === "building" ? (
         <>
           <rect
             x="90"

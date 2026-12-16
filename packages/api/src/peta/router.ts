@@ -1,66 +1,66 @@
 import { places, type Db } from "@workspace/db";
-import { tambahHari, tanggalLokal } from "@workspace/jadwal";
+import { addDays, localDate } from "@workspace/jadwal";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { StatusTampilSchema } from "../kajian/schema.ts";
-import { adaKajianAktif } from "../kajian/sesi.ts";
-import { publik } from "../procedures.ts";
-import { cariSesi } from "../sesi/cari.ts";
-import { FilterSesiSchema } from "../sesi/filter.ts";
-import { TEMPAT_TAMPIL, statusTampil, latLng } from "../tampil.ts";
-import { zonaWaktuDariKoordinat } from "../zona-waktu.ts";
+import { VisibilityStatusSchema } from "../kajian/schema.ts";
+import { hasActiveLecture } from "../kajian/sesi.ts";
+import { publicProcedure } from "../procedures.ts";
+import { findOccurrences } from "../sesi/cari.ts";
+import { OccurrenceFilterSchema } from "../sesi/filter.ts";
+import { VISIBLE_PLACE, visibilityStatus, latLng } from "../tampil.ts";
+import { timeZoneFromCoordinates } from "../zona-waktu.ts";
 
-const LokasiSchema = z.object({ lng: z.number(), lat: z.number() });
+const LocationSchema = z.object({ lng: z.number(), lat: z.number() });
 
 /** Yang dibutuhkan pin dan ringkasan Tempat di bottom sheet Peta. */
-export const PinTempatSchema = z.object({
+export const PlacePinSchema = z.object({
   id: z.uuid(),
-  jenis: z.enum(["mosque", "musalla", "building", "open_space"]),
-  nama: z.string(),
-  alamat: z.string().nullable(),
-  lokasi: LokasiSchema,
-  status: StatusTampilSchema,
+  kind: z.enum(["mosque", "musalla", "building", "open_space"]),
+  name: z.string(),
+  address: z.string().nullable(),
+  location: LocationSchema,
+  status: VisibilityStatusSchema,
   /** Punya Kajian aktif (Rutin, atau Sekali yang belum lewat): pin tampil lebih menonjol. */
-  adaKajian: z.boolean(),
+  hasLecture: z.boolean(),
 });
 
-export type PinTempat = z.infer<typeof PinTempatSchema>;
+export type PlacePin = z.infer<typeof PlacePinSchema>;
 
-export const ClusterTempatSchema = z.object({
-  jumlah: z.number().int(),
-  lokasi: LokasiSchema,
+export const PlaceClusterSchema = z.object({
+  count: z.number().int(),
+  location: LocationSchema,
 });
 
-export const BatasPetaSchema = z.object({
-  barat: z.number().min(-180).max(180),
-  selatan: z.number().min(-90).max(90),
-  timur: z.number().min(-180).max(180),
-  utara: z.number().min(-90).max(90),
+export const MapBoundsSchema = z.object({
+  west: z.number().min(-180).max(180),
+  south: z.number().min(-90).max(90),
+  east: z.number().min(-180).max(180),
+  north: z.number().min(-90).max(90),
 });
 
-export const BatasPetaValidSchema = BatasPetaSchema.refine(
-  (b) => b.barat < b.timur && b.selatan < b.utara,
+export const ValidMapBoundsSchema = MapBoundsSchema.refine(
+  (b) => b.west < b.east && b.south < b.north,
   { message: "Batas peta tidak valid" },
 );
 
-export type BatasPeta = z.infer<typeof BatasPetaSchema>;
+export type MapBounds = z.infer<typeof MapBoundsSchema>;
 
 /** Syarat SQL: Tempat di dalam bounding box. */
-export function dalamBatas({ barat, selatan, timur, utara }: BatasPeta): SQL {
-  return sql`${places.location} && ST_MakeEnvelope(${barat}, ${selatan}, ${timur}, ${utara}, 4326)`;
+export function inBounds({ west, south, east, north }: MapBounds): SQL {
+  return sql`${places.location} && ST_MakeEnvelope(${west}, ${south}, ${east}, ${north}, 4326)`;
 }
 
 /**
  * Rentang tanggal chip Peta: hari ini, atau tujuh hari ke depan tanpa chip "Hari ini".
  * "Hari ini" menurut zona waktu titik tengah area (WIB di luar Indonesia).
  */
-export function rentangPeta(batas: BatasPeta, hariIni: boolean, sekarang: Date) {
-  const zona =
-    zonaWaktuDariKoordinat((batas.selatan + batas.utara) / 2, (batas.barat + batas.timur) / 2) ??
+export function mapRange(bounds: MapBounds, today: boolean, now: Date) {
+  const zone =
+    timeZoneFromCoordinates((bounds.south + bounds.north) / 2, (bounds.west + bounds.east) / 2) ??
     "WIB";
-  const dari = tanggalLokal(sekarang, zona);
-  return { dari, sampai: hariIni ? dari : tambahHari(dari, 6) };
+  const from = localDate(now, zone);
+  return { from, until: today ? from : addDays(from, 6) };
 }
 
 /**
@@ -69,99 +69,97 @@ export function rentangPeta(batas: BatasPeta, hariIni: boolean, sekarang: Date) 
  * hanya bila Tempat punya Sesi yang cocok, hari ini atau tujuh hari ke depan tanpa
  * "Hari ini". Tempat lain tetap tampil sebagai pin redup.
  */
-export const FilterPetaSchema = FilterSesiSchema.extend({
+export const MapFilterSchema = OccurrenceFilterSchema.extend({
   /** Hanya Sesi hari ini (chip "Hari ini"). */
-  hariIni: z.boolean().optional(),
+  today: z.boolean().optional(),
 });
 
-export type FilterPeta = z.infer<typeof FilterPetaSchema>;
+export type MapFilter = z.infer<typeof MapFilterSchema>;
 
 /** Ada chip yang menyaring Kajian (selain hanya terverifikasi). */
-const adaChipKajian = (f: FilterPeta = {}) =>
-  Boolean(f.hariIni || f.khususMuslimah || f.adaLive || f.waktu?.length);
+const hasLectureChip = (f: MapFilter = {}) =>
+  Boolean(f.today || f.womenOnly || f.hasLivestream || f.timings?.length);
 
 /** Mulai zoom ini, peta menampilkan setiap Tempat sebagai pin tanpa clustering. */
-export const ZOOM_TANPA_CLUSTER = 14;
+export const NO_CLUSTER_ZOOM = 14;
 
 /** Jarak gabung cluster dalam piksel layar (ubin MapLibre 512 px). */
 const RADIUS_CLUSTER_PX = 50;
 
 /** Batas pin per permintaan, supaya viewport yang sangat padat tetap ringan. */
-const MAKS_PIN = 1000;
+const MAX_PINS = 1000;
 
-const tempatPeta = publik
+const mapPlaces = publicProcedure
   .input(
     z.object({
-      batas: BatasPetaValidSchema,
+      bounds: ValidMapBoundsSchema,
       zoom: z.number().min(0).max(24),
-      filter: FilterPetaSchema.optional(),
+      filter: MapFilterSchema.optional(),
     }),
   )
-  .output(z.object({ tempat: z.array(PinTempatSchema), cluster: z.array(ClusterTempatSchema) }))
+  .output(z.object({ places: z.array(PlacePinSchema), clusters: z.array(PlaceClusterSchema) }))
   .handler(async ({ input, context }) => {
-    const sekarang = context.clock.now();
-    const tampil = and(
-      dalamBatas(input.batas),
-      TEMPAT_TAMPIL,
-      input.filter?.hanyaTerverifikasi ? eq(places.status, "verified") : undefined,
+    const now = context.clock.now();
+    const visible = and(
+      inBounds(input.bounds),
+      VISIBLE_PLACE,
+      input.filter?.verifiedOnly ? eq(places.status, "verified") : undefined,
     )!;
-    const opsi = { filter: input.filter, batas: input.batas };
+    const options = { filter: input.filter, bounds: input.bounds };
 
-    if (input.zoom >= ZOOM_TANPA_CLUSTER) {
-      return { tempat: await ambilPin(context.db, tampil, sekarang, opsi), cluster: [] };
+    if (input.zoom >= NO_CLUSTER_ZOOM) {
+      return { places: await fetchPins(context.db, visible, now, options), clusters: [] };
     }
 
-    const kelompok = await kelompokkan(context.db, tampil, input.zoom);
-    const sendiri = kelompok.filter((k) => k.jumlah === 1).map((k) => k.id);
+    const groups = await cluster(context.db, visible, input.zoom);
+    const own = groups.filter((k) => k.count === 1).map((k) => k.id);
     return {
-      tempat: sendiri.length
-        ? await ambilPin(context.db, inArray(places.id, sendiri), sekarang, opsi)
-        : [],
-      cluster: kelompok
-        .filter((k) => k.jumlah > 1)
-        .map((k) => ({ jumlah: k.jumlah, lokasi: { lng: k.lng, lat: k.lat } })),
+      places: own.length ? await fetchPins(context.db, inArray(places.id, own), now, options) : [],
+      clusters: groups
+        .filter((k) => k.count > 1)
+        .map((k) => ({ count: k.count, location: { lng: k.lng, lat: k.lat } })),
     };
   });
 
-async function ambilPin(
+async function fetchPins(
   db: Db,
   where: SQL,
-  sekarang: Date,
-  { filter, batas }: { filter?: FilterPeta; batas: BatasPeta },
-): Promise<PinTempat[]> {
+  now: Date,
+  { filter, bounds }: { filter?: MapFilter; bounds: MapBounds },
+): Promise<PlacePin[]> {
   const rows = await db
     .select({
       id: places.id,
-      jenis: places.kind,
-      nama: places.name,
-      alamat: places.address,
-      lokasi: places.location,
+      kind: places.kind,
+      name: places.name,
+      address: places.address,
+      location: places.location,
       status: places.status,
-      adaKajian: adaKajianAktif(sekarang, { hanyaTerverifikasi: filter?.hanyaTerverifikasi }),
+      hasLecture: hasActiveLecture(now, { verifiedOnly: filter?.verifiedOnly }),
     })
     .from(places)
     .where(where)
-    .limit(MAKS_PIN);
-  if (adaChipKajian(filter) && rows.length) {
-    const cocok = await cariSesi(db, {
-      diTempat: inArray(
+    .limit(MAX_PINS);
+  if (hasLectureChip(filter) && rows.length) {
+    const matches = await findOccurrences(db, {
+      atPlace: inArray(
         places.id,
         rows.map((r) => r.id),
       ),
-      rentang: rentangPeta(batas, Boolean(filter?.hariIni), sekarang),
+      range: mapRange(bounds, Boolean(filter?.today), now),
       filter,
     });
-    const ids = new Set(cocok.map((s) => s.tempat.id));
-    for (const row of rows) row.adaKajian = ids.has(row.id);
+    const ids = new Set(matches.map((s) => s.place.id));
+    for (const row of rows) row.hasLecture = ids.has(row.id);
   }
   return rows.map((row) => ({
     id: row.id,
-    jenis: row.jenis,
-    nama: row.nama,
-    alamat: row.alamat,
-    lokasi: latLng(row.lokasi),
-    status: statusTampil(row.status),
-    adaKajian: row.adaKajian,
+    kind: row.kind,
+    name: row.name,
+    address: row.address,
+    location: latLng(row.location),
+    status: visibilityStatus(row.status),
+    hasLecture: row.hasLecture,
   }));
 }
 
@@ -170,28 +168,28 @@ async function ambilPin(
  * agar jumlah titik dibatasi ukuran layar, bukan jumlah Tempat; lalu sel yang
  * berjarak <= radius digabung dengan DBSCAN. `id` hanya berarti bila jumlah = 1.
  */
-async function kelompokkan(db: Db, where: SQL, zoom: number) {
+async function cluster(db: Db, where: SQL, zoom: number) {
   const radius = (360 / 2 ** zoom) * (RADIUS_CLUSTER_PX / 512);
-  const sel = radius / 4;
-  const { rows } = await db.execute<{ jumlah: number; lng: number; lat: number; id: string }>(sql`
-    WITH sel AS (
-      SELECT count(*)::int AS jumlah,
-             ST_Centroid(ST_Collect(${places.location})) AS pusat,
+  const cell = radius / 4;
+  const { rows } = await db.execute<{ count: number; lng: number; lat: number; id: string }>(sql`
+    WITH cells AS (
+      SELECT count(*)::int AS count,
+             ST_Centroid(ST_Collect(${places.location})) AS center,
              min(${places.id}::text) AS id
       FROM ${places}
       WHERE ${where}
-      GROUP BY ST_SnapToGrid(${places.location}, ${sel})
-    ), kelompok AS (
-      SELECT *, ST_ClusterDBSCAN(pusat, eps := ${radius}, minpoints := 1) OVER () AS cid FROM sel
+      GROUP BY ST_SnapToGrid(${places.location}, ${cell})
+    ), clusters AS (
+      SELECT *, ST_ClusterDBSCAN(center, eps := ${radius}, minpoints := 1) OVER () AS cid FROM cells
     )
-    SELECT sum(jumlah)::int AS jumlah,
-           ST_X(ST_Centroid(ST_Collect(pusat))) AS lng,
-           ST_Y(ST_Centroid(ST_Collect(pusat))) AS lat,
+    SELECT sum(count)::int AS count,
+           ST_X(ST_Centroid(ST_Collect(center))) AS lng,
+           ST_Y(ST_Centroid(ST_Collect(center))) AS lat,
            min(id) AS id
-    FROM kelompok
+    FROM clusters
     GROUP BY cid
   `);
   return rows.map((r) => ({ ...r, lng: Number(r.lng), lat: Number(r.lat) }));
 }
 
-export const petaRouter = { tempat: tempatPeta };
+export const mapRouter = { place: mapPlaces };

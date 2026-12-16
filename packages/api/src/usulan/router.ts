@@ -1,18 +1,18 @@
 import { z } from "zod";
 
-import { butuhLogin } from "../procedures.ts";
-import { hitungJatahUsulan } from "./batas.ts";
+import { requireLogin } from "../procedures.ts";
+import { countProposalQuota } from "./batas.ts";
 
 /** Sisa jatah Usulan hari ini, untuk ditampilkan di form. */
-const jatah = butuhLogin
+const quota = requireLogin
   .output(
     z.object({
-      batas: z.number().int(),
-      terpakai: z.number().int(),
-      sisa: z.number().int(),
-      akunBaru: z.boolean(),
+      limit: z.number().int(),
+      used: z.number().int(),
+      remaining: z.number().int(),
+      newAccount: z.boolean(),
     }),
   )
-  .handler(({ context }) => hitungJatahUsulan(context.db, context.pengguna, context.clock.now()));
+  .handler(({ context }) => countProposalQuota(context.db, context.user, context.clock.now()));
 
-export const usulanRouter = { jatah };
+export const proposalRouter = { quota };

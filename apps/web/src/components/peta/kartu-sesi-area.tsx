@@ -4,53 +4,54 @@ import { Badge } from "@workspace/ui/components/badge";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, Radio } from "lucide-react";
 
-import { AvatarPemateri } from "@/components/avatar-pemateri";
+import { SpeakerAvatar } from "@/components/avatar-pemateri";
 import type { Outputs } from "@/lib/orpc";
-import { formatTanggalPendek, namaPemateri } from "@/lib/tempat";
+import { formatShortDate, speakerName } from "@/lib/tempat";
 
-export type SesiDiArea = Outputs["sesi"]["diArea"]["sesi"][number];
+export type AreaOccurrence = Outputs["occurrence"]["inArea"]["occurrences"][number];
 
 /** Kartu kecil di bottom sheet Peta (prototipe varian B): jam, judul, Pemateri, Tempat. */
-export function KartuSesiArea({
+export function AreaOccurrenceCard({
   item,
-  tampilkanTanggal,
+  showDate,
 }: {
-  item: SesiDiArea;
+  item: AreaOccurrence;
   /** Daftar lebih dari satu hari: sebut tanggalnya. */
-  tampilkanTanggal: boolean;
+  showDate: boolean;
 }) {
-  const { kajian, sesi, tempat } = item;
-  const usulan = kajian.status === "proposed" || tempat.status === "proposed";
-  const bada =
-    kajian.waktu.kind === "after_prayer" && !sesi.perubahan.some((p) => p.jenis === "time_changed")
-      ? PRAYER_LABEL[kajian.waktu.prayer]
+  const { lecture, occurrence, place } = item;
+  const proposal = lecture.status === "proposed" || place.status === "proposed";
+  const afterPrayer =
+    lecture.timing.kind === "after_prayer" &&
+    !occurrence.exceptions.some((p) => p.kind === "time_changed")
+      ? PRAYER_LABEL[lecture.timing.prayer]
       : null;
-  const jam = `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${tempat.zonaWaktu}`;
-  const pemateri = sesi.pemateri;
+  const time = `${occurrence.estimate ? "~" : ""}${occurrence.startTime} ${place.timeZone}`;
+  const speakers = occurrence.speakers;
   return (
     <Link
       to="/kajian/$id"
-      params={{ id: kajian.id }}
+      params={{ id: lecture.id }}
       className={cn(
         "bg-card grid w-60 gap-1.5 rounded-xl border p-3 text-left",
-        usulan ? "border-dashed bg-transparent" : "shadow-soft",
+        proposal ? "border-dashed bg-transparent" : "shadow-soft",
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <b
           className={cn(
             "text-primary-ink truncate text-xs",
-            usulan && "text-muted-foreground",
-            sesi.libur && "line-through opacity-55",
+            proposal && "text-muted-foreground",
+            occurrence.cancelled && "line-through opacity-55",
           )}
         >
-          {tampilkanTanggal ? `${formatTanggalPendek(sesi.tanggal)} · ` : null}
-          {bada ? `Ba'da ${bada} · ${jam}` : jam}
+          {showDate ? `${formatShortDate(occurrence.date)} · ` : null}
+          {afterPrayer ? `Ba'da ${afterPrayer} · ${time}` : time}
         </b>
-        {usulan ? (
-          <Badge variant="usulan">Usulan</Badge>
+        {proposal ? (
+          <Badge variant="proposed">Usulan</Badge>
         ) : (
-          <Badge variant="terverifikasi" aria-label="Terverifikasi">
+          <Badge variant="verified" aria-label="Terverifikasi">
             <BadgeCheck />
           </Badge>
         )}
@@ -58,27 +59,25 @@ export function KartuSesiArea({
       <h3
         className={cn(
           "line-clamp-2 text-sm leading-snug font-extrabold",
-          sesi.libur && "line-through opacity-55",
+          occurrence.cancelled && "line-through opacity-55",
         )}
       >
-        {kajian.judul}
+        {lecture.title}
       </h3>
       <div className="flex min-w-0 items-center gap-2">
-        {pemateri.length ? (
-          <AvatarPemateri gender={pemateri[0]!.gender} className="size-7" />
-        ) : null}
+        {speakers.length ? <SpeakerAvatar gender={speakers[0]!.gender} className="size-7" /> : null}
         <div className="min-w-0 text-xs">
-          {pemateri.length ? (
-            <b className="block truncate">{pemateri.map(namaPemateri).join(", ")}</b>
+          {speakers.length ? (
+            <b className="block truncate">{speakers.map(speakerName).join(", ")}</b>
           ) : null}
-          <span className="text-muted-foreground block truncate">{tempat.nama}</span>
+          <span className="text-muted-foreground block truncate">{place.name}</span>
         </div>
       </div>
-      {sesi.libur || kajian.linkLive || kajian.audiens === "women" ? (
+      {occurrence.cancelled || lecture.livestreamUrl || lecture.audience === "women" ? (
         <div className="flex flex-wrap gap-1">
-          {sesi.libur ? <Badge variant="destructive">Libur</Badge> : null}
-          {kajian.audiens === "women" ? <Badge variant="outline">Khusus muslimah</Badge> : null}
-          {kajian.linkLive ? (
+          {occurrence.cancelled ? <Badge variant="destructive">Libur</Badge> : null}
+          {lecture.audience === "women" ? <Badge variant="outline">Khusus muslimah</Badge> : null}
+          {lecture.livestreamUrl ? (
             <Badge variant="outline">
               <Radio />
               Live

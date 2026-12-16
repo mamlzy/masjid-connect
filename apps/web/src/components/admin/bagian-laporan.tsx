@@ -4,48 +4,48 @@ import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Check, FlagOff, Trash } from "lucide-react";
 
-import { KosongAdmin } from "@/components/admin/kosong";
-import { useSegarkanSetelahAksi, waktuLalu, type LaporanFoto } from "@/lib/admin";
-import { ALASAN_LAPORAN } from "@/lib/foto";
+import { AdminEmpty } from "@/components/admin/kosong";
+import { useRefreshAfterAction, timeAgo, type PhotoReport } from "@/lib/admin";
+import { REPORT_REASONS } from "@/lib/foto";
 import { orpc } from "@/lib/orpc";
 
-const LABEL_ALASAN = Object.fromEntries(ALASAN_LAPORAN.map((a) => [a.nilai, a.label]));
+const REASON_LABELS = Object.fromEntries(REPORT_REASONS.map((a) => [a.value, a.label]));
 
 /** Foto Jamaah yang dilaporkan: hapus foto atau abaikan Laporannya. */
-export function BagianLaporan() {
-  const daftar = useQuery(orpc.admin.laporan.daftar.queryOptions());
+export function ReportSection() {
+  const list = useQuery(orpc.admin.report.list.queryOptions());
 
-  if (daftar.isError) return <p className="text-destructive text-sm">Gagal memuat Laporan.</p>;
-  if (daftar.isPending) return <div className="bg-secondary h-40 animate-pulse rounded-xl" />;
-  if (!daftar.data.length) return <KosongAdmin ikon={FlagOff} teks="Tidak ada Laporan." />;
+  if (list.isError) return <p className="text-destructive text-sm">Gagal memuat Laporan.</p>;
+  if (list.isPending) return <div className="bg-secondary h-40 animate-pulse rounded-xl" />;
+  if (!list.data.length) return <AdminEmpty icon={FlagOff} text="Tidak ada Laporan." />;
   return (
     <section className="grid gap-3" aria-label="Laporan foto">
       <p className="text-muted-foreground text-sm">
         Foto yang dihapus langsung hilang dari publik. Akun yang 2 fotonya dihapus menjadi Ditahan.
       </p>
       <ul className="grid gap-3 sm:grid-cols-2">
-        {daftar.data.map((item) => (
-          <KartuLaporan key={item.foto.id} item={item} />
+        {list.data.map((item) => (
+          <ReportCard key={item.photo.id} item={item} />
         ))}
       </ul>
     </section>
   );
 }
 
-function KartuLaporan({ item }: { item: LaporanFoto }) {
-  const segarkan = useSegarkanSetelahAksi();
-  const hapus = useMutation(orpc.admin.laporan.hapus.mutationOptions({ onSuccess: segarkan }));
-  const abaikan = useMutation(orpc.admin.laporan.abaikan.mutationOptions({ onSuccess: segarkan }));
-  const sedang = hapus.isPending || abaikan.isPending;
-  const galat = hapus.error ?? abaikan.error;
-  const { foto } = item;
+function ReportCard({ item }: { item: PhotoReport }) {
+  const refresh = useRefreshAfterAction();
+  const remove = useMutation(orpc.admin.report.remove.mutationOptions({ onSuccess: refresh }));
+  const dismiss = useMutation(orpc.admin.report.dismiss.mutationOptions({ onSuccess: refresh }));
+  const busy = remove.isPending || dismiss.isPending;
+  const error = remove.error ?? dismiss.error;
+  const { photo } = item;
 
   return (
     <li className="bg-card shadow-soft grid content-start gap-3 overflow-hidden rounded-xl border">
-      <a href={foto.url} target="_blank" rel="noreferrer">
+      <a href={photo.url} target="_blank" rel="noreferrer">
         <img
-          src={foto.url}
-          alt={`Foto di ${foto.tempat.nama}`}
+          src={photo.url}
+          alt={`Foto di ${photo.place.name}`}
           className="bg-secondary aspect-[4/3] w-full object-cover"
           loading="lazy"
         />
@@ -54,14 +54,14 @@ function KartuLaporan({ item }: { item: LaporanFoto }) {
         <div className="text-sm">
           <Link
             to="/tempat/$id"
-            params={{ id: foto.tempat.id }}
+            params={{ id: photo.place.id }}
             className="font-extrabold hover:underline"
           >
-            {foto.tempat.nama}
+            {photo.place.name}
           </Link>
           <p className="text-muted-foreground text-xs">
-            oleh {foto.pengunggah.namaTampilan} · {waktuLalu(foto.dibuatPada)}
-            {foto.pengunggah.ditahan ? (
+            oleh {photo.uploader.displayName} · {timeAgo(photo.createdAt)}
+            {photo.uploader.onHold ? (
               <Badge variant="destructive" className="ml-1.5">
                 Ditahan
               </Badge>
@@ -70,37 +70,37 @@ function KartuLaporan({ item }: { item: LaporanFoto }) {
         </div>
 
         <ul className="divide-border grid divide-y rounded-lg border text-sm">
-          {item.laporan.map((l) => (
+          {item.reports.map((l) => (
             <li key={l.id} className="grid gap-0.5 px-3 py-2">
               <p className="flex items-center gap-2">
-                <Badge variant="outline">{LABEL_ALASAN[l.alasan]}</Badge>
+                <Badge variant="outline">{REASON_LABELS[l.reason]}</Badge>
                 <span className="text-muted-foreground min-w-0 truncate text-xs">
-                  {l.pelapor.namaTampilan} · {waktuLalu(l.dibuatPada)}
+                  {l.reporter.displayName} · {timeAgo(l.createdAt)}
                 </span>
               </p>
-              {l.catatan ? <p className="text-[13px]">{l.catatan}</p> : null}
+              {l.note ? <p className="text-[13px]">{l.note}</p> : null}
             </li>
           ))}
         </ul>
 
-        {galat ? <p className="text-destructive text-sm">{galat.message}</p> : null}
+        {error ? <p className="text-destructive text-sm">{error.message}</p> : null}
 
         <div className="grid grid-cols-2 gap-2">
           <Button
             variant="outline"
-            disabled={sedang}
-            onClick={() => abaikan.mutate({ fotoId: foto.id })}
+            disabled={busy}
+            onClick={() => dismiss.mutate({ photoId: photo.id })}
           >
             <Check />
             Abaikan
           </Button>
           <Button
             variant="destructive"
-            disabled={sedang}
-            onClick={() => hapus.mutate({ fotoId: foto.id })}
+            disabled={busy}
+            onClick={() => remove.mutate({ photoId: photo.id })}
           >
             <Trash />
-            {hapus.isPending ? "Menghapus…" : "Hapus foto"}
+            {remove.isPending ? "Menghapus…" : "Hapus foto"}
           </Button>
         </div>
       </div>

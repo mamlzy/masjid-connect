@@ -2,24 +2,24 @@ import { speakerFollows, placeFollows, type Db, type Tx } from "@workspace/db";
 import { inArray } from "drizzle-orm";
 
 /** Id Pengguna yang mengikuti salah satu Tempat atau Pemateri ini, tanpa duplikat. */
-export async function pengikutDari(
+export async function followersOf(
   db: Db | Tx,
-  { tempat = [], pemateri = [] }: { tempat?: string[]; pemateri?: string[] },
+  { places = [], speakers = [] }: { places?: string[]; speakers?: string[] },
 ): Promise<string[]> {
   const ids = new Set<string>();
-  if (tempat.length) {
+  if (places.length) {
     for (const r of await db
       .select({ id: placeFollows.userId })
       .from(placeFollows)
-      .where(inArray(placeFollows.placeId, tempat))) {
+      .where(inArray(placeFollows.placeId, places))) {
       ids.add(r.id);
     }
   }
-  if (pemateri.length) {
+  if (speakers.length) {
     for (const r of await db
       .select({ id: speakerFollows.userId })
       .from(speakerFollows)
-      .where(inArray(speakerFollows.speakerId, pemateri))) {
+      .where(inArray(speakerFollows.speakerId, speakers))) {
       ids.add(r.id);
     }
   }

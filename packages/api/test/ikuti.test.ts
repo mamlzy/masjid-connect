@@ -2,74 +2,80 @@ import { speakerFollows } from "@workspace/db";
 import { describe, expect, it } from "vitest";
 
 import { useSeam1 } from "./support/seam1.ts";
-import { tanamPemateri, tanamTempat } from "./support/tanam.ts";
+import { seedSpeaker, seedPlace } from "./support/tanam.ts";
 
 describe("ikuti: Ikuti dan berhenti Ikuti Tempat", () => {
   const t = useSeam1();
 
   it("jumlah pengikut Tempat tampil di detail Tempat dan turun saat berhenti Ikuti", async () => {
-    const tempat = await tanamTempat(t.db, { name: "Masjid Nurul Iman" });
-    const aisyah = t.pengguna();
-    const budi = t.pengguna();
+    const place = await seedPlace(t.db, { name: "Masjid Nurul Iman" });
+    const aisyah = t.user();
+    const budi = t.user();
 
-    expect((await t.anonim().tempat.detail({ id: tempat.id })).jumlahPengikut).toBe(0);
+    expect((await t.anonymous().place.detail({ id: place.id })).followerCount).toBe(0);
 
-    await aisyah.ikuti.tambah({ jenis: "tempat", id: tempat.id });
-    await budi.ikuti.tambah({ jenis: "tempat", id: tempat.id });
-    expect((await t.anonim().tempat.detail({ id: tempat.id })).jumlahPengikut).toBe(2);
+    await aisyah.follow.add({ kind: "place", id: place.id });
+    await budi.follow.add({ kind: "place", id: place.id });
+    expect((await t.anonymous().place.detail({ id: place.id })).followerCount).toBe(2);
 
-    await budi.ikuti.hapus({ jenis: "tempat", id: tempat.id });
-    expect((await t.anonim().tempat.detail({ id: tempat.id })).jumlahPengikut).toBe(1);
+    await budi.follow.remove({ kind: "place", id: place.id });
+    expect((await t.anonymous().place.detail({ id: place.id })).followerCount).toBe(1);
   });
 
   it("Ikuti dua kali tetap dihitung satu", async () => {
-    const tempat = await tanamTempat(t.db);
-    const aisyah = t.pengguna();
+    const place = await seedPlace(t.db);
+    const aisyah = t.user();
 
-    await aisyah.ikuti.tambah({ jenis: "tempat", id: tempat.id });
-    const hasil = await aisyah.ikuti.tambah({ jenis: "tempat", id: tempat.id });
+    await aisyah.follow.add({ kind: "place", id: place.id });
+    const result = await aisyah.follow.add({ kind: "place", id: place.id });
 
-    expect(hasil).toEqual({ diikuti: true, jumlahPengikut: 1 });
+    expect(result).toEqual({ followed: true, followerCount: 1 });
   });
 
   it("daftar Ikuti berisi Tempat dan Pemateri yang diikuti Pengguna itu saja", async () => {
-    const istiqlal = await tanamTempat(t.db, { name: "Masjid Istiqlal" });
-    const cutMeutia = await tanamTempat(t.db, { name: "Masjid Cut Meutia" });
-    const fauzan = await tanamPemateri(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
-    const aisyah = t.pengguna();
-    const budi = t.pengguna();
+    const istiqlal = await seedPlace(t.db, { name: "Masjid Istiqlal" });
+    const cutMeutia = await seedPlace(t.db, { name: "Masjid Cut Meutia" });
+    const fauzan = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
+    const aisyah = t.user();
+    const budi = t.user();
 
-    await aisyah.ikuti.tambah({ jenis: "tempat", id: istiqlal.id });
-    await aisyah.ikuti.tambah({ jenis: "pemateri", id: fauzan.id });
-    await budi.ikuti.tambah({ jenis: "tempat", id: cutMeutia.id });
+    await aisyah.follow.add({ kind: "place", id: istiqlal.id });
+    await aisyah.follow.add({ kind: "speaker", id: fauzan.id });
+    await budi.follow.add({ kind: "place", id: cutMeutia.id });
 
-    const daftar = await aisyah.ikuti.daftar();
-    expect(daftar.tempat.map((x) => x.nama)).toEqual(["Masjid Istiqlal"]);
-    expect(daftar.pemateri).toEqual([
-      { id: fauzan.id, nama: "Ahmad Fauzan", gelar: "Ustadz", gender: "male", status: "proposed" },
+    const list = await aisyah.follow.list();
+    expect(list.places.map((x) => x.name)).toEqual(["Masjid Istiqlal"]);
+    expect(list.speakers).toEqual([
+      {
+        id: fauzan.id,
+        name: "Ahmad Fauzan",
+        honorific: "Ustadz",
+        gender: "male",
+        status: "proposed",
+      },
     ]);
 
-    await aisyah.ikuti.hapus({ jenis: "pemateri", id: fauzan.id });
-    expect((await aisyah.ikuti.daftar()).pemateri).toEqual([]);
+    await aisyah.follow.remove({ kind: "speaker", id: fauzan.id });
+    expect((await aisyah.follow.list()).speakers).toEqual([]);
   });
 
   it("butuh login", async () => {
-    const tempat = await tanamTempat(t.db);
-    await expect(t.anonim().ikuti.tambah({ jenis: "tempat", id: tempat.id })).rejects.toMatchObject(
-      { code: "UNAUTHORIZED" },
-    );
-    await expect(t.anonim().ikuti.daftar()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    const place = await seedPlace(t.db);
+    await expect(t.anonymous().follow.add({ kind: "place", id: place.id })).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(t.anonymous().follow.list()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
   it("Tempat atau Pemateri yang tidak ada (atau Tempat Ditolak) tidak bisa diikuti", async () => {
-    const ditolak = await tanamTempat(t.db, { status: "rejected" });
-    const aisyah = t.pengguna();
+    const rejected = await seedPlace(t.db, { status: "rejected" });
+    const aisyah = t.user();
 
-    await expect(aisyah.ikuti.tambah({ jenis: "tempat", id: ditolak.id })).rejects.toMatchObject({
+    await expect(aisyah.follow.add({ kind: "place", id: rejected.id })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
     await expect(
-      aisyah.ikuti.tambah({ jenis: "pemateri", id: "00000000-0000-4000-8000-000000000000" }),
+      aisyah.follow.add({ kind: "speaker", id: "00000000-0000-4000-8000-000000000000" }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
@@ -78,14 +84,14 @@ describe("ikuti: Pemateri yang sudah digabung", () => {
   const t = useSeam1();
 
   it("tidak muncul di daftar Ikuti, meski baris Ikuti-nya tertinggal", async () => {
-    const tujuan = await tanamPemateri(t.db, { name: "Adi Hidayat" });
-    const sumber = await tanamPemateri(t.db, { name: "UAH", mergedIntoId: tujuan.id });
-    const aisyah = t.pengguna({ id: "aisyah" });
-    await aisyah.ikuti.daftar(); // membuat baris Pengguna
+    const target = await seedSpeaker(t.db, { name: "Adi Hidayat" });
+    const source = await seedSpeaker(t.db, { name: "UAH", mergedIntoId: target.id });
+    const aisyah = t.user({ id: "aisyah" });
+    await aisyah.follow.list(); // membuat baris Pengguna
     await t.db
       .insert(speakerFollows)
-      .values({ userId: "aisyah", speakerId: sumber.id, createdAt: t.clock.now() });
+      .values({ userId: "aisyah", speakerId: source.id, createdAt: t.clock.now() });
 
-    expect((await aisyah.ikuti.daftar()).pemateri).toEqual([]);
+    expect((await aisyah.follow.list()).speakers).toEqual([]);
   });
 });

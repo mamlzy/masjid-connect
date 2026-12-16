@@ -1,26 +1,26 @@
 import { lectures, places, type Db } from "@workspace/db";
-import type { Tanggal } from "@workspace/jadwal";
+import type { DateOption } from "@workspace/jadwal";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 
-import type { KajianDenganSesi } from "../kajian/schema.ts";
-import { kajianDenganSesi } from "../kajian/sesi.ts";
-import { KAJIAN_DAN_TEMPAT_TAMPIL, latLng, statusTampil } from "../tampil.ts";
-import { cocokFilterSesi, syaratFilter, type FilterSesi } from "./filter.ts";
+import type { LectureWithOccurrences } from "../kajian/schema.ts";
+import { lectureWithOccurrences } from "../kajian/sesi.ts";
+import { VISIBLE_LECTURE_AND_PLACE, latLng, visibilityStatus } from "../tampil.ts";
+import { matchesOccurrenceFilter, filterConditions, type OccurrenceFilter } from "./filter.ts";
 
-export interface SesiDitemukan {
-  sesi: KajianDenganSesi["sesi"][number];
-  kajian: Omit<KajianDenganSesi, "sesi">;
-  tempat: {
+export interface FoundOccurrence {
+  occurrence: LectureWithOccurrences["occurrences"][number];
+  lecture: Omit<LectureWithOccurrences, "occurrences">;
+  place: {
     id: string;
-    jenis: "mosque" | "musalla" | "building" | "open_space";
-    nama: string;
-    alamat: string | null;
-    lokasi: { lat: number; lng: number };
-    zonaWaktu: "WIB" | "WITA" | "WIT";
+    kind: "mosque" | "musalla" | "building" | "open_space";
+    name: string;
+    address: string | null;
+    location: { lat: number; lng: number };
+    timeZone: "WIB" | "WITA" | "WIT";
     status: "proposed" | "verified";
   };
   /** Jarak garis lurus dari `titik`; 0 bila tidak ada titik. */
-  jarakMeter: number;
+  distanceMeters: number;
 }
 
 /**
@@ -28,59 +28,60 @@ export interface SesiDitemukan {
  * atau bounding box), dalam `rentang` (tanggal lokal Tempat), setelah filter penemuan.
  * Urut jam mulai, lalu jarak dari `titik`. Dipakai Beranda (`sesi.sekitar`) dan Peta.
  */
-export async function cariSesi(
+export async function findOccurrences(
   db: Db,
   {
-    diTempat,
-    rentang,
+    atPlace,
+    range,
     filter,
-    titik,
+    point,
   }: {
-    diTempat: SQL;
-    rentang: { dari: Tanggal; sampai: Tanggal };
-    filter?: FilterSesi;
-    titik?: SQL;
+    atPlace: SQL;
+    range: { from: DateOption; until: DateOption };
+    filter?: OccurrenceFilter;
+    point?: SQL;
   },
-): Promise<SesiDitemukan[]> {
-  const jarak = titik
-    ? sql<number>`ST_Distance(${places.location}::geography, ${titik})`
+): Promise<FoundOccurrence[]> {
+  const distance = point
+    ? sql<number>`ST_Distance(${places.location}::geography, ${point})`
     : sql<number>`0`;
-  const baris = await db
-    .select({ kajian: lectures, tempat: places, jarak })
+  const rows = await db
+    .select({ lecture: lectures, place: places, distance })
     .from(lectures)
     .innerJoin(places, eq(lectures.placeId, places.id))
-    .where(and(KAJIAN_DAN_TEMPAT_TAMPIL, syaratFilter(filter), diTempat));
+    .where(and(VISIBLE_LECTURE_AND_PLACE, filterConditions(filter), atPlace));
 
-  const perKajian = new Map(baris.map((b) => [b.kajian.id, b]));
-  const daftar = await kajianDenganSesi(
+  const perLecture = new Map(rows.map((b) => [b.lecture.id, b]));
+  const list = await lectureWithOccurrences(
     db,
-    baris.map((b) => ({
-      kajian: b.kajian,
-      tempat: { ...latLng(b.tempat.location), zonaWaktu: b.tempat.timeZone },
+    rows.map((b) => ({
+      lecture: b.lecture,
+      place: { ...latLng(b.place.location), timeZone: b.place.timeZone },
     })),
-    rentang,
+    range,
   );
 
-  const sesi = daftar.flatMap(({ sesi: semua, ...k }) => {
-    const b = perKajian.get(k.id)!;
-    return semua
-      .filter((s) => cocokFilterSesi(s, filter))
+  const occurrences = list.flatMap(({ occurrences: all, ...k }) => {
+    const b = perLecture.get(k.id)!;
+    return all
+      .filter((s) => matchesOccurrenceFilter(s, filter))
       .map((s) => ({
-        sesi: s,
-        kajian: k,
-        tempat: {
-          id: b.tempat.id,
-          jenis: b.tempat.kind,
-          nama: b.tempat.name,
-          alamat: b.tempat.address,
-          lokasi: latLng(b.tempat.location),
-          zonaWaktu: b.tempat.timeZone,
-          status: statusTampil(b.tempat.status),
+        occurrence: s,
+        lecture: k,
+        place: {
+          id: b.place.id,
+          kind: b.place.kind,
+          name: b.place.name,
+          address: b.place.address,
+          location: latLng(b.place.location),
+          timeZone: b.place.timeZone,
+          status: visibilityStatus(b.place.status),
         },
-        jarakMeter: Number(b.jarak),
+        distanceMeters: Number(b.distance),
       }));
   });
-  return sesi.toSorted(
-    (a, b) => a.sesi.mulai.localeCompare(b.sesi.mulai) || a.jarakMeter - b.jarakMeter,
+  return occurrences.toSorted(
+    (a, b) =>
+      a.occurrence.start.localeCompare(b.occurrence.start) || a.distanceMeters - b.distanceMeters,
   );
 }

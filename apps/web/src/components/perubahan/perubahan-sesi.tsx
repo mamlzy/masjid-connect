@@ -10,177 +10,185 @@ import { PencilLine } from "lucide-react";
 import { useId, useState } from "react";
 
 import {
-  TombolKonfirmasi,
-  useRingkasanKonfirmasi,
+  ConfirmationButtons,
+  useConfirmationSummary,
 } from "@/components/konfirmasi/tombol-konfirmasi";
-import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
-import { masukDenganGoogle } from "@/lib/auth-client";
+import { SpeakerPicker } from "@/components/usulan/pilih-pemateri";
+import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
 import {
-  keInputPerubahan,
-  sesiBisaDicatat,
-  validasiPerubahan,
-  type IsianPerubahan,
-  type JenisPerubahan,
+  toExceptionInput,
+  occurrenceRecordable,
+  validateException,
+  type ExceptionFields,
+  type ExceptionKind,
 } from "@/lib/perubahan";
-import { formatTanggalPendek, type SesiTempat } from "@/lib/tempat";
-import { useSekarang } from "@/lib/use-sekarang";
+import { formatShortDate, type PlaceOccurrence } from "@/lib/tempat";
+import { useNow } from "@/lib/use-sekarang";
 
 /**
  * Bagian Perubahan di bawah KartuSesi: tombol Konfirmasi untuk Perubahan yang masih
  * info jamaah, dan "Ada perubahan?" untuk mencatat libur, ganti Pemateri, atau ganti jam.
  */
-export function PerubahanSesi({
-  kajianId,
-  sesi,
-  hariIni,
+export function OccurrenceException({
+  lectureId,
+  occurrence,
+  today,
 }: {
-  kajianId: string;
-  sesi: SesiTempat;
+  lectureId: string;
+  occurrence: PlaceOccurrence;
   /** Tanggal hari ini di zona Tempat. */
-  hariIni: string;
+  today: string;
 }) {
-  const sekarang = useSekarang();
-  const usulan = sesi.perubahan.filter((p) => p.status === "proposed");
-  const ringkasan = useRingkasanKonfirmasi(
+  const now = useNow();
+  const proposals = occurrence.exceptions.filter((p) => p.status === "proposed");
+  const summary = useConfirmationSummary(
     "exception",
-    usulan.map((p) => p.id),
+    proposals.map((p) => p.id),
   );
   // Sebelum hydration belum ada jam perangkat: tombol baru muncul setelahnya.
-  const bisaCatat = sekarang !== null && sesiBisaDicatat(sesi, hariIni, sekarang);
+  const canRecord = now !== null && occurrenceRecordable(occurrence, today, now);
 
   return (
     <>
-      {usulan.map((p) => {
-        const r = ringkasan.get(p.id);
+      {proposals.map((p) => {
+        const r = summary.get(p.id);
         return r ? (
-          <TombolKonfirmasi
+          <ConfirmationButtons
             key={p.id}
-            jenis="exception"
-            ringkasan={r}
-            judul={`${EXCEPTION_KIND_LABEL[p.jenis]}: info ini benar?`}
+            kind="exception"
+            summary={r}
+            title={`${EXCEPTION_KIND_LABEL[p.kind]}: info ini benar?`}
             className="mt-1"
           />
         ) : null;
       })}
-      {bisaCatat ? <CatatPerubahan kajianId={kajianId} sesi={sesi} /> : null}
+      {canRecord ? <RecordException lectureId={lectureId} occurrence={occurrence} /> : null}
     </>
   );
 }
 
-function CatatPerubahan({ kajianId, sesi }: { kajianId: string; sesi: SesiTempat }) {
-  const [buka, setBuka] = useState(false);
-  const { data: saya } = useQuery(orpc.profil.saya.queryOptions());
-  const lokasi = useLocation();
+function RecordException({
+  lectureId,
+  occurrence,
+}: {
+  lectureId: string;
+  occurrence: PlaceOccurrence;
+}) {
+  const [open, setOpen] = useState(false);
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
+  const location = useLocation();
 
-  if (!buka) {
+  if (!open) {
     return (
       <Button
         size="sm"
         variant="ghost"
         className="text-muted-foreground justify-self-start"
-        onClick={() => (saya ? setBuka(true) : masukDenganGoogle(lokasi.href))}
+        onClick={() => (me ? setOpen(true) : signInWithGoogle(location.href))}
       >
         <PencilLine />
         Ada perubahan?
       </Button>
     );
   }
-  return <FormPerubahan kajianId={kajianId} sesi={sesi} onTutup={() => setBuka(false)} />;
+  return (
+    <ExceptionForm lectureId={lectureId} occurrence={occurrence} onClose={() => setOpen(false)} />
+  );
 }
 
-const ISIAN_AWAL: IsianPerubahan = { jenis: "cancelled", pemateri: [], jam: "" };
+const INITIAL_FIELDS: ExceptionFields = { kind: "cancelled", speakers: [], time: "" };
 
-function FormPerubahan({
-  kajianId,
-  sesi,
-  onTutup,
+function ExceptionForm({
+  lectureId,
+  occurrence,
+  onClose,
 }: {
-  kajianId: string;
-  sesi: SesiTempat;
-  onTutup: () => void;
+  lectureId: string;
+  occurrence: PlaceOccurrence;
+  onClose: () => void;
 }) {
   const id = useId();
   const queryClient = useQueryClient();
-  const boleh = useQuery(orpc.perubahan.bolehCatat.queryOptions());
-  const [isian, setIsian] = useState<IsianPerubahan>(ISIAN_AWAL);
-  const [dikirim, setDikirim] = useState(false);
-  const [sudahAda, setSudahAda] = useState(false);
-  const kesalahan = dikirim ? validasiPerubahan(isian) : {};
+  const allowed = useQuery(orpc.exception.mayRecord.queryOptions());
+  const [fields, setFields] = useState<ExceptionFields>(INITIAL_FIELDS);
+  const [sent, setSent] = useState(false);
+  const [alreadyExists, setAlreadyExists] = useState(false);
+  const errors = sent ? validateException(fields) : {};
 
-  const catat = useMutation(
-    orpc.perubahan.catat.mutationOptions({
-      onSuccess: async (hasil) => {
-        if (hasil.hasil === "sudah_ada") {
-          setSudahAda(true);
+  const record = useMutation(
+    orpc.exception.record.mutationOptions({
+      onSuccess: async (result) => {
+        if (result.result === "already_exists") {
+          setAlreadyExists(true);
           return;
         }
         await Promise.all(
           [
-            orpc.tempat,
-            orpc.sesi,
-            orpc.kajianku,
-            orpc.pemateri,
-            orpc.konfirmasi,
-            orpc.usulan,
+            orpc.place,
+            orpc.occurrence,
+            orpc.myLectures,
+            orpc.speaker,
+            orpc.confirmation,
+            orpc.proposal,
             orpc.admin,
           ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
         );
-        onTutup();
+        onClose();
       },
     }),
   );
 
-  const kirim = (e: React.FormEvent) => {
+  const send = (e: React.FormEvent) => {
     e.preventDefault();
-    setDikirim(true);
-    setSudahAda(false);
-    if (Object.keys(validasiPerubahan(isian)).length) return;
-    if (isian.jenis === "speaker_changed" && !isian.pemateri.length) return;
-    catat.mutate(keInputPerubahan(kajianId, sesi.tanggal, isian));
+    setSent(true);
+    setAlreadyExists(false);
+    if (Object.keys(validateException(fields)).length) return;
+    if (fields.kind === "speaker_changed" && !fields.speakers.length) return;
+    record.mutate(toExceptionInput(lectureId, occurrence.date, fields));
   };
 
   return (
     <form
-      onSubmit={kirim}
+      onSubmit={send}
       aria-labelledby={`${id}-judul`}
       className="bg-secondary/60 mt-1 grid gap-3 rounded-lg p-3"
     >
       <div className="grid gap-0.5">
         <h5 id={`${id}-judul`} className="text-sm font-extrabold">
-          Perubahan {formatTanggalPendek(sesi.tanggal)}
+          Perubahan {formatShortDate(occurrence.date)}
         </h5>
         <p className="text-muted-foreground text-xs">
           Hanya untuk Sesi ini. Langsung tampil sebagai info jamaah sampai dikonfirmasi.
         </p>
       </div>
 
-      {boleh.data && !boleh.data.boleh ? (
-        <p className="text-muted-foreground text-sm">{boleh.data.alasan}</p>
+      {allowed.data && !allowed.data.allowed ? (
+        <p className="text-muted-foreground text-sm">{allowed.data.reason}</p>
       ) : (
         <>
-          <ToggleGroup<JenisPerubahan>
+          <ToggleGroup<ExceptionKind>
             aria-label="Jenis perubahan"
             deselectable={false}
-            value={[isian.jenis]}
-            onValueChange={([v]) => v && setIsian({ ...isian, jenis: v })}
+            value={[fields.kind]}
+            onValueChange={([v]) => v && setFields({ ...fields, kind: v })}
           >
-            {(Object.keys(EXCEPTION_KIND_LABEL) as JenisPerubahan[]).map((k) => (
+            {(Object.keys(EXCEPTION_KIND_LABEL) as ExceptionKind[]).map((k) => (
               <ToggleGroupItem key={k} value={k}>
                 {EXCEPTION_KIND_LABEL[k]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
 
-          {isian.jenis === "speaker_changed" ? (
+          {fields.kind === "speaker_changed" ? (
             <div className="grid gap-1.5">
               <span className="text-sm font-semibold">Pemateri pengganti</span>
-              <PilihPemateri
-                nilai={isian.pemateri}
-                onUbah={(pemateri) => setIsian({ ...isian, pemateri })}
-                kesalahan={kesalahan}
+              <SpeakerPicker
+                value={fields.speakers}
+                onChange={(speakers) => setFields({ ...fields, speakers })}
+                errors={errors}
               />
-              {dikirim && !isian.pemateri.length ? (
+              {sent && !fields.speakers.length ? (
                 <p role="alert" className="text-destructive text-xs font-semibold">
                   Pilih minimal satu Pemateri pengganti
                 </p>
@@ -188,28 +196,28 @@ function FormPerubahan({
             </div>
           ) : null}
 
-          {isian.jenis === "time_changed" ? (
-            <Field data-invalid={!!kesalahan.jam || undefined}>
+          {fields.kind === "time_changed" ? (
+            <Field data-invalid={!!errors.time || undefined}>
               <FieldLabel htmlFor={`${id}-jam`}>Jam baru (waktu setempat)</FieldLabel>
               <Input
                 id={`${id}-jam`}
                 type="time"
-                value={isian.jam}
-                aria-invalid={!!kesalahan.jam || undefined}
-                onChange={(e) => setIsian({ ...isian, jam: e.target.value })}
+                value={fields.time}
+                aria-invalid={!!errors.time || undefined}
+                onChange={(e) => setFields({ ...fields, time: e.target.value })}
                 className="w-36"
               />
-              {kesalahan.jam ? <FieldError>{kesalahan.jam}</FieldError> : null}
+              {errors.time ? <FieldError>{errors.time}</FieldError> : null}
             </Field>
           ) : null}
 
-          {catat.isError || sudahAda ? (
+          {record.isError || alreadyExists ? (
             <p
               role="alert"
-              className={cn("text-xs font-semibold", catat.isError && "text-destructive")}
+              className={cn("text-xs font-semibold", record.isError && "text-destructive")}
             >
-              {catat.isError
-                ? catat.error.message
+              {record.isError
+                ? record.error.message
                 : "Perubahan yang sama sudah dicatat. Beri Konfirmasi di kartu ini."}
             </p>
           ) : null}
@@ -217,11 +225,11 @@ function FormPerubahan({
       )}
 
       <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" onClick={onTutup}>
+        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
           Batal
         </Button>
-        {boleh.data?.boleh ? (
-          <Button type="submit" size="sm" disabled={catat.isPending}>
+        {allowed.data?.allowed ? (
+          <Button type="submit" size="sm" disabled={record.isPending}>
             Simpan
           </Button>
         ) : null}

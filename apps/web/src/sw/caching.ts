@@ -2,7 +2,7 @@ import {
   assetUrlsIn,
   cacheNames,
   cachesToDelete,
-  KAJIANKU_SHELL,
+  MY_LECTURES_SHELL,
   PUBLIC_FILES,
   strategyFor,
 } from "./strategy.ts";
@@ -43,10 +43,10 @@ type Names = ReturnType<typeof cacheNames>;
 
 async function precache(names: Names) {
   // Without cookies the server renders the anonim page: no Pengguna data in the cache.
-  const shell = await fetch(KAJIANKU_SHELL, { credentials: "omit", cache: "no-store" });
+  const shell = await fetch(MY_LECTURES_SHELL, { credentials: "omit", cache: "no-store" });
   if (!shell.ok || shell.redirected) throw new Error(`Kajianku shell: HTTP ${shell.status}`);
   const html = await shell.clone().text();
-  await (await caches.open(names.shell)).put(KAJIANKU_SHELL, shell);
+  await (await caches.open(names.shell)).put(MY_LECTURES_SHELL, shell);
   const assets = await caches.open(names.assets);
   await assets.addAll([...PUBLIC_FILES, ...assetUrlsIn(html)]);
 }

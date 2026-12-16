@@ -1,6 +1,6 @@
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { sholatBerikutnya, tanggalLokal } from "@workspace/jadwal";
+import { nextPrayer, localDate } from "@workspace/jadwal";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, LocateFixed, Radio } from "lucide-react";
@@ -8,127 +8,127 @@ import type * as React from "react";
 import { useState } from "react";
 
 import {
-  KartuSesiSekitar,
-  SorotanSesi,
-  type HasilSekitar,
-  type SesiSekitar,
+  NearbyOccurrenceCard,
+  OccurrenceHighlight,
+  type NearbyResult,
+  type NearbyOccurrence,
 } from "@/components/beranda/kartu-sesi-sekitar";
-import { KepalaBeranda, type SholatTampil } from "@/components/beranda/kepala-beranda";
-import { BannerLokasi, MintaLokasi, PilihanKota } from "@/components/beranda/pilih-lokasi";
-import { Ornamen } from "@/components/ornamen";
-import { filterDariChip, pilihanHari, type Chip } from "@/lib/filter-chip";
-import { useHanyaTerverifikasi } from "@/lib/hanya-terverifikasi";
-import { bannerLokasiTampil, namaLokasi, useLokasiAktif } from "@/lib/lokasi-aktif";
+import { HomeHeader, type DisplayedPrayer } from "@/components/beranda/kepala-beranda";
+import { LocationBanner, AskLocation, CityChoice } from "@/components/beranda/pilih-lokasi";
+import { Ornament } from "@/components/ornamen";
+import { filterFromChip, dayChoices, type Chip } from "@/lib/filter-chip";
+import { useVerifiedOnly } from "@/lib/hanya-terverifikasi";
+import { locationBannerVisible, locationName, useActiveLocation } from "@/lib/lokasi-aktif";
 import { orpc } from "@/lib/orpc";
-import { useZonaPengunjung } from "@/lib/use-lokasi";
-import { useSekarang } from "@/lib/use-sekarang";
+import { useVisitorZone } from "@/lib/use-lokasi";
+import { useNow } from "@/lib/use-sekarang";
 
-export const Route = createFileRoute("/")({ component: Beranda });
+export const Route = createFileRoute("/")({ component: Home });
 
 /** Sesi yang dimulai kurang dari ini dianggap masih berlangsung; yang lebih lama dilipat. */
-const MASIH_BERLANGSUNG_MS = 90 * 60_000;
+const STILL_RUNNING_MS = 90 * 60_000;
 
-const kunci = (s: SesiSekitar) => `${s.kajian.id}:${s.sesi.tanggal}`;
-const mulai = (s: SesiSekitar) => Date.parse(s.sesi.mulai);
+const key = (s: NearbyOccurrence) => `${s.lecture.id}:${s.occurrence.date}`;
+const start = (s: NearbyOccurrence) => Date.parse(s.occurrence.start);
 
-function Beranda() {
-  const lokasi = useLokasiAktif();
-  const sekarang = useSekarang();
-  const [panelLokasi, setPanelLokasi] = useState(false);
+function Home() {
+  const location = useActiveLocation();
+  const now = useNow();
+  const [locationPanel, setLocationPanel] = useState(false);
 
-  const [hanyaTerverifikasi, setHanyaTerverifikasi] = useHanyaTerverifikasi();
+  const [verifiedOnly, setVerifiedOnly] = useVerifiedOnly();
   // Hari yang dipilih; null = hari ini (ikut berganti saat tengah malam).
-  const [tanggal, setTanggal] = useState<string | null>(null);
-  const [chipLain, setChipLain] = useState<ReadonlySet<Chip>>(() => new Set());
-  const chip = new Set(chipLain);
-  if (hanyaTerverifikasi) chip.add("terverifikasi");
-  const { filter } = filterDariChip(chip);
-  const ubahChip = (id: Chip) => {
-    if (id === "terverifikasi") return setHanyaTerverifikasi(!hanyaTerverifikasi);
-    setChipLain((lama) => {
-      const baru = new Set(lama);
-      if (baru.has(id)) baru.delete(id);
-      else baru.add(id);
-      return baru;
+  const [date, setDate] = useState<string | null>(null);
+  const [otherChips, setOtherChips] = useState<ReadonlySet<Chip>>(() => new Set());
+  const chip = new Set(otherChips);
+  if (verifiedOnly) chip.add("verified");
+  const { filter } = filterFromChip(chip);
+  const changeChip = (id: Chip) => {
+    if (id === "verified") return setVerifiedOnly(!verifiedOnly);
+    setOtherChips((old) => {
+      const next = new Set(old);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
   };
 
   const { data, isPending, isError, refetch } = useQuery(
-    orpc.sesi.sekitar.queryOptions({
-      input: lokasi.lokasi
-        ? { dari: lokasi.lokasi, tanggal: tanggal ?? undefined, filter }
+    orpc.occurrence.nearby.queryOptions({
+      input: location.location
+        ? { from: location.location, date: date ?? undefined, filter }
         : skipToken,
       placeholderData: keepPreviousData,
       refetchInterval: 60_000,
     }),
   );
 
-  const sholat: SholatTampil | null = !data
+  const prayer: DisplayedPrayer | null = !data
     ? null
-    : sekarang
-      ? keTampil(sholatBerikutnya(data.pusat, new Date(sekarang)))
-      : keTampil({ ...data.sholatBerikutnya, waktu: new Date(data.sholatBerikutnya.waktu) });
+    : now
+      ? toDisplay(nextPrayer(data.center, new Date(now)))
+      : toDisplay({ ...data.nextPrayer, at: new Date(data.nextPrayer.at) });
 
-  const labelLokasi = lokasi.lokasi
-    ? namaLokasi(lokasi.lokasi)
-    : lokasi.izin === "memeriksa"
+  const locationLabel = location.location
+    ? locationName(location.location)
+    : location.permission === "checking"
       ? "Mencari lokasi…"
       : null;
 
-  const bannerTampil =
-    lokasi.izin === "ditolak" &&
-    sekarang !== null &&
-    bannerLokasiTampil(lokasi.bannerDitutupPada, sekarang);
+  const bannerVisible =
+    location.permission === "denied" &&
+    now !== null &&
+    locationBannerVisible(location.bannerDismissedAt, now);
 
   return (
     <main className="mx-auto max-w-lg">
-      <KepalaBeranda
-        lokasi={labelLokasi}
-        gantiLokasi={() => setPanelLokasi((buka) => !buka)}
-        sholat={lokasi.lokasi ? sholat : null}
-        sekarang={sekarang}
+      <HomeHeader
+        location={locationLabel}
+        changeLocation={() => setLocationPanel((open) => !open)}
+        prayer={location.location ? prayer : null}
+        now={now}
       >
-        {panelLokasi ? (
+        {locationPanel ? (
           <div className="mt-3.5 grid gap-2 rounded-2xl bg-white/16 p-3 dark:bg-black/16">
-            {lokasi.izin === "ditolak" ? null : (
+            {location.permission === "denied" ? null : (
               <Button
                 size="sm"
                 variant="secondary"
                 className="justify-self-start"
                 onClick={() => {
-                  lokasi.mintaIzin();
-                  setPanelLokasi(false);
+                  location.requestPermission();
+                  setLocationPanel(false);
                 }}
               >
                 <LocateFixed />
                 Pakai lokasiku
               </Button>
             )}
-            <PilihanKota
-              kota={lokasi.lokasi?.jenis === "kota" ? lokasi.lokasi.kota : null}
-              pilih={(kota) => {
-                lokasi.pilihKota(kota);
-                setPanelLokasi(false);
+            <CityChoice
+              city={location.location?.kind === "city" ? location.location.city : null}
+              select={(city) => {
+                location.selectCity(city);
+                setLocationPanel(false);
               }}
             />
           </div>
         ) : null}
-      </KepalaBeranda>
+      </HomeHeader>
 
-      {bannerTampil ? <BannerLokasi tutup={() => lokasi.tutupBanner(sekarang)} /> : null}
+      {bannerVisible ? <LocationBanner close={() => location.dismissBanner(now)} /> : null}
 
-      {!lokasi.lokasi ? (
-        lokasi.izin === "memeriksa" ? (
-          <Kerangka />
+      {!location.location ? (
+        location.permission === "checking" ? (
+          <Skeleton />
         ) : (
-          <MintaLokasi
-            ditolak={lokasi.izin === "ditolak" || lokasi.izin === "gagal"}
-            mintaIzin={lokasi.mintaIzin}
-            pilihKota={lokasi.pilihKota}
+          <AskLocation
+            rejected={location.permission === "denied" || location.permission === "failed"}
+            requestPermission={location.requestPermission}
+            selectCity={location.selectCity}
           />
         )
       ) : isPending ? (
-        <Kerangka />
+        <Skeleton />
       ) : isError ? (
         <div className="text-muted-foreground mx-4 mt-4 grid justify-items-start gap-2 text-sm">
           Gagal memuat kajian di sekitar.
@@ -137,139 +137,141 @@ function Beranda() {
           </Button>
         </div>
       ) : (
-        <IsiBeranda
+        <HomeContent
           data={data}
-          sekarang={sekarang}
-          hariIni={sekarang ? tanggalLokal(new Date(sekarang), data.pusat.zonaWaktu) : data.tanggal}
-          tanggal={tanggal}
-          pilihTanggal={setTanggal}
+          now={now}
+          today={now ? localDate(new Date(now), data.center.timeZone) : data.date}
+          date={date}
+          selectDate={setDate}
           chip={chip}
-          ubahChip={ubahChip}
+          changeChip={changeChip}
         />
       )}
     </main>
   );
 }
 
-function keTampil(s: { sholat: SholatTampil["sholat"]; jam: string; waktu: Date }): SholatTampil {
-  return { sholat: s.sholat, jam: s.jam, waktu: s.waktu.getTime() };
+function toDisplay(s: {
+  prayer: DisplayedPrayer["prayer"];
+  time: string;
+  at: Date;
+}): DisplayedPrayer {
+  return { prayer: s.prayer, time: s.time, at: s.at.getTime() };
 }
 
 /** Chip Beranda, dalam urutan tampil. */
-const CHIP_BERANDA: { id: Chip; label: string; icon?: React.ReactNode }[] = [
-  { id: "terverifikasi", label: "Terverifikasi", icon: <BadgeCheck /> },
-  { id: "pagi", label: "Pagi" },
-  { id: "siang", label: "Siang" },
-  { id: "malam", label: "Malam" },
-  { id: "muslimah", label: "Khusus muslimah" },
+const HOME_CHIPS: { id: Chip; label: string; icon?: React.ReactNode }[] = [
+  { id: "verified", label: "Terverifikasi", icon: <BadgeCheck /> },
+  { id: "morning", label: "Pagi" },
+  { id: "afternoon", label: "Siang" },
+  { id: "evening", label: "Malam" },
+  { id: "women", label: "Khusus muslimah" },
   { id: "live", label: "Live", icon: <Radio /> },
 ];
 
-function IsiBeranda({
+function HomeContent({
   data,
-  sekarang,
-  hariIni,
-  tanggal,
-  pilihTanggal,
+  now,
+  today,
+  date,
+  selectDate,
   chip,
-  ubahChip,
+  changeChip,
 }: {
-  data: HasilSekitar;
-  sekarang: number | null;
+  data: NearbyResult;
+  now: number | null;
   /** Tanggal hari ini di titik pusat. */
-  hariIni: string;
+  today: string;
   /** Hari yang dipilih; null = hari ini. */
-  tanggal: string | null;
-  pilihTanggal: (tanggal: string | null) => void;
+  date: string | null;
+  selectDate: (date: string | null) => void;
   chip: ReadonlySet<Chip>;
-  ubahChip: (id: Chip) => void;
+  changeChip: (id: Chip) => void;
 }) {
-  const zonaPengunjung = useZonaPengunjung();
-  const [lihatLewat, setLihatLewat] = useState(false);
-  const hari = pilihanHari(hariIni);
-  const dipilih = hari.find((h) => h.tanggal === (tanggal ?? hariIni)) ?? hari[0]!;
-  const lainHari = dipilih.tanggal !== hariIni;
+  const visitorZone = useVisitorZone();
+  const [viewPast, setViewPast] = useState(false);
+  const days = dayChoices(today);
+  const selected = days.find((h) => h.date === (date ?? today)) ?? days[0]!;
+  const otherDay = selected.date !== today;
 
   // Sorotan dari server dipakai sampai jam klien jalan; setelah itu dihitung ulang supaya
   // Sesi yang baru dimulai tidak tetap disorot sampai refetch berikutnya. Hanya hari ini.
-  const sorotan = lainHari
+  const highlight = otherDay
     ? null
-    : sekarang
-      ? (data.sesi.find((s) => !s.sesi.libur && mulai(s) > sekarang) ?? null)
-      : data.sorotan;
-  const lain = data.sesi.filter((s) => !sorotan || kunci(s) !== kunci(sorotan));
-  const sudahLewat = sekarang
-    ? lain.filter((s) => mulai(s) <= sekarang - MASIH_BERLANGSUNG_MS)
-    : [];
-  const daftar = lihatLewat ? lain : lain.filter((s) => !sudahLewat.includes(s));
+    : now
+      ? (data.occurrences.find((s) => !s.occurrence.cancelled && start(s) > now) ?? null)
+      : data.highlight;
+  const other = data.occurrences.filter((s) => !highlight || key(s) !== key(highlight));
+  const alreadyPast = now ? other.filter((s) => start(s) <= now - STILL_RUNNING_MS) : [];
+  const list = viewPast ? other : other.filter((s) => !alreadyPast.includes(s));
 
   return (
     <>
-      {sorotan ? (
+      {highlight ? (
         <>
-          <JudulBagian>Sebentar lagi di dekatmu</JudulBagian>
-          <SorotanSesi item={sorotan} zonaPengunjung={zonaPengunjung} />
+          <SectionTitle>Sebentar lagi di dekatmu</SectionTitle>
+          <OccurrenceHighlight item={highlight} visitorZone={visitorZone} />
         </>
       ) : null}
 
-      <JudulBagian
-        tautan={
+      <SectionTitle
+        link={
           <Link to="/peta" className="text-primary-ink text-xs font-bold">
             Lihat peta
           </Link>
         }
       >
-        {lainHari ? `${dipilih.label} di sekitarmu` : "Hari ini di sekitarmu"}
-      </JudulBagian>
+        {otherDay ? `${selected.label} di sekitarmu` : "Hari ini di sekitarmu"}
+      </SectionTitle>
       <div className="grid gap-2 pb-2.5">
-        <BarisChip label="Pilih hari">
-          {hari.map((h) => (
-            <TombolChip
-              key={h.tanggal}
-              aktif={h.tanggal === dipilih.tanggal}
-              onClick={() => pilihTanggal(h.tanggal === hariIni ? null : h.tanggal)}
+        <ChipRow label="Pilih hari">
+          {days.map((h) => (
+            <ChipButton
+              key={h.date}
+              active={h.date === selected.date}
+              onClick={() => selectDate(h.date === today ? null : h.date)}
             >
               {h.label}
-            </TombolChip>
+            </ChipButton>
           ))}
-        </BarisChip>
-        <BarisChip label="Saring kajian">
-          {CHIP_BERANDA.map((c) => (
-            <TombolChip key={c.id} aktif={chip.has(c.id)} onClick={() => ubahChip(c.id)}>
+        </ChipRow>
+        <ChipRow label="Saring kajian">
+          {HOME_CHIPS.map((c) => (
+            <ChipButton key={c.id} active={chip.has(c.id)} onClick={() => changeChip(c.id)}>
               {c.icon}
               {c.label}
-            </TombolChip>
+            </ChipButton>
           ))}
-        </BarisChip>
+        </ChipRow>
       </div>
       <div className="mx-4 grid gap-2.5 pb-4">
-        {sudahLewat.length ? (
+        {alreadyPast.length ? (
           <button
             type="button"
-            onClick={() => setLihatLewat((v) => !v)}
+            onClick={() => setViewPast((v) => !v)}
             className="text-muted-foreground justify-self-start text-xs font-semibold underline-offset-4 hover:underline"
           >
-            {lihatLewat
+            {viewPast
               ? "Sembunyikan yang sudah lewat"
-              : `Lihat ${sudahLewat.length} kajian yang sudah lewat`}
+              : `Lihat ${alreadyPast.length} kajian yang sudah lewat`}
           </button>
         ) : null}
-        {daftar.map((s) => (
-          <KartuSesiSekitar
-            key={kunci(s)}
+        {list.map((s) => (
+          <NearbyOccurrenceCard
+            key={key(s)}
             item={s}
-            sedangBerlangsung={
-              sekarang !== null &&
-              !s.sesi.libur &&
-              mulai(s) <= sekarang &&
-              mulai(s) > sekarang - MASIH_BERLANGSUNG_MS
+            inProgress={
+              now !== null &&
+              !s.occurrence.cancelled &&
+              start(s) <= now &&
+              start(s) > now - STILL_RUNNING_MS
             }
           />
         ))}
-        {!daftar.length && !sorotan ? (
-          <Kosong hari={lainHari ? dipilih.label.toLowerCase() : "hari ini"} />
+        {!list.length && !highlight ? (
+          <Empty day={otherDay ? selected.label.toLowerCase() : "hari ini"} />
         ) : null}
-        {!daftar.length && sorotan ? (
+        {!list.length && highlight ? (
           <p className="text-muted-foreground text-center text-xs">
             Tidak ada kajian lain hari ini.
           </p>
@@ -279,23 +281,17 @@ function IsiBeranda({
   );
 }
 
-function JudulBagian({
-  children,
-  tautan,
-}: {
-  children: React.ReactNode;
-  tautan?: React.ReactNode;
-}) {
+function SectionTitle({ children, link }: { children: React.ReactNode; link?: React.ReactNode }) {
   return (
     <div className="mx-4 mt-[18px] mb-2.5 flex items-baseline justify-between">
       <h2 className="text-[15px] font-extrabold tracking-tight">{children}</h2>
-      {tautan}
+      {link}
     </div>
   );
 }
 
 /** Satu baris chip yang bisa digeser ke samping (HP). */
-function BarisChip({ label, children }: { label: string; children: React.ReactNode }) {
+function ChipRow({ label, children }: { label: string; children: React.ReactNode }) {
   // min-w-0: lebar minimum bawaan fieldset (min-content) membuat baris tidak bisa digeser.
   return (
     <fieldset className="min-w-0">
@@ -305,23 +301,23 @@ function BarisChip({ label, children }: { label: string; children: React.ReactNo
   );
 }
 
-function TombolChip({
-  aktif,
+function ChipButton({
+  active,
   onClick,
   children,
 }: {
-  aktif: boolean;
+  active: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
-      aria-pressed={aktif}
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
         "inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold whitespace-nowrap transition-colors [&>svg]:size-3.5",
-        aktif
+        active
           ? "bg-primary text-primary-foreground border-transparent"
           : "bg-card text-foreground border-border",
       )}
@@ -331,11 +327,11 @@ function TombolChip({
   );
 }
 
-function Kosong({ hari }: { hari: string }) {
+function Empty({ day }: { day: string }) {
   return (
     <div className="bg-card relative grid justify-items-center gap-2 overflow-hidden rounded-xl border px-4 py-8 text-center">
-      <Ornamen className="text-primary opacity-[0.07]" />
-      <p className="relative text-sm font-bold">Belum ada kajian {hari} di sekitarmu</p>
+      <Ornament className="text-primary opacity-[0.07]" />
+      <p className="relative text-sm font-bold">Belum ada kajian {day} di sekitarmu</p>
       <Link to="/peta" className="text-primary-ink relative text-xs font-bold">
         Cari di peta
       </Link>
@@ -343,7 +339,7 @@ function Kosong({ hari }: { hari: string }) {
   );
 }
 
-function Kerangka() {
+function Skeleton() {
   return (
     <div aria-busy className="mx-4 mt-[18px] grid gap-2.5">
       <span className="sr-only">Memuat…</span>

@@ -1,44 +1,44 @@
-import { zonaDariIana, type ZonaWaktu } from "@workspace/jadwal";
+import { zoneFromIana, type TimeZone } from "@workspace/jadwal";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-const tidakBerubah = () => () => {};
+const unchanged = () => () => {};
 
 /**
  * Zona waktu Indonesia perangkat pengunjung, atau null (di server, atau di luar
  * Indonesia: tampilkan jam Tempat saja).
  */
-export function useZonaPengunjung(): ZonaWaktu | null {
+export function useVisitorZone(): TimeZone | null {
   return useSyncExternalStore(
-    tidakBerubah,
-    () => zonaDariIana(Intl.DateTimeFormat().resolvedOptions().timeZone),
+    unchanged,
+    () => zoneFromIana(Intl.DateTimeFormat().resolvedOptions().timeZone),
     () => null,
   );
 }
 
-type Koordinat = { lat: number; lng: number };
+type Coordinates = { lat: number; lng: number };
 
 /**
  * Lokasi pengunjung, hanya bila izin lokasi sudah diberikan sebelumnya. Hook ini tidak
  * pernah memunculkan permintaan izin; itu tugas Beranda.
  */
-export function useLokasiPengunjung(): Koordinat | null {
-  const [lokasi, setLokasi] = useState<Koordinat | null>(null);
+export function useVisitorLocation(): Coordinates | null {
+  const [location, setLocation] = useState<Coordinates | null>(null);
   useEffect(() => {
-    let aktif = true;
+    let active = true;
     navigator.permissions
       ?.query({ name: "geolocation" })
-      .then((izin) => {
-        if (izin.state !== "granted" || !aktif) return;
+      .then((permission) => {
+        if (permission.state !== "granted" || !active) return;
         navigator.geolocation.getCurrentPosition(
-          (pos) => aktif && setLokasi({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          (pos) => active && setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
           () => {},
           { maximumAge: 5 * 60_000 },
         );
       })
       .catch(() => {});
     return () => {
-      aktif = false;
+      active = false;
     };
   }, []);
-  return lokasi;
+  return location;
 }
