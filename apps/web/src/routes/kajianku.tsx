@@ -70,13 +70,13 @@ function HalamanKajianku() {
 }
 
 const HARI_SINGKAT: Record<Hari, string> = {
-  senin: "Sen",
-  selasa: "Sel",
-  rabu: "Rab",
-  kamis: "Kam",
-  jumat: "Jum",
-  sabtu: "Sab",
-  ahad: "Ahd",
+  monday: "Sen",
+  tuesday: "Sel",
+  wednesday: "Rab",
+  thursday: "Kam",
+  friday: "Jum",
+  saturday: "Sab",
+  sunday: "Ahd",
 };
 
 /**
@@ -232,11 +232,11 @@ function Timeline({
 }
 
 const SHOLAT_KELOMPOK: Record<KelompokWaktu, NamaSholat | null> = {
-  subuh: "subuh",
+  subuh: "fajr",
   pagi_siang: null,
-  ashar: "ashar",
+  ashar: "asr",
   maghrib: "maghrib",
-  isya: "isya",
+  isya: "isha",
 };
 
 const mulai = (s: SesiKajianku) => Date.parse(s.sesi.mulai);

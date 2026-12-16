@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { STATUS_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { ShieldCheck, ShieldOff } from "lucide-react";
@@ -7,12 +8,6 @@ import { AvatarInisial } from "@/components/avatar-inisial";
 import { useSegarkanSetelahAksi, type AkunDitahan } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 
-const LABEL_STATUS = {
-  usulan: "Usulan",
-  terverifikasi: "Terverifikasi",
-  ditolak: "Ditolak",
-  berhenti: "Berhenti",
-} as const;
 const LABEL_JENIS = { kajian: "Kajian", tempat: "Tempat", pemateri: "Pemateri" } as const;
 
 /** Akun Ditahan: pulihkan (isiannya tampil lagi) atau pertahankan. */
@@ -80,8 +75,8 @@ function KartuAkun({ akun }: { akun: AkunDitahan }) {
                 {LABEL_JENIS[u.jenis]}
               </span>
               <span className="min-w-0 flex-1 truncate font-semibold">{u.judul}</span>
-              <Badge variant={u.status === "ditolak" ? "destructive" : "outline"}>
-                {LABEL_STATUS[u.status]}
+              <Badge variant={u.status === "rejected" ? "destructive" : "outline"}>
+                {STATUS_LABEL[u.status]}
               </Badge>
             </li>
           ))}

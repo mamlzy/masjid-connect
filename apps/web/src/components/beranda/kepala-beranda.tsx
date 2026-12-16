@@ -1,9 +1,9 @@
+import { PRAYER_LABEL } from "@workspace/db/label";
 import type { NamaSholat } from "@workspace/jadwal";
 import { ChevronDown, MapPin } from "lucide-react";
 import type * as React from "react";
 
 import { Ornamen } from "@/components/ornamen";
-import { NAMA_SHOLAT } from "@/lib/tempat";
 import { formatHitungMundur } from "@/lib/use-sekarang";
 
 export type SholatTampil = { sholat: NamaSholat; jam: string; waktu: number };
@@ -46,7 +46,7 @@ export function KepalaBeranda({
             <div>
               <div className="text-[11px] font-semibold opacity-85">Sholat berikutnya</div>
               <b className="text-lg">
-                {NAMA_SHOLAT[sholat.sholat]} {sholat.jam}
+                {PRAYER_LABEL[sholat.sholat]} {sholat.jam}
               </b>
             </div>
             {sekarang ? (

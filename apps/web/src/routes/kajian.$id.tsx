@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -22,7 +23,7 @@ import { CatatanUsulanEdit, useUsulanEdit } from "@/components/usulan-edit/catat
 import { metaOg, tanggalSesi, urlHalaman } from "@/lib/bagikan";
 import { bisaBerulang, unduhIcsBerulang } from "@/lib/kalender";
 import { orpc, type Outputs } from "@/lib/orpc";
-import { linkRute, NAMA_JENIS_TEMPAT, namaPemateri } from "@/lib/tempat";
+import { linkRute, namaPemateri } from "@/lib/tempat";
 import { useZonaPengunjung } from "@/lib/use-lokasi";
 
 type HalamanKajian = Outputs["bagikan"]["kajian"];
@@ -67,7 +68,7 @@ export const Route = createFileRoute("/kajian/$id")({
 function IsiKajian({ data }: { data: HalamanKajian }) {
   const { kajian, tempat, hariIni, og } = data;
   const zonaPengunjung = useZonaPengunjung();
-  const usulan = kajian.status === "usulan";
+  const usulan = kajian.status === "proposed";
   const rute = linkRute(tempat.lokasi);
   const mendatang = kajian.sesi.find((s) => s.tanggal >= hariIni);
   const usulanEdit = useUsulanEdit({ kajianId: kajian.id });
@@ -128,7 +129,7 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
           <span className="grid text-sm">
             <b className="font-extrabold">{tempat.nama}</b>
             <span className="text-muted-foreground text-xs">
-              {[NAMA_JENIS_TEMPAT[tempat.jenis], tempat.alamat].filter(Boolean).join(" · ")}
+              {[PLACE_KIND_LABEL[tempat.jenis], tempat.alamat].filter(Boolean).join(" · ")}
             </span>
           </span>
         </Link>
@@ -177,7 +178,7 @@ function IsiKajian({ data }: { data: HalamanKajian }) {
         <AksiAdmin kajianId={kajian.id} tempatId={tempat.id} />
 
         <h2 className="mt-5 mb-2.5 text-[15px] font-extrabold tracking-tight">
-          {kajian.jenis === "sekali" ? "Sesi" : "Sesi mendatang"}
+          {kajian.jenis === "one_off" ? "Sesi" : "Sesi mendatang"}
         </h2>
         <div className="grid gap-2">
           {kajian.sesi.map((sesi) => (

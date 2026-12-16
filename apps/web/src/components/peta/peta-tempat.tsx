@@ -19,7 +19,7 @@ export interface Pandangan {
 export interface PinPeta {
   id: string;
   nama: string;
-  status: "usulan" | "terverifikasi";
+  status: "proposed" | "verified";
   /** Punya Kajian aktif: pin lebih besar dan pekat. */
   adaKajian: boolean;
   lokasi: { lng: number; lat: number };
@@ -252,7 +252,7 @@ function keGeoJson(tempat: PinPeta[], cluster: ClusterPeta[]): DataGeoJson {
 /** Style dasar yang diwarnai ulang, ditambah sumber dan layer Tempat di paling atas. */
 function tambahLayerTempat(style: Style, p: Props): Style {
   const w = WARNA_PETA[p.tema];
-  const usulan = ["==", ["get", "status"], "usulan"];
+  const usulan = ["==", ["get", "status"], "proposed"];
   const adaKajian = ["==", ["get", "adaKajian"], true];
   const layers: Layer[] = [
     {

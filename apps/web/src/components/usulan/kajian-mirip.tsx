@@ -30,7 +30,7 @@ export function KajianMiripPanel({
   const beri = useBeriKonfirmasi();
   const konfirmasi = (id: string) =>
     beri.mutate(
-      { jenis: "kajian", id, nilai: "benar" },
+      { jenis: "lecture", id, nilai: "correct" },
       { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: tempatId } }) },
     );
   return (
@@ -54,7 +54,7 @@ export function KajianMiripPanel({
           <li key={k.id} className="bg-card grid gap-2 rounded-xl border p-3">
             <div className="flex items-start justify-between gap-2">
               <p className="font-bold">{k.judul}</p>
-              {k.status === "terverifikasi" ? (
+              {k.status === "verified" ? (
                 <Badge variant="terverifikasi">
                   <BadgeCheck />
                   Terverifikasi
@@ -67,7 +67,7 @@ export function KajianMiripPanel({
               {ringkasPola(k.pola)} · {ringkasWaktu(k.waktu)}
               {k.pemateri.length ? ` · ${k.pemateri.map(namaPemateri).join(", ")}` : null}
             </p>
-            {k.status === "usulan" ? (
+            {k.status === "proposed" ? (
               <Button
                 type="button"
                 size="sm"

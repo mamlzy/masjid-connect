@@ -62,8 +62,8 @@ export function BagianKajian() {
                     {[k.tempat.nama, ...k.pemateri.map(namaPemateri)].join(" · ")}
                   </p>
                 </div>
-                <Badge variant={k.status === "usulan" ? "usulan" : "terverifikasi"}>
-                  {k.status === "usulan" ? "Usulan" : "Terverifikasi"}
+                <Badge variant={k.status === "proposed" ? "usulan" : "terverifikasi"}>
+                  {k.status === "proposed" ? "Usulan" : "Terverifikasi"}
                 </Badge>
               </div>
               <TombolBerhenti kajianId={k.id} className="justify-self-start" />

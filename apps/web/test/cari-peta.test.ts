@@ -18,15 +18,15 @@ import mushola from "./fixtures/photon/mushola.json";
 
 describe("barisKeduaTempat: baris kedua hasil Tempat", () => {
   it("memakai alamat bila ada", () => {
-    expect(barisKeduaTempat({ jenis: "masjid", alamat: "Jl. Taman Wijaya Kusuma" }, 1234)).toBe(
+    expect(barisKeduaTempat({ jenis: "mosque", alamat: "Jl. Taman Wijaya Kusuma" }, 1234)).toBe(
       "Jl. Taman Wijaya Kusuma",
     );
   });
 
   it.each([
-    ["masjid", null, 1234, "Masjid · 1,2 km"],
-    ["musholla", "  ", 350, "Musholla · 350 m"],
-    ["ruang_terbuka", null, 15_400, "Ruang Terbuka · 15 km"],
+    ["mosque", null, 1234, "Masjid · 1,2 km"],
+    ["musalla", "  ", 350, "Musholla · 350 m"],
+    ["open_space", null, 15_400, "Ruang Terbuka · 15 km"],
   ] as const)("tanpa alamat: Jenis · jarak (%s, %j, %i m)", (jenis, alamat, jarak, baris) => {
     expect(barisKeduaTempat({ jenis, alamat }, jarak)).toBe(baris);
   });
@@ -50,11 +50,11 @@ describe("kueriCari: teks dan tengah peta untuk kunci cache", () => {
 
 const tempat = (n: number, osm: HasilTempatCari["osm"] = null): HasilTempatCari => ({
   id: `t${n}`,
-  jenis: "masjid",
+  jenis: "mosque",
   nama: `Masjid ${n}`,
   alamat: null,
   lokasi: { lat: -6.2, lng: 106.8 + n / 1000 },
-  status: "terverifikasi",
+  status: "verified",
   jarakMeter: n * 100,
   osm,
 });
@@ -159,7 +159,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     const masjid = bacaHasilAlamat(bangunanMasjid)[6]!;
     expect(aksiPilih({ jenis: "alamat", alamat: masjid })).toMatchObject({
       tempat: null,
-      saran: { nama: "Masjid Baiturrahim", jenis: "masjid" },
+      saran: { nama: "Masjid Baiturrahim", jenis: "mosque" },
     });
   });
 
@@ -167,7 +167,7 @@ describe("aksiPilih: apa yang dilakukan peta saat hasil dipilih", () => {
     const musholla = bacaHasilAlamat(mushola)[0]!;
     expect(aksiPilih({ jenis: "alamat", alamat: musholla }).saran).toEqual({
       nama: "Mushola",
-      jenis: "musholla",
+      jenis: "musalla",
     });
   });
 

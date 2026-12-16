@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { AUDIENCE_LABEL, PRAYER_LABEL } from "@workspace/db/label";
 import { formatJam, type ZonaWaktu } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -9,26 +10,24 @@ import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { AksiSesi } from "@/components/bagikan/aksi-sesi";
 import { BarisPemateri } from "@/components/tempat/kartu-sesi";
 import type { Outputs } from "@/lib/orpc";
-import { formatJarak, linkRute, NAMA_SHOLAT, namaPemateri } from "@/lib/tempat";
+import { formatJarak, linkRute, namaPemateri } from "@/lib/tempat";
 
 export type HasilSekitar = Outputs["sesi"]["sekitar"];
 export type SesiSekitar = HasilSekitar["sesi"][number];
 
-const AUDIENS = { umum: "Umum", muslimah: "Khusus muslimah", ikhwan: "Khusus ikhwan" } as const;
-
 /** Kajian atau Tempat-nya masih Usulan: tampil redup. */
 const masihUsulan = (s: SesiSekitar) =>
-  s.kajian.status === "usulan" || s.tempat.status === "usulan";
+  s.kajian.status === "proposed" || s.tempat.status === "proposed";
 
-const gantiJam = (s: SesiSekitar) => s.sesi.perubahan.some((p) => p.jenis === "ganti_jam");
+const gantiJam = (s: SesiSekitar) => s.sesi.perubahan.some((p) => p.jenis === "time_changed");
 const bada = (s: SesiSekitar) =>
-  s.kajian.waktu.jenis === "bada" && !gantiJam(s) ? s.kajian.waktu.sholat : null;
+  s.kajian.waktu.kind === "after_prayer" && !gantiJam(s) ? s.kajian.waktu.prayer : null;
 
 /** "BA'DA MAGHRIB · ~18:15 WIB" atau "19:30 WITA (18:30 WIB)". */
 function labelJam(s: SesiSekitar, zonaPengunjung: ZonaWaktu | null) {
   const jam = `${s.sesi.perkiraan ? "~" : ""}${formatJam(s.sesi.jamMulai, s.tempat.zonaWaktu, zonaPengunjung)}`;
   const sholat = bada(s);
-  return sholat ? `Ba'da ${NAMA_SHOLAT[sholat]} · ${jam}` : jam;
+  return sholat ? `Ba'da ${PRAYER_LABEL[sholat]} · ${jam}` : jam;
 }
 
 function LencanaStatus({ usulan }: { usulan: boolean }) {
@@ -111,7 +110,7 @@ export function SorotanSesi({
             Ada live
           </a>
         ) : null}
-        <Badge variant="outline">{AUDIENS[kajian.audiens]}</Badge>
+        <Badge variant="outline">{AUDIENCE_LABEL[kajian.audiens]}</Badge>
       </div>
       <div className="mt-3.5">
         <AksiSesi
@@ -166,7 +165,7 @@ export function KartuSesiSekitar({
           {sesi.perkiraan ? "~" : ""}
           {sesi.jamMulai}
           <small className="block text-[9.5px] font-semibold opacity-80">
-            {sholat ? `ba'da ${NAMA_SHOLAT[sholat]}` : tempat.zonaWaktu}
+            {sholat ? `ba'da ${PRAYER_LABEL[sholat]}` : tempat.zonaWaktu}
           </small>
         </div>
         <div className="min-w-0">

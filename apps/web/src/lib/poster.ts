@@ -50,20 +50,20 @@ export function isiDariPoster(
   }
   if (hasil.pola) {
     const pola = hasil.pola.nilai;
-    baru.jenisPola = pola.jenis;
-    if (pola.jenis === "mingguan") baru.hariMingguan = pola.hari;
-    if (pola.jenis === "bulanan") {
-      baru.hariBulanan = pola.hari;
-      baru.pekanKe = pola.pekanKe;
+    baru.jenisPola = pola.kind;
+    if (pola.kind === "weekly") baru.hariMingguan = pola.days;
+    if (pola.kind === "monthly") {
+      baru.hariBulanan = pola.day;
+      baru.pekanKe = pola.weeksOfMonth;
     }
-    if (pola.jenis === "sekali") baru.tanggal = pola.tanggal;
+    if (pola.kind === "one_off") baru.tanggal = pola.date;
     catat("pola", hasil.pola.yakin);
   }
   if (hasil.waktu) {
     const waktu = hasil.waktu.nilai;
-    baru.jenisWaktu = waktu.jenis;
-    if (waktu.jenis === "jam") baru.jam = waktu.jam;
-    else baru.sholat = waktu.sholat;
+    baru.jenisWaktu = waktu.kind;
+    if (waktu.kind === "fixed") baru.jam = waktu.time;
+    else baru.sholat = waktu.prayer;
     catat("waktu", hasil.waktu.yakin);
   }
   if (hasil.pemateri.length) {

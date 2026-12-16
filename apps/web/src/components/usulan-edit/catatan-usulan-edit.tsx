@@ -27,7 +27,7 @@ export function CatatanUsulanEdit({
   className?: string;
 }) {
   const konfirmasi = useRingkasanKonfirmasi(
-    "usulan_edit",
+    "edit_proposal",
     daftar.map((u) => u.id),
   );
   if (!daftar.length) return null;
@@ -65,7 +65,7 @@ export function CatatanUsulanEdit({
             </p>
             {ringkasan ? (
               <TombolKonfirmasi
-                jenis="usulan_edit"
+                jenis="edit_proposal"
                 ringkasan={ringkasan}
                 judul="Usulan ini benar?"
               />

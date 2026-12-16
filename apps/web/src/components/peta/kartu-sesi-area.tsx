@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
+import { PRAYER_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { cn } from "@workspace/ui/lib/utils";
 import { BadgeCheck, Radio } from "lucide-react";
 
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import type { Outputs } from "@/lib/orpc";
-import { formatTanggalPendek, NAMA_SHOLAT, namaPemateri } from "@/lib/tempat";
+import { formatTanggalPendek, namaPemateri } from "@/lib/tempat";
 
 export type SesiDiArea = Outputs["sesi"]["diArea"]["sesi"][number];
 
@@ -19,10 +20,10 @@ export function KartuSesiArea({
   tampilkanTanggal: boolean;
 }) {
   const { kajian, sesi, tempat } = item;
-  const usulan = kajian.status === "usulan" || tempat.status === "usulan";
+  const usulan = kajian.status === "proposed" || tempat.status === "proposed";
   const bada =
-    kajian.waktu.jenis === "bada" && !sesi.perubahan.some((p) => p.jenis === "ganti_jam")
-      ? NAMA_SHOLAT[kajian.waktu.sholat]
+    kajian.waktu.kind === "after_prayer" && !sesi.perubahan.some((p) => p.jenis === "time_changed")
+      ? PRAYER_LABEL[kajian.waktu.prayer]
       : null;
   const jam = `${sesi.perkiraan ? "~" : ""}${sesi.jamMulai} ${tempat.zonaWaktu}`;
   const pemateri = sesi.pemateri;
@@ -73,10 +74,10 @@ export function KartuSesiArea({
           <span className="text-muted-foreground block truncate">{tempat.nama}</span>
         </div>
       </div>
-      {sesi.libur || kajian.linkLive || kajian.audiens === "muslimah" ? (
+      {sesi.libur || kajian.linkLive || kajian.audiens === "women" ? (
         <div className="flex flex-wrap gap-1">
           {sesi.libur ? <Badge variant="destructive">Libur</Badge> : null}
-          {kajian.audiens === "muslimah" ? <Badge variant="outline">Khusus muslimah</Badge> : null}
+          {kajian.audiens === "women" ? <Badge variant="outline">Khusus muslimah</Badge> : null}
           {kajian.linkLive ? (
             <Badge variant="outline">
               <Radio />

@@ -68,7 +68,7 @@ function HalamanPemateri() {
 function IsiPemateri({ profil }: { profil: ProfilPemateri }) {
   const zonaPengunjung = useZonaPengunjung();
   const lokasiPengunjung = useLokasiPengunjung();
-  const usulan = profil.status === "usulan";
+  const usulan = profil.status === "proposed";
 
   // Sesi pekan ini dari semua Tempat, dikelompokkan per tanggal (lokal Tempat).
   const sesi = profil.kajian

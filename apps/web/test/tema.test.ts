@@ -22,20 +22,20 @@ function jalankan(kelasAwal: string, tersimpan: string | null): string {
 
 describe("tema tersimpan untuk halaman tanpa sesi (shell Kajianku offline)", () => {
   it("menerapkan tema paksa yang tersimpan bila server tidak memaksa tema", () => {
-    expect(kelasTemaAwal("", "gelap")).toBe("dark");
-    expect(kelasTemaAwal("", "terang")).toBe("light");
-    expect(kelasTemaAwal("", "sistem")).toBeNull();
+    expect(kelasTemaAwal("", "dark")).toBe("dark");
+    expect(kelasTemaAwal("", "light")).toBe("light");
+    expect(kelasTemaAwal("", "system")).toBeNull();
     expect(kelasTemaAwal("", null)).toBeNull();
   });
 
   it("tema dari sesi server tetap menang", () => {
-    expect(kelasTemaAwal("light", "gelap")).toBeNull();
-    expect(kelasTemaAwal("dark", "terang")).toBeNull();
+    expect(kelasTemaAwal("light", "dark")).toBeNull();
+    expect(kelasTemaAwal("dark", "light")).toBeNull();
   });
 
   it("skrip <head> memasang kelasnya sebelum halaman tampil", () => {
-    expect(jalankan("", "gelap")).toBe("dark");
-    expect(jalankan("light", "gelap")).toBe("light");
+    expect(jalankan("", "dark")).toBe("dark");
+    expect(jalankan("light", "dark")).toBe("light");
     expect(jalankan("", null)).toBe("");
   });
 

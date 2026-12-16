@@ -1,6 +1,5 @@
+import type { Gender } from "@workspace/db/gelar";
 import { cn } from "@workspace/ui/lib/utils";
-
-type Gender = "pria" | "wanita";
 
 const WARNA_WAJAH = { fill: "light-dark(#e9d6bf, #cdb89f)" };
 
@@ -39,7 +38,7 @@ export function AvatarPemateri({
     >
       <svg viewBox="0 0 40 40" className="block size-full">
         <rect width="40" height="40" className="fill-primary-soft" />
-        {gender === "wanita" ? (
+        {gender === "female" ? (
           <>
             <path d="M6 41c0-8.5 6-13.5 14-13.5S34 32.5 34 41z" className="fill-primary" />
             <path

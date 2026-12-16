@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { KOTA } from "@workspace/db/kota";
+import { THEME_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
@@ -187,9 +188,9 @@ function NamaTampilan(props: { awal: string; menyimpan: boolean; simpan: (v: str
 }
 
 const PILIHAN_TEMA = [
-  { tema: "terang", label: "Terang", icon: <Sun /> },
-  { tema: "gelap", label: "Gelap", icon: <Moon /> },
-  { tema: "sistem", label: "Sistem", icon: <Monitor /> },
+  { tema: "light", label: THEME_LABEL.light, icon: <Sun /> },
+  { tema: "dark", label: THEME_LABEL.dark, icon: <Moon /> },
+  { tema: "system", label: THEME_LABEL.system, icon: <Monitor /> },
 ] as const satisfies { tema: Tema; label: string; icon: ReactNode }[];
 
 function PilihTema({ tema, pilih }: { tema: Tema; pilih: (t: Tema) => void }) {

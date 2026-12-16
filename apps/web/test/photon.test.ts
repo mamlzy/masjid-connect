@@ -64,7 +64,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
       titik: { lat: -6.1702395, lng: 106.8310056 },
       batas: { barat: 106.8302594, selatan: -6.1715003, timur: 106.8321378, utara: -6.169029 },
       osm: { tipe: "relation", id: 9_627_236 },
-      jenis: "masjid",
+      jenis: "mosque",
     });
   });
 
@@ -113,7 +113,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
 
   it("bangunan masjid tanpa tag religion (building=mosque) tetap ditebak Masjid", () => {
     const hasil = bacaHasilAlamat(bangunanMasjid);
-    expect(hasil.map((h) => h.jenis)).toEqual(Array(8).fill("masjid"));
+    expect(hasil.map((h) => h.jenis)).toEqual(Array(8).fill("mosque"));
     expect(hasil[6]).toMatchObject({
       nama: "Masjid Baiturrahim",
       alamat: "Jalan Garuda, Beji Timur, Depok, Jawa Barat",
@@ -125,7 +125,7 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
     expect(bacaHasilAlamat(mushola)[0]).toMatchObject({
       nama: "Mushola",
       alamat: "Jalan H, Tebet, Jakarta, Jawa",
-      jenis: "musholla",
+      jenis: "musalla",
     });
   });
 
@@ -137,8 +137,8 @@ describe("bacaHasilAlamat: respons GeoJSON Photon menjadi hasil alamat", () => {
   });
 
   it("tag religion menentukan bila ada", () => {
-    expect(bacaHasilAlamat(tempatIbadah("Langgar Al-Ikhlas", "muslim"))[0]?.jenis).toBe("musholla");
-    expect(bacaHasilAlamat(tempatIbadah("Al-Hidayah", "muslim"))[0]?.jenis).toBe("masjid");
+    expect(bacaHasilAlamat(tempatIbadah("Langgar Al-Ikhlas", "muslim"))[0]?.jenis).toBe("musalla");
+    expect(bacaHasilAlamat(tempatIbadah("Al-Hidayah", "muslim"))[0]?.jenis).toBe("mosque");
     expect(bacaHasilAlamat(tempatIbadah("Masjid Tua", "christian"))[0]?.jenis).toBeNull();
   });
 

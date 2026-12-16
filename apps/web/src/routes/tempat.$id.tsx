@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { FACILITY_LABEL, PLACE_KIND_LABEL, PRAYER_LABEL } from "@workspace/db/label";
 import { namaHari, type Hari } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -33,16 +34,7 @@ import { TombolIkuti } from "@/components/tombol-ikuti";
 import { CatatanUsulanEdit, useUsulanEdit } from "@/components/usulan-edit/catatan-usulan-edit";
 import { metaOg, urlHalaman } from "@/lib/bagikan";
 import { orpc } from "@/lib/orpc";
-import {
-  formatJarak,
-  jarakMeter,
-  linkRute,
-  NAMA_FASILITAS,
-  NAMA_JENIS_TEMPAT,
-  NAMA_SHOLAT,
-  namaPemateri,
-  type DetailTempat,
-} from "@/lib/tempat";
+import { formatJarak, jarakMeter, linkRute, namaPemateri, type DetailTempat } from "@/lib/tempat";
 import { useLokasiPengunjung, useZonaPengunjung } from "@/lib/use-lokasi";
 
 const detailTempat = (id: string) => orpc.tempat.detail.queryOptions({ input: { id } });
@@ -83,11 +75,11 @@ export const Route = createFileRoute("/tempat/$id")({
 });
 
 const IKON_FASILITAS = {
-  parkir_motor: Bike,
-  parkir_mobil: Car,
-  area_akhwat: UsersRound,
-  ac: Snowflake,
-  tempat_wudhu: Droplets,
+  motorcycle_parking: Bike,
+  car_parking: Car,
+  womens_area: UsersRound,
+  air_conditioning: Snowflake,
+  ablution_area: Droplets,
 } as const;
 
 function HalamanTempat() {
@@ -100,11 +92,11 @@ function HalamanTempat() {
 function IsiTempat({ tempat }: { tempat: DetailTempat }) {
   const zonaPengunjung = useZonaPengunjung();
   const lokasiPengunjung = useLokasiPengunjung();
-  const usulan = tempat.status !== "terverifikasi";
+  const usulan = tempat.status !== "verified";
   const rute = linkRute(tempat.lokasi);
 
   const hariIniDiPekan = tempat.pekan.find((p) => p.tanggal === tempat.hariIni);
-  const [hari, setHari] = useState<Hari>(hariIniDiPekan?.hari ?? "senin");
+  const [hari, setHari] = useState<Hari>(hariIniDiPekan?.hari ?? "monday");
   const tanggalTerpilih = tempat.pekan.find((p) => p.hari === hari)!.tanggal;
 
   const sesiHari = tempat.kajian
@@ -113,8 +105,8 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
     )
     .toSorted((a, b) => a.sesi.mulai.localeCompare(b.sesi.mulai));
   const konfirmasi = useRingkasanKonfirmasi(
-    "kajian",
-    tempat.kajian.filter((k) => k.status === "usulan").map((k) => k.id),
+    "lecture",
+    tempat.kajian.filter((k) => k.status === "proposed").map((k) => k.id),
   );
   const usulanEdit = useUsulanEdit({ tempatId: tempat.id });
   const usulanEditKajian = (id: string) =>
@@ -136,7 +128,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
 
       <div className="bg-background relative -mt-4 rounded-t-3xl px-4 pt-4 pb-6">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          <Badge>{NAMA_JENIS_TEMPAT[tempat.jenis]}</Badge>
+          <Badge>{PLACE_KIND_LABEL[tempat.jenis]}</Badge>
           {usulan ? (
             <Badge variant="usulan">Belum terverifikasi</Badge>
           ) : (
@@ -242,7 +234,8 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
         <div role="tabpanel" className="grid gap-2">
           {sesiHari.length ? (
             sesiHari.map(({ kajian, sesi }) => {
-              const ringkasan = kajian.status === "usulan" ? konfirmasi.get(kajian.id) : undefined;
+              const ringkasan =
+                kajian.status === "proposed" ? konfirmasi.get(kajian.id) : undefined;
               return (
                 <KartuSesi
                   key={`${kajian.id}-${sesi.tanggal}`}
@@ -253,7 +246,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                 >
                   <AksiSesi kajian={kajian} sesi={sesi} tempat={tempat} hariIni={tempat.hariIni} />
                   {ringkasan ? (
-                    <TombolKonfirmasi jenis="kajian" ringkasan={ringkasan} className="mt-1" />
+                    <TombolKonfirmasi jenis="lecture" ringkasan={ringkasan} className="mt-1" />
                   ) : null}
                   <PerubahanSesi kajianId={kajian.id} sesi={sesi} hariIni={tempat.hariIni} />
                   <CatatanUsulanEdit daftar={usulanEditKajian(kajian.id)} className="mt-1" />
@@ -311,7 +304,7 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
                   <li key={f}>
                     <Badge variant="outline" className="py-1">
                       <Ikon />
-                      {NAMA_FASILITAS[f]}
+                      {FACILITY_LABEL[f]}
                     </Badge>
                   </li>
                 );
@@ -337,9 +330,9 @@ function IsiTempat({ tempat }: { tempat: DetailTempat }) {
 
 /** Usulan Tempat: jamaah yang tahu tempatnya bisa membenarkan atau menolaknya. */
 function KonfirmasiTempat({ id }: { id: string }) {
-  const ringkasan = useRingkasanKonfirmasi("tempat", [id]).get(id);
+  const ringkasan = useRingkasanKonfirmasi("place", [id]).get(id);
   if (!ringkasan) return null;
-  return <TombolKonfirmasi jenis="tempat" ringkasan={ringkasan} className="mt-3 border-t-0 pt-0" />;
+  return <TombolKonfirmasi jenis="place" ringkasan={ringkasan} className="mt-3 border-t-0 pt-0" />;
 }
 
 function JadwalSholat({ tempat }: { tempat: DetailTempat }) {
@@ -358,7 +351,7 @@ function JadwalSholat({ tempat }: { tempat: DetailTempat }) {
                 lanjut && "bg-primary text-primary-foreground",
               )}
             >
-              {NAMA_SHOLAT[s.sholat]}
+              {PRAYER_LABEL[s.sholat]}
               <b className={cn("text-foreground text-[13px]", lanjut && "text-primary-foreground")}>
                 {s.jam}
               </b>

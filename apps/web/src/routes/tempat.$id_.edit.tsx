@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { FACILITY_LABEL, PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
@@ -18,13 +19,7 @@ import { useState, type ReactNode } from "react";
 import { Pilihan, PilihanBanyak } from "@/components/usulan/isian-jadwal";
 import { MasukDulu } from "@/components/usulan/masuk-dulu";
 import { orpc } from "@/lib/orpc";
-import {
-  formatJarak,
-  jarakMeter,
-  NAMA_FASILITAS,
-  NAMA_JENIS_TEMPAT,
-  type DetailTempat,
-} from "@/lib/tempat";
+import { formatJarak, jarakMeter, type DetailTempat } from "@/lib/tempat";
 
 const detailTempat = (id: string) => orpc.tempat.detail.queryOptions({ input: { id } });
 
@@ -61,7 +56,7 @@ function HalamanEdit() {
         kembaliKe={`/tempat/${id}/edit`}
       />
     );
-  else if (tempat.status !== "terverifikasi") {
+  else if (tempat.status !== "verified") {
     isi = (
       <Card>
         <CardContent className="text-sm">
@@ -159,7 +154,7 @@ function FormEdit({ tempat }: { tempat: DetailTempat }) {
         </Field>
         <FieldSet>
           <FieldLegend>Jenis</FieldLegend>
-          <Pilihan label="Jenis Tempat" nilai={jenis} opsi={NAMA_JENIS_TEMPAT} onUbah={setJenis} />
+          <Pilihan label="Jenis Tempat" nilai={jenis} opsi={PLACE_KIND_LABEL} onUbah={setJenis} />
         </FieldSet>
         <Field>
           <FieldLabel htmlFor="alamat">Alamat atau patokan</FieldLabel>
@@ -175,7 +170,7 @@ function FormEdit({ tempat }: { tempat: DetailTempat }) {
           <PilihanBanyak
             label="Fasilitas"
             nilai={fasilitas}
-            opsi={NAMA_FASILITAS}
+            opsi={FACILITY_LABEL}
             onUbah={setFasilitas}
           />
         </FieldSet>

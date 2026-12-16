@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { AUDIENCE_LABEL, PRAYER_LABEL } from "@workspace/db/label";
 import { formatJam, type ZonaWaktu } from "@workspace/jadwal";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -9,14 +10,11 @@ import { AvatarInisial } from "@/components/avatar-inisial";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import {
   formatTanggalPendek,
-  NAMA_SHOLAT,
   namaPemateri,
   type KajianTempat,
   type PemateriRingkas,
   type SesiTempat,
 } from "@/lib/tempat";
-
-const AUDIENS = { muslimah: "Khusus muslimah", ikhwan: "Khusus ikhwan" } as const;
 
 /**
  * Satu Sesi sebuah Kajian, termasuk libur dan ganti Pemateri. Di luar Detail Tempat
@@ -39,12 +37,12 @@ export function KartuSesi({
   className?: string;
   children?: React.ReactNode;
 }) {
-  const usulan = kajian.status === "usulan";
-  const gantiJam = sesi.perubahan.find((p) => p.jenis === "ganti_jam");
+  const usulan = kajian.status === "proposed";
+  const gantiJam = sesi.perubahan.find((p) => p.jenis === "time_changed");
   const jam = `${sesi.perkiraan ? "~" : ""}${formatJam(sesi.jamMulai, zonaTempat, zonaPengunjung)}`;
   const label =
-    kajian.waktu.jenis === "bada" && !gantiJam
-      ? `Ba'da ${NAMA_SHOLAT[kajian.waktu.sholat]} · ${jam}`
+    kajian.waktu.kind === "after_prayer" && !gantiJam
+      ? `Ba'da ${PRAYER_LABEL[kajian.waktu.prayer]} · ${jam}`
       : jam;
 
   return (
@@ -100,9 +98,9 @@ export function KartuSesi({
         </Link>
       ) : null}
 
-      {kajian.audiens !== "umum" || kajian.linkLive ? (
+      {kajian.audiens !== "general" || kajian.linkLive ? (
         <div className="flex flex-wrap gap-1.5">
-          {kajian.audiens !== "umum" ? <Badge>{AUDIENS[kajian.audiens]}</Badge> : null}
+          {kajian.audiens !== "general" ? <Badge>{AUDIENCE_LABEL[kajian.audiens]}</Badge> : null}
           {kajian.linkLive ? (
             <a
               href={kajian.linkLive}
@@ -122,13 +120,13 @@ export function KartuSesi({
       ) : null}
 
       {sesi.libur ? (
-        <Pemberitahuan jenis="libur" status={statusPerubahan(sesi, "libur")}>
+        <Pemberitahuan jenis="libur" status={statusPerubahan(sesi, "cancelled")}>
           <CalendarOff />
           Libur {formatTanggalPendek(sesi.tanggal)}
         </Pemberitahuan>
       ) : null}
       {sesi.pemateriSemula ? (
-        <Pemberitahuan jenis="ganti" status={statusPerubahan(sesi, "ganti_pemateri")}>
+        <Pemberitahuan jenis="ganti" status={statusPerubahan(sesi, "speaker_changed")}>
           <Repeat2 />
           Ganti Pemateri
         </Pemberitahuan>
@@ -137,7 +135,7 @@ export function KartuSesi({
         <Pemberitahuan jenis="ganti" status={gantiJam.status}>
           <Clock />
           Jam berubah
-          {kajian.waktu.jenis === "jam" ? ` dari ${kajian.waktu.jam}` : ""}
+          {kajian.waktu.kind === "fixed" ? ` dari ${kajian.waktu.time}` : ""}
         </Pemberitahuan>
       ) : null}
 
@@ -149,7 +147,7 @@ export function KartuSesi({
 
 function statusPerubahan(sesi: SesiTempat, jenis: SesiTempat["perubahan"][number]["jenis"]) {
   // Perubahan terakhir yang berlaku menentukan label.
-  return sesi.perubahan.findLast((p) => p.jenis === jenis)?.status ?? "terverifikasi";
+  return sesi.perubahan.findLast((p) => p.jenis === jenis)?.status ?? "verified";
 }
 
 function Pemberitahuan({
@@ -158,7 +156,7 @@ function Pemberitahuan({
   children,
 }: {
   jenis: "libur" | "ganti";
-  status: "usulan" | "terverifikasi";
+  status: "proposed" | "verified";
   children: React.ReactNode;
 }) {
   return (
@@ -169,7 +167,7 @@ function Pemberitahuan({
       )}
     >
       {children}
-      {status === "usulan" ? (
+      {status === "proposed" ? (
         <span className="font-medium opacity-80">· info jamaah, belum terverifikasi</span>
       ) : null}
     </p>

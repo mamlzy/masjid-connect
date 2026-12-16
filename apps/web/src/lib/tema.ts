@@ -4,10 +4,10 @@ import type { AppRouter } from "@workspace/api";
 export type ProfilSaya = NonNullable<InferRouterOutputs<AppRouter>["profil"]["saya"]>;
 export type Tema = ProfilSaya["tema"];
 
-/** Class on <html> that forces a theme; "sistem" leaves it to prefers-color-scheme. */
+/** Class on <html> that forces a theme; "system" leaves it to prefers-color-scheme. */
 export function kelasTema(tema: Tema | undefined): string | undefined {
-  if (tema === "terang") return "light";
-  if (tema === "gelap") return "dark";
+  if (tema === "light") return "light";
+  if (tema === "dark") return "dark";
   return undefined;
 }
 
@@ -33,8 +33,8 @@ export function simpanTema(tema: Tema | null) {
  */
 export function kelasTemaAwal(kelasHtml: string, tersimpan: string | null): string | null {
   if (/(^|\s)(light|dark)(\s|$)/.test(kelasHtml)) return null;
-  if (tersimpan === "terang") return "light";
-  if (tersimpan === "gelap") return "dark";
+  if (tersimpan === "light") return "light";
+  if (tersimpan === "dark") return "dark";
   return null;
 }
 

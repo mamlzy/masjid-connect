@@ -1,19 +1,20 @@
 import { genderDariGelar, type Gender } from "@workspace/db/gelar";
-import { HARI, namaHari, type Hari, type NamaSholat, type Pola } from "@workspace/jadwal";
+import { AUDIENCE_LABEL, PRAYER_LABEL } from "@workspace/db/label";
+import {
+  HARI,
+  namaHari,
+  type Hari,
+  type NamaSholat,
+  type Pola,
+  type WaktuKajian,
+} from "@workspace/jadwal";
 
 import type { Inputs } from "@/lib/orpc";
-import { NAMA_SHOLAT } from "@/lib/tempat";
 
 export type UsulanKajianInput = Inputs["kajian"]["usulkan"];
 
-export type JenisPola = Pola["jenis"];
-export type Audiens = "umum" | "muslimah" | "ikhwan";
-
-export const NAMA_AUDIENS: Record<Audiens, string> = {
-  umum: "Umum",
-  muslimah: "Khusus muslimah",
-  ikhwan: "Khusus ikhwan",
-};
+export type JenisPola = Pola["kind"];
+export type Audiens = keyof typeof AUDIENCE_LABEL;
 
 /** Pemateri di form: yang sudah ada (dari pencarian) atau usulan baru. */
 export type PemateriIsian =
@@ -34,7 +35,7 @@ export interface IsianKajian {
   hariBulanan: Hari | null;
   pekanKe: number[];
   tanggal: string;
-  jenisWaktu: "jam" | "bada";
+  jenisWaktu: WaktuKajian["kind"];
   jam: string;
   sholat: NamaSholat | null;
   pemateri: PemateriIsian[];
@@ -46,17 +47,17 @@ export interface IsianKajian {
 
 export const ISIAN_AWAL: IsianKajian = {
   judul: "",
-  jenisPola: "mingguan",
+  jenisPola: "weekly",
   hariMingguan: [],
   hariBulanan: null,
   pekanKe: [],
   tanggal: "",
-  jenisWaktu: "jam",
+  jenisWaktu: "fixed",
   jam: "",
   sholat: null,
   pemateri: [],
   tema: "",
-  audiens: "umum",
+  audiens: "general",
   linkLive: "",
   catatan: "",
 };
@@ -82,19 +83,19 @@ export function validasiIsian(isian: IsianKajian, hariIni: string): KesalahanIsi
   const salah: KesalahanIsian = {};
   if (!isian.judul.trim()) salah.judul = "Judul wajib diisi";
 
-  if (isian.jenisPola === "mingguan" && !isian.hariMingguan.length) {
+  if (isian.jenisPola === "weekly" && !isian.hariMingguan.length) {
     salah.pola = "Pilih minimal satu hari";
-  } else if (isian.jenisPola === "bulanan") {
+  } else if (isian.jenisPola === "monthly") {
     if (!isian.hariBulanan) salah.pola = "Pilih harinya";
     else if (!isian.pekanKe.length) salah.pola = "Pilih minimal satu pekan";
-  } else if (isian.jenisPola === "sekali") {
+  } else if (isian.jenisPola === "one_off") {
     if (!isian.tanggal) salah.pola = "Pilih tanggalnya";
     else if (isian.tanggal < hariIni) salah.pola = "Tanggal sudah lewat";
   }
 
-  if (isian.jenisWaktu === "jam" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(isian.jam)) {
+  if (isian.jenisWaktu === "fixed" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(isian.jam)) {
     salah.waktu = isian.jam ? "Jam tidak valid" : "Isi jamnya";
-  } else if (isian.jenisWaktu === "bada" && !isian.sholat) {
+  } else if (isian.jenisWaktu === "after_prayer" && !isian.sholat) {
     salah.waktu = "Pilih sholatnya";
   }
 
@@ -112,16 +113,16 @@ export function validasiIsian(isian: IsianKajian, hariIni: string): KesalahanIsi
 
 function polaDari(isian: IsianKajian): Pola {
   switch (isian.jenisPola) {
-    case "mingguan":
-      return { jenis: "mingguan", hari: HARI.filter((h) => isian.hariMingguan.includes(h)) };
-    case "bulanan":
+    case "weekly":
+      return { kind: "weekly", days: HARI.filter((h) => isian.hariMingguan.includes(h)) };
+    case "monthly":
       return {
-        jenis: "bulanan",
-        hari: isian.hariBulanan!,
-        pekanKe: isian.pekanKe.toSorted((a, b) => a - b),
+        kind: "monthly",
+        day: isian.hariBulanan!,
+        weeksOfMonth: isian.pekanKe.toSorted((a, b) => a - b),
       };
-    case "sekali":
-      return { jenis: "sekali", tanggal: isian.tanggal };
+    case "one_off":
+      return { kind: "one_off", date: isian.tanggal };
   }
 }
 
@@ -134,9 +135,9 @@ export function keInput(tempatId: string, isian: IsianKajian): UsulanKajianInput
     judul: isian.judul.trim(),
     pola: polaDari(isian),
     waktu:
-      isian.jenisWaktu === "jam"
-        ? { jenis: "jam", jam: isian.jam }
-        : { jenis: "bada", sholat: isian.sholat! },
+      isian.jenisWaktu === "fixed"
+        ? { kind: "fixed", time: isian.jam }
+        : { kind: "after_prayer", prayer: isian.sholat! },
     pemateri: isian.pemateri.map((p) =>
       p.jenis === "ada"
         ? { id: p.id }
@@ -166,13 +167,13 @@ const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "O
 
 /** "Tiap Selasa & Kamis", "Sabtu pekan ke-1 & ke-3", "Ahad, 27 Des 2026". */
 export function ringkasPola(pola: Pola): string {
-  switch (pola.jenis) {
-    case "mingguan":
-      return `Tiap ${daftar(pola.hari.map(namaHari))}`;
-    case "bulanan":
-      return `${namaHari(pola.hari)} pekan ${daftar(pola.pekanKe.map((n) => `ke-${n}`))}`;
-    case "sekali": {
-      const [y, m, d] = pola.tanggal.split("-").map(Number);
+  switch (pola.kind) {
+    case "weekly":
+      return `Tiap ${daftar(pola.days.map(namaHari))}`;
+    case "monthly":
+      return `${namaHari(pola.day)} pekan ${daftar(pola.weeksOfMonth.map((n) => `ke-${n}`))}`;
+    case "one_off": {
+      const [y, m, d] = pola.date.split("-").map(Number);
       const hari = HARI[(new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay() + 6) % 7]!;
       return `${namaHari(hari)}, ${d} ${BULAN[m! - 1]} ${y}`;
     }
@@ -181,5 +182,5 @@ export function ringkasPola(pola: Pola): string {
 
 /** "19:30" atau "ba'da Maghrib". */
 export function ringkasWaktu(waktu: UsulanKajianInput["waktu"]): string {
-  return waktu.jenis === "jam" ? waktu.jam : `ba'da ${NAMA_SHOLAT[waktu.sholat]}`;
+  return waktu.kind === "fixed" ? waktu.time : `ba'da ${PRAYER_LABEL[waktu.prayer]}`;
 }

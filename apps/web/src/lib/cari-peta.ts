@@ -1,10 +1,11 @@
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import type { JenisOsm } from "@workspace/db/osm";
 
 import type { Inputs, Outputs } from "@/lib/orpc";
 
 import { ZOOM_MAKS_BATAS, type FokusPeta, type Titik } from "./peta/fokus";
 import type { HasilAlamat } from "./photon";
-import { formatJarak, NAMA_JENIS_TEMPAT } from "./tempat";
+import { formatJarak } from "./tempat";
 
 /** Satu hasil `cari.tempat`: Tempat yang sudah ada di Masjid Connect. */
 export type HasilTempatCari = Outputs["cari"]["tempat"][number];
@@ -45,7 +46,7 @@ export function barisKeduaTempat(
 ): string {
   const alamat = tempat.alamat?.trim();
   if (alamat) return alamat;
-  return `${NAMA_JENIS_TEMPAT[tempat.jenis]} · ${formatJarak(jarakMeter)}`;
+  return `${PLACE_KIND_LABEL[tempat.jenis]} · ${formatJarak(jarakMeter)}`;
 }
 
 /** Hasil Tempat yang tampil. Salinan `BATAS_KOTAK_PETA` di `packages/api/src/cari/router.ts`. */

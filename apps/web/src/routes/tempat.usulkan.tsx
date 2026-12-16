@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
@@ -26,7 +27,6 @@ import { orpc, type Outputs } from "@/lib/orpc";
 import { TENGAH_AWAL } from "@/lib/peta/config";
 import type { FokusPeta, Titik } from "@/lib/peta/fokus";
 import { useTema } from "@/lib/peta/use-tema";
-import { NAMA_JENIS_TEMPAT } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
 import {
   CONTOH_NAMA,
@@ -322,9 +322,9 @@ function FormUsulanTempat({ awal }: { awal: CariUsulkan }) {
             value={isian.jenis ? [isian.jenis] : []}
             onValueChange={([jenis]) => jenis && ubah({ jenis })}
           >
-            {(Object.keys(NAMA_JENIS_TEMPAT) as JenisTempat[]).map((j) => (
+            {(Object.keys(PLACE_KIND_LABEL) as JenisTempat[]).map((j) => (
               <ToggleGroupItem key={j} value={j}>
-                {NAMA_JENIS_TEMPAT[j]}
+                {PLACE_KIND_LABEL[j]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

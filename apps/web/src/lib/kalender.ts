@@ -1,3 +1,4 @@
+import { PRAYER_LABEL } from "@workspace/db/label";
 import {
   aturanBerulang,
   icsBerulang,
@@ -8,7 +9,7 @@ import {
 } from "@workspace/jadwal";
 
 import { urlHalaman } from "@/lib/bagikan";
-import { NAMA_SHOLAT, namaPemateri, type KajianTempat, type SesiTempat } from "@/lib/tempat";
+import { namaPemateri, type KajianTempat, type SesiTempat } from "@/lib/tempat";
 
 /** Kajian tanpa daftar Sesi (bentuk yang diterima KartuSesi). */
 type KajianDasar = Omit<KajianTempat, "sesi">;
@@ -32,8 +33,8 @@ export function acaraSesi(
     deskripsi: [
       pemateri && `Pemateri: ${pemateri}`,
       kajian.tema,
-      sesi.perkiraan && kajian.waktu.jenis === "bada"
-        ? `Ba'da ${NAMA_SHOLAT[kajian.waktu.sholat]}, jam perkiraan`
+      sesi.perkiraan && kajian.waktu.kind === "after_prayer"
+        ? `Ba'da ${PRAYER_LABEL[kajian.waktu.prayer]}, jam perkiraan`
         : null,
       url,
     ]

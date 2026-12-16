@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { AUDIENCE_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import {
   Field,
@@ -24,7 +25,6 @@ import { isiDariPoster, KOLOM_POSTER_DARI_ISIAN, type KolomPoster } from "@/lib/
 import {
   ISIAN_AWAL,
   keInput,
-  NAMA_AUDIENS,
   validasiIsian,
   type Audiens,
   type IsianKajian,
@@ -217,7 +217,7 @@ function FormUsulan({ tempatId, hariIni }: { tempatId: string; hariIni: string }
           <Pilihan
             label="Audiens"
             nilai={isian.audiens}
-            opsi={NAMA_AUDIENS}
+            opsi={AUDIENCE_LABEL}
             onUbah={(audiens: Audiens) => ubah({ audiens })}
           />
           <Field>

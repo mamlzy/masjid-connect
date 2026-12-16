@@ -1,3 +1,4 @@
+import { PRAYER_LABEL } from "@workspace/db/label";
 import { HARI, namaHari, SHOLAT, type Hari, type NamaSholat } from "@workspace/jadwal";
 import {
   FieldDescription,
@@ -9,17 +10,16 @@ import { Input } from "@workspace/ui/components/input";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
 import type { ReactNode } from "react";
 
-import { NAMA_SHOLAT } from "@/lib/tempat";
 import type { IsianKajian, JenisPola, KesalahanIsian } from "@/lib/usulan-kajian";
 
 const JENIS_POLA: Record<JenisPola, string> = {
-  mingguan: "Mingguan",
-  bulanan: "Bulanan",
-  sekali: "Sekali",
+  weekly: "Mingguan",
+  monthly: "Bulanan",
+  one_off: "Sekali",
 };
 
 const NAMA_HARI = Object.fromEntries(HARI.map((h) => [h, namaHari(h)])) as Record<Hari, string>;
-const NAMA_SHOLAT_OPSI = Object.fromEntries(SHOLAT.map((s) => [s, NAMA_SHOLAT[s]])) as Record<
+const NAMA_SHOLAT_OPSI = Object.fromEntries(SHOLAT.map((s) => [s, PRAYER_LABEL[s]])) as Record<
   NamaSholat,
   string
 >;
@@ -65,14 +65,14 @@ export function IsianJadwal({
           opsi={JENIS_POLA}
           onUbah={(jenisPola) => ubah({ jenisPola })}
         />
-        {isian.jenisPola === "mingguan" ? (
+        {isian.jenisPola === "weekly" ? (
           <PilihanBanyak
             label="Hari"
             nilai={isian.hariMingguan}
             opsi={NAMA_HARI}
             onUbah={(hariMingguan) => ubah({ hariMingguan })}
           />
-        ) : isian.jenisPola === "bulanan" ? (
+        ) : isian.jenisPola === "monthly" ? (
           <>
             <Pilihan
               label="Hari"
@@ -109,10 +109,10 @@ export function IsianJadwal({
         <Pilihan
           label="Jenis waktu"
           nilai={isian.jenisWaktu}
-          opsi={{ jam: "Jam pasti", bada: "Ba'da sholat" }}
+          opsi={{ fixed: "Jam pasti", after_prayer: "Ba'da sholat" }}
           onUbah={(jenisWaktu) => ubah({ jenisWaktu })}
         />
-        {isian.jenisWaktu === "jam" ? (
+        {isian.jenisWaktu === "fixed" ? (
           <Input
             type="time"
             aria-label="Jam mulai"

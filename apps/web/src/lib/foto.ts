@@ -1,3 +1,5 @@
+import { REPORT_REASON_LABEL } from "@workspace/db/label";
+
 import type { Outputs } from "@/lib/orpc";
 
 export type GaleriTempat = Outputs["foto"]["tempat"];
@@ -75,6 +77,6 @@ export function atribusiArsip(f: Pick<FotoArsip, "pembuat" | "lisensi">): string
 }
 
 export const ALASAN_LAPORAN = [
-  { nilai: "tidak_pantas", label: "Tidak pantas" },
-  { nilai: "spam", label: "Spam" },
+  { nilai: "inappropriate", label: REPORT_REASON_LABEL.inappropriate },
+  { nilai: "spam", label: REPORT_REASON_LABEL.spam },
 ] as const;

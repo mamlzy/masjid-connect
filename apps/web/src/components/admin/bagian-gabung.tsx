@@ -193,7 +193,7 @@ function PilihPemateri({
                   ) : null}
                 </span>
                 <span className="text-muted-foreground text-xs">
-                  {p.status === "usulan" ? "Usulan" : "Terverifikasi"}
+                  {p.status === "proposed" ? "Usulan" : "Terverifikasi"}
                 </span>
               </button>
             </li>

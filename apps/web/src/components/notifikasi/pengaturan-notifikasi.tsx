@@ -11,17 +11,17 @@ import { orpc } from "@/lib/orpc";
 
 const JENIS: { jenis: JenisNotifikasi; label: string; keterangan: string }[] = [
   {
-    jenis: "perubahan",
+    jenis: "exception",
     label: "Perubahan",
     keterangan: "Sesi yang kamu ikuti libur, ganti Pemateri, atau ganti jam",
   },
-  { jenis: "pengingat", label: "Pengingat", keterangan: "1 jam sebelum Sesi yang kamu ikuti" },
+  { jenis: "reminder", label: "Pengingat", keterangan: "1 jam sebelum Sesi yang kamu ikuti" },
   {
-    jenis: "terverifikasi",
+    jenis: "verified",
     label: "Usulanmu Terverifikasi",
     keterangan: "Saat usulanmu dibenarkan",
   },
-  { jenis: "kajian_baru", label: "Kajian baru", keterangan: "Dari Pemateri yang kamu ikuti" },
+  { jenis: "new_lecture", label: "Kajian baru", keterangan: "Dari Pemateri yang kamu ikuti" },
 ];
 
 const tanpaLangganan = () => () => {};

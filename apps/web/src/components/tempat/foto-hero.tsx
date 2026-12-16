@@ -2,7 +2,7 @@ import type { DetailTempat } from "@/lib/tempat";
 
 /** Ilustrasi pengganti foto hero sampai Foto Jamaah dan Foto Arsip tersedia. */
 export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] }) {
-  const masjid = jenis === "masjid" || jenis === "musholla";
+  const masjid = jenis === "mosque" || jenis === "musalla";
   return (
     <svg
       viewBox="0 0 340 210"
@@ -24,7 +24,7 @@ export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] })
           />
           <path d="M120 112c0-34 50-34 50-58 0 24 50 24 50 58z" className="fill-primary" />
           <rect x="166" y="40" width="8" height="14" className="fill-primary-ink" />
-          {jenis === "masjid" ? (
+          {jenis === "mosque" ? (
             <>
               <rect
                 x="52"
@@ -52,7 +52,7 @@ export function FotoHeroPlaceholder({ jenis }: { jenis: DetailTempat["jenis"] })
             />
           ))}
         </>
-      ) : jenis === "gedung" ? (
+      ) : jenis === "building" ? (
         <>
           <rect
             x="90"

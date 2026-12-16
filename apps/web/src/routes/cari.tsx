@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { KOTA } from "@workspace/db/kota";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -10,7 +11,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AvatarPemateri } from "@/components/avatar-pemateri";
 import { orpc } from "@/lib/orpc";
 import type { HasilCari } from "@/lib/pemateri";
-import { formatJarak, NAMA_JENIS_TEMPAT, namaPemateri } from "@/lib/tempat";
+import { formatJarak, namaPemateri } from "@/lib/tempat";
 import { useDebounce } from "@/lib/use-debounce";
 import { useLokasiPengunjung } from "@/lib/use-lokasi";
 
@@ -156,7 +157,7 @@ function DaftarHasil({ hasil, kueri, redup }: { hasil: HasilCari; kueri: string;
                 p.alias.length ? p.alias.join(", ") : null,
                 p.jarakMeter == null ? null : formatJarak(p.jarakMeter),
               ]}
-              usulan={p.status === "usulan"}
+              usulan={p.status === "proposed"}
             />
           ))}
         </Kelompok>
@@ -175,11 +176,11 @@ function DaftarHasil({ hasil, kueri, redup }: { hasil: HasilCari; kueri: string;
               }
               judul={t.nama}
               keterangan={[
-                NAMA_JENIS_TEMPAT[t.jenis],
+                PLACE_KIND_LABEL[t.jenis],
                 t.alamat,
                 t.jarakMeter == null ? null : formatJarak(t.jarakMeter),
               ]}
-              usulan={t.status === "usulan"}
+              usulan={t.status === "proposed"}
             />
           ))}
         </Kelompok>
@@ -203,7 +204,7 @@ function DaftarHasil({ hasil, kueri, redup }: { hasil: HasilCari; kueri: string;
                 k.tempat.nama,
                 k.jarakMeter == null ? null : formatJarak(k.jarakMeter),
               ]}
-              usulan={k.status === "usulan"}
+              usulan={k.status === "proposed"}
             />
           ))}
         </Kelompok>

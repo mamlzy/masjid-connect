@@ -103,7 +103,7 @@ export function PilihPemateri({
                     <span className="text-muted-foreground text-xs">{p.alias.join(", ")}</span>
                   ) : null}
                 </span>
-                {p.status === "usulan" ? <Badge variant="usulan">Usulan</Badge> : null}
+                {p.status === "proposed" ? <Badge variant="usulan">Usulan</Badge> : null}
               </button>
             </li>
           ))}
@@ -164,7 +164,7 @@ function PemateriBaruIsian({
   return (
     <li className="bg-card grid gap-3 rounded-xl border border-dashed p-3">
       <div className="flex items-center gap-2">
-        <AvatarPemateri gender={dariGelar ?? pemateri.gender ?? "pria"} className="size-8" />
+        <AvatarPemateri gender={dariGelar ?? pemateri.gender ?? "male"} className="size-8" />
         <span className="flex-1 text-sm font-bold">Pemateri baru</span>
         <Badge variant="usulan">Usulan</Badge>
         <TombolHapus onClick={onHapus} nama={pemateri.nama || "Pemateri baru"} />
@@ -216,8 +216,8 @@ function PemateriBaruIsian({
             value={pemateri.gender ? [pemateri.gender] : []}
             onValueChange={([gender]) => onUbah({ gender: gender ?? null })}
           >
-            <ToggleGroupItem value="pria">Pria</ToggleGroupItem>
-            <ToggleGroupItem value="wanita">Wanita</ToggleGroupItem>
+            <ToggleGroupItem value="male">Pria</ToggleGroupItem>
+            <ToggleGroupItem value="female">Wanita</ToggleGroupItem>
           </ToggleGroup>
           <FieldError>{salahGender}</FieldError>
         </Field>

@@ -30,7 +30,7 @@ export function useBeriKonfirmasi() {
       onSuccess: (hasil) =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: orpc.konfirmasi.key() }),
-          hasil.status !== "usulan"
+          hasil.status !== "proposed"
             ? Promise.all(
                 [
                   orpc.tempat,
@@ -75,7 +75,7 @@ export function TombolKonfirmasi({
     );
   }
 
-  const pilih = (nilai: "benar" | "tidak_sesuai") => {
+  const pilih = (nilai: "correct" | "incorrect") => {
     if (!saya) return void masukDenganGoogle(lokasi.href);
     if (ringkasan.saya === nilai) return;
     beri.mutate({ jenis, id: ringkasan.id, nilai });
@@ -90,20 +90,20 @@ export function TombolKonfirmasi({
       <div className="grid grid-cols-2 gap-2">
         <Button
           size="sm"
-          variant={ringkasan.saya === "benar" ? "default" : "soft"}
-          aria-pressed={ringkasan.saya === "benar"}
+          variant={ringkasan.saya === "correct" ? "default" : "soft"}
+          aria-pressed={ringkasan.saya === "correct"}
           disabled={beri.isPending}
-          onClick={() => pilih("benar")}
+          onClick={() => pilih("correct")}
         >
           <Check />
           Benar
         </Button>
         <Button
           size="sm"
-          variant={ringkasan.saya === "tidak_sesuai" ? "destructive" : "outline"}
-          aria-pressed={ringkasan.saya === "tidak_sesuai"}
+          variant={ringkasan.saya === "incorrect" ? "destructive" : "outline"}
+          aria-pressed={ringkasan.saya === "incorrect"}
           disabled={beri.isPending}
-          onClick={() => pilih("tidak_sesuai")}
+          onClick={() => pilih("incorrect")}
         >
           <X />
           Tidak sesuai

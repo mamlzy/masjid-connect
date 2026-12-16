@@ -45,8 +45,8 @@ export function validasiTempat(isian: IsianTempat): KesalahanTempat {
 
 /** Contoh nama per jenis, untuk placeholder. */
 export const CONTOH_NAMA: Record<JenisTempat, string> = {
-  masjid: "Misal: Masjid Al-Ikhlas",
-  musholla: "Misal: Musholla Nurul Huda",
-  gedung: "Misal: Aula Serbaguna RW 05",
-  ruang_terbuka: "Misal: Lapangan Taman Kota",
+  mosque: "Misal: Masjid Al-Ikhlas",
+  musalla: "Misal: Musholla Nurul Huda",
+  building: "Misal: Aula Serbaguna RW 05",
+  open_space: "Misal: Lapangan Taman Kota",
 };

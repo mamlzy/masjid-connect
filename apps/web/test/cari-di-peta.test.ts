@@ -7,11 +7,11 @@ import type { HasilAlamat } from "../src/lib/photon.ts";
 // Tempat Usulan jamaah yang jauh dari pandangan sekarang: belum ada di layer `peta.tempat`.
 const usulanJauh: HasilTempatCari = {
   id: "t-depok",
-  jenis: "musholla",
+  jenis: "musalla",
   nama: "Musholla Al Ikhlas",
   alamat: "Jl. Raya Bogor No. 12, Cimanggis, Depok",
   lokasi: { lat: -6.3712, lng: 106.8601 },
-  status: "usulan",
+  status: "proposed",
   jarakMeter: 22_400,
   osm: null,
 };
@@ -31,11 +31,11 @@ describe("pilihanPeta: memilih hasil pencarian di halaman Peta", () => {
       fokus: { lat: -6.3712, lng: 106.8601, zoom: 18 },
       ringkasan: {
         id: "t-depok",
-        jenis: "musholla",
+        jenis: "musalla",
         nama: "Musholla Al Ikhlas",
         alamat: "Jl. Raya Bogor No. 12, Cimanggis, Depok",
         lokasi: { lat: -6.3712, lng: 106.8601 },
-        status: "usulan",
+        status: "proposed",
       },
     });
   });

@@ -6,12 +6,6 @@ import { genderPemateriBaru, type KesalahanIsian, type PemateriIsian } from "@/l
 
 export type JenisPerubahan = SesiTempat["perubahan"][number]["jenis"];
 
-export const NAMA_PERUBAHAN: Record<JenisPerubahan, string> = {
-  libur: "Libur",
-  ganti_pemateri: "Ganti Pemateri",
-  ganti_jam: "Ganti jam",
-};
-
 export interface IsianPerubahan {
   jenis: JenisPerubahan;
   pemateri: PemateriIsian[];
@@ -33,10 +27,10 @@ export function sesiBisaDicatat(sesi: SesiTempat, hariIni: string, sekarang: num
 /** Pesan per kolom, sama dengan aturan server. Kunci `jam` dan `pemateri.*` (PilihPemateri). */
 export function validasiPerubahan(isian: IsianPerubahan): KesalahanIsian & { jam?: string } {
   const salah: KesalahanIsian & { jam?: string } = {};
-  if (isian.jenis === "ganti_jam" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(isian.jam)) {
+  if (isian.jenis === "time_changed" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(isian.jam)) {
     salah.jam = "Isi jam baru";
   }
-  if (isian.jenis === "ganti_pemateri") {
+  if (isian.jenis === "speaker_changed") {
     for (const p of isian.pemateri) {
       if (p.jenis !== "baru") continue;
       if (!p.nama.trim()) salah[`pemateri.${p.kunci}.nama`] = "Nama Pemateri wajib diisi";
@@ -52,15 +46,15 @@ export function keInputPerubahan(
   isian: IsianPerubahan,
 ): Inputs["perubahan"]["catat"] {
   switch (isian.jenis) {
-    case "libur":
-      return { kajianId, tanggal, jenis: "libur" };
-    case "ganti_jam":
-      return { kajianId, tanggal, jenis: "ganti_jam", jam: isian.jam };
-    case "ganti_pemateri":
+    case "cancelled":
+      return { kajianId, tanggal, jenis: "cancelled" };
+    case "time_changed":
+      return { kajianId, tanggal, jenis: "time_changed", jam: isian.jam };
+    case "speaker_changed":
       return {
         kajianId,
         tanggal,
-        jenis: "ganti_pemateri",
+        jenis: "speaker_changed",
         pemateri: isian.pemateri.map((p) =>
           p.jenis === "ada"
             ? { id: p.id }

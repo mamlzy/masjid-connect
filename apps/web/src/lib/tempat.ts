@@ -5,29 +5,6 @@ export type KajianTempat = DetailTempat["kajian"][number];
 export type SesiTempat = KajianTempat["sesi"][number];
 export type PemateriRingkas = DetailTempat["pemateri"][number];
 
-export const NAMA_JENIS_TEMPAT = {
-  masjid: "Masjid",
-  musholla: "Musholla",
-  gedung: "Gedung",
-  ruang_terbuka: "Ruang Terbuka",
-} as const;
-
-export const NAMA_SHOLAT = {
-  subuh: "Subuh",
-  dzuhur: "Dzuhur",
-  ashar: "Ashar",
-  maghrib: "Maghrib",
-  isya: "Isya",
-} as const;
-
-export const NAMA_FASILITAS = {
-  parkir_motor: "Parkir motor",
-  parkir_mobil: "Parkir mobil",
-  area_akhwat: "Area akhwat",
-  ac: "AC",
-  tempat_wudhu: "Tempat wudhu",
-} as const;
-
 const GELAR_SINGKAT: Record<string, string> = { Ustadz: "Ust.", Ustadzah: "Ustdzh." };
 
 /** "Ust. Ahmad Fauzan"; gelar yang dikenal disingkat seperti di poster. */

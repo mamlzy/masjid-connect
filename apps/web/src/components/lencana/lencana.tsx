@@ -20,12 +20,12 @@ export type Kontribusiku = Outputs["kontribusi"]["saya"];
 export type LencanaSaya = Kontribusiku["lencana"][number];
 
 export const IKON_LENCANA: Record<JenisLencana, LucideIcon> = {
-  langkah_pertama: Footprints,
-  penunjuk_jalan: Signpost,
-  mata_jamaah: Eye,
-  pencatat_majelis: NotebookPen,
-  juru_foto: Camera,
-  penjaga_kabar: Megaphone,
+  first_step: Footprints,
+  pathfinder: Signpost,
+  watchful_eye: Eye,
+  scribe: NotebookPen,
+  photographer: Camera,
+  news_keeper: Megaphone,
 };
 
 /** Medali satu Lencana: emas bila diraih (satu-satunya pemakai emas selain Terverifikasi). */

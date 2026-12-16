@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { ISIAN_TEMPAT_AWAL, isiDariSaran } from "../src/lib/usulan-tempat.ts";
 
-const saran = { nama: "Masjid Baiturrahim", jenis: "masjid" } as const;
+const saran = { nama: "Masjid Baiturrahim", jenis: "mosque" } as const;
 
 describe("isiDariSaran: saran Nama + Jenis dari hasil pencarian di formulir Usulkan Tempat", () => {
   it("Nama dan Jenis masih kosong: keduanya terisi dari saran", () => {
     expect(isiDariSaran(ISIAN_TEMPAT_AWAL, saran)).toEqual({
-      jenis: "masjid",
+      jenis: "mosque",
       nama: "Masjid Baiturrahim",
       patokan: "",
     });
@@ -19,9 +19,9 @@ describe("isiDariSaran: saran Nama + Jenis dari hasil pencarian di formulir Usul
   });
 
   it("Nama kosong tapi Jenis sudah dipilih: Nama terisi, Jenis pilihan Pengguna tetap", () => {
-    const isian = { jenis: "gedung", nama: "  ", patokan: "" } as const;
+    const isian = { jenis: "building", nama: "  ", patokan: "" } as const;
     expect(isiDariSaran(isian, saran)).toEqual({
-      jenis: "gedung",
+      jenis: "building",
       nama: "Masjid Baiturrahim",
       patokan: "",
     });
@@ -32,12 +32,12 @@ describe("isiDariSaran: saran Nama + Jenis dari hasil pencarian di formulir Usul
   });
 
   describe("memilih masjid lain setelah Nama terisi dari saran", () => {
-    const saranLain = { nama: "Musholla Al-Furqon", jenis: "musholla" } as const;
+    const saranLain = { nama: "Musholla Al-Furqon", jenis: "musalla" } as const;
     const dariSaran = isiDariSaran(ISIAN_TEMPAT_AWAL, saran);
 
     it("Nama dan Jenis dari saran sebelumnya diganti dengan saran baru", () => {
       expect(isiDariSaran({ ...dariSaran, patokan: "dekat pasar" }, saranLain, saran)).toEqual({
-        jenis: "musholla",
+        jenis: "musalla",
         nama: "Musholla Al-Furqon",
         patokan: "dekat pasar",
       });
@@ -49,9 +49,9 @@ describe("isiDariSaran: saran Nama + Jenis dari hasil pencarian di formulir Usul
     });
 
     it("Jenis yang dipilih Pengguna tetap, Nama dari saran tetap diganti", () => {
-      const isian = { ...dariSaran, jenis: "gedung" } as const;
+      const isian = { ...dariSaran, jenis: "building" } as const;
       expect(isiDariSaran(isian, saranLain, saran)).toEqual({
-        jenis: "gedung",
+        jenis: "building",
         nama: "Musholla Al-Furqon",
         patokan: "",
       });

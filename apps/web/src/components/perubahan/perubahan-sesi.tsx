@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
+import { EXCEPTION_KIND_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
@@ -17,7 +18,6 @@ import { masukDenganGoogle } from "@/lib/auth-client";
 import { orpc } from "@/lib/orpc";
 import {
   keInputPerubahan,
-  NAMA_PERUBAHAN,
   sesiBisaDicatat,
   validasiPerubahan,
   type IsianPerubahan,
@@ -41,9 +41,9 @@ export function PerubahanSesi({
   hariIni: string;
 }) {
   const sekarang = useSekarang();
-  const usulan = sesi.perubahan.filter((p) => p.status === "usulan");
+  const usulan = sesi.perubahan.filter((p) => p.status === "proposed");
   const ringkasan = useRingkasanKonfirmasi(
-    "perubahan",
+    "exception",
     usulan.map((p) => p.id),
   );
   // Sebelum hydration belum ada jam perangkat: tombol baru muncul setelahnya.
@@ -56,9 +56,9 @@ export function PerubahanSesi({
         return r ? (
           <TombolKonfirmasi
             key={p.id}
-            jenis="perubahan"
+            jenis="exception"
             ringkasan={r}
-            judul={`${NAMA_PERUBAHAN[p.jenis]}: info ini benar?`}
+            judul={`${EXCEPTION_KIND_LABEL[p.jenis]}: info ini benar?`}
             className="mt-1"
           />
         ) : null;
@@ -89,7 +89,7 @@ function CatatPerubahan({ kajianId, sesi }: { kajianId: string; sesi: SesiTempat
   return <FormPerubahan kajianId={kajianId} sesi={sesi} onTutup={() => setBuka(false)} />;
 }
 
-const ISIAN_AWAL: IsianPerubahan = { jenis: "libur", pemateri: [], jam: "" };
+const ISIAN_AWAL: IsianPerubahan = { jenis: "cancelled", pemateri: [], jam: "" };
 
 function FormPerubahan({
   kajianId,
@@ -136,7 +136,7 @@ function FormPerubahan({
     setDikirim(true);
     setSudahAda(false);
     if (Object.keys(validasiPerubahan(isian)).length) return;
-    if (isian.jenis === "ganti_pemateri" && !isian.pemateri.length) return;
+    if (isian.jenis === "speaker_changed" && !isian.pemateri.length) return;
     catat.mutate(keInputPerubahan(kajianId, sesi.tanggal, isian));
   };
 
@@ -165,14 +165,14 @@ function FormPerubahan({
             value={[isian.jenis]}
             onValueChange={([v]) => v && setIsian({ ...isian, jenis: v })}
           >
-            {(Object.keys(NAMA_PERUBAHAN) as JenisPerubahan[]).map((k) => (
+            {(Object.keys(EXCEPTION_KIND_LABEL) as JenisPerubahan[]).map((k) => (
               <ToggleGroupItem key={k} value={k}>
-                {NAMA_PERUBAHAN[k]}
+                {EXCEPTION_KIND_LABEL[k]}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
 
-          {isian.jenis === "ganti_pemateri" ? (
+          {isian.jenis === "speaker_changed" ? (
             <div className="grid gap-1.5">
               <span className="text-sm font-semibold">Pemateri pengganti</span>
               <PilihPemateri
@@ -188,7 +188,7 @@ function FormPerubahan({
             </div>
           ) : null}
 
-          {isian.jenis === "ganti_jam" ? (
+          {isian.jenis === "time_changed" ? (
             <Field data-invalid={!!kesalahan.jam || undefined}>
               <FieldLabel htmlFor={`${id}-jam`}>Jam baru (waktu setempat)</FieldLabel>
               <Input

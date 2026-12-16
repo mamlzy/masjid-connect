@@ -1,10 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { BadgeCheck, CopyCheck } from "lucide-react";
 
 import { useBeriKonfirmasi } from "@/components/konfirmasi/tombol-konfirmasi";
-import { NAMA_JENIS_TEMPAT } from "@/lib/tempat";
 import type { TempatMirip } from "@/lib/usulan-tempat";
 
 /**
@@ -25,7 +25,7 @@ export function TempatMiripPanel({
   const beri = useBeriKonfirmasi();
   const konfirmasi = (id: string) =>
     beri.mutate(
-      { jenis: "tempat", id, nilai: "benar" },
+      { jenis: "place", id, nilai: "correct" },
       { onSuccess: () => navigate({ to: "/tempat/$id", params: { id } }) },
     );
   return (
@@ -49,7 +49,7 @@ export function TempatMiripPanel({
           <li key={t.id} className="bg-card grid gap-2 rounded-xl border p-3">
             <div className="flex items-start justify-between gap-2">
               <p className="font-bold">{t.nama}</p>
-              {t.status === "terverifikasi" ? (
+              {t.status === "verified" ? (
                 <Badge variant="terverifikasi">
                   <BadgeCheck />
                   Terverifikasi
@@ -59,11 +59,11 @@ export function TempatMiripPanel({
               )}
             </div>
             <p className="text-muted-foreground text-[13px]">
-              {NAMA_JENIS_TEMPAT[t.jenis]} · {t.jarakMeter} m dari pin
+              {PLACE_KIND_LABEL[t.jenis]} · {t.jarakMeter} m dari pin
               {t.alamat ? ` · ${t.alamat}` : null}
             </p>
             <div className="flex flex-wrap gap-2">
-              {t.status === "usulan" ? (
+              {t.status === "proposed" ? (
                 <Button
                   type="button"
                   size="sm"
@@ -78,7 +78,7 @@ export function TempatMiripPanel({
                 params={{ id: t.id }}
                 className={buttonVariants({
                   size: "sm",
-                  variant: t.status === "usulan" ? "soft" : "default",
+                  variant: t.status === "proposed" ? "soft" : "default",
                 })}
               >
                 Pakai Tempat ini

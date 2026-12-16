@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { AUDIENCE_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import {
@@ -20,7 +21,6 @@ import { PilihPemateri } from "@/components/usulan/pilih-pemateri";
 import { orpc, type Outputs } from "@/lib/orpc";
 import { isianDariKajian, keInputEdit } from "@/lib/usulan-edit";
 import {
-  NAMA_AUDIENS,
   validasiIsian,
   type Audiens,
   type IsianKajian,
@@ -58,7 +58,7 @@ function HalamanEdit() {
     isi = (
       <MasukDulu pesan="Masuk dulu untuk mengusulkan perubahan." kembaliKe={`/kajian/${id}/edit`} />
     );
-  else if (data.kajian.status !== "terverifikasi") {
+  else if (data.kajian.status !== "verified") {
     isi = (
       <Card>
         <CardContent className="text-sm">
@@ -191,7 +191,7 @@ function FormEdit({ data }: { data: HalamanKajian }) {
             <Pilihan
               label="Audiens"
               nilai={isian.audiens}
-              opsi={NAMA_AUDIENS}
+              opsi={AUDIENCE_LABEL}
               onUbah={(audiens: Audiens) => ubah({ audiens })}
             />
           </FieldSet>

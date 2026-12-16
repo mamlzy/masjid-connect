@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -30,13 +31,6 @@ export const Route = createFileRoute("/peta")({
   }),
   component: Peta,
 });
-
-const JENIS = {
-  masjid: "Masjid",
-  musholla: "Musholla",
-  gedung: "Gedung",
-  ruang_terbuka: "Ruang Terbuka",
-} as const;
 
 // Chip menyaring Kajian (pin menonjol dan daftar di sheet); "Terverifikasi" juga
 // menyembunyikan Tempat Usulan.
@@ -248,8 +242,8 @@ function UsulkanTempat({
   );
 }
 
-function StatusBadge({ status }: { status: "usulan" | "terverifikasi" }) {
-  return status === "terverifikasi" ? (
+function StatusBadge({ status }: { status: "proposed" | "verified" }) {
+  return status === "verified" ? (
     <Badge variant="terverifikasi">
       <BadgeCheck />
       Terverifikasi
@@ -270,7 +264,7 @@ function RingkasanTempat({ tempat, onTutup }: { tempat: IsiRingkasan; onTutup: (
     <div className="px-4 pt-1.5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge>{JENIS[tempat.jenis]}</Badge>
+          <Badge>{PLACE_KIND_LABEL[tempat.jenis]}</Badge>
           <StatusBadge status={tempat.status} />
         </div>
         <Button variant="ghost" size="icon-sm" aria-label="Tutup" onClick={onTutup}>
