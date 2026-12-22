@@ -106,19 +106,21 @@ export async function evaluate(
 /**
  * Sets a Proposal's status with its side effects: Speakers become Verified along with their
  * Lecture, the proposer gets a "Usulanmu Terverifikasi" notification, and a proposer with ≥3
- * Rejected Proposals goes On Hold. Used by the Confirmation flow and Admin approval.
+ * Rejected Proposals goes On Hold. Used by the Confirmation flow, Admin approval, and an
+ * Admin's own entries (`verifyAdminEntry`, which passes `tellProposer: false`).
  */
 export async function setStatus(
   tx: Tx,
   kind: TargetKind,
   target: { id: string; proposerId: string | null },
   status: ProposalStatus,
+  { tellProposer = true }: { tellProposer?: boolean } = {},
 ): Promise<void> {
   const t = CONFIRMATION_TARGETS[kind];
   await t.saveStatus(tx, target.id, status);
   if (status === "verified") {
     await t.afterVerified?.(tx, target.id);
-    await announceVerified(tx, kind, target);
+    if (tellProposer) await announceVerified(tx, kind, target);
   }
   if (status === "rejected" && target.proposerId) {
     await checkOnHold(tx, target.proposerId);

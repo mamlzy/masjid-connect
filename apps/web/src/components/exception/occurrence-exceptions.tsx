@@ -94,7 +94,12 @@ function RecordException({
     );
   }
   return (
-    <ExceptionForm lectureId={lectureId} occurrence={occurrence} onClose={() => setOpen(false)} />
+    <ExceptionForm
+      lectureId={lectureId}
+      occurrence={occurrence}
+      isAdmin={me?.role === "admin"}
+      onClose={() => setOpen(false)}
+    />
   );
 }
 
@@ -103,10 +108,13 @@ const INITIAL_FIELDS: ExceptionFields = { kind: "cancelled", speakers: [], time:
 function ExceptionForm({
   lectureId,
   occurrence,
+  isAdmin,
   onClose,
 }: {
   lectureId: string;
   occurrence: PlaceOccurrence;
+  /** An Admin's Exception is Verified right away. */
+  isAdmin: boolean;
   onClose: () => void;
 }) {
   const id = useId();
@@ -160,7 +168,10 @@ function ExceptionForm({
           Perubahan {formatShortDate(occurrence.date)}
         </h5>
         <p className="text-muted-foreground text-xs">
-          Hanya untuk Sesi ini. Langsung tampil sebagai info jamaah sampai dikonfirmasi.
+          Hanya untuk Sesi ini.{" "}
+          {isAdmin
+            ? "Langsung Terverifikasi."
+            : "Langsung tampil sebagai info jamaah sampai dikonfirmasi."}
         </p>
       </div>
 

@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  useHydrated,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
@@ -12,8 +19,13 @@ import {
   Navigation,
   PencilLine,
 } from "lucide-react";
+import { useState } from "react";
 
 import { DiscontinueButton } from "@/components/admin/discontinue-button";
+import {
+  ConfirmationButtons,
+  useConfirmationSummary,
+} from "@/components/confirmation/confirm-buttons";
 import { EditProposalNote, useEditProposal } from "@/components/edit-proposal/edit-proposal-notes";
 import { OccurrenceException } from "@/components/exception/occurrence-exceptions";
 import { OccurrenceCard } from "@/components/place/occurrence-card";
@@ -28,7 +40,21 @@ import { useVisitorZone } from "@/lib/use-location";
 
 type LecturePage = Outputs["share"]["lecture"];
 
-const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { id } });
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** Set by the proposal form when it lands on the new Lecture's page. */
+    justProposed?: boolean;
+  }
+}
+
+const isNotFound = (e: unknown) => (e as { code?: string } | null)?.code === "NOT_FOUND";
+
+const lectureQuery = (id: string) =>
+  orpc.share.lecture.queryOptions({
+    input: { id },
+    // A Lecture that is gone (Rejected, Discontinued) stays gone.
+    retry: (failures, e) => !isNotFound(e) && failures < 3,
+  });
 
 /** Page for one Lecture: the target of shared links, with Open Graph meta. */
 export const Route = createFileRoute("/kajian/$id")({
@@ -38,6 +64,9 @@ export const Route = createFileRoute("/kajian/$id")({
         context.queryClient.ensureQueryData(lectureQuery(params.id)),
         context.queryClient.prefetchQuery(
           orpc.editProposal.list.queryOptions({ input: { lectureId: params.id } }),
+        ),
+        context.queryClient.prefetchQuery(
+          orpc.confirmation.view.queryOptions({ input: { kind: "lecture", ids: [params.id] } }),
         ),
       ]);
       return { og: data.og };
@@ -52,20 +81,52 @@ export const Route = createFileRoute("/kajian/$id")({
   }),
   component: () => {
     const { id } = Route.useParams();
-    const { data } = useQuery(lectureQuery(id));
-    return data ? <LectureContent data={data} /> : null;
+    return <LecturePageContent key={id} id={id} />;
   },
-  notFoundComponent: () => (
+  notFoundComponent: LectureNotFound,
+});
+
+function LecturePageContent({ id }: { id: string }) {
+  const { data, error } = useQuery(lectureQuery(id));
+  const [rejected, setRejected] = useState(false);
+  if (rejected && data) return <LectureRejected place={data.place} />;
+  // Someone else's Confirmation or an Admin removed it while the page was open or cached.
+  if (isNotFound(error)) return <LectureNotFound />;
+  return data ? <LectureContent data={data} onRejected={() => setRejected(true)} /> : null;
+}
+
+function LectureNotFound() {
+  return (
     <main className="mx-auto max-w-lg px-4 pt-16">
       <h1 className="text-2xl font-extrabold">Kajian tidak ditemukan</h1>
       <Link to="/peta" className={cn(buttonVariants({ variant: "soft" }), "mt-4")}>
         Buka Peta
       </Link>
     </main>
-  ),
-});
+  );
+}
 
-function LectureContent({ data }: { data: LecturePage }) {
+/** Shown to the User whose Confirmation made this Lecture Rejected; it has no page anymore. */
+function LectureRejected({ place }: { place: LecturePage["place"] }) {
+  return (
+    <main className="mx-auto max-w-lg px-4 pt-16">
+      <h1 className="text-2xl font-extrabold">Kajian ini Ditolak</h1>
+      <p role="alert" className="text-muted-foreground mt-2 text-sm">
+        Terima kasih atas Konfirmasimu. Cukup banyak jamaah menilai info ini tidak sesuai, jadi
+        kajian ini tidak ditampilkan lagi.
+      </p>
+      <Link
+        to="/tempat/$id"
+        params={{ id: place.id }}
+        className={cn(buttonVariants({ variant: "soft" }), "mt-4")}
+      >
+        Lihat jadwal {place.name}
+      </Link>
+    </main>
+  );
+}
+
+function LectureContent({ data, onRejected }: { data: LecturePage; onRejected: () => void }) {
   const { lecture, place, today, og } = data;
   const visitorZone = useVisitorZone();
   const proposal = lecture.status === "proposed";
@@ -107,6 +168,7 @@ function LectureContent({ data }: { data: LecturePage }) {
           )}
         </div>
 
+        {proposal ? <LectureConfirmation id={lecture.id} onRejected={onRejected} /> : null}
         <EditProposalNote list={editProposal} className="mb-3" />
 
         {lecture.speakers.length ? (
@@ -217,6 +279,32 @@ function LectureContent({ data }: { data: LecturePage }) {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Proposed Lecture: its proposer sees it is waiting, everyone else can confirm it. */
+function LectureConfirmation({ id, onRejected }: { id: string; onRejected: () => void }) {
+  const summary = useConfirmationSummary("lecture", [id]).get(id);
+  // History state is unknown on the server, so wait for hydration after a reload.
+  const hydrated = useHydrated();
+  const justProposed = useLocation({ select: (location) => location.state.justProposed });
+  return (
+    <div className="mb-3 grid gap-3">
+      {hydrated && justProposed ? (
+        <output className="bg-primary-soft grid rounded-xl p-3 text-sm">
+          <b className="font-extrabold">Usulanmu terkirim</b>
+          Bagikan ke jamaah lain supaya lebih cepat dikonfirmasi.
+        </output>
+      ) : null}
+      {summary ? (
+        <ConfirmationButtons
+          kind="lecture"
+          summary={summary}
+          className="border-t-0 pt-0"
+          onRejected={onRejected}
+        />
+      ) : null}
+    </div>
   );
 }
 
