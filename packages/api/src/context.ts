@@ -31,6 +31,11 @@ export interface User {
   createdAt: Date;
 }
 
+/** An Admin's entries need no quota and no second approval (docs/design-summary.md). */
+export function isAdmin(user: Pick<User, "role">): boolean {
+  return user.role === "admin";
+}
+
 /** Where Community Photo files live (local disk in production, memory in tests). */
 export interface PhotoStorage {
   put(key: string, body: Uint8Array, contentType: string): Promise<void>;

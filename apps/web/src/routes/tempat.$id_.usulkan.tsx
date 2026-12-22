@@ -73,7 +73,7 @@ function ProposePage() {
       {isPending ? (
         <p className="text-muted-foreground">Memuat…</p>
       ) : me ? (
-        <ProposalForm placeId={id} today={place.today} />
+        <ProposalForm placeId={id} today={place.today} isAdmin={me.role === "admin"} />
       ) : (
         <SignInFirst
           message="Masuk dulu untuk mengusulkan kajian."
@@ -84,7 +84,16 @@ function ProposePage() {
   );
 }
 
-function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
+function ProposalForm({
+  placeId,
+  today,
+  isAdmin,
+}: {
+  placeId: string;
+  today: string;
+  /** An Admin's entry is Verified right away and has no quota. */
+  isAdmin: boolean;
+}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [fields, setFields] = useState<LectureFields>(INITIAL_FIELDS);
@@ -283,9 +292,9 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
             </p>
           ) : null}
           <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
-            {send.isPending ? "Mengirim…" : "Kirim usulan"}
+            {send.isPending ? "Mengirim…" : isAdmin ? "Simpan kajian" : "Kirim usulan"}
           </Button>
-          {quota.data ? (
+          {quota.data && quota.data.limit !== null ? (
             <p className="text-muted-foreground text-center text-xs">
               {remaining === 0
                 ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`

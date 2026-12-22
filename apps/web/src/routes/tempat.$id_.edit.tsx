@@ -18,6 +18,7 @@ import { useState, type ReactNode } from "react";
 
 import { Choice, MultiChoice } from "@/components/proposal/schedule-fields";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
+import { useRefreshAfterAction } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 import { formatDistance, distanceMeters, type PlaceDetail } from "@/lib/place";
 
@@ -64,7 +65,7 @@ function EditPage() {
         </CardContent>
       </Card>
     );
-  } else content = <FormEdit place={place} />;
+  } else content = <FormEdit place={place} isAdmin={me.role === "admin"} />;
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -87,7 +88,14 @@ function EditPage() {
   );
 }
 
-function FormEdit({ place }: { place: PlaceDetail }) {
+function FormEdit({
+  place,
+  isAdmin,
+}: {
+  place: PlaceDetail;
+  /** An Admin's correction is applied right away and has no quota. */
+  isAdmin: boolean;
+}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState(place.name);
@@ -97,6 +105,7 @@ function FormEdit({ place }: { place: PlaceDetail }) {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [searchLocation, setSearchLocation] = useState<"idle" | "searching" | "failed">("idle");
   const [alreadyExists, setAlreadyExists] = useState(false);
+  const refreshApplied = useRefreshAfterAction();
   const quota = useQuery(orpc.proposal.quota.queryOptions());
 
   const send = useMutation(
@@ -108,6 +117,7 @@ function FormEdit({ place }: { place: PlaceDetail }) {
           ),
         );
         if (result.result === "already_exists") return setAlreadyExists(true);
+        if (isAdmin) await refreshApplied();
         await navigate({ to: "/tempat/$id", params: { id: place.id } });
       },
     }),
@@ -145,7 +155,10 @@ function FormEdit({ place }: { place: PlaceDetail }) {
       }}
     >
       <p className="text-muted-foreground text-sm">
-        Ubah yang salah atau belum ada. Data lama tetap tampil sampai koreksimu dikonfirmasi jamaah.
+        Ubah yang salah atau belum ada.{" "}
+        {isAdmin
+          ? "Koreksimu langsung berlaku."
+          : "Data lama tetap tampil sampai koreksimu dikonfirmasi jamaah."}
       </p>
       <FieldGroup>
         <Field>
@@ -221,9 +234,9 @@ function FormEdit({ place }: { place: PlaceDetail }) {
           </p>
         ) : null}
         <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
-          {send.isPending ? "Mengirim…" : "Kirim koreksi"}
+          {send.isPending ? "Mengirim…" : isAdmin ? "Simpan koreksi" : "Kirim koreksi"}
         </Button>
-        {quota.data ? (
+        {quota.data && quota.data.limit !== null ? (
           <p className="text-muted-foreground text-center text-xs">
             {remaining === 0
               ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`

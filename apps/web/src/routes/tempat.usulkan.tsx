@@ -93,7 +93,7 @@ function ProposePlacePage() {
       {isPending ? (
         <p className="text-muted-foreground">Memuat…</p>
       ) : me ? (
-        <PlaceProposalForm start={search} />
+        <PlaceProposalForm start={search} isAdmin={me.role === "admin"} />
       ) : (
         <SignInFirst message="Masuk dulu untuk mengusulkan Tempat." returnTo={returnTo} />
       )}
@@ -106,7 +106,14 @@ const NO_PLACE: PlacePin[] = [];
 /** Place for the "sudah ada di peta" card: from a `nearby` pin or from a search result. */
 type SelectedPlace = Pick<PlacePin, "id" | "name">;
 
-function PlaceProposalForm({ start }: { start: SearchToPropose }) {
+function PlaceProposalForm({
+  start,
+  isAdmin,
+}: {
+  start: SearchToPropose;
+  /** An Admin's entry is Verified right away and has no quota. */
+  isAdmin: boolean;
+}) {
   const queryClient = useQueryClient();
   const theme = useTheme();
   const [initialView] = useState(() =>
@@ -214,7 +221,7 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
     );
   };
 
-  if (created) return <ProposedPlace place={created} />;
+  if (created) return <ProposedPlace place={created} isAdmin={isAdmin} />;
 
   const remaining = quota.data?.remaining;
 
@@ -373,9 +380,9 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
             </p>
           ) : null}
           <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
-            {send.isPending ? "Mengirim…" : "Kirim usulan"}
+            {send.isPending ? "Mengirim…" : isAdmin ? "Simpan Tempat" : "Kirim usulan"}
           </Button>
-          {quota.data ? (
+          {quota.data && quota.data.limit !== null ? (
             <p className="text-muted-foreground text-center text-xs">
               {remaining === 0
                 ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
@@ -389,14 +396,24 @@ function PlaceProposalForm({ start }: { start: SearchToPropose }) {
 }
 
 /** After submitting: go straight on to proposing a Lecture at this new Place. */
-function ProposedPlace({ place }: { place: { id: string; name: string } }) {
+function ProposedPlace({
+  place,
+  isAdmin,
+}: {
+  place: { id: string; name: string };
+  isAdmin: boolean;
+}) {
   return (
     <Card>
       <CardContent className="grid gap-3">
         <div>
-          <p className="text-lg font-extrabold tracking-tight">Tempat diusulkan</p>
+          <p className="text-lg font-extrabold tracking-tight">
+            {isAdmin ? "Tempat disimpan" : "Tempat diusulkan"}
+          </p>
           <p className="text-muted-foreground text-sm">
-            {place.name} sudah tampil di peta sebagai Usulan. Jamaah lain bisa mengonfirmasinya.
+            {isAdmin
+              ? `${place.name} sudah tampil di peta dan langsung Terverifikasi.`
+              : `${place.name} sudah tampil di peta sebagai Usulan. Jamaah lain bisa mengonfirmasinya.`}
           </p>
         </div>
         <Link

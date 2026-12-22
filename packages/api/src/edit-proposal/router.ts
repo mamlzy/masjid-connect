@@ -22,6 +22,7 @@ import { z } from "zod";
 import { NewSpeakerSchema, prepareSpeakers, LectureProposalSchema } from "../lecture/router.ts";
 import { FacilitySchema } from "../place/router.ts";
 import { requireLogin, publicProcedure } from "../procedures.ts";
+import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
 import {
@@ -105,7 +106,8 @@ function requireVerified(status: string) {
 /**
  * Proposes a permanent change to a Verified Lecture (new day, new time, new regular Speakers,
  * new topic/audience/live link/notes), or states that the Lecture no longer exists (`discontinue`).
- * The old data stays in effect until this Edit Proposal is Verified. Uses the daily Proposal quota.
+ * The old data stays in effect until this Edit Proposal is Verified, which for an Admin's own is
+ * right away. Uses the daily Proposal quota.
  */
 const proposeLecture = requireLogin
   .input(LectureEditProposalSchema)
@@ -187,7 +189,10 @@ const proposeLecture = requireLogin
       }
       await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
       if (!discontinue && newSpeaker && "speakerIds" in changes) {
-        changes.speakerIds = await prepareSpeakers(tx, column.speakers!, { proposerId, now });
+        changes.speakerIds = await prepareSpeakers(tx, column.speakers!, {
+          proposer: context.user,
+          now,
+        });
       }
       const id = await save(tx, {
         lectureId: lecture.id,
@@ -195,6 +200,7 @@ const proposeLecture = requireLogin
         proposerId,
         createdAt: now,
       });
+      await verifyAdminEntry(tx, context.user, "edit_proposal", id);
       return { result: "created" as const, editProposal: { id } };
     });
   });
@@ -247,6 +253,7 @@ const proposePlace = requireLogin
         proposerId: context.user.id,
         createdAt: now,
       });
+      await verifyAdminEntry(tx, context.user, "edit_proposal", id);
       return { result: "created" as const, editProposal: { id } };
     });
   });

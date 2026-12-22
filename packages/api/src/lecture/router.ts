@@ -14,7 +14,9 @@ import { localDate, type SchedulePlace } from "@workspace/schedule";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
+import { isAdmin, type User } from "../context.ts";
 import { requireLogin } from "../procedures.ts";
+import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
 import { VISIBLE_PLACE, VISIBLE_OR_MERGED_SPEAKER, latLng } from "../visibility.ts";
 import { findSimilarLectures, SimilarLectureSchema } from "./duplicates.ts";
@@ -134,7 +136,7 @@ const propose = requireLogin
       const newSpeaker = input.speakers.filter((speaker) => "new" in speaker).length;
       await useProposalQuota(tx, context.user, now, 1 + newSpeaker);
 
-      const speakerIds = await prepareSpeakers(tx, input.speakers, { proposerId, now });
+      const speakerIds = await prepareSpeakers(tx, input.speakers, { proposer: context.user, now });
 
       const [row] = await tx
         .insert(lectures)
@@ -164,6 +166,7 @@ const propose = requireLogin
           })),
         );
       }
+      await verifyAdminEntry(tx, context.user, "lecture", lectureId);
       return { result: "created" as const, lecture: { id: lectureId } };
     });
   });
@@ -178,11 +181,14 @@ async function loadPlace(db: Db | Tx, id: string): Promise<SchedulePlace> {
   return { ...latLng(row.location), timeZone: row.timeZone };
 }
 
-/** Speaker ids in order: existing ones are checked (following merges), new ones are created as Proposed. */
+/**
+ * Speaker ids in order: existing ones are checked (following merges), new ones are created as
+ * Proposed, or as Verified when an Admin enters them.
+ */
 export async function prepareSpeakers(
   tx: Tx,
   list: ({ id: string } | { new: z.infer<typeof NewSpeakerSchema> })[],
-  { proposerId, now }: { proposerId: string; now: Date },
+  { proposer, now }: { proposer: User; now: Date },
 ): Promise<string[]> {
   const existingIds = list.flatMap((speaker) => ("id" in speaker ? [speaker.id] : []));
   const exists = existingIds.length
@@ -209,8 +215,8 @@ export async function prepareSpeakers(
         honorific: honorific || null,
         gender: genderFromHonorific(honorific) ?? gender!,
         aliases: alias ?? [],
-        status: "proposed",
-        proposerId,
+        status: isAdmin(proposer) ? "verified" : "proposed",
+        proposerId: proposer.id,
         createdAt: now,
       })
       .returning({ id: speakers.id });

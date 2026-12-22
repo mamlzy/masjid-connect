@@ -73,7 +73,7 @@ _English_: Rejected
 _Avoid_: dihapus, deleted
 
 **Terverifikasi**:
-Status of data that has enough correct **Konfirmasi** from different accounts, was approved by an **Admin**, or (for a **Tempat** only) came from the OpenStreetMap import. A **Pemateri** becomes Terverifikasi as soon as one of their **Kajian** does.
+Status of data that has enough correct **Konfirmasi** from different accounts, was approved or entered by an **Admin**, or (for a **Tempat** only) came from the OpenStreetMap import. A **Pemateri** becomes Terverifikasi as soon as one of their **Kajian** does.
 _English_: Verified
 _Avoid_: Approved, real, valid
 

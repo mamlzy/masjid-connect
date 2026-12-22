@@ -36,11 +36,16 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
 - If a User enters data similar to an existing Proposed entry (same Place, same day, similar time), the system offers to give a Confirmation instead of creating a new entry.
 - Proposed data stays public, labelled "Belum terverifikasi" (not yet verified). A "verified only" filter is available.
 - An Exception is shown straight away as community information, provided that:
-  - its proposer has ≥1 Verified Proposed entry
+  - its proposer has ≥1 Verified Proposed entry, or is an Admin
   - its Occurrence is within the next 30 days
 - Edit Proposals use the same threshold. Until verified, the old data stays visible together with an "ada usulan perubahan" (a change has been proposed) note.
-- A new Speaker becomes Verified as soon as one of their Lectures is Verified, or when an Admin approves them.
-- Daily limits:
+- A new Speaker becomes Verified as soon as one of their Lectures is Verified, or when an Admin approves or enters them.
+- **Admin entries** need no Confirmation:
+  - a Lecture, Place, Exception or Edit Proposal submitted by an Admin is Verified right away (an Edit Proposal is applied), and so is any new Speaker in it; nothing enters the `/admin` queue
+  - an Admin has no daily limit on Proposed entries, and may record an Exception without an earlier Verified entry
+  - duplicate checks and the Community Photo limit still apply
+  - followers are notified as usual, but the Admin gets no "Usulanmu terverifikasi" for their own entry
+- Daily limits (Users only, except the photo limit):
   - 20 Proposed entries per day per account
   - accounts younger than 24 hours: 5 Proposed entries per day
   - 5 Community Photos per day
