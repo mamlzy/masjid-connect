@@ -6,6 +6,9 @@ import { Check, X } from "lucide-react";
 
 import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
+import { useRefreshProposals } from "@/lib/refresh";
+
+import { WithdrawProposal } from "./withdraw-proposal";
 
 export type ConfirmationSummary = Outputs["confirmation"]["view"][number];
 type TargetKind = Inputs["confirmation"]["give"]["kind"];
@@ -26,39 +29,30 @@ export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
  */
 export function useGiveConfirmation({ onRejected }: { onRejected?: () => void } = {}) {
   const queryClient = useQueryClient();
+  const refresh = useRefreshProposals();
   return useMutation(
     orpc.confirmation.give.mutationOptions({
       onSuccess: (result) => {
         if (result.status === "rejected") onRejected?.();
-        return Promise.all([
-          queryClient.invalidateQueries({ queryKey: orpc.confirmation.key() }),
-          result.status !== "proposed"
-            ? Promise.all(
-                [
-                  orpc.place,
-                  orpc.map,
-                  orpc.occurrence,
-                  orpc.myLectures,
-                  orpc.search,
-                  orpc.speaker,
-                  orpc.share,
-                  orpc.editProposal,
-                ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
-              )
-            : null,
-        ]);
+        return result.status === "proposed"
+          ? queryClient.invalidateQueries({ queryKey: orpc.confirmation.key() })
+          : refresh();
       },
     }),
   );
 }
 
-/** "Benar" / "Tidak sesuai" buttons under a Proposal, with their counts. */
+/**
+ * "Benar" / "Tidak sesuai" buttons under a Proposal, with their counts. Its own proposer sees
+ * that it is waiting, and can withdraw it.
+ */
 export function ConfirmationButtons({
   kind,
   summary,
   title = "Info ini benar?",
   className,
   onRejected,
+  onWithdrawn,
 }: {
   kind: TargetKind;
   summary: ConfirmationSummary;
@@ -67,6 +61,8 @@ export function ConfirmationButtons({
   className?: string;
   /** This User's Confirmation made the Proposal Rejected, so it is no longer public. */
   onRejected?: () => void;
+  /** The proposer withdrew it; awaited before the data is refreshed. */
+  onWithdrawn?: () => void | Promise<void>;
 }) {
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const location = useLocation();
@@ -75,9 +71,14 @@ export function ConfirmationButtons({
 
   if (summary.myProposal) {
     return (
-      <p className={cn("text-muted-foreground border-t pt-2 text-xs", className)}>
-        Usulanmu · menunggu Konfirmasi jamaah ({counts})
-      </p>
+      <div className={cn("grid gap-2 border-t pt-2", className)}>
+        <p className="text-muted-foreground text-xs">
+          Usulanmu · menunggu Konfirmasi jamaah ({counts})
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <WithdrawProposal kind={kind} id={summary.id} onWithdrawn={onWithdrawn} />
+        </div>
+      </div>
     );
   }
 

@@ -33,6 +33,11 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
 
 - The flow is **Proposed** → ≥3 correct **Confirmations** from different accounts with a net score ≥ +3 (or Admin approval) → **Verified**. The threshold can be set by an Admin.
 - Proposed data with a net score ≤ −3 becomes **Rejected**: hidden from the public and counted as a spam signal.
+- A proposer can withdraw ("Tarik usulan") their own Lecture, Place, Exception or Edit Proposal while it is Proposed. It becomes **Withdrawn**:
+  - it disappears everywhere Rejected data does, and cannot be brought back
+  - it still counts towards the daily limit, but not as Rejected (On Hold) or as a contribution
+  - a Place that still has a visible Lecture cannot be withdrawn
+  - new Speakers by the same User are withdrawn with it, once no visible Lecture, visible Exception or pending Edit Proposal uses them
 - If a User enters data similar to an existing Proposed entry (same Place, same day, similar time), the system offers to give a Confirmation instead of creating a new entry.
 - Proposed data stays public, labelled "Belum terverifikasi" (not yet verified). A "verified only" filter is available.
 - An Exception is shown straight away as community information, provided that:
@@ -88,11 +93,11 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Place detail**:
   - photos, Ikuti / Rute / Bagikan (Follow / Directions / Share) buttons, prayer times
   - lecture schedule per day Monday–Ahad, including Exceptions
-  - a Confirmation button for Proposed data
+  - a Confirmation button for Proposed data; its proposer can withdraw it instead
   - the list of Speakers, Foto Jamaah / Foto Arsip (Community Photo / Archive Photo) tabs, an "Usulkan kajian" (propose a lecture) button
 - **Lecture page** (the link people share):
   - schedule, Speakers, Place and upcoming Occurrences, with Share, Directions and calendar buttons
-  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations
+  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations and can withdraw it
   - a User lands here after proposing a Lecture
 - **Saya hadir**: only for an Occurrence that is under way or over.
 - **Share to WhatsApp**, with an automatically generated preview image.

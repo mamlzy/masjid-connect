@@ -52,7 +52,7 @@ const isNotFound = (e: unknown) => (e as { code?: string } | null)?.code === "NO
 const lectureQuery = (id: string) =>
   orpc.share.lecture.queryOptions({
     input: { id },
-    // A Lecture that is gone (Rejected, Discontinued) stays gone.
+    // A Lecture that is gone (Rejected, Discontinued, Withdrawn) stays gone.
     retry: (failures, e) => !isNotFound(e) && failures < 3,
   });
 
@@ -168,7 +168,9 @@ function LectureContent({ data, onRejected }: { data: LecturePage; onRejected: (
           )}
         </div>
 
-        {proposal ? <LectureConfirmation id={lecture.id} onRejected={onRejected} /> : null}
+        {proposal ? (
+          <LectureConfirmation id={lecture.id} placeId={place.id} onRejected={onRejected} />
+        ) : null}
         <EditProposalNote list={editProposal} className="mb-3" />
 
         {lecture.speakers.length ? (
@@ -283,7 +285,16 @@ function LectureContent({ data, onRejected }: { data: LecturePage; onRejected: (
 }
 
 /** Proposed Lecture: its proposer sees it is waiting, everyone else can confirm it. */
-function LectureConfirmation({ id, onRejected }: { id: string; onRejected: () => void }) {
+function LectureConfirmation({
+  id,
+  placeId,
+  onRejected,
+}: {
+  id: string;
+  placeId: string;
+  onRejected: () => void;
+}) {
+  const navigate = useNavigate();
   const summary = useConfirmationSummary("lecture", [id]).get(id);
   // History state is unknown on the server, so wait for hydration after a reload.
   const hydrated = useHydrated();
@@ -302,6 +313,10 @@ function LectureConfirmation({ id, onRejected }: { id: string; onRejected: () =>
           summary={summary}
           className="border-t-0 pt-0"
           onRejected={onRejected}
+          // A Withdrawn Lecture has no page anymore.
+          onWithdrawn={() =>
+            navigate({ to: "/tempat/$id", params: { id: placeId }, replace: true })
+          }
         />
       ) : null}
     </div>
