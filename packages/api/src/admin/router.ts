@@ -1,8 +1,7 @@
 import { ORPCError } from "@orpc/server";
-import { lectures } from "@workspace/db";
-import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
+import { discontinueLecture } from "../lecture/discontinue.ts";
 import {
   dismissReport,
   listPhotoReports,
@@ -60,18 +59,16 @@ const decide = adminOnly
 
 /**
  * Marks a Lecture (Proposed or Verified) as Discontinued directly. Discontinued Lectures
- * disappear from the map and every public list (VISIBLE_LECTURE).
+ * disappear from the map and every public list (VISIBLE_LECTURE). Followers are told.
  */
 const discontinue = adminOnly
   .input(z.object({ id: z.uuid() }))
   .output(z.object({ status: z.literal("discontinued") }))
   .handler(async ({ input, context }) => {
-    const [row] = await context.db
-      .update(lectures)
-      .set({ status: "discontinued" })
-      .where(and(eq(lectures.id, input.id), inArray(lectures.status, ["proposed", "verified"])))
-      .returning({ id: lectures.id });
-    if (!row) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
+    const done = await context.db.transaction((tx) =>
+      discontinueLecture(tx, input.id, context.user.id),
+    );
+    if (!done) throw new ORPCError("NOT_FOUND", { message: "Kajian tidak ditemukan" });
     return { status: "discontinued" as const };
   });
 

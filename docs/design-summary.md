@@ -104,9 +104,9 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
   | Penjaga Kabar | 5 verified Exceptions |
 
 - **Push notifications** (Web Push/VAPID):
-  - kinds: a reminder 1 hour before a followed Occurrence, an Exception on a followed Occurrence, a new Lecture from a followed Speaker, and "Usulanmu terverifikasi" (your proposal is verified)
+  - kinds: a reminder 1 hour before a followed Occurrence, an Exception on a followed Occurrence, a schedule change (a followed Lecture permanently changes its pattern, time or regular Speakers, or is Discontinued), a new Lecture from a followed Speaker, and "Usulanmu terverifikasi" (your proposal is verified)
   - each kind can be turned off on its own
-  - at most 3 notifications per day (WIB), priority Exception > reminder > "Usulanmu terverifikasi" > new Lecture. Of those 3, "Usulanmu terverifikasi" and new Lecture together take at most 1, so 2 always remain for Exceptions and reminders. Anything over the limit is skipped, not postponed.
+  - at most 3 notifications per day (WIB), priority Exception > schedule change > reminder > "Usulanmu terverifikasi" > new Lecture. Of those 3, "Usulanmu terverifikasi" and new Lecture together take at most 1, so 2 always remain for Exceptions, schedule changes and reminders. Anything over the limit is skipped, not postponed.
   - on iOS it only works after the PWA is installed
 - **Fill from a poster**: OCR in the browser (tesseract.js), matched against day/date/time/"ba'da …" patterns and Speaker aliases. The result is always a filled-in form that the User must check before submitting.
 - **Location**:
