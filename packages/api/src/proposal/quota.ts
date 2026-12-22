@@ -10,7 +10,7 @@ import {
 } from "@workspace/db";
 import { and, count, eq, gt, sql } from "drizzle-orm";
 
-import type { User } from "../context.ts";
+import { isAdmin, type User } from "../context.ts";
 
 /** Proposal limit per 24 hours, all kinds combined (ADR 0005). */
 export const DAILY_PROPOSAL_LIMIT = 20;
@@ -28,9 +28,11 @@ const ONE_DAY = 24 * 60 * 60_000;
 const PROPOSAL_SOURCES = [lectures, speakers, places, exceptions, editProposals];
 
 export interface ProposalQuota {
-  limit: number;
+  /** Null for an Admin: no limit. */
+  limit: number | null;
   used: number;
-  remaining: number;
+  /** Null for an Admin: no limit. */
+  remaining: number | null;
   /** Account younger than 24 hours, so its limit is lower. */
   newAccount: boolean;
 }
@@ -51,6 +53,7 @@ export async function countProposalQuota(
       .where(and(eq(source.proposerId, user.id), gt(source.createdAt, since)));
     used += r?.n ?? 0;
   }
+  if (isAdmin(user)) return { limit: null, used, remaining: null, newAccount: false };
   const newAccount = now.getTime() - user.createdAt.getTime() < ONE_DAY;
   const limit = newAccount ? NEW_ACCOUNT_PROPOSAL_LIMIT : DAILY_PROPOSAL_LIMIT;
   return { limit, used, remaining: Math.max(0, limit - used), newAccount };
@@ -59,7 +62,8 @@ export async function countProposalQuota(
 /**
  * Ensures the User still has quota for `amount` new proposals. Call inside the same
  * transaction that saves them: a per-User lock stops two concurrent requests from
- * exceeding the limit. Throws TOO_MANY_REQUESTS if the quota is not enough.
+ * exceeding the limit. Throws TOO_MANY_REQUESTS if the quota is not enough. An Admin is
+ * never blocked.
  */
 export async function useProposalQuota(
   tx: Tx,
@@ -67,9 +71,10 @@ export async function useProposalQuota(
   now: Date,
   amount: number,
 ): Promise<void> {
+  if (isAdmin(user)) return;
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`proposal:${user.id}`}))`);
   const quota = await countProposalQuota(tx, user, now);
-  if (quota.used + amount <= quota.limit) return;
+  if (quota.limit === null || quota.used + amount <= quota.limit) return;
   throw new ORPCError("TOO_MANY_REQUESTS", {
     message: quota.newAccount
       ? `Akun baru dibatasi ${quota.limit} Usulan per hari. Coba lagi besok.`

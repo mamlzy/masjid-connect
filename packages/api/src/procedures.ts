@@ -1,7 +1,7 @@
 import { ORPCError, os, ValidationError } from "@orpc/server";
 import { z } from "zod";
 
-import type { AppContext } from "./context.ts";
+import { isAdmin, type AppContext } from "./context.ts";
 
 // Zod's built-in messages (for checks without a custom message) in Indonesian.
 z.config(z.locales.id());
@@ -37,6 +37,6 @@ export const requireLogin = base.use(({ context, next }) => {
 });
 
 export const adminOnly = requireLogin.use(({ context, next }) => {
-  if (context.user.role !== "admin") throw new ORPCError("FORBIDDEN");
+  if (!isAdmin(context.user)) throw new ORPCError("FORBIDDEN");
   return next();
 });

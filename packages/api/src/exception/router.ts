@@ -7,7 +7,9 @@ import { z } from "zod";
 
 import { REJECTED_SOURCES } from "../confirmation/target.ts";
 import { NewSpeakerSchema, prepareSpeakers } from "../lecture/router.ts";
+import { isAdmin, type User } from "../context.ts";
 import { requireLogin } from "../procedures.ts";
+import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../visibility.ts";
 import { announceException } from "./announce.ts";
@@ -47,9 +49,10 @@ const UNTRUSTED_MESSAGE = "Perubahan bisa dicatat setelah minimal satu Usulanmu 
 
 /**
  * Records an Exception for one Occurrence (cancelled, Speaker changed, time changed). Only for
- * Users with ≥1 Verified Proposal, and for Occurrences that have not started, within the next
+ * Admins and Users with ≥1 Verified Proposal, and for Occurrences that have not started, within the next
  * 30 days. The Exception shows right away as "info jamaah" (Proposed status), then is confirmed
- * like other Proposals and enters the Admin queue. Uses the daily Proposal quota.
+ * like other Proposals and enters the Admin queue; an Admin's own is Verified right away. Uses
+ * the daily Proposal quota.
  */
 const record = requireLogin
   .input(ExceptionFieldsSchema)
@@ -64,7 +67,7 @@ const record = requireLogin
     const now = context.clock.now();
     const proposerId = context.user.id;
 
-    if (!(await hasVerifiedProposal(context.db, proposerId))) {
+    if (!(await mayRecordExceptions(context.db, context.user))) {
       throw new ORPCError("FORBIDDEN", { message: UNTRUSTED_MESSAGE });
     }
     if (input.kind === "speaker_changed") {
@@ -121,7 +124,7 @@ const record = requireLogin
           kind: input.kind,
           speakerIds:
             input.kind === "speaker_changed"
-              ? await prepareSpeakers(tx, input.speakers, { proposerId, now })
+              ? await prepareSpeakers(tx, input.speakers, { proposer: context.user, now })
               : null,
           time: input.kind === "time_changed" ? input.time : null,
           status: "proposed",
@@ -129,7 +132,10 @@ const record = requireLogin
           createdAt: now,
         })
         .returning({ id: exceptions.id });
-      await announceException(tx, { kind: "recorded", exceptionId: next!.id });
+      // Verifying announces it too, so followers only get the "verified" text.
+      if (!(await verifyAdminEntry(tx, context.user, "exception", next!.id))) {
+        await announceException(tx, { kind: "recorded", exceptionId: next!.id });
+      }
       return { result: "recorded" as const, exception: { id: next!.id } };
     });
   });
@@ -138,17 +144,21 @@ const record = requireLogin
 const mayRecord = requireLogin
   .output(z.object({ allowed: z.boolean(), reason: z.string().nullable() }))
   .handler(async ({ context }) => {
-    const allowed = await hasVerifiedProposal(context.db, context.user.id);
+    const allowed = await mayRecordExceptions(context.db, context.user);
     return { allowed, reason: allowed ? null : UNTRUSTED_MESSAGE };
   });
 
-/** The User has ≥1 Verified Proposal of any kind (Lecture, Place, Exception, Speaker). */
-async function hasVerifiedProposal(db: Db, userId: string): Promise<boolean> {
+/**
+ * An Admin always may; a User needs ≥1 Verified Proposal of any kind (Lecture, Place,
+ * Exception, Speaker).
+ */
+async function mayRecordExceptions(db: Db, user: User): Promise<boolean> {
+  if (isAdmin(user)) return true;
   for (const source of REJECTED_SOURCES) {
     const [exists] = await db
       .select({ id: source.id })
       .from(source)
-      .where(and(eq(source.proposerId, userId), eq(source.status, "verified")))
+      .where(and(eq(source.proposerId, user.id), eq(source.status, "verified")))
       .limit(1);
     if (exists) return true;
   }
