@@ -13,8 +13,10 @@ import { and, eq, inArray, isNull, sql, type AnyColumn, type SQL } from "drizzle
  */
 export const PUBLIC_STATUSES = ["proposed", "verified"] as const;
 
+export type PublicStatus = (typeof PUBLIC_STATUSES)[number];
+
 /** For a row that is already loaded; does not check On Hold. */
-export function isPublicStatus(status: string): status is (typeof PUBLIC_STATUSES)[number] {
+export function isPublicStatus(status: string): status is PublicStatus {
   return (PUBLIC_STATUSES as readonly string[]).includes(status);
 }
 
@@ -99,7 +101,7 @@ export const VISIBLE_COMMUNITY_PHOTOS = and(
 )!;
 
 /** Status for public output: anything not yet Verified shows as Proposed. */
-export function visibilityStatus(status: string): "proposed" | "verified" {
+export function visibilityStatus(status: string): PublicStatus {
   return status === "verified" ? "verified" : "proposed";
 }
 

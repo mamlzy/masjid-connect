@@ -19,6 +19,7 @@ import {
   VISIBLE_PLACE,
   VISIBLE_EXCEPTION,
   visibilityStatus,
+  type PublicStatus,
 } from "../visibility.ts";
 
 export type ProposalStatus = "proposed" | "verified" | "rejected" | "withdrawn";
@@ -26,7 +27,7 @@ export type ProposalStatus = "proposed" | "verified" | "rejected" | "withdrawn";
 export interface TargetRow {
   id: string;
   /** Only visible rows are loaded, so nothing else is possible. */
-  status: "proposed" | "verified";
+  status: PublicStatus;
   proposerId: string | null;
 }
 

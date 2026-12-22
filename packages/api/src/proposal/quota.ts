@@ -43,19 +43,9 @@ export async function countProposalQuota(
   user: User,
   now: Date,
 ): Promise<ProposalQuota> {
-  const since = new Date(now.getTime() - ONE_DAY);
-  // Sequential: `db` may be a transaction, which has only one connection.
-  let used = 0;
-  for (const source of PROPOSAL_SOURCES) {
-    const [r] = await db
-      .select({ n: count() })
-      .from(source)
-      .where(and(eq(source.proposerId, user.id), gt(source.createdAt, since)));
-    used += r?.n ?? 0;
-  }
+  const used = await countProposals(db, user, now);
   if (isAdmin(user)) return { limit: null, used, remaining: null, newAccount: false };
-  const newAccount = now.getTime() - user.createdAt.getTime() < ONE_DAY;
-  const limit = newAccount ? NEW_ACCOUNT_PROPOSAL_LIMIT : DAILY_PROPOSAL_LIMIT;
+  const { limit, newAccount } = userLimit(user, now);
   return { limit, used, remaining: Math.max(0, limit - used), newAccount };
 }
 
@@ -73,11 +63,32 @@ export async function useProposalQuota(
 ): Promise<void> {
   if (isAdmin(user)) return;
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`proposal:${user.id}`}))`);
-  const quota = await countProposalQuota(tx, user, now);
-  if (quota.limit === null || quota.used + amount <= quota.limit) return;
+  const { limit, newAccount } = userLimit(user, now);
+  if ((await countProposals(tx, user, now)) + amount <= limit) return;
   throw new ORPCError("TOO_MANY_REQUESTS", {
-    message: quota.newAccount
-      ? `Akun baru dibatasi ${quota.limit} Usulan per hari. Coba lagi besok.`
-      : `Batas ${quota.limit} Usulan per hari sudah tercapai. Coba lagi besok.`,
+    message: newAccount
+      ? `Akun baru dibatasi ${limit} Usulan per hari. Coba lagi besok.`
+      : `Batas ${limit} Usulan per hari sudah tercapai. Coba lagi besok.`,
   });
+}
+
+/** The daily limit of a User who is not an Admin. */
+function userLimit(user: User, now: Date): { limit: number; newAccount: boolean } {
+  const newAccount = now.getTime() - user.createdAt.getTime() < ONE_DAY;
+  return { limit: newAccount ? NEW_ACCOUNT_PROPOSAL_LIMIT : DAILY_PROPOSAL_LIMIT, newAccount };
+}
+
+/** How many proposals of all kinds the User made in the last 24 hours. */
+async function countProposals(db: Db | Tx, user: User, now: Date): Promise<number> {
+  const since = new Date(now.getTime() - ONE_DAY);
+  // Sequential: `db` may be a transaction, which has only one connection.
+  let used = 0;
+  for (const source of PROPOSAL_SOURCES) {
+    const [r] = await db
+      .select({ n: count() })
+      .from(source)
+      .where(and(eq(source.proposerId, user.id), gt(source.createdAt, since)));
+    used += r?.n ?? 0;
+  }
+  return used;
 }

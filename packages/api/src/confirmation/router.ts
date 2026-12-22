@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { requireLogin, publicProcedure } from "../procedures.ts";
 import { CORRECTABLE_KINDS, requireSeenRevision, RevisionSchema } from "../proposal/revision.ts";
+import { PUBLIC_STATUSES } from "../visibility.ts";
 import { TARGET_KINDS, CONFIRMATION_TARGETS, type TargetKind } from "./target.ts";
 import { evaluate, countConfirmations } from "./verification.ts";
 
@@ -17,7 +18,7 @@ export const TargetKindSchema = z.enum(TARGET_KINDS);
  */
 export const ConfirmationSummarySchema = z.object({
   id: z.uuid(),
-  status: z.enum(["proposed", "verified", "rejected"]),
+  status: z.enum([...PUBLIC_STATUSES, "rejected"]),
   /** Correct and incorrect Confirmation counts (On Hold accounts are not counted). */
   correct: z.number().int(),
   incorrect: z.number().int(),

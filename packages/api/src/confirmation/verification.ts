@@ -3,6 +3,7 @@ import { and, count, eq, inArray } from "drizzle-orm";
 
 import { checkTargetBadges } from "../badge/contributions.ts";
 import { announceVerified } from "../notification/verified.ts";
+import type { PublicStatus } from "../visibility.ts";
 import {
   TARGET_KINDS,
   REJECTED_SOURCES,
@@ -102,7 +103,7 @@ export async function evaluate(
   kind: TargetKind,
   target: TargetRow,
   threshold?: Thresholds,
-): Promise<"proposed" | "verified" | "rejected"> {
+): Promise<PublicStatus | "rejected"> {
   if (target.status !== "proposed") return target.status;
   const counts = (await countConfirmations(tx, kind, [target.id])).get(target.id)!;
   const newStatus = statusFromCounts(counts, threshold ?? (await readThresholds(tx)));
