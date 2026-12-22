@@ -127,7 +127,8 @@ The data is ODbL: `osm.attribution` returns the attribution the map must show.
 `packages/db/src/city-list.ts` holds every kabupaten/kota a visitor can choose. It is
 generated and committed: `pnpm cities:generate` reads the same extract (same `--file` and
 `--redownload` options), then prints how many of the official 416 kabupaten and 98 kota it
-found and where each centre came from. Run it only when areas change, and check the diff:
+found and where each centre came from. Where OSM marks no capital, or the wrong one, the table
+`CAPITALS` in `packages/api/src/osm/cities.ts` names it. Run it only when areas change, and check the diff:
 ids are stored in `users.city` and in browsers, so an existing id must not disappear.
 
 This list is ODbL too. The city search shows "© OpenStreetMap contributors" under its results.

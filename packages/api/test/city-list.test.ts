@@ -99,6 +99,22 @@ describe("CITY_LIST", () => {
     );
   });
 
+  // Latitude and longitude from the articles about these towns on id.wikipedia.org.
+  it.each([
+    ["kabupaten-serang", "Ciruas", -6.0939, 106.2442],
+    ["kabupaten-blitar", "Kanigoro", -8.1299, 112.2203],
+    ["kabupaten-tegal", "Slawi", -6.9742, 109.1397],
+    ["kabupaten-aceh-besar", "Kota Jantho", 5.3, 95.6333],
+    ["kabupaten-badung", "Mangupura", -8.6028, 115.1786],
+    ["kabupaten-maluku-tenggara", "Langgur (Kei Kecil)", -5.6733, 132.7366],
+    ["kabupaten-kepulauan-sangihe", "Tahuna", 3.6364, 125.4636],
+    ["kabupaten-kepulauan-talaud", "Melonguane", 3.9985, 126.6814],
+  ])("puts %s at its capital, %s", (id, _capital, latitude, longitude) => {
+    const { x, y } = byId.get(id)!.center;
+    // Within about 5 km.
+    expect(Math.hypot(x - longitude, y - latitude)).toBeLessThan(0.05);
+  });
+
   it("gives a kota and a kabupaten with the same name different ids", () => {
     expect(byId.get("bogor")!.name).toBe("Kota Bogor");
     expect(byId.get("kabupaten-bogor")!.name).toBe("Kabupaten Bogor");

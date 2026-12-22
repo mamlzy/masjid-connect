@@ -27,17 +27,48 @@ export interface Spot {
 }
 
 /**
- * Where a centre came from, best first: the relation's own `admin_centre`, a place tagged as
+ * Capitals that OSM marks wrongly or not at all, by the name OSM gives them there. Only the name
+ * comes from here; the position is OSM's. Checked against the "Ibu kota" column of
+ * https://id.wikipedia.org/wiki/Daftar_kabupaten_di_Indonesia (Kepmendagri 100.1.1-6117/2022).
+ */
+export const CAPITALS: Readonly<Record<string, string>> = {
+  "Kabupaten Aceh Besar": "Jantho",
+  // The capital, Mangupura, is several kelurahan. The government centre is in this one.
+  "Kabupaten Badung": "Sempidi",
+  "Kabupaten Bintan": "Bandar Seri Bentan",
+  "Kabupaten Blitar": "Kanigoro",
+  "Kabupaten Kepulauan Sangihe": "Tahuna",
+  "Kabupaten Kepulauan Seribu": "Pulau Pramuka",
+  "Kabupaten Kepulauan Siau Tagulandang Biaro": "Ondong Siau",
+  "Kabupaten Kepulauan Talaud": "Melonguane",
+  "Kabupaten Lampung Timur": "Sukadana",
+  "Kabupaten Maluku Tenggara": "Langgur",
+  "Kabupaten Maybrat": "Kumurkek",
+  "Kabupaten Ogan Ilir": "Indralaya",
+  "Kabupaten Parigi Moutong": "Parigi",
+  // OSM has no place for the capital, Gedong Tataan, only the government office there.
+  "Kabupaten Pesawaran": "Pemerintah Kabupaten Pesawaran",
+  "Kabupaten Sabu Raijua": "Menia",
+  "Kabupaten Serang": "Ciruas",
+  "Kabupaten Sorong": "Aimas",
+  "Kabupaten Tegal": "Slawi",
+  "Kabupaten Teluk Wondama": "Rasiei",
+};
+
+/**
+ * Where a centre came from, best first: the capital named in \`CAPITALS\`, the relation's own `admin_centre`, a place tagged as
  * the seat of a kabupaten/kota, the regent's or mayor's office, the main town, or just a
  * point inside the area.
  */
-export type CentreSource = "admin_centre" | "seat" | "office" | "town" | "inside";
+export type CentreSource = "capital" | "admin_centre" | "seat" | "office" | "town" | "inside";
 
 export interface BuiltCities {
   /** By name without its type, kota before kabupaten. */
   cities: City[];
   /** By name; not for the shortcuts, which keep their own centre. */
   centreSources: Record<string, CentreSource>;
+  /** Entries of \`CAPITALS\` that OSM does not have in their area, as "area: capital". */
+  missingCapitals: string[];
   /** Areas in Indonesia that are not in `cities`, and why. */
   problems: string[];
 }
@@ -53,6 +84,7 @@ export function buildCities(areas: AdminArea[], spots: Spot[]): BuiltCities {
     found.set(name, { base: name, id, name, province: provinceName(jakarta), center });
   }
   const centreSources: BuiltCities["centreSources"] = {};
+  const missingCapitals: string[] = [];
   const problems: string[] = [];
   const seats = spots.filter(isSeat);
   const offices = spots.filter(
@@ -83,7 +115,11 @@ export function buildCities(areas: AdminArea[], spots: Spot[]): BuiltCities {
     }
     const within = (options: Spot[]) =>
       options.filter((option) => contains(area.polygons, option.location));
+    const capital = CAPITALS[name];
+    const capitalPoint = capital && capitalNamed(capital, within(spots));
+    if (capital && !capitalPoint) missingCapitals.push(`${name}: ${capital}`);
     const candidates: [CentreSource, Point | null | undefined][] = [
+      ["capital", capitalPoint || null],
       ["admin_centre", area.centre],
       ["seat", biggest(within(seats), base)],
       ["office", within(offices).find(({ tags }) => OFFICE[type].test(tags.name!))?.location],
@@ -109,7 +145,7 @@ export function buildCities(areas: AdminArea[], spots: Spot[]): BuiltCities {
   const cities = [...found.values()]
     .toSorted((a, b) => compare(a.base, b.base) || compare(b.name, a.name))
     .map(({ id, name, province, center }) => ({ id, name, province, center }));
-  return { cities, centreSources, problems };
+  return { cities, centreSources, missingCapitals, problems };
 }
 
 /** The everyday names, shorter than OSM's ("Daerah Khusus Ibukota Jakarta"). */
@@ -166,6 +202,20 @@ const OFFICE = {
   Kota: /^((kantor|gedung) wali ?kota|balai ?kota)\b/i,
   Kabupaten: /^(kantor|gedung) bupati\b/i,
 };
+
+const PLACE_SIZES = ["city", "town", "village", "suburb", "hamlet"];
+
+/** The biggest kind of place with that name, else a government office with it. */
+function capitalNamed(name: string, spots: Spot[]): Point | undefined {
+  const size = ({ tags }: Spot) => {
+    const index = PLACE_SIZES.indexOf(tags.place ?? "");
+    if (index >= 0) return index;
+    return tags.office === "government" ? PLACE_SIZES.length : Infinity;
+  };
+  return spots
+    .filter((spot) => spot.tags.name === name && size(spot) !== Infinity)
+    .toSorted((a, b) => size(a) - size(b))[0]?.location;
+}
 
 /** The town named like the area, else a city before a town, else the one with most people. */
 function biggest(towns: Spot[], base: string): Point | undefined {

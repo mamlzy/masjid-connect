@@ -11,7 +11,14 @@ import { parseArgs } from "node:util";
 import { CITY_LIST } from "@workspace/db/city-list";
 import { repoRoot } from "@workspace/db/dev";
 
-import { buildCities, type AdminArea, type CentreSource, type Point, type Spot } from "./cities.ts";
+import {
+  buildCities,
+  CAPITALS,
+  type AdminArea,
+  type CentreSource,
+  type Point,
+  type Spot,
+} from "./cities.ts";
 import { findExtract, osmiumFor } from "./extract.ts";
 import { featureFromGeojsonLine } from "./geojson.ts";
 
@@ -52,6 +59,7 @@ osmium.run(
     "n/capital=4,5",
     "nwr/amenity=townhall",
     "nwr/office=government",
+    `n/name=${[...new Set(Object.values(CAPITALS))].join(",")}`,
   ]),
 );
 // The exported features have the borders, but not the members (`admin_centre`), and lack
@@ -90,7 +98,7 @@ const areas = [...relations.values()].map(({ id, tags, centreId }): AdminArea =>
   centre: (centreId && nodes.get(centreId)) || null,
 }));
 
-const { cities, centreSources, problems } = buildCities(areas, spots);
+const { cities, centreSources, missingCapitals, problems } = buildCities(areas, spots);
 const target = join(repoRoot(), "packages/db/src/city-list.ts");
 writeFileSync(
   target,
@@ -113,6 +121,7 @@ for (const [type, official] of Object.entries(OFFICIAL)) {
   console.log(`[cities] ${type}: ${count} of ${official}${count === official ? "" : "  <-- GAP"}`);
 }
 for (const source of [
+  "capital",
   "admin_centre",
   "seat",
   "office",
@@ -122,6 +131,10 @@ for (const source of [
   const names = Object.keys(centreSources).filter((name) => centreSources[name] === source);
   console.log(`[cities] centre from ${source}: ${names.length}`);
   if (source === "town" || source === "inside") console.log(`  ${names.join(", ")}`);
+}
+if (missingCapitals.length) {
+  console.warn("[cities] capitals from CAPITALS that OSM does not have (fix the name there):");
+  console.warn(`  ${missingCapitals.join(", ")}`);
 }
 const ids = new Set(cities.map((city) => city.id));
 const dropped = CITY_LIST.filter((city) => !ids.has(city.id)).map((city) => city.id);

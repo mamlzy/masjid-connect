@@ -138,7 +138,7 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
   - if location permission is denied, the User picks any Indonesian kabupaten/kota and the choice is saved: six shortcuts (Jakarta, Bogor, Depok, Tangerang, Bekasi, Bandung) plus a search field over the full list, which runs in the browser
   - prayer times and "today" follow the chosen area's time zone; Search sorts by distance from its centre
   - with GPS on, Home names the nearest kabupaten/kota ("Sekitar Surabaya")
-  - the list is static, generated from OpenStreetMap (`pnpm cities:generate`). A centre is the administrative centre or main town where OSM has one
+  - the list is static, generated from OpenStreetMap (`pnpm cities:generate`). A centre is the administrative centre or main town where OSM has one; a small table names the capital where OSM marks none or the wrong one
   - every 14 days a small dismissible banner appears, with a guide to turning location on in the browser settings (browsers do not allow the permission popup to appear again after it was denied)
 - **Admin panel** at `/admin`: verification queue, Reports, Speaker photo review, Speaker merging, On Hold status, and threshold settings.
 - Language: Bahasa Indonesia only.

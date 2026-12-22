@@ -149,6 +149,45 @@ describe("buildCities", () => {
     expect(centreSources).toEqual({ "Kabupaten Garut": "admin_centre" });
   });
 
+  it("prefers the capital we name over a bigger town, and over a wrong administrative centre", () => {
+    const { cities, centreSources, missingCapitals } = build(
+      [
+        area(2, 5, { name: "Kabupaten Serang" }, { polygons: square(107, -7, 0.5) }),
+        area(
+          3,
+          5,
+          { name: "Kabupaten Kepulauan Talaud" },
+          { polygons: square(108, -7, 0.5), centre: { x: 108.4, y: -6.9 } },
+        ),
+      ],
+      [
+        town("Anyer", 107.1, -6.9, { place: "city", population: "90000" }),
+        town("Ciruas", 107.2, -6.8, { place: "village" }),
+        town("Ciruas", 107.3, -6.7),
+        // Another place with that name, outside the area.
+        town("Ciruas", 107.8, -6.8, { place: "city" }),
+        town("Melonguane", 108.2, -6.6),
+      ],
+    );
+
+    expect(cities.map(({ name, center }) => [name, center])).toEqual([
+      ["Kabupaten Kepulauan Talaud", { x: 108.2, y: -6.6 }],
+      ["Kabupaten Serang", { x: 107.3, y: -6.7 }],
+    ]);
+    expect(centreSources["Kabupaten Serang"]).toBe("capital");
+    expect(missingCapitals).toEqual([]);
+  });
+
+  it("reports a capital we name that OSM does not have, and falls back", () => {
+    const { cities, missingCapitals } = build(
+      [area(2, 5, { name: "Kabupaten Serang" })],
+      [town("Anyer", 107.1, -6.9)],
+    );
+
+    expect(cities[0]!.center).toEqual({ x: 107.1, y: -6.9 });
+    expect(missingCapitals).toEqual(["Kabupaten Serang: Ciruas"]);
+  });
+
   it("without one uses the town tagged as the seat, even when another is bigger", () => {
     const bigger = town("Cileungsi", 107.1, -6.1, { place: "city", population: "290000" });
     for (const seat of [{ capital: "5" }, { admin_level: "5" }]) {

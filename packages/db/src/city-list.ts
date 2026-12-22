@@ -23,7 +23,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-aceh-besar",
     name: "Kabupaten Aceh Besar",
     province: "Aceh",
-    center: { x: 95.579, y: 5.3579 },
+    center: { x: 95.5904, y: 5.3037 },
   },
   {
     id: "kabupaten-aceh-jaya",
@@ -102,7 +102,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-badung",
     name: "Kabupaten Badung",
     province: "Bali",
-    center: { x: 115.1778, y: -8.7264 },
+    center: { x: 115.1848, y: -8.6058 },
   },
   {
     id: "kabupaten-balangan",
@@ -432,7 +432,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-bintan",
     name: "Kabupaten Bintan",
     province: "Kepulauan Riau",
-    center: { x: 104.603, y: 0.8501 },
+    center: { x: 104.5002, y: 1.0881 },
   },
   {
     id: "kabupaten-bireuen",
@@ -456,7 +456,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-blitar",
     name: "Kabupaten Blitar",
     province: "Jawa Timur",
-    center: { x: 112.0705, y: -8.0639 },
+    center: { x: 112.2196, y: -8.1303 },
   },
   {
     id: "kabupaten-blora",
@@ -1127,7 +1127,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-kepulauan-sangihe",
     name: "Kabupaten Kepulauan Sangihe",
     province: "Sulawesi Utara",
-    center: { x: 126.5814, y: 5.5442 },
+    center: { x: 125.5008, y: 3.6119 },
   },
   {
     id: "kabupaten-kepulauan-selayar",
@@ -1139,13 +1139,13 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-kepulauan-seribu",
     name: "Kabupaten Kepulauan Seribu",
     province: "DKI Jakarta",
-    center: { x: 106.4985, y: -5.7986 },
+    center: { x: 106.6137, y: -5.746 },
   },
   {
     id: "kabupaten-kepulauan-siau-tagulandang-biaro",
     name: "Kabupaten Kepulauan Siau Tagulandang Biaro",
     province: "Sulawesi Utara",
-    center: { x: 125.3702, y: 2.3077 },
+    center: { x: 125.3612, y: 2.7473 },
   },
   {
     id: "kabupaten-kepulauan-sula",
@@ -1157,7 +1157,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-kepulauan-talaud",
     name: "Kabupaten Kepulauan Talaud",
     province: "Sulawesi Utara",
-    center: { x: 126.5837, y: 5.5579 },
+    center: { x: 126.6827, y: 4.0045 },
   },
   {
     id: "kabupaten-kepulauan-tanimbar",
@@ -1379,7 +1379,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-lampung-timur",
     name: "Kabupaten Lampung Timur",
     province: "Lampung",
-    center: { x: 105.8008, y: -5.3448 },
+    center: { x: 105.5253, y: -5.0472 },
   },
   {
     id: "kabupaten-lampung-utara",
@@ -1590,7 +1590,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-maluku-tenggara",
     name: "Kabupaten Maluku Tenggara",
     province: "Maluku",
-    center: { x: 133.0279, y: -5.6397 },
+    center: { x: 132.7337, y: -5.6642 },
   },
   {
     id: "kabupaten-mamasa",
@@ -1686,7 +1686,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-maybrat",
     name: "Kabupaten Maybrat",
     province: "Papua Barat Daya",
-    center: { x: 132.3909, y: -1.4326 },
+    center: { x: 132.4966, y: -1.2609 },
   },
   {
     id: "kota-medan",
@@ -1920,7 +1920,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-ogan-ilir",
     name: "Kabupaten Ogan Ilir",
     province: "Sumatera Selatan",
-    center: { x: 104.5337, y: -3.4167 },
+    center: { x: 104.6765, y: -3.253 },
   },
   {
     id: "kabupaten-ogan-komering-ilir",
@@ -2076,7 +2076,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-parigi-moutong",
     name: "Kabupaten Parigi Moutong",
     province: "Sulawesi Tengah",
-    center: { x: 120.2873, y: 0.3874 },
+    center: { x: 120.1711, y: -0.8024 },
   },
   {
     id: "kabupaten-pasaman",
@@ -2190,7 +2190,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-pesawaran",
     name: "Kabupaten Pesawaran",
     province: "Lampung",
-    center: { x: 105.0845, y: -5.4563 },
+    center: { x: 105.0703, y: -5.3975 },
   },
   {
     id: "kabupaten-pesisir-barat",
@@ -2365,7 +2365,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-sabu-raijua",
     name: "Kabupaten Sabu Raijua",
     province: "Nusa Tenggara Timur",
-    center: { x: 121.8761, y: -10.4566 },
+    center: { x: 121.8646, y: -10.4776 },
   },
   {
     id: "kota-salatiga",
@@ -2467,7 +2467,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-serang",
     name: "Kabupaten Serang",
     province: "Banten",
-    center: { x: 105.9227, y: -6.0533 },
+    center: { x: 106.2336, y: -6.1255 },
   },
   {
     id: "kabupaten-serdang-bedagai",
@@ -2599,7 +2599,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-sorong",
     name: "Kabupaten Sorong",
     province: "Papua Barat Daya",
-    center: { x: 131.4856, y: -1.1251 },
+    center: { x: 131.3353, y: -0.9562 },
   },
   {
     id: "kabupaten-sorong-selatan",
@@ -2887,7 +2887,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-tegal",
     name: "Kabupaten Tegal",
     province: "Jawa Tengah",
-    center: { x: 109.182, y: -6.969 },
+    center: { x: 109.1364, y: -6.9829 },
   },
   {
     id: "kabupaten-teluk-bintuni",
@@ -2899,7 +2899,7 @@ export const CITY_LIST: readonly City[] = [
     id: "kabupaten-teluk-wondama",
     name: "Kabupaten Teluk Wondama",
     province: "Papua Barat",
-    center: { x: 134.5661, y: -2.6325 },
+    center: { x: 134.5408, y: -2.8248 },
   },
   {
     id: "kabupaten-temanggung",
