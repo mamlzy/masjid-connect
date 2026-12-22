@@ -262,14 +262,15 @@ function addPlaceLayers(style: Style, p: Props): Style {
   const colors = MAP_COLORS[p.theme];
   const proposal = ["==", ["get", "status"], "proposed"];
   const hasLecture = ["==", ["get", "hasLecture"], true];
-  const clusterWithLecture = [">", ["get", "withLecture"], 0];
+  const isCluster = ["has", "count"];
+  const clusterWithLecture = ["all", isCluster, [">", ["get", "withLecture"], 0]];
   const layers: Layer[] = [
     // Clusters without a matching Lecture come first, so the others are drawn above them.
     {
       id: "place-cluster-faded",
       type: "circle",
       source: SOURCE,
-      filter: ["==", ["get", "withLecture"], 0],
+      filter: ["all", isCluster, ["==", ["get", "withLecture"], 0]],
       paint: {
         "circle-color": colors.primary,
         "circle-radius": ["step", ["get", "count"], 8, 100, 10, 1000, 12],
@@ -315,7 +316,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
       id: "place-pin",
       type: "circle",
       source: SOURCE,
-      filter: ["!", ["has", "count"]],
+      filter: ["!", isCluster],
       // Pins with Lectures are drawn above other pins.
       layout: { "circle-sort-key": ["case", hasLecture, 1, 0] },
       paint: {
@@ -342,7 +343,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
       type: "symbol",
       source: SOURCE,
       minzoom: 14,
-      filter: ["!", ["has", "count"]],
+      filter: ["!", isCluster],
       layout: {
         "text-field": ["get", "name"],
         "text-font": BOLD_FONT,
