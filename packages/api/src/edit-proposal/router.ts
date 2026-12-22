@@ -24,6 +24,7 @@ import {
   prepareSpeakers,
   requireSpeakerGender,
 } from "../lecture/router.ts";
+import { isMoved } from "../place/proposal.ts";
 import { FacilitySchema } from "../place/router.ts";
 import { requireLogin, publicProcedure } from "../procedures.ts";
 import { verifyAdminEntry } from "../proposal/admin-entry.ts";
@@ -222,10 +223,7 @@ const proposePlace = requireLogin
       if (!t) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
       requireVerified(t.status);
 
-      const move =
-        column.location &&
-        (Math.abs(column.location.lat - t.location.y) > 1e-7 ||
-          Math.abs(column.location.lng - t.location.x) > 1e-7);
+      const move = column.location && isMoved(t.location, column.location);
       const changes: PlaceChanges = {
         ...(column.name !== undefined && column.name !== t.name && { name: column.name }),
         ...(column.kind && column.kind !== t.kind && { kind: column.kind }),

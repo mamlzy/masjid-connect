@@ -25,25 +25,37 @@ const LECTURE = {
 const ALREADY_VERIFIED =
   "Data ini sudah Terverifikasi, jadi perubahannya perlu diusulkan lewat Usulan Edit";
 
+const PLACE = {
+  kind: "building",
+  name: "Aula Serbaguna Cempaka",
+  landmark: "Belakang pos ronda",
+  location: { lat: -6.1702, lng: 106.8313 },
+} satisfies Parameters<Client["place"]["propose"]>[0];
+const MAKASSAR = { lat: -5.1477, lng: 119.4327 };
+
 const newSpeaker = (name: string) => ({ new: { name, honorific: "Ustadz" } });
+
+async function proposeLecture(client: Client, placeId: string, input: Partial<LectureInput> = {}) {
+  const result = await client.lecture.propose({
+    ...LECTURE,
+    placeId,
+    notDuplicate: true,
+    ...input,
+  });
+  if (result.result !== "created") throw new Error("duplicate");
+  return result.lecture.id;
+}
+
+async function proposePlace(client: Client, input: Partial<typeof PLACE> = {}) {
+  const result = await client.place.propose({ ...PLACE, notDuplicate: true, ...input });
+  if (result.result !== "created") throw new Error("duplicate");
+  return result.place.id;
+}
 
 describe("correcting an own Proposal", () => {
   const t = useSeam1();
 
-  async function proposeLecture(
-    client: Client,
-    placeId: string,
-    input: Partial<LectureInput> = {},
-  ) {
-    const result = await client.lecture.propose({
-      ...LECTURE,
-      placeId,
-      notDuplicate: true,
-      ...input,
-    });
-    if (result.result !== "created") throw new Error("duplicate");
-    return result.lecture.id;
-  }
+  const placePage = (id: string) => t.anonymous().place.detail({ id });
   const lecturePage = async (id: string) => (await t.anonymous().share.lecture({ id })).lecture;
   const counts = async (kind: "lecture" | "place", id: string) => {
     const [summary] = await t.anonymous().confirmation.view({ kind, ids: [id] });
@@ -363,6 +375,139 @@ describe("correcting an own Proposal", () => {
       expect(await speakerNames("Fulan")).toEqual([]);
       expect(await speakerNames("Hasan")).toEqual(["Hasan"]);
       expect(await speakerNames("Umar")).toEqual(["Umar"]);
+    });
+  });
+
+  describe("place.updateProposed", () => {
+    it("changes name, kind, landmark and position; the time zone and Confirmations follow", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      const voter = t.user();
+      await voter.confirmation.give({ kind: "place", id, value: "incorrect" });
+      expect((await placePage(id)).timeZone).toBe("WIB");
+
+      const result = await proposer.place.updateProposed({
+        id,
+        kind: "musalla",
+        name: "Musholla Nurul Huda",
+        landmark: "Samping pasar",
+        location: MAKASSAR,
+      });
+
+      expect(result).toEqual({ result: "updated", place: { id } });
+      const page = await placePage(id);
+      expect(page).toMatchObject({
+        kind: "musalla",
+        name: "Musholla Nurul Huda",
+        address: "Samping pasar",
+        timeZone: "WITA",
+        status: "proposed",
+      });
+      expect(page.location.lat).toBeCloseTo(MAKASSAR.lat, 6);
+      expect(page.location.lng).toBeCloseTo(MAKASSAR.lng, 6);
+      expect(await counts("place", id)).toEqual({ correct: 0, incorrect: 0 });
+
+      const { landmark: _, ...withoutLandmark } = { ...PLACE, id };
+      await proposer.place.updateProposed(withoutLandmark);
+      expect((await placePage(id)).address).toBeNull();
+    });
+
+    it("only its proposer can correct it, not even an Admin", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      const correction = { ...PLACE, id, name: "Nama Orang Lain" };
+
+      await expect(t.anonymous().place.updateProposed(correction)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+      for (const other of [t.user(), t.admin()]) {
+        await expect(other.place.updateProposed(correction)).rejects.toMatchObject({
+          code: "FORBIDDEN",
+          message: "Ini bukan Usulanmu",
+        });
+      }
+      expect((await placePage(id)).name).toBe(PLACE.name);
+    });
+
+    it("Verified and withdrawn Places cannot be corrected", async () => {
+      const proposer = t.user();
+      const verified = await proposePlace(proposer);
+      await t.admin().admin.queue.decide({ kind: "place", id: verified, decision: "approve" });
+      await expect(
+        proposer.place.updateProposed({ ...PLACE, id: verified, name: "Baru" }),
+      ).rejects.toMatchObject({ code: "CONFLICT", message: ALREADY_VERIFIED });
+      expect((await placePage(verified)).name).toBe(PLACE.name);
+
+      const withdrawn = await proposePlace(proposer);
+      await proposer.proposal.withdraw({ kind: "place", id: withdrawn });
+      await expect(
+        proposer.place.updateProposed({ ...PLACE, id: withdrawn, name: "Baru" }),
+      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    });
+
+    it("a submit without any change is refused and keeps the Confirmations", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      const voter = t.user();
+      await voter.confirmation.give({ kind: "place", id, value: "correct" });
+      // The map in the form may give the unmoved pin back with a rounding error.
+      const location = { lat: PLACE.location.lat + 1e-9, lng: PLACE.location.lng - 1e-9 };
+
+      await expect(proposer.place.updateProposed({ ...PLACE, id, location })).rejects.toMatchObject(
+        {
+          code: "BAD_REQUEST",
+          message: "Tidak ada yang berubah dari data sekarang",
+        },
+      );
+      expect(await counts("place", id)).toEqual({ correct: 1, incorrect: 0 });
+    });
+
+    it("validates like a new Place", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      await expect(
+        proposer.place.updateProposed({ ...PLACE, id, location: { lat: 1.3521, lng: 103.8198 } }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Titik ini di luar wilayah Indonesia",
+      });
+      await expect(
+        proposer.place.updateProposed({ ...PLACE, id, name: "  " }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      expect((await placePage(id)).name).toBe(PLACE.name);
+    });
+
+    it("offers similar Places but never itself, and saves nothing until confirmed", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      const neighbour = await seedPlace(t.db, {
+        name: "Masjid Al Hidayah",
+        location: { x: PLACE.location.lng, y: PLACE.location.lat },
+      });
+      const correction = { ...PLACE, id, name: "Masjid Al-Hidayah" };
+
+      expect(await proposer.place.updateProposed(correction)).toEqual({
+        result: "duplicate",
+        duplicates: [expect.objectContaining({ id: neighbour.id })],
+      });
+      expect((await placePage(id)).name).toBe(PLACE.name);
+      expect(
+        (await proposer.place.updateProposed({ ...correction, notDuplicate: true })).result,
+      ).toBe("updated");
+
+      const other = await proposePlace(proposer, { location: MAKASSAR });
+      const almostSame = { name: `${PLACE.name} 2`, location: MAKASSAR };
+      expect(await proposer.place.checkDuplicates({ ...almostSame, exceptId: other })).toEqual([]);
+      expect(
+        (await proposer.place.updateProposed({ ...PLACE, ...almostSame, id: other })).result,
+      ).toBe("updated");
+    });
+
+    it("uses no daily quota", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      await proposer.place.updateProposed({ ...PLACE, id, name: "Aula Melati" });
+      expect(await proposer.proposal.quota()).toMatchObject({ used: 1 });
     });
   });
 });

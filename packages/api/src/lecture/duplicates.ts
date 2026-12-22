@@ -9,7 +9,7 @@ import {
   type SchedulePlace,
   type LectureTiming,
 } from "@workspace/schedule";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 
 import { VISIBLE_LECTURE, VISIBLE_SPEAKER, visibilityStatus } from "../visibility.ts";
@@ -39,18 +39,26 @@ export type SimilarLectures = z.infer<typeof SimilarLectureSchema>;
 /**
  * Visible Lectures (not Proposed by an On Hold account) at the same Place whose pattern days
  * overlap and whose times are close (≤ 30 minutes apart, or "ba'da" the same prayer). A fixed
- * time is compared with the estimated "ba'da" time at the Place's location.
+ * time is compared with the estimated "ba'da" time at the Place's location. `exceptId` leaves
+ * out the Lecture being corrected.
  */
 export async function findSimilarLectures(
   db: Pick<Db, "select">,
   fields: { placeId: string; pattern: Pattern; timing: LectureTiming },
   place: SchedulePlace,
   now: Date,
+  exceptId?: string,
 ): Promise<SimilarLectures[]> {
   const candidates = await db
     .select()
     .from(lectures)
-    .where(and(eq(lectures.placeId, fields.placeId), VISIBLE_LECTURE))
+    .where(
+      and(
+        eq(lectures.placeId, fields.placeId),
+        VISIBLE_LECTURE,
+        exceptId ? ne(lectures.id, exceptId) : undefined,
+      ),
+    )
     .orderBy(asc(lectures.createdAt), asc(lectures.id));
 
   const today = localDate(now, place.timeZone);

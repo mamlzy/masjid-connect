@@ -207,9 +207,7 @@ const updateProposed = requireLogin
       requireNotPast(input.pattern, location, now);
       if (!input.notDuplicate) {
         const fields = { ...input, placeId: lecture.placeId };
-        const duplicates = (await findSimilarLectures(tx, fields, location, now)).filter(
-          (similar) => similar.id !== id,
-        );
+        const duplicates = await findSimilarLectures(tx, fields, location, now, id);
         if (duplicates.length) return { result: "duplicate" as const, duplicates };
       }
       if (newSpeaker) await useProposalQuota(tx, context.user, now, newSpeaker);
@@ -256,21 +254,25 @@ function lectureColumns(input: Omit<z.infer<typeof LectureProposalSchema>, "plac
   } satisfies Partial<typeof lectures.$inferInsert>;
 }
 
+/** The pattern with its days or weeks in a fixed order, to compare two patterns. */
+function sortedPattern(pattern: Pattern): Pattern {
+  if (pattern.kind === "weekly") return { ...pattern, days: pattern.days.toSorted() };
+  if (pattern.kind === "one_off") return pattern;
+  return { ...pattern, weeksOfMonth: pattern.weeksOfMonth.toSorted() };
+}
+
 /** Whether the new values differ from the saved Lecture; the order of days or weeks is ignored. */
 function columnsChanged(
   lecture: typeof lectures.$inferSelect,
   columns: ReturnType<typeof lectureColumns>,
 ): boolean {
-  const sorted = (pattern: Pattern): Pattern => {
-    if (pattern.kind === "weekly") return { ...pattern, days: pattern.days.toSorted() };
-    if (pattern.kind === "one_off") return pattern;
-    return { ...pattern, weeksOfMonth: pattern.weeksOfMonth.toSorted() };
-  };
-  return Object.entries({ ...columns, pattern: sorted(columns.pattern) }).some(
+  return Object.entries({ ...columns, pattern: sortedPattern(columns.pattern) }).some(
     ([column, value]) =>
       !isDeepStrictEqual(
         value,
-        column === "pattern" ? sorted(lecture.pattern) : lecture[column as keyof typeof columns],
+        column === "pattern"
+          ? sortedPattern(lecture.pattern)
+          : lecture[column as keyof typeof columns],
       ),
   );
 }

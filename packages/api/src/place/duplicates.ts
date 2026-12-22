@@ -1,5 +1,5 @@
 import { placeKind, places, type Db } from "@workspace/db";
-import { and, asc, sql, type SQL } from "drizzle-orm";
+import { and, asc, ne, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
 import { VisibilityStatusSchema } from "../lecture/schema.ts";
@@ -35,11 +35,12 @@ function coreName(name: SQL | string): SQL {
 /**
  * Visible Places within 50 m of `location` whose name is similar to `name` (trigram, after
  * dropping the kind word): similar as a whole, or one contains the other ("Gedung Dakwah"
- * vs "Gedung Dakwah Lantai 2"). Nearest first.
+ * vs "Gedung Dakwah Lantai 2"). Nearest first. `exceptId` leaves out the Place being corrected.
  */
 export async function findSimilarPlaces(
   db: Pick<Db, "select">,
   fields: { name: string; location: { lat: number; lng: number } },
+  exceptId?: string,
 ): Promise<SimilarPlaces[]> {
   const point = sql`ST_SetSRID(ST_MakePoint(${fields.location.lng}, ${fields.location.lat}), 4326)::geography`;
   const distance = sql<number>`ST_Distance(${places.location}::geography, ${point})`;
@@ -60,6 +61,7 @@ export async function findSimilarPlaces(
     .where(
       and(
         VISIBLE_PLACE,
+        exceptId ? ne(places.id, exceptId) : undefined,
         sql`ST_DWithin(${places.location}::geography, ${point}, ${DUPLICATE_RADIUS_METERS})`,
         sql`${score} >= ${SIMILAR_NAME_THRESHOLD}`,
       ),
