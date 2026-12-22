@@ -44,6 +44,7 @@ export const STATUS_LABEL = {
   verified: "Terverifikasi",
   rejected: "Ditolak",
   discontinued: "Berhenti",
+  withdrawn: "Ditarik",
 } as const satisfies Record<Values<typeof lectureStatus>, string>;
 
 export const EXCEPTION_KIND_LABEL = {

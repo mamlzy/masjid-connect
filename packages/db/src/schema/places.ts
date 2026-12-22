@@ -15,7 +15,12 @@ import {
 import { users } from "./users.ts";
 
 export const placeKind = pgEnum("place_kind", ["mosque", "musalla", "building", "open_space"]);
-export const placeStatus = pgEnum("place_status", ["proposed", "verified", "rejected"]);
+export const placeStatus = pgEnum("place_status", [
+  "proposed",
+  "verified",
+  "rejected",
+  "withdrawn",
+]);
 export const placeTimeZone = pgEnum("place_time_zone", ["WIB", "WITA", "WIT"]);
 export const osmElementType = pgEnum("osm_element_type", ["node", "way", "relation"]);
 

@@ -45,7 +45,7 @@ describe("Indonesian labels for English enum values", () => {
       name: "lecture_status",
       values: lectureStatus.enumValues,
       label: STATUS_LABEL,
-      expected: ["Usulan", "Terverifikasi", "Ditolak", "Berhenti"],
+      expected: ["Usulan", "Terverifikasi", "Ditolak", "Berhenti", "Ditarik"],
     },
     {
       name: "exception_kind",

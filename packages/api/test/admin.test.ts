@@ -322,6 +322,26 @@ describe("Admin panel", () => {
       ]);
     });
 
+    it("a Withdrawn Proposal shows in the history as withdrawn, not as Rejected", async () => {
+      const { id, admin } = await onHoldAccount();
+      const place = await seedPlace(t.db);
+      await seedLecture(t.db, {
+        placeId: place.id,
+        title: "Kajian Ditarik",
+        status: "withdrawn",
+        proposerId: id,
+        createdAt: new Date("2026-12-16T00:00:00+07:00"),
+      });
+
+      const [account] = await admin.admin.onHold.list();
+      expect(account!.proposal).toEqual({ pending: 1, verified: 0, rejected: 3 });
+      expect(account!.recentProposals[0]).toEqual({
+        kind: "lecture",
+        title: "Kajian Ditarik",
+        status: "withdrawn",
+      });
+    });
+
     it("restoring an account makes its submissions visible again", async () => {
       const { id, place, admin } = await onHoldAccount();
       expect(await titleAt(place.id)).toEqual([]);

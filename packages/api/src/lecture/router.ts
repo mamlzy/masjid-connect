@@ -11,7 +11,7 @@ import {
 } from "@workspace/db";
 import { genderFromHonorific } from "@workspace/db/honorifics";
 import { localDate, type SchedulePlace } from "@workspace/schedule";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { isAdmin, type User } from "../context.ts";
@@ -122,7 +122,7 @@ const propose = requireLogin
     }
 
     return context.db.transaction(async (tx) => {
-      const location = await loadPlace(tx, input.placeId);
+      const location = await loadPlace(tx, input.placeId, true);
       if (
         input.pattern.kind === "one_off" &&
         input.pattern.date < localDate(now, location.timeZone)
@@ -171,12 +171,16 @@ const propose = requireLogin
     });
   });
 
-/** Location of the Proposal's Place; a Place that is not publicly visible counts as missing. */
-async function loadPlace(db: Db | Tx, id: string): Promise<SchedulePlace> {
-  const [row] = await db
+/**
+ * Location of the Proposal's Place; a Place that is not publicly visible counts as missing. With
+ * `lock`, the Place cannot be withdrawn until the transaction ends.
+ */
+async function loadPlace(db: Db | Tx, id: string, lock = false): Promise<SchedulePlace> {
+  const query = db
     .select({ location: places.location, timeZone: places.timeZone })
     .from(places)
     .where(and(eq(places.id, id), VISIBLE_PLACE));
+  const [row] = await (lock ? query.for("share") : query);
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Tempat tidak ditemukan" });
   return { ...latLng(row.location), timeZone: row.timeZone };
 }
@@ -196,6 +200,9 @@ export async function prepareSpeakers(
         .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
         .from(speakers)
         .where(and(inArray(speakers.id, existingIds), VISIBLE_OR_MERGED_SPEAKER))
+        // Locked (in id order) so `withdrawUnusedSpeakers` cannot withdraw one meanwhile.
+        .orderBy(asc(speakers.id))
+        .for("share")
     : [];
   const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
 

@@ -25,15 +25,26 @@ export const lectureStatus = pgEnum("lecture_status", [
   "verified",
   "rejected",
   "discontinued",
+  "withdrawn",
 ]);
 export const speakerGender = pgEnum("speaker_gender", ["male", "female"]);
-export const speakerStatus = pgEnum("speaker_status", ["proposed", "verified", "rejected"]);
+export const speakerStatus = pgEnum("speaker_status", [
+  "proposed",
+  "verified",
+  "rejected",
+  "withdrawn",
+]);
 export const exceptionKind = pgEnum("exception_kind", [
   "cancelled",
   "speaker_changed",
   "time_changed",
 ]);
-export const exceptionStatus = pgEnum("exception_status", ["proposed", "verified", "rejected"]);
+export const exceptionStatus = pgEnum("exception_status", [
+  "proposed",
+  "verified",
+  "rejected",
+  "withdrawn",
+]);
 
 /**
  * Lecture: its pattern is in the Place's local time (ADR 0004). `pattern` and `timing` store
