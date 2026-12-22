@@ -187,42 +187,45 @@ async function fetchPins(db: Db, where: SQL, lecturePlaces: string[]): Promise<P
 async function cluster(db: Db, where: SQL, zoom: number, lecturePlaces: string[]) {
   const radius = (360 / 2 ** zoom) * (RADIUS_CLUSTER_PX / 512);
   const cell = radius / 4;
-  const { rows } = await db.execute<{
-    count: number;
-    withLecture: number;
-    lng: number;
-    lat: number;
-    id: string;
-  }>(sql`
-    WITH cells AS (
+  const { rows } = await db.transaction(async (tx) => {
+    // The planner assumes one cell per Place, so it overrates DBSCAN and spends ~300 ms on JIT
+    // compilation at country zoom, for a query that runs in under 100 ms without it.
+    await tx.execute(sql`SET LOCAL jit = off`);
+    return tx.execute<{
+      count: number;
+      withLecture: number;
+      lng: number;
+      lat: number;
+      id: string;
+    }>(sql`
+    WITH visible AS (
+      SELECT ${places.id} AS id, ST_X(${places.location}) AS lng, ST_Y(${places.location}) AS lat
+      FROM ${places}
+      WHERE ${where}
+    ), cells AS (
       SELECT count(*)::int AS count,
              count(matching.id)::int AS with_lecture,
-             sum(ST_X(${places.location})) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lng,
-             sum(ST_Y(${places.location})) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lat,
-             ST_Centroid(ST_Collect(${places.location})) AS center,
-             min(${places.id}::text) AS id
-      FROM ${places}
-      LEFT JOIN unnest(${sql.param(lecturePlaces)}::uuid[]) AS matching(id)
-        ON matching.id = ${places.id}
-      WHERE ${where}
-      GROUP BY ST_SnapToGrid(${places.location}, ${cell})
+             sum(lng) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lng,
+             sum(lat) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lat,
+             avg(lng) AS lng,
+             avg(lat) AS lat,
+             min(visible.id::text) AS id
+      FROM visible
+      LEFT JOIN unnest(${sql.param(lecturePlaces)}::uuid[]) AS matching(id) USING (id)
+      GROUP BY round(lng / ${cell}::float8), round(lat / ${cell}::float8)
     ), clusters AS (
-      SELECT *, ST_ClusterDBSCAN(center, eps := ${radius}, minpoints := 1) OVER () AS cid FROM cells
+      SELECT *, ST_ClusterDBSCAN(ST_Point(lng, lat), eps := ${radius}, minpoints := 1) OVER () AS cid
+      FROM cells
     )
     SELECT sum(count)::int AS count,
            sum(with_lecture)::int AS "withLecture",
-           coalesce(
-             sum(lecture_lng) / nullif(sum(with_lecture), 0),
-             ST_X(ST_Centroid(ST_Collect(center)))
-           ) AS lng,
-           coalesce(
-             sum(lecture_lat) / nullif(sum(with_lecture), 0),
-             ST_Y(ST_Centroid(ST_Collect(center)))
-           ) AS lat,
+           coalesce(sum(lecture_lng) / nullif(sum(with_lecture), 0), avg(lng)) AS lng,
+           coalesce(sum(lecture_lat) / nullif(sum(with_lecture), 0), avg(lat)) AS lat,
            min(id) AS id
     FROM clusters
     GROUP BY cid
   `);
+  });
   return rows.map((r) => ({ ...r, lng: Number(r.lng), lat: Number(r.lat) }));
 }
 
