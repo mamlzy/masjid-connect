@@ -10,13 +10,14 @@ import {
 } from "@workspace/db";
 import { and, arrayOverlaps, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
-import { VISIBLE_EXCEPTION, VISIBLE_LECTURE_AND_PLACE } from "../visibility.ts";
+import { KEPT_EXCEPTION, KEPT_LECTURE_AND_PLACE } from "../visibility.ts";
 
 /**
  * Withdraws those of `speakerIds` that `userId` created, that are still Proposed, and that no
- * visible Lecture, visible Exception or pending Edit Proposal uses. Call inside the transaction
- * that stopped using them, after that change is saved, with the ids it used before (merged ids
- * are followed; ids of other people's or Verified Speakers are ignored).
+ * Lecture, Exception or pending Edit Proposal uses. One that is hidden only because its proposer
+ * is On Hold still counts, so it is complete if an Admin restores that account. Call inside the
+ * transaction that stopped using them, after that change is saved, with the ids it used before
+ * (merged ids are followed; ids of other people's or Verified Speakers are ignored).
  */
 export async function withdrawUnusedSpeakers(
   tx: Tx,
@@ -62,15 +63,13 @@ async function usedSpeakers(tx: Tx, ids: string[]): Promise<Set<string>> {
     .from(lectureSpeakers)
     .innerJoin(lectures, eq(lectureSpeakers.lectureId, lectures.id))
     .innerJoin(places, eq(lectures.placeId, places.id))
-    .where(and(inArray(lectureSpeakers.speakerId, ids), VISIBLE_LECTURE_AND_PLACE));
+    .where(and(inArray(lectureSpeakers.speakerId, ids), KEPT_LECTURE_AND_PLACE));
   const inExceptions = await tx
     .select({ ids: exceptions.speakerIds })
     .from(exceptions)
     .innerJoin(lectures, eq(exceptions.lectureId, lectures.id))
     .innerJoin(places, eq(lectures.placeId, places.id))
-    .where(
-      and(arrayOverlaps(exceptions.speakerIds, ids), VISIBLE_EXCEPTION, VISIBLE_LECTURE_AND_PLACE),
-    );
+    .where(and(arrayOverlaps(exceptions.speakerIds, ids), KEPT_EXCEPTION, KEPT_LECTURE_AND_PLACE));
   // A merge rewrites Lectures and Exceptions but not Edit Proposals, which keep the old id.
   const merged = await tx
     .select({ id: speakers.id, target: speakers.mergedIntoId })
@@ -85,7 +84,7 @@ async function usedSpeakers(tx: Tx, ids: string[]): Promise<Set<string>> {
     .where(
       and(
         eq(editProposals.status, "proposed"),
-        VISIBLE_LECTURE_AND_PLACE,
+        KEPT_LECTURE_AND_PLACE,
         sql`${editProposals.changes} ? 'speakerIds'`,
       ),
     );

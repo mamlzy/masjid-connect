@@ -30,23 +30,32 @@ export function notOnHoldProposal(column: { status: AnyColumn; proposerId: AnyCo
 }
 
 /**
+ * KEPT_* is VISIBLE_* without the On Hold check: data that is public, or becomes public again
+ * once an Admin restores its proposer. Only for deciding whether something is still in use,
+ * never for showing data.
+ */
+const KEPT_PLACE = and(inArray(places.status, PUBLIC_STATUSES), eq(places.hidden, false))!;
+
+/** Lectures that still count as using their Place, even while hidden by On Hold. */
+export const KEPT_LECTURE = inArray(lectures.status, PUBLIC_STATUSES);
+
+/** Like KEPT_LECTURE, at a Place that is kept too (the query must join `places`). */
+export const KEPT_LECTURE_AND_PLACE = and(KEPT_LECTURE, KEPT_PLACE)!;
+
+/** Exceptions that still count as using their substitute Speakers, even while hidden by On Hold. */
+export const KEPT_EXCEPTION = inArray(exceptions.status, PUBLIC_STATUSES);
+
+/**
  * Places that may be shown publicly: Proposed or Verified, not Proposed by an On Hold account,
  * and not hidden (e.g. gone from OSM at import time with no Lectures).
  */
-export const VISIBLE_PLACE = and(
-  inArray(places.status, PUBLIC_STATUSES),
-  notOnHoldProposal(places),
-  eq(places.hidden, false),
-)!;
+export const VISIBLE_PLACE = and(KEPT_PLACE, notOnHoldProposal(places))!;
 
 /**
  * Lectures that may be shown publicly: Proposed or Verified (not Rejected, Discontinued or
  * Withdrawn), and not Proposed by an On Hold account. Does not check the Place; see VISIBLE_LECTURE_AND_PLACE.
  */
-export const VISIBLE_LECTURE = and(
-  inArray(lectures.status, PUBLIC_STATUSES),
-  notOnHoldProposal(lectures),
-)!;
+export const VISIBLE_LECTURE = and(KEPT_LECTURE, notOnHoldProposal(lectures))!;
 
 /** Lectures that may be shown publicly, at a Place that is also visible (the query must join `places`). */
 export const VISIBLE_LECTURE_AND_PLACE = and(VISIBLE_LECTURE, VISIBLE_PLACE)!;
@@ -75,10 +84,7 @@ export const VISIBLE_OR_MERGED_SPEAKER = and(
  * Exceptions that may be shown publicly: Proposed or Verified, and not Proposed by an On Hold
  * account. Does not check the Lecture; combine with VISIBLE_LECTURE_AND_PLACE when needed.
  */
-export const VISIBLE_EXCEPTION = and(
-  inArray(exceptions.status, PUBLIC_STATUSES),
-  notOnHoldProposal(exceptions),
-)!;
+export const VISIBLE_EXCEPTION = and(KEPT_EXCEPTION, notOnHoldProposal(exceptions))!;
 
 /**
  * Community Photos that may be shown publicly: not removed by an Admin, and the uploader is

@@ -1,11 +1,11 @@
 import { ORPCError } from "@orpc/server";
 import { editProposals, exceptions, lectures, lectureSpeakers, type Tx } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import { CONFIRMATION_TARGETS, type TargetKind } from "../confirmation/target.ts";
 import { setStatus } from "../confirmation/verification.ts";
 import { speakerIdsInChanges, withdrawUnusedSpeakers } from "../speaker/unused.ts";
-import { VISIBLE_LECTURE } from "../visibility.ts";
+import { KEPT_LECTURE, VISIBLE_LECTURE } from "../visibility.ts";
 
 /**
  * Locks a Proposal that its proposer wants to take back, until the transaction ends. Only the
@@ -44,11 +44,7 @@ export async function withdrawProposal(
     proposal,
     "Data ini sudah Terverifikasi, jadi tidak bisa ditarik lagi",
   );
-  if (proposal.kind === "place" && (await hasVisibleLecture(tx, target.id))) {
-    throw new ORPCError("CONFLICT", {
-      message: "Tempat ini masih punya kajian, jadi tidak bisa ditarik",
-    });
-  }
+  if (proposal.kind === "place") await requireNoLecture(tx, target.id);
   await setStatus(tx, proposal.kind, target, "withdrawn");
   await withdrawUnusedSpeakers(
     tx,
@@ -90,12 +86,22 @@ const SPEAKERS_OF: Record<TargetKind, (tx: Tx, id: string) => Promise<string[]>>
   },
 };
 
-/** `lecture.propose` locks the Place too, so no Lecture can be added after this check. */
-async function hasVisibleLecture(tx: Tx, placeId: string): Promise<boolean> {
+/**
+ * A Place with Lectures cannot be withdrawn. A Lecture hidden because its proposer is On Hold
+ * counts too, but the message does not say more about it. `lecture.propose` locks the Place, so
+ * no Lecture can be added after this check.
+ */
+async function requireNoLecture(tx: Tx, placeId: string): Promise<void> {
   const [lecture] = await tx
-    .select({ id: lectures.id })
+    .select({ visible: sql<boolean>`${VISIBLE_LECTURE}` })
     .from(lectures)
-    .where(and(eq(lectures.placeId, placeId), VISIBLE_LECTURE))
+    .where(and(eq(lectures.placeId, placeId), KEPT_LECTURE))
+    .orderBy(desc(sql`${VISIBLE_LECTURE}`))
     .limit(1);
-  return !!lecture;
+  if (!lecture) return;
+  throw new ORPCError("CONFLICT", {
+    message: lecture.visible
+      ? "Tempat ini masih punya kajian, jadi tidak bisa ditarik"
+      : "Tempat ini masih dipakai kajian yang sedang tidak ditampilkan, jadi tidak bisa ditarik",
+  });
 }

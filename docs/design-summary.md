@@ -36,8 +36,9 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
 - A proposer can withdraw ("Tarik usulan") their own Lecture, Place, Exception or Edit Proposal while it is Proposed. It becomes **Withdrawn**:
   - it disappears everywhere Rejected data does, and cannot be brought back
   - it still counts towards the daily limit, but not as Rejected (On Hold) or as a contribution
-  - a Place that still has a visible Lecture cannot be withdrawn
-  - new Speakers by the same User are withdrawn with it, once no visible Lecture, visible Exception or pending Edit Proposal uses them
+  - a Place that still has a Lecture cannot be withdrawn
+  - new Speakers by the same User are withdrawn with it, once no Lecture, Exception or pending Edit Proposal uses them
+  - for both rules, a Proposed entry that is hidden only because its proposer is On Hold still counts, so nothing is missing if an Admin restores that account
 - If a User enters data similar to an existing Proposed entry (same Place, same day, similar time), the system offers to give a Confirmation instead of creating a new entry.
 - Proposed data stays public, labelled "Belum terverifikasi" (not yet verified). A "verified only" filter is available.
 - An Exception is shown straight away as community information, provided that:

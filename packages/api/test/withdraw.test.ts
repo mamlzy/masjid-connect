@@ -1,4 +1,6 @@
 import type { RouterClient } from "@orpc/server";
+import { users } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import type { AppRouter } from "../src/router.ts";
@@ -52,6 +54,9 @@ describe("proposal.withdraw", () => {
 
   const speakerId = async (name: string) =>
     (await t.anonymous().speaker.search({ q: name }))[0]!.id;
+
+  const setOnHold = (id: string, onHold: boolean) =>
+    t.db.update(users).set({ onHold }).where(eq(users.id, id));
 
   describe("visibility", () => {
     it("a withdrawn Lecture disappears from every public result and the Admin queue", async () => {
@@ -297,6 +302,27 @@ describe("proposal.withdraw", () => {
       });
     });
 
+    it("nor while a Lecture there is hidden because its proposer is On Hold", async () => {
+      const proposer = await account();
+      const place = await seedPlace(t.db, { status: "proposed", proposerId: proposer.id });
+      const other = await account();
+      const lectureId = await proposeLecture(other.client, place.id, "Kajian Orang Lain");
+      await setOnHold(other.id, true);
+      expect((await t.anonymous().place.detail({ id: place.id })).lectures).toEqual([]);
+
+      // Says why, but not whose Lecture it is or what it contains.
+      await expect(
+        proposer.client.proposal.withdraw({ kind: "place", id: place.id }),
+      ).rejects.toMatchObject({
+        code: "CONFLICT",
+        message:
+          "Tempat ini masih dipakai kajian yang sedang tidak ditampilkan, jadi tidak bisa ditarik",
+      });
+
+      await t.admin().admin.onHold.restore({ userId: other.id });
+      expect((await t.anonymous().share.lecture({ id: lectureId })).place.id).toBe(place.id);
+    });
+
     it("a Lecture proposed at the same moment never ends up at a withdrawn Place", async () => {
       const proposer = await account();
       for (let i = 0; i < 5; i++) {
@@ -475,6 +501,61 @@ describe("proposal.withdraw", () => {
 
       await proposer.proposal.withdraw({ kind: "edit_proposal", id: editProposal.id });
       expect(await speakerNames("Fulan")).toEqual([]);
+    });
+
+    it.each(["lecture", "exception", "edit_proposal"] as const)(
+      "%s hidden because its proposer is On Hold: the Speaker it uses stays",
+      async (kind) => {
+        const place = await seedPlace(t.db);
+        const proposer = await account();
+        const other = await account();
+        const id = await proposeLecture(proposer.client, place.id, "Kajian Keliru", [
+          newSpeaker("Fulan"),
+        ]);
+        const fulan = await speakerId("Fulan");
+        const lecture = await seedLecture(t.db, {
+          placeId: place.id,
+          pattern: { kind: "weekly", days: ["wednesday"] },
+        });
+        if (kind === "lecture") {
+          await proposeLecture(other.client, place.id, "Kajian Lain", [{ id: fulan }]);
+        } else if (kind === "exception") {
+          await seedException(t.db, {
+            lectureId: lecture.id,
+            occurrenceDate: WEDNESDAY,
+            kind: "speaker_changed",
+            speakerIds: [fulan],
+            proposerId: other.id,
+          });
+        } else {
+          await other.client.editProposal.proposeLecture({
+            lectureId: lecture.id,
+            speakers: [{ id: fulan }],
+          });
+        }
+        await setOnHold(other.id, true);
+
+        await proposer.client.proposal.withdraw({ kind: "lecture", id });
+
+        expect(await speakerNames("Fulan")).toEqual(["Fulan"]);
+      },
+    );
+
+    it("a Speaker used at a Place that is hidden because its proposer is On Hold stays", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = await account();
+      const other = await account();
+      const hidden = await seedPlace(t.db, { status: "proposed", proposerId: other.id });
+      const id = await proposeLecture(proposer.client, place.id, "Kajian Keliru", [
+        newSpeaker("Fulan"),
+      ]);
+      const third = t.user();
+      await proposeLecture(third, hidden.id, "Kajian Lain", [{ id: await speakerId("Fulan") }]);
+      await setOnHold(other.id, true);
+
+      await proposer.client.proposal.withdraw({ kind: "lecture", id });
+
+      expect(await speakerNames("Fulan")).toEqual(["Fulan"]);
     });
 
     it("follows merges: a pending Edit Proposal still names the merged Speaker", async () => {
