@@ -242,7 +242,7 @@ describe("share.lecture: a Proposal is confirmed on its own page", () => {
     expect(await status()).toBe("verified");
   });
 
-  it("the voter whose Confirmation makes it Rejected is told so; the page is gone afterwards", async () => {
+  it("the User whose Confirmation makes it Rejected is told so; the page is gone afterwards", async () => {
     const id = await proposeFarLecture();
     const reject = () =>
       t.user().confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });

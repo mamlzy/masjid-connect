@@ -23,7 +23,7 @@ const LECTURE = {
 } satisfies LectureInput;
 
 const ALREADY_VERIFIED =
-  "Data ini sudah Terverifikasi, jadi perubahannya perlu diusulkan lewat Usulan Edit";
+  "Data ini sudah Terverifikasi, jadi perbaikannya perlu dikirim lewat Usulan Edit";
 
 const PLACE = {
   kind: "building",
@@ -201,11 +201,11 @@ describe("correcting an own Proposal", () => {
       const proposer = t.user();
       const id = await proposeLecture(proposer, place.id);
       const untouched = await proposeLecture(proposer, place.id, { title: "Kajian Lain" });
-      const voter = t.user();
-      const secondVoter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
-      await secondVoter.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
-      await voter.confirmation.give({
+      const confirmer = t.user();
+      const secondConfirmer = t.user();
+      await confirmer.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
+      await secondConfirmer.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
+      await confirmer.confirmation.give({
         kind: "lecture",
         id: untouched,
         value: "correct",
@@ -242,7 +242,7 @@ describe("correcting an own Proposal", () => {
       expect(await counts("lecture", untouched)).toEqual({ correct: 1, incorrect: 0 });
       // The same Users can confirm the corrected data.
       expect(
-        await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 1 }),
+        await confirmer.confirmation.give({ kind: "lecture", id, value: "correct", revision: 1 }),
       ).toMatchObject({ status: "proposed", correct: 1, incorrect: 0 });
     });
 
@@ -315,8 +315,8 @@ describe("correcting an own Proposal", () => {
       const speaker = await seedSpeaker(t.db, { name: "Hasan Basri" });
       const proposer = t.user();
       const id = await proposeLecture(proposer, place.id, { speakers: [{ id: speaker.id }] });
-      const voter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
+      const confirmer = t.user();
+      await confirmer.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
 
       await expect(
         proposer.lecture.updateProposed({ ...LECTURE, id, speakers: [{ id: speaker.id }] }),
@@ -396,8 +396,8 @@ describe("correcting an own Proposal", () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
       const id = await proposeLecture(proposer, place.id);
-      const voter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
+      const confirmer = t.user();
+      await confirmer.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
 
       for (const [wrong, message] of [
         [{ pattern: { kind: "one_off", date: "2026-12-14" } }, "Tanggal sudah lewat"],
@@ -431,8 +431,8 @@ describe("correcting an own Proposal", () => {
         title: "Kajian Jumat",
         pattern: { kind: "weekly", days: ["friday"] },
       });
-      const voter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
+      const confirmer = t.user();
+      await confirmer.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
 
       const friday = {
         ...LECTURE,
@@ -541,8 +541,8 @@ describe("correcting an own Proposal", () => {
     it("changes name, kind, landmark and position; the time zone and Confirmations follow", async () => {
       const proposer = t.user();
       const id = await proposePlace(proposer);
-      const voter = t.user();
-      await voter.confirmation.give({ kind: "place", id, value: "incorrect", revision: 0 });
+      const confirmer = t.user();
+      await confirmer.confirmation.give({ kind: "place", id, value: "incorrect", revision: 0 });
       expect((await placePage(id)).timeZone).toBe("WIB");
 
       const result = await proposer.place.updateProposed({
@@ -609,8 +609,8 @@ describe("correcting an own Proposal", () => {
     it("a submit without any change is refused and keeps the Confirmations", async () => {
       const proposer = t.user();
       const id = await proposePlace(proposer);
-      const voter = t.user();
-      await voter.confirmation.give({ kind: "place", id, value: "correct", revision: 0 });
+      const confirmer = t.user();
+      await confirmer.confirmation.give({ kind: "place", id, value: "correct", revision: 0 });
       // The map in the form may give the unmoved pin back with a rounding error.
       const location = { lat: PLACE.location.lat + 1e-9, lng: PLACE.location.lng - 1e-9 };
 

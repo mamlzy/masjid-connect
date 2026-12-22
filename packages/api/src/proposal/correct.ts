@@ -15,7 +15,7 @@ export async function lockForCorrection(
   await lockOwnProposal(
     tx,
     proposal,
-    "Data ini sudah Terverifikasi, jadi perubahannya perlu diusulkan lewat Usulan Edit",
+    "Data ini sudah Terverifikasi, jadi perbaikannya perlu dikirim lewat Usulan Edit",
   );
 }
 

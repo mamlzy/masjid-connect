@@ -12,7 +12,7 @@ const CONSEQUENCE: Record<ProposalKind, string> = {
   lecture: "Kajian ini akan hilang dari peta dan semua daftar.",
   place: "Tempat ini akan hilang dari peta dan pencarian.",
   exception: "Perubahan ini akan hilang, dan Sesi kembali ke jadwal biasanya.",
-  edit_proposal: "Usulan perubahan ini akan hilang. Data yang sekarang tetap berlaku.",
+  edit_proposal: "Usulan Edit ini akan hilang. Data yang sekarang tetap berlaku.",
 };
 
 /**

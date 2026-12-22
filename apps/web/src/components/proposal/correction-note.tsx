@@ -2,7 +2,7 @@
 export function CorrectionNote() {
   return (
     <p className="text-muted-foreground text-sm">
-      Perubahanmu langsung tampil. Konfirmasi yang sudah masuk dihapus dan dihitung lagi dari nol.
+      Perbaikanmu langsung tampil. Konfirmasi yang sudah masuk dihapus dan dihitung lagi dari nol.
     </p>
   );
 }

@@ -18,7 +18,7 @@ const KINDS: { kind: NotificationKind; label: string; description: string }[] = 
   {
     kind: "schedule_change",
     label: "Jadwal berubah atau berhenti",
-    description: "Perubahan tetap pada kajian dari Tempat atau Pemateri yang kamu ikuti",
+    description: "Untuk seterusnya, pada kajian dari Tempat atau Pemateri yang kamu ikuti",
   },
   { kind: "reminder", label: "Pengingat", description: "1 jam sebelum Sesi yang kamu ikuti" },
   {

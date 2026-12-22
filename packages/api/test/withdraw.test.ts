@@ -356,15 +356,15 @@ describe("proposal.withdraw", () => {
     it("withdrawn Proposals do not count as Rejected or as contributions", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
-      const voter = t.user();
+      const confirmer = t.user();
       for (let i = 0; i < 3; i++) {
         const id = await proposeLecture(proposer, place.id, `Kajian Ditarik ${i}`);
-        await voter.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
+        await confirmer.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
         await proposer.proposal.withdraw({ kind: "lecture", id });
       }
       for (let i = 0; i < 2; i++) {
         const id = await proposeLecture(proposer, place.id, `Kajian Ditolak ${i}`);
-        await voter.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
+        await confirmer.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
         await t
           .admin()
           .admin.queue.decide({ kind: "lecture", id, decision: "reject", revision: 0 });
@@ -378,8 +378,8 @@ describe("proposal.withdraw", () => {
       expect(item!.proposer).toMatchObject({ verified: 0, rejected: 2 });
 
       expect((await proposer.myContributions.summary()).count).toMatchObject({ lecture: 0 });
-      // Only the "incorrect" votes on the Rejected Lectures agree with an outcome.
-      expect((await voter.myContributions.summary()).count).toMatchObject({ confirmation: 2 });
+      // Only the "incorrect" Confirmations on the Rejected Lectures agree with an outcome.
+      expect((await confirmer.myContributions.summary()).count).toMatchObject({ confirmation: 2 });
     });
   });
 

@@ -35,7 +35,7 @@ export function selectedDay(
 }
 
 /** DOM id of a day's tab or heading, which gets the focus when a shortcut opens that day. */
-export const dayElementId = (date: LocalDate) => `hari-${date}`;
+export const dayElementId = (date: LocalDate) => `day-${date}`;
 
 type OpenWeek = {
   /** `date` input of the open week; undefined = the current week. */
