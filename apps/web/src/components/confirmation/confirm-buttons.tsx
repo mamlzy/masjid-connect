@@ -21,14 +21,16 @@ export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
 
 /**
  * Give a Confirmation on one Proposal. When the status changes (Verified/Rejected), the
- * discovery data is refreshed too so labels and lists change right away.
+ * discovery data is refreshed too so labels and lists change right away. `onRejected` runs
+ * before that refresh, because the refresh can unmount the buttons with the Rejected data.
  */
-export function useGiveConfirmation() {
+export function useGiveConfirmation({ onRejected }: { onRejected?: () => void } = {}) {
   const queryClient = useQueryClient();
   return useMutation(
     orpc.confirmation.give.mutationOptions({
-      onSuccess: (result) =>
-        Promise.all([
+      onSuccess: (result) => {
+        if (result.status === "rejected") onRejected?.();
+        return Promise.all([
           queryClient.invalidateQueries({ queryKey: orpc.confirmation.key() }),
           result.status !== "proposed"
             ? Promise.all(
@@ -44,7 +46,8 @@ export function useGiveConfirmation() {
                 ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
               )
             : null,
-        ]),
+        ]);
+      },
     }),
   );
 }
@@ -55,16 +58,19 @@ export function ConfirmationButtons({
   summary,
   title = "Info ini benar?",
   className,
+  onRejected,
 }: {
   kind: TargetKind;
   summary: ConfirmationSummary;
   /** Question above the buttons, e.g. "Libur: info ini benar?". */
   title?: string;
   className?: string;
+  /** This User's Confirmation made the Proposal Rejected, so it is no longer public. */
+  onRejected?: () => void;
 }) {
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const location = useLocation();
-  const give = useGiveConfirmation();
+  const give = useGiveConfirmation({ onRejected });
   const counts = `${summary.correct} benar · ${summary.incorrect} tidak sesuai`;
 
   if (summary.myProposal) {

@@ -85,6 +85,10 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
   - lecture schedule per day Monday–Ahad, including Exceptions
   - a Confirmation button for Proposed data
   - the list of Speakers, Foto Jamaah / Foto Arsip (Community Photo / Archive Photo) tabs, an "Usulkan kajian" (propose a lecture) button
+- **Lecture page** (the link people share):
+  - schedule, Speakers, Place and upcoming Occurrences, with Share, Directions and calendar buttons
+  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations
+  - a User lands here after proposing a Lecture
 - **Saya hadir**: only for an Occurrence that is under way or over.
 - **Share to WhatsApp**, with an automatically generated preview image.
 - **Add to calendar**: a Google Calendar link and an .ics file.
