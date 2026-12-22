@@ -240,6 +240,32 @@ describe("push notifications", () => {
     return { place, ustadz, lecture };
   }
 
+  /** Tafsir Juz 'Amma, every Tuesday after Maghrib at Masjid Istiqlal with Ust. Ahmad Fauzan. */
+  async function tuesdayLecture() {
+    const place = await seedPlace(t.db, { name: "Masjid Istiqlal" });
+    const ustadz = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
+    const lecture = await seedLecture(t.db, {
+      placeId: place.id,
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["tuesday"] },
+      timing: { kind: "after_prayer", prayer: "maghrib" },
+      speakers: [ustadz.id],
+    });
+    return { place, ustadz, lecture };
+  }
+
+  /** Proposes this edit and has an Admin approve it. */
+  async function applyEdit(
+    input: Parameters<Client["editProposal"]["proposeLecture"]>[0],
+    proposer?: Client,
+  ) {
+    const someone = t.user();
+    const { editProposal } = await (proposer ?? someone).editProposal.proposeLecture(input);
+    await t
+      .admin()
+      .admin.queue.decide({ kind: "edit_proposal", id: editProposal.id, decision: "approve" });
+  }
+
   describe("Exceptions", () => {
     it("are announced to followers of the Place, the regular Speaker and the substitute Speaker", async () => {
       const { place, ustadz, lecture } = await wednesdayLecture();
@@ -413,31 +439,6 @@ describe("push notifications", () => {
   });
 
   describe("permanent schedule changes", () => {
-    /** Tafsir Juz 'Amma, every Tuesday after Maghrib at Masjid Istiqlal with Ust. Ahmad Fauzan. */
-    async function tuesdayLecture() {
-      const place = await seedPlace(t.db, { name: "Masjid Istiqlal" });
-      const ustadz = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
-      const lecture = await seedLecture(t.db, {
-        placeId: place.id,
-        title: "Tafsir Juz 'Amma",
-        pattern: { kind: "weekly", days: ["tuesday"] },
-        timing: { kind: "after_prayer", prayer: "maghrib" },
-        speakers: [ustadz.id],
-      });
-      return { place, ustadz, lecture };
-    }
-
-    /** Proposes this edit and has an Admin approve it. */
-    async function applyEdit(
-      input: Parameters<Client["editProposal"]["proposeLecture"]>[0],
-      proposer: Client = t.user(),
-    ) {
-      const { editProposal } = await proposer.editProposal.proposeLecture(input);
-      await t
-        .admin()
-        .admin.queue.decide({ kind: "edit_proposal", id: editProposal.id, decision: "approve" });
-    }
-
     it("a new day is announced to followers of the Place and the Speaker once Verified, once each", async () => {
       const { place, ustadz, lecture } = await tuesdayLecture();
       const followsPlace = { kind: "place" as const, id: place.id };
@@ -624,11 +625,28 @@ describe("push notifications", () => {
       it("a Lecture that was not public (On Hold proposer) is not announced", async () => {
         const place = await seedPlace(t.db);
         await follower([{ kind: "place", id: place.id }], "phone");
-        const lectureId = await proposeLecture(t.user({ onHold: true }), place.id);
+        const onHold = t.user({ onHold: true });
+        const lectureId = await proposeLecture(onHold, place.id);
         await t.admin().admin.lecture.discontinue({ id: lectureId });
         await tick();
         expect(submitted()).toEqual([]);
       });
+    });
+
+    it("an edit an Admin makes themselves is announced right away, not to that Admin", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      await follower([{ kind: "place", id: place.id }], "phone");
+      const admin = t.admin();
+      await admin.notification.subscribe(devices("admin"));
+      await admin.follow.add({ kind: "place", id: place.id });
+      await admin.editProposal.proposeLecture({
+        lectureId: lecture.id,
+        pattern: { kind: "weekly", days: ["wednesday"] },
+      });
+      await tick();
+      expect(submitted().filter((p) => p.title.startsWith("Jadwal berubah"))).toEqual([
+        expect.objectContaining({ to: "https://push.test/phone" }),
+      ]);
     });
 
     it("can be turned off on its own", async () => {
