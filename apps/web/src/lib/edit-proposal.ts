@@ -4,7 +4,7 @@ import type { Inputs, Outputs } from "@/lib/orpc";
 export type EditProposalSummary = Outputs["editProposal"]["list"][number];
 type CurrentLecture = Outputs["share"]["lecture"]["lecture"];
 
-/** Lecture form fields prefilled with the Lecture's current data, for an Edit Proposal. */
+/** Lecture form fields prefilled with the Lecture's current data, for an Edit Proposal or a correction. */
 export function fieldsFromLecture(lecture: CurrentLecture): LectureFields {
   const { pattern, timing } = lecture;
   return {
@@ -53,4 +53,13 @@ export function toEditInput(
     livestreamUrl: fields.livestreamUrl.trim(),
     notes: fields.notes.trim(),
   };
+}
+
+/** Validated fields as the `lecture.updateProposed` input; an empty optional field is cleared. */
+export function toCorrectionInput(
+  id: string,
+  fields: LectureFields,
+): Inputs["lecture"]["updateProposed"] {
+  const { placeId: _, ...input } = toInput("", fields);
+  return { ...input, id };
 }

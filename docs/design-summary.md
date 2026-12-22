@@ -39,6 +39,12 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
   - a Place that still has a Lecture cannot be withdrawn
   - new Speakers by the same User are withdrawn with it, once no Lecture, Exception or pending Edit Proposal uses them
   - for both rules, a Proposed entry that is hidden only because its proposer is On Hold still counts, so nothing is missing if an Admin restores that account
+- A proposer can correct ("Perbaiki usulan") their own Lecture or Place while it is Proposed. Once Verified, changes go through an Edit Proposal.
+  - every field of the proposal form can change, except which Place a Lecture is at; the time zone of a Place follows its position
+  - the change applies right away, and Confirmations start again from zero; a correction that changes nothing is refused and keeps them
+  - validation and the duplicate check are the same as for a new entry, leaving out the item itself
+  - it uses no daily limit, except for each new Speaker, and followers are not notified
+  - new Speakers it leaves unused are withdrawn, by the same rule as above
 - If a User enters data similar to an existing Proposed entry (same Place, same day, similar time), the system offers to give a Confirmation instead of creating a new entry.
 - Proposed data stays public, labelled "Belum terverifikasi" (not yet verified). A "verified only" filter is available.
 - An Exception is shown straight away as community information, provided that:
@@ -94,13 +100,13 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Place detail**:
   - photos, Ikuti / Rute / Bagikan (Follow / Directions / Share) buttons, prayer times
   - lecture schedule per day Monday–Ahad, including Exceptions, with week navigation (see below)
-  - a Confirmation button for Proposed data; its proposer can withdraw it instead
+  - a Confirmation button for Proposed data; its proposer can correct (Place and Lecture only) or withdraw it instead
   - the list of Speakers, Foto Jamaah / Foto Arsip (Community Photo / Archive Photo) tabs, an "Usulkan kajian" (propose a lecture) button
 - **Speaker page**: profile and the week's Occurrences at every Place, with week navigation.
 - **Week navigation** (Place, Speaker and My Lectures pages): previous/next week, the week's dates, and "Pekan ini" back to the current week, which is the default. On the Place and Speaker pages, an empty week offers the next non-cancelled Occurrence up to 120 days ahead ("Berikutnya: Sabtu, 9 Januari").
 - **Lecture page** (the link people share):
   - schedule, Speakers, Place and upcoming Occurrences, with Share, Directions and calendar buttons
-  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations and can withdraw it
+  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations and can correct or withdraw it
   - a User lands here after proposing a Lecture
 - **Saya hadir**: only for an Occurrence that is under way or over.
 - **Share to WhatsApp**, with an automatically generated preview image.

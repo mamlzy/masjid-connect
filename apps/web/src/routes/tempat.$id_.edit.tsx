@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { FACILITY_LABEL, PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
-import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Field,
   FieldDescription,
@@ -16,29 +15,49 @@ import { Input } from "@workspace/ui/components/input";
 import { ChevronLeft, LocateFixed } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { useConfirmationSummary } from "@/components/confirmation/confirm-buttons";
+import { NotYourProposal } from "@/components/proposal/not-your-proposal";
+import { PlaceForm } from "@/components/proposal/place-form";
 import { Choice, MultiChoice } from "@/components/proposal/schedule-fields";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { useRefreshAfterAction } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
 import { formatDistance, distanceMeters, type PlaceDetail } from "@/lib/place";
 
+import mapCss from "maplibre-gl/dist/maplibre-gl.css?url";
+
 const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
 
 type Facility = PlaceDetail["facilities"][number];
 type PlaceKind = PlaceDetail["kind"];
 
-/** Edit Proposal for a Verified Place: name, kind, position, landmark, facilities. */
+/**
+ * Edit Proposal for a Verified Place: name, kind, position, landmark, facilities. While the
+ * Place is still Proposed, its proposer corrects it here directly.
+ */
 export const Route = createFileRoute("/tempat/$id_/edit")({
   loader: async ({ context, params }) => {
     try {
-      await context.queryClient.ensureQueryData(placeDetail(params.id));
+      const place = await context.queryClient.ensureQueryData(placeDetail(params.id));
+      if (place.status === "verified") return { correcting: false };
+      const [summary] = await context.queryClient.ensureQueryData(
+        orpc.confirmation.view.queryOptions({ input: { kind: "place", ids: [params.id] } }),
+      );
+      return { correcting: summary?.myProposal ?? false };
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
       throw e;
     }
   },
-  head: () => ({ meta: [{ title: "Koreksi Tempat · Masjid Connect" }] }),
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: `${loaderData?.correcting ? "Perbaiki usulan" : "Koreksi Tempat"} · Masjid Connect`,
+      },
+    ],
+    links: loaderData?.correcting ? [{ rel: "stylesheet", href: mapCss }] : [],
+  }),
   component: EditPage,
 });
 
@@ -46,7 +65,9 @@ function EditPage() {
   const { id } = Route.useParams();
   const { data: place } = useQuery(placeDetail(id));
   const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
+  const proposal = useConfirmationSummary("place", [id]).get(id);
   if (!place) return null;
+  const correcting = place.status === "proposed" && proposal?.myProposal === true;
 
   let content: ReactNode;
   if (isPending) content = <p className="text-muted-foreground">Memuat…</p>;
@@ -57,14 +78,9 @@ function EditPage() {
         returnTo={`/tempat/${id}/edit`}
       />
     );
+  else if (correcting) content = <PlaceForm correcting={place} />;
   else if (place.status !== "verified") {
-    content = (
-      <Card>
-        <CardContent className="text-sm">
-          Tempat ini belum terverifikasi. Bila datanya salah, pilih “Tidak sesuai” di halamannya.
-        </CardContent>
-      </Card>
-    );
+    content = <NotYourProposal kind="place" id={id} />;
   } else content = <FormEdit place={place} isAdmin={me.role === "admin"} />;
 
   return (
@@ -79,7 +95,9 @@ function EditPage() {
           <ChevronLeft className="size-5" />
         </Link>
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight">Koreksi Tempat</h1>
+          <h1 className="text-xl font-extrabold tracking-tight">
+            {correcting ? "Perbaiki usulan" : "Koreksi Tempat"}
+          </h1>
           <p className="text-muted-foreground truncate text-[13px]">{place.name}</p>
         </div>
       </header>

@@ -20,11 +20,14 @@ export function SimilarLecturesPanel({
   list,
   onNotDuplicate,
   sending,
+  correcting = false,
 }: {
   placeId: string;
   list: SimilarLectures[];
   onNotDuplicate: () => void;
   sending: boolean;
+  /** The input corrects an own Proposal, which would then be the duplicate. */
+  correcting?: boolean;
 }) {
   const navigate = useNavigate();
   const give = useGiveConfirmation();
@@ -45,7 +48,9 @@ export function SimilarLecturesPanel({
             Sepertinya kajian ini sudah ada
           </h2>
           <p className="text-muted-foreground text-[13px]">
-            Bila sama, beri Konfirmasi saja agar cepat terverifikasi.
+            {correcting
+              ? "Bila sama, beri Konfirmasi di kajian itu lalu tarik usulanmu."
+              : "Bila sama, beri Konfirmasi saja agar cepat terverifikasi."}
           </p>
         </div>
       </div>

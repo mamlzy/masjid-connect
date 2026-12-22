@@ -1,50 +1,51 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { AUDIENCE_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { ScheduleFields, Choice } from "@/components/proposal/schedule-fields";
+import { useConfirmationSummary } from "@/components/confirmation/confirm-buttons";
+import { CorrectLecture } from "@/components/proposal/correct-lecture";
+import { LectureFormFields } from "@/components/proposal/lecture-form-fields";
+import { NotYourProposal } from "@/components/proposal/not-your-proposal";
+import { Choice } from "@/components/proposal/schedule-fields";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
-import { SpeakerPicker } from "@/components/proposal/speaker-picker";
 import { useRefreshAfterAction } from "@/lib/admin";
 import { fieldsFromLecture, toEditInput } from "@/lib/edit-proposal";
-import {
-  validateFields,
-  type Audience,
-  type LectureFields,
-  type FieldErrors,
-} from "@/lib/lecture-proposal";
+import { validateFields, type LectureFields, type FieldErrors } from "@/lib/lecture-proposal";
 import { orpc, type Outputs } from "@/lib/orpc";
 
 type LecturePage = Outputs["share"]["lecture"];
 
 const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { id } });
 
-/** Edit Proposal for a Verified Lecture: a permanent change, or "no longer held". */
+/**
+ * Edit Proposal for a Verified Lecture: a permanent change, or "no longer held". While the
+ * Lecture is still Proposed, its proposer corrects it here directly.
+ */
 export const Route = createFileRoute("/kajian/$id_/edit")({
   loader: async ({ context, params }) => {
     try {
-      await context.queryClient.ensureQueryData(lectureQuery(params.id));
+      const { lecture } = await context.queryClient.ensureQueryData(lectureQuery(params.id));
+      if (lecture.status === "verified") return { correcting: false };
+      const [summary] = await context.queryClient.ensureQueryData(
+        orpc.confirmation.view.queryOptions({ input: { kind: "lecture", ids: [params.id] } }),
+      );
+      return { correcting: summary?.myProposal ?? false };
     } catch (e) {
       const code = (e as { code?: string }).code;
       if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
       throw e;
     }
   },
-  head: () => ({ meta: [{ title: "Usulkan perubahan · Masjid Connect" }] }),
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: `${loaderData?.correcting ? "Perbaiki usulan" : "Usulkan perubahan"} · Masjid Connect`,
+      },
+    ],
+  }),
   component: EditPage,
 });
 
@@ -52,7 +53,9 @@ function EditPage() {
   const { id } = Route.useParams();
   const { data } = useQuery(lectureQuery(id));
   const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
+  const proposal = useConfirmationSummary("lecture", [id]).get(id);
   if (!data) return null;
+  const correcting = data.lecture.status === "proposed" && proposal?.myProposal === true;
 
   let content: ReactNode;
   if (isPending) content = <p className="text-muted-foreground">Memuat…</p>;
@@ -63,15 +66,9 @@ function EditPage() {
         returnTo={`/kajian/${id}/edit`}
       />
     );
+  else if (correcting) content = <CorrectLecture data={data} />;
   else if (data.lecture.status !== "verified") {
-    content = (
-      <Card>
-        <CardContent className="text-sm">
-          Kajian ini belum terverifikasi. Bila datanya salah, pilih “Tidak sesuai” di halaman
-          Tempat-nya.
-        </CardContent>
-      </Card>
-    );
+    content = <NotYourProposal kind="lecture" id={id} />;
   } else content = <FormEdit data={data} isAdmin={me.role === "admin"} />;
 
   return (
@@ -86,7 +83,9 @@ function EditPage() {
           <ChevronLeft className="size-5" />
         </Link>
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold tracking-tight">Usulkan perubahan</h1>
+          <h1 className="text-xl font-extrabold tracking-tight">
+            {correcting ? "Perbaiki usulan" : "Usulkan perubahan"}
+          </h1>
           <p className="text-muted-foreground truncate text-[13px]">
             {data.lecture.title} · {data.place.name}
           </p>
@@ -185,62 +184,7 @@ function FormEdit({
           </CardContent>
         </Card>
       ) : (
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="title">Judul</FieldLabel>
-            <Input
-              id="title"
-              value={fields.title}
-              aria-invalid={errors.title ? true : undefined}
-              onValueChange={(title) => update({ title })}
-            />
-            <FieldError>{errors.title}</FieldError>
-          </Field>
-          <ScheduleFields fields={fields} errors={errors} today={today} update={update} />
-          <FieldSet>
-            <FieldLegend>Pemateri tetap</FieldLegend>
-            <SpeakerPicker
-              value={fields.speakers}
-              onChange={(speakers) => update({ speakers })}
-              errors={errors}
-            />
-          </FieldSet>
-          <FieldSet>
-            <FieldLegend>Lainnya</FieldLegend>
-            <Field>
-              <FieldLabel htmlFor="topic">Tema atau kitab</FieldLabel>
-              <Input id="topic" value={fields.topic} onValueChange={(topic) => update({ topic })} />
-            </Field>
-            <Choice
-              label="Audiens"
-              selected={fields.audience}
-              options={AUDIENCE_LABEL}
-              onChange={(audience: Audience) => update({ audience })}
-            />
-            <Field>
-              <FieldLabel htmlFor="livestream-url">Link live</FieldLabel>
-              <Input
-                id="livestream-url"
-                type="url"
-                inputMode="url"
-                placeholder="https://youtube.com/…"
-                value={fields.livestreamUrl}
-                aria-invalid={errors.livestreamUrl ? true : undefined}
-                onValueChange={(livestreamUrl) => update({ livestreamUrl })}
-              />
-              <FieldError>{errors.livestreamUrl}</FieldError>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="notes">Catatan</FieldLabel>
-              <Textarea
-                id="notes"
-                placeholder="Misal: khusus pekan pertama di lantai 2"
-                value={fields.notes}
-                onChange={(e) => update({ notes: e.target.value })}
-              />
-            </Field>
-          </FieldSet>
-        </FieldGroup>
+        <LectureFormFields fields={fields} errors={errors} today={today} update={update} />
       )}
 
       <div className="grid gap-2">

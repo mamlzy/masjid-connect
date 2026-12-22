@@ -16,10 +16,13 @@ export function SimilarPlacesPanel({
   list,
   onNotDuplicate,
   sending,
+  correcting = false,
 }: {
   list: SimilarPlaces[];
   onNotDuplicate: () => void;
   sending: boolean;
+  /** The input corrects an own Proposal, which would then be the duplicate. */
+  correcting?: boolean;
 }) {
   const navigate = useNavigate();
   const give = useGiveConfirmation();
@@ -40,7 +43,9 @@ export function SimilarPlacesPanel({
             Sepertinya Tempat ini sudah ada
           </h2>
           <p className="text-muted-foreground text-[13px]">
-            Bila sama, pakai Tempat itu saja agar tidak ganda.
+            {correcting
+              ? "Bila sama, tarik usulanmu dan pakai Tempat itu saja agar tidak ganda."
+              : "Bila sama, pakai Tempat itu saja agar tidak ganda."}
           </p>
         </div>
       </div>

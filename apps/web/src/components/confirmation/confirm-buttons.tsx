@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
-import { Button } from "@workspace/ui/components/button";
+import { Link, useLocation } from "@tanstack/react-router";
+import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { Check, X } from "lucide-react";
+import { Check, PencilLine, X } from "lucide-react";
 
 import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
@@ -44,7 +44,7 @@ export function useGiveConfirmation({ onRejected }: { onRejected?: () => void } 
 
 /**
  * "Benar" / "Tidak sesuai" buttons under a Proposal, with their counts. Its own proposer sees
- * that it is waiting, and can withdraw it.
+ * that it is waiting, and can withdraw it (or correct it, for a Lecture or Place).
  */
 export function ConfirmationButtons({
   kind,
@@ -76,6 +76,16 @@ export function ConfirmationButtons({
           Usulanmu · menunggu Konfirmasi jamaah ({counts})
         </p>
         <div className="flex flex-wrap gap-2">
+          {kind === "lecture" || kind === "place" ? (
+            <Link
+              to={kind === "lecture" ? "/kajian/$id/edit" : "/tempat/$id/edit"}
+              params={{ id: summary.id }}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <PencilLine />
+              Perbaiki usulan
+            </Link>
+          ) : null}
           <WithdrawProposal kind={kind} id={summary.id} onWithdrawn={onWithdrawn} />
         </div>
       </div>
