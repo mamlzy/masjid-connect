@@ -1,47 +1,8 @@
-import { CITIES, type CityId } from "@workspace/db/cities";
 import { Button } from "@workspace/ui/components/button";
-import { cn } from "@workspace/ui/lib/utils";
 import { LocateFixed, MapPinOff, X } from "lucide-react";
 
+import { CityChoice } from "@/components/city-choice";
 import { Ornament } from "@/components/ornamen";
-
-/** Chips for the six selectable cities. */
-export function CityChoice({
-  city,
-  select,
-  className,
-}: {
-  city: CityId | null;
-  select: (city: CityId) => void;
-  className?: string;
-}) {
-  return (
-    <fieldset
-      aria-label="Kota"
-      className={cn("m-0 flex flex-wrap gap-1.5 border-0 p-0", className)}
-    >
-      {CITIES.map((option) => {
-        const active = option.id === city;
-        return (
-          <button
-            key={option.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => select(option.id)}
-            className={cn(
-              "rounded-full border px-3 py-1.5 text-xs font-bold",
-              active
-                ? "bg-foreground text-background border-transparent"
-                : "bg-card text-foreground border-border",
-            )}
-          >
-            {option.name}
-          </button>
-        );
-      })}
-    </fieldset>
-  );
-}
 
 /**
  * No active location yet. Location permission is asked only from the button here (with
@@ -54,7 +15,7 @@ export function AskLocation({
 }: {
   rejected: boolean;
   requestPermission: () => void;
-  selectCity: (city: CityId) => void;
+  selectCity: (city: string) => void;
 }) {
   return (
     <section className="bg-card shadow-soft relative mx-4 mt-4 overflow-hidden rounded-xl border p-4">
@@ -62,11 +23,11 @@ export function AskLocation({
       <div className="relative grid gap-3">
         <div>
           <h2 className="text-[15px] font-extrabold tracking-tight">
-            {rejected ? "Pilih kotamu" : "Kajian di dekatmu"}
+            {rejected ? "Pilih kota atau kabupatenmu" : "Kajian di dekatmu"}
           </h2>
           <p className="text-muted-foreground mt-0.5 text-[13px]">
             {rejected
-              ? "Izin lokasi ditolak. Pilih kota supaya kami bisa menampilkan kajian di sekitarnya."
+              ? "Izin lokasi ditolak. Pilih kota atau kabupaten supaya kami bisa menampilkan kajian di sekitarnya."
               : "Izinkan lokasi untuk melihat kajian hari ini yang paling dekat."}
           </p>
         </div>
@@ -78,7 +39,9 @@ export function AskLocation({
         )}
         <div className="grid gap-1.5">
           {rejected ? null : (
-            <span className="text-muted-foreground text-xs font-semibold">Atau pilih kota</span>
+            <span className="text-muted-foreground text-xs font-semibold">
+              Atau pilih kota/kabupaten
+            </span>
           )}
           <CityChoice city={null} select={selectCity} />
         </div>
