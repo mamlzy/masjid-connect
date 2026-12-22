@@ -87,8 +87,12 @@ const hasLectureChip = (f: MapFilter = {}) =>
 /** From this zoom on, the map shows every Place as a pin without clustering. */
 export const NO_CLUSTER_ZOOM = 14;
 
-/** Cluster merge distance in screen pixels (MapLibre 512 px tiles). */
-const RADIUS_CLUSTER_PX = 50;
+/**
+ * Largest width and height of a cluster in screen pixels (MapLibre 512 px tiles). A tap zooms in
+ * two levels, so a cluster's nearest matching Place is then at most 160 px from the centre: on
+ * screen on a phone. The biggest cluster circle is 62 px wide.
+ */
+const CLUSTER_CELL_PX = 80;
 
 /** Pin limit per request, so very dense viewports stay light. */
 const MAX_PINS = 1000;
@@ -179,17 +183,16 @@ async function fetchPins(db: Db, where: SQL, lecturePlaces: string[]): Promise<P
 }
 
 /**
- * Server-side clustering. Places are first snapped to a fine grid (a quarter of the radius)
- * so the number of points is bounded by screen size, not by the number of Places; then cells
- * within the radius are merged with DBSCAN. A cluster containing `lecturePlaces` is positioned
- * at their centre, so zooming in on it leads to them. `id` is only meaningful when count = 1.
+ * Server-side clustering: one cluster per grid cell, so it can never grow past CLUSTER_CELL_PX
+ * however dense the Places are. (Merging neighbours by distance chains a whole city into one.)
+ * The grid is fixed to the world, so clusters stay the same while the map is panned. A cluster
+ * containing `lecturePlaces` is positioned at their centre, so zooming in on it leads to them.
+ * `id` is only meaningful when count = 1.
  */
 async function cluster(db: Db, where: SQL, zoom: number, lecturePlaces: string[]) {
-  const radius = (360 / 2 ** zoom) * (RADIUS_CLUSTER_PX / 512);
-  const cell = radius / 4;
+  const cell = (360 / 2 ** zoom) * (CLUSTER_CELL_PX / 512);
   const { rows } = await db.transaction(async (tx) => {
-    // The planner assumes one cell per Place, so it overrates DBSCAN and spends ~300 ms on JIT
-    // compilation at country zoom, for a query that runs in under 100 ms without it.
+    // The planner overrates this query and may spend longer on JIT compilation than on running it.
     await tx.execute(sql`SET LOCAL jit = off`);
     return tx.execute<{
       count: number;
@@ -202,28 +205,15 @@ async function cluster(db: Db, where: SQL, zoom: number, lecturePlaces: string[]
       SELECT ${places.id} AS id, ST_X(${places.location}) AS lng, ST_Y(${places.location}) AS lat
       FROM ${places}
       WHERE ${where}
-    ), cells AS (
-      SELECT count(*)::int AS count,
-             count(matching.id)::int AS with_lecture,
-             sum(lng) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lng,
-             sum(lat) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lat,
-             avg(lng) AS lng,
-             avg(lat) AS lat,
-             min(visible.id::text) AS id
-      FROM visible
-      LEFT JOIN unnest(${sql.param(lecturePlaces)}::uuid[]) AS matching(id) USING (id)
-      GROUP BY round(lng / ${cell}::float8), round(lat / ${cell}::float8)
-    ), clusters AS (
-      SELECT *, ST_ClusterDBSCAN(ST_Point(lng, lat), eps := ${radius}, minpoints := 1) OVER () AS cid
-      FROM cells
     )
-    SELECT sum(count)::int AS count,
-           sum(with_lecture)::int AS "withLecture",
-           coalesce(sum(lecture_lng) / nullif(sum(with_lecture), 0), avg(lng)) AS lng,
-           coalesce(sum(lecture_lat) / nullif(sum(with_lecture), 0), avg(lat)) AS lat,
-           min(id) AS id
-    FROM clusters
-    GROUP BY cid
+    SELECT count(*)::int AS count,
+           count(matching.id)::int AS "withLecture",
+           coalesce(avg(lng) FILTER (WHERE matching.id IS NOT NULL), avg(lng)) AS lng,
+           coalesce(avg(lat) FILTER (WHERE matching.id IS NOT NULL), avg(lat)) AS lat,
+           min(visible.id::text) AS id
+    FROM visible
+    LEFT JOIN unnest(${sql.param(lecturePlaces)}::uuid[]) AS matching(id) USING (id)
+    GROUP BY floor(lng / ${cell}::float8), floor(lat / ${cell}::float8)
   `);
   });
   return rows.map((r) => ({ ...r, lng: Number(r.lng), lat: Number(r.lat) }));

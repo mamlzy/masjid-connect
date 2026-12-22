@@ -295,6 +295,32 @@ describe("map.places", () => {
       expect(live.lat).toBeCloseTo(-6.17, 2);
     });
 
+    it("keeps clusters small on screen when Places form an unbroken chain", async () => {
+      // 2.2 km apart in every direction, all over Jabodetabek; at zoom 10 that is about 29 px.
+      const rows = Array.from({ length: 30 }, (_, row) => -6.65 + row * 0.02);
+      const chain = rows.flatMap((y) =>
+        Array.from({ length: 28 }, (_, column) => ({ location: { x: 106.53 + column * 0.02, y } })),
+      );
+      const seeded = await seedPlace(t, ...chain);
+      const corners = [seeded.at(0)!, seeded.at(-1)!];
+      for (const { id } of corners) await seedLecture(t.db, { placeId: id });
+
+      const { clusters, places: pins } = await t
+        .anonymous()
+        .map.places({ bounds: JABODETABEK, zoom: 10 });
+
+      const matching = clusters.filter((cluster) => cluster.withLecture > 0);
+      expect(matching.map((cluster) => cluster.withLecture)).toEqual([1, 1]);
+      // Each one is on its own Lecture's Place, not midway between the two.
+      expect(matching.map((cluster) => cluster.location.lng.toFixed(2)).toSorted()).toEqual([
+        "106.53",
+        "107.07",
+      ]);
+      expect(clusters.length).toBeGreaterThan(30);
+      const total = clusters.reduce((sum, cluster) => sum + cluster.count, 0);
+      expect(total + pins.length).toBe(chain.length);
+    });
+
     it("splits a cluster into pins when zoomed in", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
 
