@@ -155,6 +155,24 @@ describe("Lecture Edit Proposal", () => {
   const queueDetails = async () =>
     (await t.admin().admin.queue.list({ kind: "edit_proposal" })).map((item) => item.details);
 
+  it.each([
+    { kind: "weekly" as const, days: ["wednesday" as const] },
+    { kind: "monthly" as const, day: "saturday" as const, weeksOfMonth: [1, 3] },
+    { kind: "one_off" as const, date: THURSDAY },
+  ])("an unchanged $kind schedule is not part of the proposal", async (pattern) => {
+    const place = await seedPlace(t.db);
+    const lecture = await seedLecture(t.db, { placeId: place.id, title: "Lama", pattern });
+    await t.user().editProposal.proposeLecture({
+      lectureId: lecture.id,
+      title: "Baru",
+      pattern,
+      timing: { kind: "fixed", time: "19:30" },
+    });
+    expect(await publicDetails(lecture.id)).toEqual([
+      [{ label: "Judul", old: "Lama", new: "Baru" }],
+    ]);
+  });
+
   describe("live link and notes", () => {
     it("changing both shows the old and new values, and applies once Verified", async () => {
       const { lecture } = await prepareWithLive();

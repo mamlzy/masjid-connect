@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { ORPCError } from "@orpc/server";
 import {
   placeKind,
@@ -88,7 +90,8 @@ export const PlaceEditProposalSchema = z.object({
 
 const UNCHANGED = "Tidak ada yang berubah dari data sekarang";
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Ignores key order: `jsonb` columns come back with their keys reordered. */
+const same = isDeepStrictEqual;
 
 /** Data may only be edited once Verified (GLOSSARY: Edit Proposal). */
 function requireVerified(status: string) {
