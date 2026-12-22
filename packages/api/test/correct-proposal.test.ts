@@ -204,7 +204,12 @@ describe("correcting an own Proposal", () => {
       const confirmer = t.user();
       const secondConfirmer = t.user();
       await confirmer.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
-      await secondConfirmer.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
+      await secondConfirmer.confirmation.give({
+        kind: "lecture",
+        id,
+        value: "incorrect",
+        revision: 0,
+      });
       await confirmer.confirmation.give({
         kind: "lecture",
         id: untouched,
