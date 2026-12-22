@@ -9,6 +9,7 @@
     "./dev": "./src/dev/index.ts",
     "./samples": "./src/samples.ts",
     "./cities": "./src/cities.ts",
+    "./city-list": "./src/city-list.ts",
     "./honorifics": "./src/honorifics.ts",
     "./notifications": "./src/notifications.ts",
     "./badges": "./src/badges.ts",

@@ -92,11 +92,12 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Map** (variant B):
   - MapLibre + OpenFreeMap (Liberty style, recoloured to the green palette)
   - Places drawn as their own layer with pins and clusters; other POIs dimmed
+  - a number on a cluster counts its Places with a Lecture matching the chips; a cluster without one is small, faded and unnumbered
   - a Place and address search box (Photon) above the filter chips; picking a result flies the map there
   - filter chips and a bottom sheet with the list of lectures
 - **Search**: one typo-tolerant search box. Results are grouped into Speakers, Places and Lectures (title/theme/book), with the nearest sorted first.
 - **My Lectures** (variant C): a timeline per day and per prayer time, holding Occurrences from the Speakers and Places the User **Follows**, with a "Saya hadir" (I attended) button.
-- **Profile**: Attendance history, My Contributions and Badges, display name, chosen city, light/dark/system theme, and notification settings.
+- **Profile**: Attendance history, My Contributions and Badges, display name, chosen kabupaten/kota, light/dark/system theme, and notification settings.
 - **Place detail**:
   - photos, Ikuti / Rute / Bagikan (Follow / Directions / Share) buttons, prayer times
   - lecture schedule per day Monday–Ahad, including Exceptions, with week navigation (see below)
@@ -133,7 +134,10 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
   - on iOS it only works after the PWA is installed
 - **Fill from a poster**: OCR in the browser (tesseract.js), matched against day/date/time/"ba'da …" patterns and Speaker aliases. The result is always a filled-in form that the User must check before submitting.
 - **Location**:
-  - if location permission is denied, the User picks a city (Jakarta, Bogor, Depok, Tangerang, Bekasi, Bandung) and the choice is saved
+  - if location permission is denied, the User picks any Indonesian kabupaten/kota and the choice is saved: six shortcuts (Jakarta, Bogor, Depok, Tangerang, Bekasi, Bandung) plus a search field over the full list, which runs in the browser
+  - prayer times and "today" follow the chosen area's time zone; Search sorts by distance from its centre
+  - with GPS on, Home names the nearest kabupaten/kota ("Sekitar Surabaya")
+  - the list is static, generated from OpenStreetMap (`pnpm cities:generate`). A centre is the administrative centre or main town where OSM has one
   - every 14 days a small dismissible banner appears, with a guide to turning location on in the browser settings (browsers do not allow the permission popup to appear again after it was denied)
 - **Admin panel** at `/admin`: verification queue, Reports, Speaker photo review, Speaker merging, On Hold status, and threshold settings.
 - Language: Bahasa Indonesia only.

@@ -1,6 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CITIES } from "@workspace/db/cities";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -9,6 +8,7 @@ import { BookOpen, LoaderCircle, MapPin, Search, SearchX, X } from "lucide-react
 import { useEffect, useState, type ReactNode } from "react";
 
 import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { useChosenCityCenter } from "@/lib/active-location";
 import { orpc } from "@/lib/orpc";
 import { formatDistance, speakerName } from "@/lib/place";
 import type { SearchResult } from "@/lib/speaker";
@@ -30,10 +30,8 @@ export const Route = createFileRoute("/cari")({
 /** Location for sorting results: GPS when already allowed, otherwise the chosen city. */
 function useSearchLocation() {
   const gps = useVisitorLocation();
-  const { data: me } = useQuery(orpc.profile.me.queryOptions());
-  if (gps) return gps;
-  const city = CITIES.find((option) => option.id === me?.city);
-  return city ? { lng: city.center.x, lat: city.center.y } : undefined;
+  const city = useChosenCityCenter();
+  return gps ?? city ?? undefined;
 }
 
 function SearchPage() {

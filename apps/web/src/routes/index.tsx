@@ -7,8 +7,9 @@ import { BadgeCheck, LocateFixed, Radio } from "lucide-react";
 import type * as React from "react";
 import { useState } from "react";
 
+import { CityChoice } from "@/components/city-choice";
 import { HomeHeader, type DisplayedPrayer } from "@/components/home/home-header";
-import { LocationBanner, AskLocation, CityChoice } from "@/components/home/location-picker";
+import { LocationBanner, AskLocation } from "@/components/home/location-picker";
 import {
   NearbyOccurrenceCard,
   OccurrenceHighlight,
@@ -16,7 +17,7 @@ import {
   type NearbyOccurrence,
 } from "@/components/home/nearby-occurrence-card";
 import { Ornament } from "@/components/ornamen";
-import { locationBannerVisible, locationName, useActiveLocation } from "@/lib/active-location";
+import { locationBannerVisible, useActiveLocation } from "@/lib/active-location";
 import { filterFromChip, dayChoices, type Chip } from "@/lib/filter-chip";
 import { orpc } from "@/lib/orpc";
 import { useVisitorZone } from "@/lib/use-location";
@@ -70,11 +71,8 @@ function Home() {
       ? toDisplay(nextPrayer(data.center, new Date(now)))
       : toDisplay({ ...data.nextPrayer, at: new Date(data.nextPrayer.at) });
 
-  const locationLabel = location.location
-    ? locationName(location.location)
-    : location.permission === "checking"
-      ? "Mencari lokasi…"
-      : null;
+  const locationLabel =
+    location.name ?? (location.permission === "checking" ? "Mencari lokasi…" : null);
 
   const bannerVisible =
     location.permission === "denied" &&

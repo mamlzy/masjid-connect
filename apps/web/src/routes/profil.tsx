@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CITIES } from "@workspace/db/cities";
 import { THEME_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
@@ -10,6 +9,7 @@ import { useState, type ReactNode } from "react";
 
 import { AttendanceHistory } from "@/components/attendance-history";
 import { ContributionSummary } from "@/components/badges/badges";
+import { CityChoice } from "@/components/city-choice";
 import { InitialsAvatar } from "@/components/initials-avatar";
 import { NotificationSettings } from "@/components/notifications/notification-settings";
 import { authClient, signInWithGoogle } from "@/lib/auth-client";
@@ -112,25 +112,21 @@ function UserProfile({ me }: { me: MyProfile }) {
             save={(displayName) => update.mutate({ displayName })}
           />
           <ThemePicker theme={me.theme} select={(theme) => update.mutate({ theme })} />
-          <label className="grid gap-1.5">
-            <span className="text-sm font-bold">Kota pilihan</span>
-            <select
-              className="border-border bg-card h-10 rounded-lg border px-3"
-              value={me.city ?? ""}
-              onChange={(e) =>
-                update.mutate({
-                  city: CITIES.find((city) => city.id === e.target.value)?.id ?? null,
-                })
-              }
-            >
-              <option value="">Belum dipilih</option>
-              {CITIES.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="grid gap-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold">Kota atau kabupaten</span>
+              {me.city ? (
+                <button
+                  type="button"
+                  onClick={() => update.mutate({ city: null })}
+                  className="text-muted-foreground text-xs font-semibold underline-offset-4 hover:underline"
+                >
+                  Hapus pilihan
+                </button>
+              ) : null}
+            </div>
+            <CityChoice city={me.city} select={(city) => update.mutate({ city })} />
+          </div>
           {update.isError ? <p className="text-destructive text-sm">Gagal menyimpan.</p> : null}
         </CardContent>
       </Card>

@@ -1,0 +1,61 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "79edfcae-4b64-4388-b98d-59f881557274",
+  "prevIds": [
+    "2b0b3974-3ee0-49e8-80c7-1b1ad3a8715d"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "users",
+        "city"
+      ],
+      "writes": [
+        "s|colprop|public.users.city.type",
+        "s|colprop|public.users.city.default"
+      ],
+      "reads": [
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.users.city"
+      ],
+      "sqlHash": "04d176989d87efeb"
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "user_city"
+      ],
+      "writes": [
+        "s|enum|public.user_city",
+        "n|enum|public.user_city",
+        "e|enum|public.user_city",
+        "n|type|public.user_city"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"user_city\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"users\",\"city\"]",
+      "set": {
+        "type": "text",
+        "typeSchema": null
+      }
+    }
+  ]
+}

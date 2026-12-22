@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "osm:import": "tsx src/osm/cli.ts",
+    "cities:generate": "tsx src/osm/cities-cli.ts",
     "archive-photos:sync": "tsx src/photo/cli.ts"
   },
   "dependencies": {

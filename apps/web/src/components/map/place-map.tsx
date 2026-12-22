@@ -26,7 +26,10 @@ export interface MapPin {
 }
 
 export interface MapCluster {
+  /** All Places in the cluster. */
   count: number;
+  /** Places with a matching Lecture: the label. 0: small and faded, no label. */
+  withLecture: number;
   location: { lng: number; lat: number };
 }
 
@@ -51,7 +54,7 @@ interface Props {
 }
 
 const SOURCE = "places";
-const TAP_LAYERS = ["place-cluster", "place-pin"];
+const TAP_LAYERS = ["place-cluster-faded", "place-cluster", "place-pin"];
 /** Padding when fitting to area bounds, so the area's edges don't touch the map's edges. */
 const BOUNDS_PADDING = 32;
 
@@ -138,7 +141,7 @@ export function PlaceMap(props: Props) {
           { layers: TAP_LAYERS },
         );
         if (!feature) return current.current.onSelect(null);
-        if (feature.layer.id === "place-cluster" && feature.geometry.type === "Point") {
+        if ("count" in feature.properties && feature.geometry.type === "Point") {
           const [lng, lat] = feature.geometry.coordinates as [number, number];
           map.easeTo({ center: [lng, lat], zoom: map.getZoom() + 2 });
           return;
@@ -238,7 +241,7 @@ function toGeoJson(places: MapPin[], clusters: MapCluster[]): DataGeoJson {
       ...clusters.map((c) => ({
         type: "Feature" as const,
         geometry: { type: "Point" as const, coordinates: [c.location.lng, c.location.lat] },
-        properties: { count: c.count },
+        properties: { count: c.count, withLecture: c.withLecture },
       })),
       ...places.map((place) => ({
         type: "Feature" as const,
@@ -259,15 +262,32 @@ function addPlaceLayers(style: Style, p: Props): Style {
   const colors = MAP_COLORS[p.theme];
   const proposal = ["==", ["get", "status"], "proposed"];
   const hasLecture = ["==", ["get", "hasLecture"], true];
+  const isCluster = ["has", "count"];
+  const clusterWithLecture = ["all", isCluster, [">", ["get", "withLecture"], 0]];
   const layers: Layer[] = [
+    // Clusters without a matching Lecture come first, so the others are drawn above them.
+    {
+      id: "place-cluster-faded",
+      type: "circle",
+      source: SOURCE,
+      filter: ["all", isCluster, ["==", ["get", "withLecture"], 0]],
+      paint: {
+        "circle-color": colors.primary,
+        "circle-radius": ["step", ["get", "count"], 8, 100, 10, 1000, 12],
+        "circle-opacity": 0.35,
+        "circle-stroke-color": colors.surface,
+        "circle-stroke-width": 2,
+        "circle-stroke-opacity": 0.6,
+      },
+    },
     {
       id: "place-cluster",
       type: "circle",
       source: SOURCE,
-      filter: ["has", "count"],
+      filter: clusterWithLecture,
       paint: {
         "circle-color": colors.primary,
-        "circle-radius": ["step", ["get", "count"], 17, 10, 21, 100, 26, 1000, 31],
+        "circle-radius": ["step", ["get", "withLecture"], 17, 10, 21, 100, 26, 1000, 31],
         "circle-stroke-color": colors.surface,
         "circle-stroke-width": 3,
       },
@@ -276,9 +296,9 @@ function addPlaceLayers(style: Style, p: Props): Style {
       id: "place-cluster-count",
       type: "symbol",
       source: SOURCE,
-      filter: ["has", "count"],
+      filter: clusterWithLecture,
       layout: {
-        "text-field": ["to-string", ["get", "count"]],
+        "text-field": ["to-string", ["get", "withLecture"]],
         "text-font": BOLD_FONT,
         "text-size": 13,
         "text-allow-overlap": true,
@@ -296,7 +316,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
       id: "place-pin",
       type: "circle",
       source: SOURCE,
-      filter: ["!", ["has", "count"]],
+      filter: ["!", isCluster],
       // Pins with Lectures are drawn above other pins.
       layout: { "circle-sort-key": ["case", hasLecture, 1, 0] },
       paint: {
@@ -323,7 +343,7 @@ function addPlaceLayers(style: Style, p: Props): Style {
       type: "symbol",
       source: SOURCE,
       minzoom: 14,
-      filter: ["!", ["has", "count"]],
+      filter: ["!", isCluster],
       layout: {
         "text-field": ["get", "name"],
         "text-font": BOLD_FONT,

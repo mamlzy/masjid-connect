@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CITIES, CITY_IDS, type CityId } from "@workspace/db/cities";
+import { CITY_SHORTCUTS, type City } from "@workspace/db/cities";
 import { useCallback, useEffect, useState } from "react";
 
+import { nearestCity, shortCityName, useCityList } from "@/lib/cities";
 import { saveLocal, useLocalValue } from "@/lib/local-storage";
 import { orpc } from "@/lib/orpc";
-import { distanceMeters } from "@/lib/place";
 
 /**
  * Home's active location: the browser's coordinates when allowed, otherwise the chosen city
@@ -12,7 +12,7 @@ import { distanceMeters } from "@/lib/place";
  */
 export type ActiveLocation =
   | { kind: "coordinates"; lat: number; lng: number }
-  | { kind: "city"; city: CityId };
+  | { kind: "city"; city: string };
 
 /**
  * - `checking`: not known yet (SSR / before the Permissions API answers)
@@ -32,7 +32,31 @@ export function locationBannerVisible(dismissedAt: number | null, now: number): 
   return dismissedAt === null || now - dismissedAt >= LOCATION_BANNER_PAUSE_MS;
 }
 
+const isShortcut = (id: string) => CITY_SHORTCUTS.some((city) => city.id === id);
+
+/**
+ * Id of the chosen city: from the profile for a User, else the one saved in this browser.
+ * A saved id is trusted until the list has loaded, then dropped if the list doesn't have it.
+ */
+function useChosenCity(cities: readonly City[] | undefined): string | null {
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
+  const saved = useLocalValue(CITY_KEY);
+  const id = me?.city ?? saved;
+  if (!id || isShortcut(id) || !cities) return id;
+  return cities.some((city) => city.id === id) ? id : null;
+}
+
+/** Centre of the chosen city, or null. Loads the city list only for a city that needs it. */
+export function useChosenCityCenter(): { lat: number; lng: number } | null {
+  const id = useChosenCity(undefined);
+  const shortcut = CITY_SHORTCUTS.find((city) => city.id === id);
+  const cities = useCityList(id !== null && !shortcut);
+  const city = shortcut ?? cities?.find((option) => option.id === id);
+  return city ? { lat: city.center.y, lng: city.center.x } : null;
+}
+
 export function useActiveLocation() {
+  const cities = useCityList();
   const queryClient = useQueryClient();
   const myOccurrences = orpc.profile.me.queryOptions();
   const { data: me } = useQuery(myOccurrences);
@@ -92,10 +116,9 @@ export function useActiveLocation() {
     };
   }, [getPosition]);
 
-  const localCity = useLocalValue(CITY_KEY);
-  const city = me?.city ?? (CITY_IDS.includes(localCity as CityId) ? (localCity as CityId) : null);
+  const city = useChosenCity(cities);
 
-  const selectCity = (next: CityId) => {
+  const selectCity = (next: string) => {
     setManualCity(true);
     saveLocal(CITY_KEY, next);
     if (me) updateProfile.mutate({ city: next });
@@ -114,7 +137,8 @@ export function useActiveLocation() {
   return {
     permission,
     location,
-    city,
+    /** Name for the header, or null while there is no location. */
+    name: location && locationName(location, cities),
     /** Shows the browser's location permission prompt (only from a button), or goes back to GPS. */
     requestPermission: () => {
       setManualCity(false);
@@ -126,12 +150,14 @@ export function useActiveLocation() {
   };
 }
 
-/** "Jakarta" for a chosen city; for coordinates, the nearest selectable city within 30 km. */
-export function locationName(location: ActiveLocation): string {
-  if (location.kind === "city") return CITIES.find((city) => city.id === location.city)!.name;
-  const nearest = CITIES.map((city) => ({
-    name: city.name,
-    distance: distanceMeters(location, { lat: city.center.y, lng: city.center.x }),
-  })).toSorted((a, b) => a.distance - b.distance)[0]!;
-  return nearest.distance <= 30_000 ? `Sekitar ${nearest.name}` : "Lokasimu saat ini";
+/** "Jakarta" for a chosen city; for coordinates, the nearest kabupaten/kota. */
+function locationName(location: ActiveLocation, cities: readonly City[] | undefined): string {
+  if (location.kind === "city") {
+    const shortcut = CITY_SHORTCUTS.find((city) => city.id === location.city);
+    if (shortcut) return shortcut.name;
+    const city = cities?.find((option) => option.id === location.city);
+    return city && cities ? shortCityName(city, cities) : "Kota pilihanmu";
+  }
+  const nearest = cities && nearestCity(cities, location);
+  return nearest ? `Sekitar ${shortCityName(nearest, cities)}` : "Lokasimu saat ini";
 }

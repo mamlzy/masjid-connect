@@ -66,6 +66,7 @@ address search off. Tests never call Photon: they read the fixtures in
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
 | `pnpm osm:import`                   | import mosques and musallas from OpenStreetMap (see below)         |
+| `pnpm cities:generate`              | regenerate the kabupaten/kota list from OpenStreetMap (see below)  |
 | `pnpm archive-photos:sync`          | fetch Archive Photo attribution from Wikimedia Commons (see below) |
 
 `apps/web/src/routeTree.gen.ts` is committed. Only the TanStack Start Vite plugin writes it,
@@ -120,6 +121,16 @@ Places that disappeared from OSM are hidden unless they have a Lecture.
 - Run `pnpm db:setup` first. `pnpm osm:import --help` lists every option.
 
 The data is ODbL: `osm.attribution` returns the attribution the map must show.
+
+### Kabupaten/kota list
+
+`packages/db/src/city-list.ts` holds every kabupaten/kota a visitor can choose. It is
+generated and committed: `pnpm cities:generate` reads the same extract (same `--file` and
+`--redownload` options), then prints how many of the official 416 kabupaten and 98 kota it
+found and where each centre came from. Run it only when areas change, and check the diff:
+ids are stored in `users.city` and in browsers, so an existing id must not disappear.
+
+This list is ODbL too. The city search shows "© OpenStreetMap contributors" under its results.
 
 ## Photos
 

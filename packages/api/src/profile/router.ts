@@ -2,12 +2,13 @@ import { ORPCError } from "@orpc/server";
 import type { Db } from "@workspace/db";
 import { users } from "@workspace/db";
 import { BADGES } from "@workspace/db/badges";
-import { CITY_IDS, THEMES } from "@workspace/db/cities";
+import { THEMES } from "@workspace/db/cities";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { loadBadges } from "../badge/contributions.ts";
 import { BadgeKindSchema } from "../badge/router.ts";
+import { CityIdSchema, findCity } from "../city.ts";
 import type { User } from "../context.ts";
 import { requireLogin, publicProcedure } from "../procedures.ts";
 
@@ -17,7 +18,7 @@ export const MyProfileSchema = z.object({
   displayName: z.string(),
   role: z.enum(["user", "admin"]),
   theme: z.enum(THEMES),
-  city: z.enum(CITY_IDS).nullable(),
+  city: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
 
@@ -34,7 +35,8 @@ async function readProfile(db: Db, occurrence: User): Promise<MyProfile | null> 
     displayName: row.displayName,
     role: occurrence.role,
     theme: row.theme,
-    city: row.city,
+    // An id that a later version of the list dropped counts as not chosen.
+    city: row.city && findCity(row.city) ? row.city : null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -50,7 +52,7 @@ const update = requireLogin
     z.object({
       displayName: DisplayNameSchema.optional(),
       theme: z.enum(THEMES).optional(),
-      city: z.enum(CITY_IDS).nullable().optional(),
+      city: CityIdSchema.nullable().optional(),
     }),
   )
   .output(MyProfileSchema)
