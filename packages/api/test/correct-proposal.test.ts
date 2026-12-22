@@ -514,6 +514,29 @@ describe("correcting an own Proposal", () => {
     });
   });
 
+  describe("a proposer who became an Admin since", () => {
+    it("adds a new Speaker as Proposed, who is Verified together with the Lecture", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user({ id: "promoted" });
+      const id = await proposeLecture(proposer, place.id);
+      const admin = t.admin({ id: "promoted" });
+
+      await admin.lecture.updateProposed({ ...LECTURE, id, speakers: [newSpeaker("Fulan")] });
+
+      expect(await lecturePage(id)).toMatchObject({
+        status: "proposed",
+        speakers: [{ name: "Fulan", status: "proposed" }],
+      });
+
+      await admin.admin.queue.decide({ kind: "lecture", id, decision: "approve", revision: 1 });
+
+      expect(await lecturePage(id)).toMatchObject({
+        status: "verified",
+        speakers: [{ name: "Fulan", status: "verified" }],
+      });
+    });
+  });
+
   describe("place.updateProposed", () => {
     it("changes name, kind, landmark and position; the time zone and Confirmations follow", async () => {
       const proposer = t.user();

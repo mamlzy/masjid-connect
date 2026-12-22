@@ -263,6 +263,24 @@ describe("Lecture Edit Proposal", () => {
       });
     });
 
+    it.each([
+      [
+        { kind: "weekly" as const, days: ["tuesday" as const, "thursday" as const] },
+        { kind: "weekly" as const, days: ["thursday" as const, "tuesday" as const] },
+      ],
+      [
+        { kind: "monthly" as const, day: "sunday" as const, weeksOfMonth: [1, 3] },
+        { kind: "monthly" as const, day: "sunday" as const, weeksOfMonth: [3, 1] },
+      ],
+    ])("another order of days or weeks is not a change (%#)", async (pattern, reordered) => {
+      const place = await seedPlace(t.db);
+      const lecture = await seedLecture(t.db, { placeId: place.id, pattern });
+
+      await expect(
+        t.user().editProposal.proposeLecture({ lectureId: lecture.id, pattern: reordered }),
+      ).rejects.toMatchObject({ message: "Tidak ada yang berubah dari data sekarang" });
+    });
+
     it("clearing fields that are already empty is not a change", async () => {
       const { lecture } = await prepare();
       await expect(

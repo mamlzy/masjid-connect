@@ -571,6 +571,27 @@ describe("push notifications", () => {
       expect(submitted()).toEqual([]);
     });
 
+    it("the same days in another order are not announced", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      await follower([{ kind: "place", id: place.id }], "phone");
+      const propose = async (days: ("tuesday" | "thursday")[]) =>
+        (
+          await t.user().editProposal.proposeLecture({
+            lectureId: lecture.id,
+            pattern: { kind: "weekly", days },
+          })
+        ).editProposal.id;
+      const ids = [await propose(["tuesday", "thursday"]), await propose(["thursday", "tuesday"])];
+      for (const id of ids) {
+        await t.admin().admin.queue.decide({ kind: "edit_proposal", id, decision: "approve" });
+      }
+      await tick();
+
+      expect(submitted().map((p) => p.body)).toEqual([
+        "Kini Setiap Selasa & Kamis · Ba'da Maghrib, sebelumnya Setiap Selasa · Ba'da Maghrib · Masjid Istiqlal",
+      ]);
+    });
+
     it("the same change proposed twice is announced once", async () => {
       const { place, lecture } = await tuesdayLecture();
       await follower([{ kind: "place", id: place.id }], "phone");

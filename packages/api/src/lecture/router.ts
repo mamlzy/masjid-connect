@@ -30,6 +30,7 @@ import {
   latLng,
 } from "../visibility.ts";
 import { findSimilarLectures, SimilarLectureSchema } from "./duplicates.ts";
+import { samePattern } from "./pattern.ts";
 import { DaySchema, PrayerNameSchema } from "./schema.ts";
 
 const unique = <T>(xs: T[]) => [...new Set(xs)];
@@ -216,6 +217,8 @@ const updateProposed = requireLogin
         const speakerIds = await prepareSpeakers(tx, input.speakers, {
           proposer: context.user,
           now,
+          // Even if the User became an Admin since: the Lecture stays Proposed too.
+          newStatus: "proposed",
         });
         // The proposer cannot see hidden Speakers, so leaving them out does not remove them.
         const hidden = currentSpeakers.filter((speaker) => !speaker.visible);
@@ -253,26 +256,16 @@ function lectureColumns(input: Omit<z.infer<typeof LectureProposalSchema>, "plac
   } satisfies Partial<typeof lectures.$inferInsert>;
 }
 
-/** The pattern with its days or weeks in a fixed order, to compare two patterns. */
-function sortedPattern(pattern: Pattern): Pattern {
-  if (pattern.kind === "weekly") return { ...pattern, days: pattern.days.toSorted() };
-  if (pattern.kind === "one_off") return pattern;
-  return { ...pattern, weeksOfMonth: pattern.weeksOfMonth.toSorted() };
-}
-
-/** Whether the new values differ from the saved Lecture; the order of days or weeks is ignored. */
+/** Whether the new values differ from the saved Lecture. */
 function columnsChanged(
   lecture: typeof lectures.$inferSelect,
-  columns: ReturnType<typeof lectureColumns>,
+  { pattern, ...columns }: ReturnType<typeof lectureColumns>,
 ): boolean {
-  return Object.entries({ ...columns, pattern: sortedPattern(columns.pattern) }).some(
-    ([column, value]) =>
-      !isDeepStrictEqual(
-        value,
-        column === "pattern"
-          ? sortedPattern(lecture.pattern)
-          : lecture[column as keyof typeof columns],
-      ),
+  return (
+    !samePattern(pattern, lecture.pattern) ||
+    Object.entries(columns).some(
+      ([column, value]) => !isDeepStrictEqual(value, lecture[column as keyof typeof columns]),
+    )
   );
 }
 
@@ -335,12 +328,16 @@ export async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promis
 
 /**
  * Speaker ids in order: existing ones are checked (following merges), new ones are created as
- * Proposed, or as Verified when an Admin enters them.
+ * Proposed, or as Verified when an Admin enters them, unless `newStatus` says otherwise.
  */
 export async function prepareSpeakers(
   tx: Tx,
   list: SpeakerInput,
-  { proposer, now }: { proposer: User; now: Date },
+  {
+    proposer,
+    now,
+    newStatus = isAdmin(proposer) ? "verified" : "proposed",
+  }: { proposer: User; now: Date; newStatus?: "proposed" | "verified" },
 ): Promise<string[]> {
   const target = await speakerTargets(
     tx,
@@ -361,7 +358,7 @@ export async function prepareSpeakers(
         honorific: honorific || null,
         gender: genderFromHonorific(honorific) ?? gender!,
         aliases: alias ?? [],
-        status: isAdmin(proposer) ? "verified" : "proposed",
+        status: newStatus,
         proposerId: proposer.id,
         createdAt: now,
       })

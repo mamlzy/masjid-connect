@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { lectures, lectureSpeakers, places, speakers, type Tx } from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
 
+import { samePattern } from "../lecture/pattern.ts";
 import { scheduleText, speakerName } from "../share/text.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_SPEAKER } from "../visibility.ts";
 import { followersOf } from "./followers.ts";
@@ -46,19 +47,19 @@ export async function announceScheduleChange(
   before: LectureSchedule,
   editProposal: { id: string; proposerId: string | null },
 ): Promise<void> {
-  const now = await readSchedule(tx, before.id);
-  if (!now) return;
+  const after = await readSchedule(tx, before.id);
+  if (!after) return;
 
   const changes: string[] = [];
   if (
-    !isDeepStrictEqual(now.pattern, before.pattern) ||
-    !isDeepStrictEqual(now.timing, before.timing)
+    !samePattern(after.pattern, before.pattern) ||
+    !isDeepStrictEqual(after.timing, before.timing)
   ) {
-    changes.push(`Kini ${schedule(now)}, sebelumnya ${schedule(before)}`);
+    changes.push(`Kini ${schedule(after)}, sebelumnya ${schedule(before)}`);
   }
   // The order of the Speakers does not matter to followers.
-  if (!isDeepStrictEqual(speakerIds(now).toSorted(), speakerIds(before).toSorted())) {
-    const names = speakerNames(now);
+  if (!isDeepStrictEqual(speakerIds(after).toSorted(), speakerIds(before).toSorted())) {
+    const names = speakerNames(after);
     changes.push(
       `${names ? `Pemateri kini ${names}` : "Tanpa Pemateri"}, sebelumnya ${speakerNames(before) || "tanpa Pemateri"}`,
     );
@@ -66,12 +67,12 @@ export async function announceScheduleChange(
   if (!changes.length) return;
 
   await announce(tx, {
-    lectures: [before, now],
+    lectures: [before, after],
     except: editProposal.proposerId,
     key: `schedule_change:${editProposal.id}`,
-    title: `Jadwal berubah: ${now.title}`,
-    content: `${changes.join(". ")} · ${now.place.name}`,
-    url: `/kajian/${now.id}`,
+    title: `Jadwal berubah: ${after.title}`,
+    content: `${changes.join(". ")} · ${after.place.name}`,
+    url: `/kajian/${after.id}`,
   });
 }
 

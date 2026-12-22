@@ -17,6 +17,7 @@ import { localDate } from "@workspace/schedule";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { samePattern } from "../lecture/pattern.ts";
 import {
   existingSpeakerIds,
   LectureProposalSchema,
@@ -155,7 +156,7 @@ const proposeLecture = requireLogin
         // Fixed key order, so identical Edit Proposals can be recognised.
         changes = {
           ...(column.pattern &&
-            !same(column.pattern, lecture.pattern) && { pattern: column.pattern }),
+            !samePattern(column.pattern, lecture.pattern) && { pattern: column.pattern }),
           ...(column.timing && !same(column.timing, lecture.timing) && { timing: column.timing }),
           ...(column.title !== undefined &&
             column.title !== lecture.title && { title: column.title }),
