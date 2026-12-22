@@ -64,6 +64,7 @@ address search off. Tests never call Photon: they read the fixtures in
 | `pnpm db:reset`                     | drop this worktree's database and set it up again                  |
 | `pnpm db:migrate`                   | apply migrations only (no seed) to `DATABASE_URL` or the dev DB    |
 | `pnpm db:generate`                  | generate a Drizzle migration from schema changes                   |
+| `pnpm db:studio`                    | open Drizzle Studio on this worktree's database                    |
 | `pnpm db:down`                      | stop the shared Postgres (data is kept in a volume)                |
 | `pnpm osm:import`                   | import mosques and musallas from OpenStreetMap (see below)         |
 | `pnpm cities:generate`              | regenerate the kabupaten/kota list from OpenStreetMap (see below)  |
