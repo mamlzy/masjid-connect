@@ -80,6 +80,7 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Map** (variant B):
   - MapLibre + OpenFreeMap (Liberty style, recoloured to the green palette)
   - Places drawn as their own layer with pins and clusters; other POIs dimmed
+  - a number on a cluster counts its Places with a Lecture matching the chips; a cluster without one is small, faded and unnumbered
   - a Place and address search box (Photon) above the filter chips; picking a result flies the map there
   - filter chips and a bottom sheet with the list of lectures
 - **Search**: one typo-tolerant search box. Results are grouped into Speakers, Places and Lectures (title/theme/book), with the nearest sorted first.
