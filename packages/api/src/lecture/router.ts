@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+
 import { ORPCError } from "@orpc/server";
 import {
   lectureAudience,
@@ -10,15 +12,23 @@ import {
   type Tx,
 } from "@workspace/db";
 import { genderFromHonorific } from "@workspace/db/honorifics";
-import { localDate, type SchedulePlace } from "@workspace/schedule";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { localDate, type Pattern, type SchedulePlace } from "@workspace/schedule";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { clearConfirmations } from "../confirmation/verification.ts";
 import { isAdmin, type User } from "../context.ts";
 import { requireLogin } from "../procedures.ts";
 import { verifyAdminEntry } from "../proposal/admin-entry.ts";
+import { lockForCorrection, unchanged } from "../proposal/correct.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
-import { VISIBLE_PLACE, VISIBLE_OR_MERGED_SPEAKER, latLng } from "../visibility.ts";
+import { withdrawUnusedSpeakers } from "../speaker/unused.ts";
+import {
+  VISIBLE_PLACE,
+  VISIBLE_OR_MERGED_SPEAKER,
+  VISIBLE_SPEAKER,
+  latLng,
+} from "../visibility.ts";
 import { findSimilarLectures, SimilarLectureSchema } from "./duplicates.ts";
 import { DaySchema, PrayerNameSchema } from "./schema.ts";
 
@@ -88,6 +98,11 @@ export const LectureProposalSchema = z.object({
   notDuplicate: z.boolean().optional(),
 });
 
+/** Every field of a Lecture still Proposed, except its Place; an empty optional field is cleared. */
+export const LectureCorrectionSchema = LectureProposalSchema.omit({ placeId: true }).extend({
+  id: z.uuid(),
+});
+
 const PlacePatternTimingSchema = LectureProposalSchema.pick({
   placeId: true,
   pattern: true,
@@ -115,20 +130,11 @@ const propose = requireLogin
     const now = context.clock.now();
     const proposerId = context.user.id;
 
-    for (const speaker of input.speakers) {
-      if ("new" in speaker && !genderFromHonorific(speaker.new.honorific) && !speaker.new.gender) {
-        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${speaker.new.name}` });
-      }
-    }
+    requireSpeakerGender(input.speakers);
 
     return context.db.transaction(async (tx) => {
       const location = await loadPlace(tx, input.placeId, true);
-      if (
-        input.pattern.kind === "one_off" &&
-        input.pattern.date < localDate(now, location.timeZone)
-      ) {
-        throw new ORPCError("BAD_REQUEST", { message: "Tanggal sudah lewat" });
-      }
+      requireNotPast(input.pattern, location, now);
       if (!input.notDuplicate) {
         const duplicates = await findSimilarLectures(tx, input, location, now);
         if (duplicates.length) return { result: "duplicate" as const, duplicates };
@@ -142,14 +148,7 @@ const propose = requireLogin
         .insert(lectures)
         .values({
           placeId: input.placeId,
-          kind: input.pattern.kind === "one_off" ? "one_off" : "recurring",
-          pattern: input.pattern,
-          timing: input.timing,
-          title: input.title,
-          topic: input.topic || null,
-          audience: input.audience ?? "general",
-          livestreamUrl: input.livestreamUrl || null,
-          notes: input.notes || null,
+          ...lectureColumns(input),
           status: "proposed",
           proposerId,
           createdAt: now,
@@ -157,19 +156,132 @@ const propose = requireLogin
         .returning({ id: lectures.id });
       const lectureId = row!.id;
 
-      if (speakerIds.length) {
-        await tx.insert(lectureSpeakers).values(
-          speakerIds.map((speakerId, order) => ({
-            lectureId,
-            speakerId,
-            position: order,
-          })),
-        );
-      }
+      await saveSpeakers(tx, lectureId, speakerIds);
       await verifyAdminEntry(tx, context.user, "lecture", lectureId);
       return { result: "created" as const, lecture: { id: lectureId } };
     });
   });
+
+/**
+ * Corrects the User's own Lecture while it is still Proposed. The change applies right away and
+ * Confirmations start again from zero, because they were about the old data. It announces
+ * nothing to followers. Only new Speakers use the daily quota.
+ */
+const updateProposed = requireLogin
+  .input(LectureCorrectionSchema)
+  .output(
+    z.discriminatedUnion("result", [
+      z.object({ result: z.literal("updated"), lecture: z.object({ id: z.uuid() }) }),
+      /** Nothing is saved; the corrected data resembles these Lectures. */
+      z.object({ result: z.literal("duplicate"), duplicates: z.array(SimilarLectureSchema) }),
+    ]),
+  )
+  .handler(async ({ input, context }) => {
+    const now = context.clock.now();
+    const { id } = input;
+    const userId = context.user.id;
+    requireSpeakerGender(input.speakers);
+
+    return context.db.transaction(async (tx) => {
+      await lockForCorrection(tx, { kind: "lecture", id, userId });
+      const [row] = await tx.select().from(lectures).where(eq(lectures.id, id));
+      const lecture = row!;
+      const currentSpeakers = await tx
+        .select({ id: speakers.id, visible: sql<boolean>`${VISIBLE_SPEAKER}` })
+        .from(lectureSpeakers)
+        .innerJoin(speakers, eq(lectureSpeakers.speakerId, speakers.id))
+        .where(eq(lectureSpeakers.lectureId, id))
+        .orderBy(asc(lectureSpeakers.position));
+
+      const columns = lectureColumns(input);
+      const newSpeaker = input.speakers.filter((speaker) => "new" in speaker).length;
+      const speakersChanged =
+        newSpeaker > 0 ||
+        !isDeepStrictEqual(
+          await existingSpeakerIds(tx, input.speakers as { id: string }[]),
+          currentSpeakers.filter((speaker) => speaker.visible).map((speaker) => speaker.id),
+        );
+      if (!speakersChanged && !columnsChanged(lecture, columns)) throw unchanged();
+
+      const location = await loadPlace(tx, lecture.placeId);
+      requireNotPast(input.pattern, location, now);
+      if (!input.notDuplicate) {
+        const fields = { ...input, placeId: lecture.placeId };
+        const duplicates = (await findSimilarLectures(tx, fields, location, now)).filter(
+          (similar) => similar.id !== id,
+        );
+        if (duplicates.length) return { result: "duplicate" as const, duplicates };
+      }
+      if (newSpeaker) await useProposalQuota(tx, context.user, now, newSpeaker);
+
+      await tx.update(lectures).set(columns).where(eq(lectures.id, id));
+      if (speakersChanged) {
+        const speakerIds = await prepareSpeakers(tx, input.speakers, {
+          proposer: context.user,
+          now,
+        });
+        // The proposer cannot see hidden Speakers, so leaving them out does not remove them.
+        const hidden = currentSpeakers.filter((speaker) => !speaker.visible);
+        await tx.delete(lectureSpeakers).where(eq(lectureSpeakers.lectureId, id));
+        await saveSpeakers(tx, id, [...speakerIds, ...hidden.map((speaker) => speaker.id)]);
+        await withdrawUnusedSpeakers(
+          tx,
+          userId,
+          currentSpeakers.map((speaker) => speaker.id),
+        );
+      }
+      await clearConfirmations(tx, "lecture", id);
+      return { result: "updated" as const, lecture: { id } };
+    });
+  });
+
+/** A One-off Lecture cannot be entered for a date that has passed at its Place. */
+function requireNotPast(pattern: Pattern, { timeZone }: SchedulePlace, now: Date): void {
+  if (pattern.kind === "one_off" && pattern.date < localDate(now, timeZone)) {
+    throw new ORPCError("BAD_REQUEST", { message: "Tanggal sudah lewat" });
+  }
+}
+
+/** The `lectures` columns for the fields a User fills in; empty optional ones become null. */
+function lectureColumns(input: Omit<z.infer<typeof LectureProposalSchema>, "placeId">) {
+  return {
+    kind: input.pattern.kind === "one_off" ? "one_off" : "recurring",
+    pattern: input.pattern,
+    timing: input.timing,
+    title: input.title,
+    topic: input.topic || null,
+    audience: input.audience ?? "general",
+    livestreamUrl: input.livestreamUrl || null,
+    notes: input.notes || null,
+  } satisfies Partial<typeof lectures.$inferInsert>;
+}
+
+/** Whether the new values differ from the saved Lecture; the order of days or weeks is ignored. */
+function columnsChanged(
+  lecture: typeof lectures.$inferSelect,
+  columns: ReturnType<typeof lectureColumns>,
+): boolean {
+  const sorted = (pattern: Pattern): Pattern => {
+    if (pattern.kind === "weekly") return { ...pattern, days: pattern.days.toSorted() };
+    if (pattern.kind === "one_off") return pattern;
+    return { ...pattern, weeksOfMonth: pattern.weeksOfMonth.toSorted() };
+  };
+  return Object.entries({ ...columns, pattern: sorted(columns.pattern) }).some(
+    ([column, value]) =>
+      !isDeepStrictEqual(
+        value,
+        column === "pattern" ? sorted(lecture.pattern) : lecture[column as keyof typeof columns],
+      ),
+  );
+}
+
+/** Saves the regular Speakers of a Lecture that has none yet, in order. */
+async function saveSpeakers(tx: Tx, lectureId: string, speakerIds: string[]): Promise<void> {
+  if (!speakerIds.length) return;
+  await tx
+    .insert(lectureSpeakers)
+    .values(speakerIds.map((speakerId, position) => ({ lectureId, speakerId, position })));
+}
 
 /**
  * Location of the Proposal's Place; a Place that is not publicly visible counts as missing. With
@@ -185,33 +297,59 @@ async function loadPlace(db: Db | Tx, id: string, lock = false): Promise<Schedul
   return { ...latLng(row.location), timeZone: row.timeZone };
 }
 
+type SpeakerInput = z.infer<typeof LectureProposalSchema>["speakers"];
+
+/** A new Speaker whose honorific is neutral needs an explicit gender. */
+export function requireSpeakerGender(list: SpeakerInput): void {
+  for (const speaker of list) {
+    if ("new" in speaker && !genderFromHonorific(speaker.new.honorific) && !speaker.new.gender) {
+      throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${speaker.new.name}` });
+    }
+  }
+}
+
+/** Maps each of `ids` to the Speaker it now stands for (merges); BAD_REQUEST if one is not found. */
+async function speakerTargets(tx: Tx, ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const exists = await tx
+    .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
+    .from(speakers)
+    .where(and(inArray(speakers.id, ids), VISIBLE_OR_MERGED_SPEAKER))
+    // Locked (in id order) so `withdrawUnusedSpeakers` cannot withdraw one meanwhile.
+    .orderBy(asc(speakers.id))
+    .for("share");
+  const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
+  if (ids.some((id) => !target.has(id))) {
+    throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
+  }
+  return target;
+}
+
+/** Ids of existing Speakers (following merges), in order; BAD_REQUEST if one is not found. */
+export async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<string[]> {
+  const ids = list.map((speaker) => speaker.id);
+  const target = await speakerTargets(tx, ids);
+  return [...new Set(ids.map((id) => target.get(id)!))];
+}
+
 /**
  * Speaker ids in order: existing ones are checked (following merges), new ones are created as
  * Proposed, or as Verified when an Admin enters them.
  */
 export async function prepareSpeakers(
   tx: Tx,
-  list: ({ id: string } | { new: z.infer<typeof NewSpeakerSchema> })[],
+  list: SpeakerInput,
   { proposer, now }: { proposer: User; now: Date },
 ): Promise<string[]> {
-  const existingIds = list.flatMap((speaker) => ("id" in speaker ? [speaker.id] : []));
-  const exists = existingIds.length
-    ? await tx
-        .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
-        .from(speakers)
-        .where(and(inArray(speakers.id, existingIds), VISIBLE_OR_MERGED_SPEAKER))
-        // Locked (in id order) so `withdrawUnusedSpeakers` cannot withdraw one meanwhile.
-        .orderBy(asc(speakers.id))
-        .for("share")
-    : [];
-  const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
+  const target = await speakerTargets(
+    tx,
+    list.flatMap((speaker) => ("id" in speaker ? [speaker.id] : [])),
+  );
 
   const result: string[] = [];
   for (const speaker of list) {
     if ("id" in speaker) {
-      const id = target.get(speaker.id);
-      if (!id) throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
-      result.push(id);
+      result.push(target.get(speaker.id)!);
       continue;
     }
     const { name, honorific, gender, alias } = speaker.new;
@@ -232,4 +370,4 @@ export async function prepareSpeakers(
   return [...new Set(result)];
 }
 
-export const lectureRouter = { propose, checkDuplicates };
+export const lectureRouter = { propose, checkDuplicates, updateProposed };

@@ -8,8 +8,8 @@ import { speakerIdsInChanges, withdrawUnusedSpeakers } from "../speaker/unused.t
 import { KEPT_LECTURE, VISIBLE_LECTURE } from "../visibility.ts";
 
 /**
- * Locks a Proposal that its proposer wants to take back, until the transaction ends. Only the
- * proposer may (not even an Admin), and only while it is Proposed and visible; otherwise this
+ * Locks a Proposal that its proposer wants to withdraw or correct, until the transaction ends.
+ * Only the proposer may (not even an Admin), and only while it is Proposed and visible; otherwise this
  * throws. `alreadyVerified` is the message for data that is Verified by now.
  */
 export async function lockOwnProposal(

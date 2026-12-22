@@ -6,7 +6,6 @@ import {
   lectureAudience,
   lectures,
   lectureSpeakers,
-  speakers,
   places,
   editProposals,
   type ProposedChanges,
@@ -14,22 +13,24 @@ import {
   type PlaceChanges,
   type Tx,
 } from "@workspace/db";
-import { genderFromHonorific } from "@workspace/db/honorifics";
 import { localDate } from "@workspace/schedule";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { NewSpeakerSchema, prepareSpeakers, LectureProposalSchema } from "../lecture/router.ts";
+import {
+  existingSpeakerIds,
+  LectureProposalSchema,
+  NewSpeakerSchema,
+  prepareSpeakers,
+  requireSpeakerGender,
+} from "../lecture/router.ts";
 import { FacilitySchema } from "../place/router.ts";
 import { requireLogin, publicProcedure } from "../procedures.ts";
 import { verifyAdminEntry } from "../proposal/admin-entry.ts";
+import { unchanged } from "../proposal/correct.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
-import {
-  VISIBLE_LECTURE_AND_PLACE,
-  VISIBLE_PLACE,
-  VISIBLE_OR_MERGED_SPEAKER,
-} from "../visibility.ts";
+import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_PLACE } from "../visibility.ts";
 import { EditProposalDetailsSchema, summarizeEditProposal } from "./summary.ts";
 import { VISIBLE_EDIT_PROPOSAL } from "./visibility.ts";
 
@@ -89,8 +90,6 @@ export const PlaceEditProposalSchema = z.object({
     .optional(),
 });
 
-const UNCHANGED = "Tidak ada yang berubah dari data sekarang";
-
 /** Ignores key order: `jsonb` columns come back with their keys reordered. */
 const same = isDeepStrictEqual;
 
@@ -122,11 +121,7 @@ const proposeLecture = requireLogin
         message: "Usulan berhenti tidak bisa digabung dengan perubahan lain",
       });
     }
-    for (const speaker of input.speakers ?? []) {
-      if ("new" in speaker && !genderFromHonorific(speaker.new.honorific) && !speaker.new.gender) {
-        throw new ORPCError("BAD_REQUEST", { message: `Pilih gender untuk ${speaker.new.name}` });
-      }
-    }
+    requireSpeakerGender(input.speakers ?? []);
 
     return context.db.transaction(async (tx) => {
       const [row] = await tx
@@ -179,7 +174,7 @@ const proposeLecture = requireLogin
             }),
         };
         if (!Object.keys(changes).length) {
-          throw new ORPCError("BAD_REQUEST", { message: UNCHANGED });
+          throw unchanged();
         }
       }
 
@@ -241,7 +236,7 @@ const proposePlace = requireLogin
           !same(column.facilities, t.facilities.toSorted()) && { facilities: column.facilities }),
       };
       if (!Object.keys(changes).length) {
-        throw new ORPCError("BAD_REQUEST", { message: UNCHANGED });
+        throw unchanged();
       }
 
       const exists = await findSameProposal(tx, eq(editProposals.placeId, t.id), changes);
@@ -257,36 +252,6 @@ const proposePlace = requireLogin
       return { result: "created" as const, editProposal: { id } };
     });
   });
-
-/** Ids of existing Speakers (following merges), in order; BAD_REQUEST if one is not found. */
-async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<string[]> {
-  if (!list.length) return [];
-  const exists = await tx
-    .select({ id: speakers.id, mergedIntoId: speakers.mergedIntoId })
-    .from(speakers)
-    .where(
-      and(
-        inArray(
-          speakers.id,
-          list.map((speaker) => speaker.id),
-        ),
-        VISIBLE_OR_MERGED_SPEAKER,
-      ),
-    )
-    // Locked (in id order) so `withdrawUnusedSpeakers` cannot withdraw one meanwhile.
-    .orderBy(asc(speakers.id))
-    .for("share");
-  const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
-  return [
-    ...new Set(
-      list.map((speaker) => {
-        const id = target.get(speaker.id);
-        if (!id) throw new ORPCError("BAD_REQUEST", { message: "Pemateri tidak ditemukan" });
-        return id;
-      }),
-    ),
-  ];
-}
 
 /** A visible pending Edit Proposal on the same target with the same content. */
 async function findSameProposal(

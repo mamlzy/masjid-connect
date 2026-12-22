@@ -1,0 +1,368 @@
+import type { RouterClient } from "@orpc/server";
+import { users } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import type { AppRouter } from "../src/router.ts";
+import { useSeam1 } from "./support/seam1.ts";
+import { seedPlace, seedSpeaker } from "./support/seed.ts";
+
+type Client = RouterClient<AppRouter>;
+type LectureInput = Omit<Parameters<Client["lecture"]["propose"]>[0], "placeId">;
+
+// Default test clock: Tuesday 2026-12-15 19:00 WIB.
+const LECTURE = {
+  title: "Kajian Tafsir",
+  pattern: { kind: "weekly", days: ["wednesday"] },
+  timing: { kind: "fixed", time: "19:30" },
+  speakers: [],
+  topic: "Juz 30",
+  audience: "general",
+  livestreamUrl: "https://youtube.com/@lama",
+  notes: "Di lantai 2",
+} satisfies LectureInput;
+
+const ALREADY_VERIFIED =
+  "Data ini sudah Terverifikasi, jadi perubahannya perlu diusulkan lewat Usulan Edit";
+
+const newSpeaker = (name: string) => ({ new: { name, honorific: "Ustadz" } });
+
+describe("correcting an own Proposal", () => {
+  const t = useSeam1();
+
+  async function proposeLecture(
+    client: Client,
+    placeId: string,
+    input: Partial<LectureInput> = {},
+  ) {
+    const result = await client.lecture.propose({
+      ...LECTURE,
+      placeId,
+      notDuplicate: true,
+      ...input,
+    });
+    if (result.result !== "created") throw new Error("duplicate");
+    return result.lecture.id;
+  }
+  const lecturePage = async (id: string) => (await t.anonymous().share.lecture({ id })).lecture;
+  const counts = async (kind: "lecture" | "place", id: string) => {
+    const [summary] = await t.anonymous().confirmation.view({ kind, ids: [id] });
+    return { correct: summary!.correct, incorrect: summary!.incorrect };
+  };
+
+  const speakerNames = async (q: string) =>
+    (await t.anonymous().speaker.search({ q })).map((speaker) => speaker.name);
+  const speakerId = async (name: string) =>
+    (await t.anonymous().speaker.search({ q: name }))[0]!.id;
+
+  describe("lecture.updateProposed", () => {
+    it("changes every field right away, and Confirmations start again from zero", async () => {
+      const place = await seedPlace(t.db);
+      const speaker = await seedSpeaker(t.db, { name: "Hasan Basri", status: "verified" });
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id);
+      const untouched = await proposeLecture(proposer, place.id, { title: "Kajian Lain" });
+      const voter = t.user();
+      const secondVoter = t.user();
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+      await secondVoter.confirmation.give({ kind: "lecture", id, value: "incorrect" });
+      await voter.confirmation.give({ kind: "lecture", id: untouched, value: "correct" });
+
+      const result = await proposer.lecture.updateProposed({
+        id,
+        title: "Kajian Hadits",
+        pattern: { kind: "one_off", date: "2026-12-19" },
+        timing: { kind: "after_prayer", prayer: "maghrib" },
+        speakers: [{ id: speaker.id }],
+        topic: "Arbain Nawawi",
+        audience: "women",
+        livestreamUrl: "https://youtube.com/@baru",
+        notes: "Di aula",
+      });
+
+      expect(result).toEqual({ result: "updated", lecture: { id } });
+      expect(await lecturePage(id)).toMatchObject({
+        id,
+        kind: "one_off",
+        title: "Kajian Hadits",
+        status: "proposed",
+        pattern: { kind: "one_off", date: "2026-12-19" },
+        timing: { kind: "after_prayer", prayer: "maghrib" },
+        speakers: [expect.objectContaining({ name: "Hasan Basri" })],
+        topic: "Arbain Nawawi",
+        audience: "women",
+        livestreamUrl: "https://youtube.com/@baru",
+        notes: "Di aula",
+      });
+      expect(await counts("lecture", id)).toEqual({ correct: 0, incorrect: 0 });
+      expect(await counts("lecture", untouched)).toEqual({ correct: 1, incorrect: 0 });
+      // The same Users can confirm the corrected data.
+      expect(
+        await voter.confirmation.give({ kind: "lecture", id, value: "correct" }),
+      ).toMatchObject({ status: "proposed", correct: 1, incorrect: 0 });
+    });
+
+    it("empty optional fields are cleared", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id, { audience: "men" });
+
+      const { title, pattern, timing } = LECTURE;
+      await proposer.lecture.updateProposed({ id, title, pattern, timing, speakers: [] });
+
+      expect(await lecturePage(id)).toMatchObject({
+        topic: null,
+        audience: "general",
+        livestreamUrl: null,
+        notes: null,
+      });
+    });
+
+    it("only its proposer can correct it, not even an Admin", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id);
+      const correction = { ...LECTURE, id, title: "Judul Orang Lain" };
+
+      await expect(t.anonymous().lecture.updateProposed(correction)).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+      for (const other of [t.user(), t.admin()]) {
+        await expect(other.lecture.updateProposed(correction)).rejects.toMatchObject({
+          code: "FORBIDDEN",
+          message: "Ini bukan Usulanmu",
+        });
+      }
+      expect((await lecturePage(id)).title).toBe("Kajian Tafsir");
+    });
+
+    it("Verified, Rejected, withdrawn and missing Lectures cannot be corrected", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const [verified, rejected, withdrawn] = [
+        await proposeLecture(proposer, place.id),
+        await proposeLecture(proposer, place.id),
+        await proposeLecture(proposer, place.id),
+      ];
+      await t.admin().admin.queue.decide({ kind: "lecture", id: verified, decision: "approve" });
+      await t.admin().admin.queue.decide({ kind: "lecture", id: rejected, decision: "reject" });
+      await proposer.proposal.withdraw({ kind: "lecture", id: withdrawn });
+
+      await expect(
+        proposer.lecture.updateProposed({ ...LECTURE, id: verified, title: "Baru" }),
+      ).rejects.toMatchObject({ code: "CONFLICT", message: ALREADY_VERIFIED });
+      expect((await lecturePage(verified)).title).toBe("Kajian Tafsir");
+      for (const id of [rejected, withdrawn, crypto.randomUUID()]) {
+        await expect(
+          proposer.lecture.updateProposed({ ...LECTURE, id, title: "Baru" }),
+        ).rejects.toMatchObject({
+          code: "NOT_FOUND",
+          message: "Usulan tidak ditemukan atau sudah tidak ditampilkan",
+        });
+      }
+    });
+
+    it("a submit without any change is refused and keeps the Confirmations", async () => {
+      const place = await seedPlace(t.db);
+      const speaker = await seedSpeaker(t.db, { name: "Hasan Basri" });
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id, { speakers: [{ id: speaker.id }] });
+      const voter = t.user();
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+
+      await expect(
+        proposer.lecture.updateProposed({ ...LECTURE, id, speakers: [{ id: speaker.id }] }),
+      ).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Tidak ada yang berubah dari data sekarang",
+      });
+      expect(await counts("lecture", id)).toEqual({ correct: 1, incorrect: 0 });
+    });
+
+    it("another order of days is not a change, another order of Speakers is", async () => {
+      const place = await seedPlace(t.db);
+      const [first, second] = [
+        await seedSpeaker(t.db, { name: "Hasan Basri" }),
+        await seedSpeaker(t.db, { name: "Budi Santoso" }),
+      ];
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id, {
+        pattern: { kind: "weekly", days: ["monday", "wednesday"] },
+        speakers: [{ id: first.id }, { id: second.id }],
+      });
+      const pattern = { kind: "weekly" as const, days: ["wednesday" as const, "monday" as const] };
+
+      await expect(
+        proposer.lecture.updateProposed({
+          ...LECTURE,
+          id,
+          pattern,
+          speakers: [{ id: first.id }, { id: second.id }],
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+
+      await proposer.lecture.updateProposed({
+        ...LECTURE,
+        id,
+        pattern,
+        speakers: [{ id: second.id }, { id: first.id }],
+      });
+      expect((await lecturePage(id)).speakers.map((speaker) => speaker.name)).toEqual([
+        "Budi Santoso",
+        "Hasan Basri",
+      ]);
+    });
+
+    it("a Speaker hidden because their proposer is On Hold stays on the Lecture", async () => {
+      const place = await seedPlace(t.db);
+      const other = t.user({ id: "other-user" });
+      await other.profile.me();
+      const [hidden, shown] = [
+        await seedSpeaker(t.db, { name: "Hasan Basri", proposerId: "other-user" }),
+        await seedSpeaker(t.db, { name: "Budi Santoso" }),
+      ];
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id, {
+        speakers: [{ id: hidden.id }, { id: shown.id }],
+      });
+      await t.db.update(users).set({ onHold: true }).where(eq(users.id, "other-user"));
+      // The form only shows the visible Speaker, so that is all it sends.
+      const speakers = [{ id: shown.id }];
+
+      await expect(
+        proposer.lecture.updateProposed({ ...LECTURE, id, speakers }),
+      ).rejects.toMatchObject({ message: "Tidak ada yang berubah dari data sekarang" });
+      await proposer.lecture.updateProposed({ ...LECTURE, id, title: "Judul Baru", speakers });
+      expect((await lecturePage(id)).speakers.map((speaker) => speaker.name)).toEqual([
+        "Budi Santoso",
+      ]);
+
+      await t.admin().admin.onHold.restore({ userId: "other-user" });
+      expect((await lecturePage(id)).speakers.map((speaker) => speaker.name)).toEqual([
+        "Hasan Basri",
+        "Budi Santoso",
+      ]);
+    });
+
+    it("validates like a new Lecture, and a refused correction keeps everything", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id);
+      const voter = t.user();
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+
+      for (const [wrong, message] of [
+        [{ pattern: { kind: "one_off", date: "2026-12-14" } }, "Tanggal sudah lewat"],
+        [{ speakers: [{ new: { name: "Fulan" } }] }, "Pilih gender untuk Fulan"],
+        [{ speakers: [{ id: crypto.randomUUID() }] }, "Pemateri tidak ditemukan"],
+      ] satisfies [Partial<LectureInput>, string][]) {
+        await expect(
+          proposer.lecture.updateProposed({ ...LECTURE, id, title: "Baru", ...wrong }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST", message });
+      }
+      for (const wrong of [
+        { title: "  " },
+        { pattern: { kind: "weekly", days: [] } },
+        { livestreamUrl: "bukan-url" },
+        { notes: "x".repeat(501) },
+      ] satisfies Partial<LectureInput>[]) {
+        await expect(
+          proposer.lecture.updateProposed({ ...LECTURE, id, ...wrong }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      }
+      expect((await lecturePage(id)).title).toBe("Kajian Tafsir");
+      expect(await counts("lecture", id)).toEqual({ correct: 1, incorrect: 0 });
+    });
+
+    it("offers similar Lectures but never itself, and saves nothing until confirmed", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const other = t.user();
+      const id = await proposeLecture(proposer, place.id);
+      const fridayId = await proposeLecture(other, place.id, {
+        title: "Kajian Jumat",
+        pattern: { kind: "weekly", days: ["friday"] },
+      });
+      const voter = t.user();
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+
+      const friday = {
+        ...LECTURE,
+        id,
+        pattern: { kind: "weekly" as const, days: ["friday" as const] },
+        speakers: [newSpeaker("Fulan")],
+      };
+      expect(await proposer.lecture.updateProposed(friday)).toEqual({
+        result: "duplicate",
+        duplicates: [expect.objectContaining({ id: fridayId, title: "Kajian Jumat" })],
+      });
+      expect((await lecturePage(id)).pattern).toEqual(LECTURE.pattern);
+      expect(await counts("lecture", id)).toEqual({ correct: 1, incorrect: 0 });
+      expect(await speakerNames("Fulan")).toEqual([]);
+
+      expect(
+        (await proposer.lecture.updateProposed({ ...friday, notDuplicate: true })).result,
+      ).toBe("updated");
+      expect((await lecturePage(id)).pattern).toEqual(friday.pattern);
+      // Still on its own day and time: only its own old data is similar.
+      await other.proposal.withdraw({ kind: "lecture", id: fridayId });
+      expect(
+        (await proposer.lecture.updateProposed({ ...friday, speakers: [], title: "Baru" })).result,
+      ).toBe("updated");
+    });
+
+    it("uses no daily quota, except for each new Speaker", async () => {
+      const place = await seedPlace(t.db);
+      // A new account: 5 per day.
+      const proposer = t.user({ createdAt: t.clock.now() });
+      const id = await proposeLecture(proposer, place.id);
+      for (let i = 0; i < 3; i++) await proposeLecture(proposer, place.id);
+      expect(await proposer.proposal.quota()).toMatchObject({ used: 4, remaining: 1 });
+
+      await proposer.lecture.updateProposed({ ...LECTURE, id, title: "Baru", notDuplicate: true });
+      expect(await proposer.proposal.quota()).toMatchObject({ used: 4 });
+
+      const speakers = [newSpeaker("Fulan"), newSpeaker("Hasan")];
+      await expect(
+        proposer.lecture.updateProposed({ ...LECTURE, id, speakers, notDuplicate: true }),
+      ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+      await proposer.lecture.updateProposed({
+        ...LECTURE,
+        id,
+        speakers: speakers.slice(0, 1),
+        notDuplicate: true,
+      });
+      expect(await proposer.proposal.quota()).toMatchObject({ used: 5, remaining: 0 });
+
+      // With no quota left, the data can still be corrected.
+      await proposer.lecture.updateProposed({ ...LECTURE, id, title: "Lagi", notDuplicate: true });
+      expect((await lecturePage(id)).title).toBe("Lagi");
+    });
+
+    it("a new Speaker it leaves unused is withdrawn, one still in use stays", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id, {
+        speakers: [newSpeaker("Fulan"), newSpeaker("Hasan"), newSpeaker("Budi")],
+      });
+      const other = t.user();
+      const [hasan, budi] = [await speakerId("Hasan"), await speakerId("Budi")];
+      await proposeLecture(other, place.id, { speakers: [{ id: hasan }] });
+
+      await proposer.lecture.updateProposed({
+        ...LECTURE,
+        id,
+        speakers: [{ id: budi }, newSpeaker("Umar")],
+        notDuplicate: true,
+      });
+
+      expect((await lecturePage(id)).speakers.map((speaker) => speaker.name)).toEqual([
+        "Budi",
+        "Umar",
+      ]);
+      expect(await speakerNames("Fulan")).toEqual([]);
+      expect(await speakerNames("Hasan")).toEqual(["Hasan"]);
+      expect(await speakerNames("Umar")).toEqual(["Umar"]);
+    });
+  });
+});

@@ -73,6 +73,13 @@ export async function countConfirmations(
   return result;
 }
 
+/** Deletes every Confirmation on one item, because the data they were about has changed. */
+export async function clearConfirmations(tx: Tx, kind: TargetKind, id: string): Promise<void> {
+  await tx
+    .delete(confirmations)
+    .where(and(eq(confirmations.targetKind, kind), eq(confirmations.targetId, id)));
+}
+
 /** The status a Proposal reaches with these counts, or null if no threshold is met yet. */
 export function statusFromCounts(
   counts: ConfirmationCounts,
