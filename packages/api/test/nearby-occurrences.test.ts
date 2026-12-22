@@ -138,6 +138,47 @@ describe("occurrence.nearby", () => {
     expect(result.date).toBe("2026-12-16");
   });
 
+  it("follows the chosen city's time zone for today and prayer times", async () => {
+    // 23:30 WIB = 00:30 WITA and 01:30 WIT, both already Wednesday.
+    t.clock.set("2026-12-15T23:30:00+07:00");
+    const place = await seedPlace(t.db, {
+      name: "Masjid Raya Makassar",
+      location: { x: 119.4239, y: -5.1328 },
+      timeZone: "WITA",
+    });
+    await seedLecture(t.db, {
+      placeId: place.id,
+      title: "Kajian Rabu",
+      pattern: { kind: "weekly", days: ["wednesday"] },
+    });
+
+    const makassar = await t
+      .anonymous()
+      .occurrence.nearby({ from: { kind: "city", city: "kota-makassar" } });
+    const jayapura = await t
+      .anonymous()
+      .occurrence.nearby({ from: { kind: "city", city: "kota-jayapura" } });
+
+    expect(makassar.center.timeZone).toBe("WITA");
+    expect(makassar.date).toBe("2026-12-16");
+    expect(makassar.occurrences.map((occurrence) => occurrence.lecture.title)).toEqual([
+      "Kajian Rabu",
+    ]);
+    // Fajr in Makassar is about 04:30 WITA in December.
+    expect(makassar.nextPrayer).toMatchObject({ prayer: "fajr", date: "2026-12-16" });
+    expect(makassar.nextPrayer.time >= "04:15" && makassar.nextPrayer.time <= "04:45").toBe(true);
+
+    expect(jayapura.center.timeZone).toBe("WIT");
+    expect(jayapura.date).toBe("2026-12-16");
+    expect(jayapura.nextPrayer).toMatchObject({ prayer: "fajr", date: "2026-12-16" });
+  });
+
+  it("rejects a city that is not in the list", async () => {
+    await expect(
+      t.anonymous().occurrence.nearby({ from: { kind: "city", city: "atlantis" } }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
   it("returns Occurrences on the requested date", async () => {
     const place = await seedPlace(t.db, { location: shift(1) });
     await seedLecture(t.db, {

@@ -22,6 +22,7 @@
     "db:generate": "pnpm --filter @workspace/db db:generate",
     "db:down": "docker compose stop",
     "osm:import": "pnpm --filter @workspace/api osm:import",
+    "cities:generate": "pnpm --filter @workspace/api cities:generate",
     "archive-photos:sync": "pnpm --filter @workspace/api archive-photos:sync",
     "test:watch": "vitest"
   },

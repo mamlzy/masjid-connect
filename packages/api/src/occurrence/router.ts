@@ -1,9 +1,9 @@
 import { placeKind, places } from "@workspace/db";
-import { CITIES, CITY_IDS } from "@workspace/db/cities";
 import { nextPrayer, localDate } from "@workspace/schedule";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { CityIdSchema, findCity } from "../city.ts";
 import {
   TimeSchema,
   LectureWithOccurrencesSchema,
@@ -31,7 +31,7 @@ const LocationSchema = z.object({
 /** Search center point: coordinates from the browser, or the chosen city if location permission is denied. */
 export const FromSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("coordinates"), ...LocationSchema.shape }),
-  z.object({ kind: z.literal("city"), city: z.enum(CITY_IDS) }),
+  z.object({ kind: z.literal("city"), city: CityIdSchema }),
 ]);
 
 export const LectureSummarySchema = LectureWithOccurrencesSchema.omit({ occurrences: true });
@@ -164,8 +164,7 @@ const inArea = publicProcedure
 
 function centerPoint(from: z.infer<typeof FromSchema>) {
   if (from.kind === "coordinates") return { lat: from.lat, lng: from.lng };
-  const { center } = CITIES.find((city) => city.id === from.city)!;
-  return latLng(center);
+  return latLng(findCity(from.city)!.center);
 }
 
 export const occurrenceRouter = { nearby, inArea };

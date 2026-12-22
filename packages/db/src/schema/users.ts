@@ -1,10 +1,9 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-import { CITY_IDS, THEMES } from "../cities.ts";
+import { THEMES } from "../cities.ts";
 import type { NotificationKind } from "../notifications.ts";
 
-export const userCity = pgEnum("user_city", CITY_IDS);
 export const userTheme = pgEnum("user_theme", THEMES);
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
@@ -33,7 +32,8 @@ export const users = pgTable("users", {
   rejectedCountAtRestore: integer("rejected_count_at_restore").notNull().default(0),
   /** Number of Community Photos removed by an Admin when this account was last restored (as above). */
   removedPhotoCountAtRestore: integer("removed_photo_count_at_restore").notNull().default(0),
-  city: userCity("city"),
+  /** Id from `CITY_LIST`; the API checks it. */
+  city: text("city"),
   theme: userTheme("theme").notNull().default("system"),
   /** Push notification kinds the User turned off; all are on by default. */
   mutedNotificationKinds: text("muted_notification_kinds")

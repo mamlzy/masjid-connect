@@ -80,6 +80,16 @@ describe("profile.update", () => {
     expect(await me.profile.me()).toMatchObject({ city: null });
   });
 
+  it("stores a kabupaten/kota outside the six shortcuts", async () => {
+    const me = t.user();
+
+    await me.profile.update({ city: "kota-surabaya" });
+    expect(await me.profile.me()).toMatchObject({ city: "kota-surabaya" });
+
+    await me.profile.update({ city: "kabupaten-bogor" });
+    expect(await me.profile.me()).toMatchObject({ city: "kabupaten-bogor" });
+  });
+
   it("rejects an unknown theme or city", async () => {
     const me = t.user();
 
@@ -87,10 +97,10 @@ describe("profile.update", () => {
       // @ts-expect-error -- not a theme
       me.profile.update({ theme: "biru" }),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(
-      // @ts-expect-error -- not a chosen city
-      me.profile.update({ city: "surabaya" }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(me.profile.update({ city: "atlantis" })).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+    });
+    expect(await me.profile.me()).toMatchObject({ theme: "system", city: null });
   });
 
   it("only changes your own profile", async () => {
