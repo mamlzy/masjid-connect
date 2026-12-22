@@ -65,7 +65,7 @@ export function EditProposalNote({
             </p>
             {summary ? (
               <ConfirmationButtons
-                kind="edit_proposal"
+                target={{ kind: "edit_proposal" }}
                 summary={summary}
                 title="Usulan ini benar?"
               />

@@ -226,9 +226,12 @@ describe("Admin entries", () => {
       await user.notification.subscribe(device("user"));
       const result = await user.lecture.propose(nthLecture(place.id, 0));
       if (result.result !== "created") throw new Error("duplicate");
-      await t
-        .admin()
-        .admin.queue.decide({ kind: "lecture", id: result.lecture.id, decision: "approve" });
+      await t.admin().admin.queue.decide({
+        kind: "lecture",
+        id: result.lecture.id,
+        decision: "approve",
+        revision: 0,
+      });
       await tick();
       expect(sent()).toMatchObject([{ to: "user", title: "Usulanmu Terverifikasi" }]);
     });
@@ -260,7 +263,12 @@ describe("Admin entries", () => {
       const own = await user.lecture.propose(nthLecture(place.id, 0));
       if (own.result !== "created") throw new Error("duplicate");
       const admin = t.admin();
-      await admin.admin.queue.decide({ kind: "lecture", id: own.lecture.id, decision: "approve" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: own.lecture.id,
+        decision: "approve",
+        revision: 0,
+      });
       const cancelled = { lectureId: lecture.id, date: WEDNESDAY, kind: "cancelled" as const };
       const edit = { lectureId: lecture.id, title: "Tafsir Al-Mulk" };
       const { exception } = await user.exception.record(cancelled);

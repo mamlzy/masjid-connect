@@ -4,7 +4,12 @@ import { Button } from "@workspace/ui/components/button";
 import { useState } from "react";
 
 import { fieldsFromLecture, toCorrectionInput } from "@/lib/edit-proposal";
-import { validateFields, type FieldErrors, type LectureFields } from "@/lib/lecture-proposal";
+import {
+  toDuplicateCheck,
+  validateFields,
+  type FieldErrors,
+  type LectureFields,
+} from "@/lib/lecture-proposal";
 import { orpc, type Outputs } from "@/lib/orpc";
 import { useRefreshProposals } from "@/lib/refresh";
 
@@ -71,8 +76,9 @@ export function CorrectLecture({ data }: { data: Outputs["share"]["lecture"] }) 
         ) : null}
         {similar ? (
           <SimilarLecturesPanel
-            placeId={place.id}
+            input={{ ...toDuplicateCheck(place.id, fields), exceptId: lecture.id }}
             list={similar}
+            onListChange={setSimilar}
             sending={send.isPending}
             correcting
             onNotDuplicate={() => submit(true)}

@@ -25,7 +25,9 @@ describe("confirmation", () => {
   /** Three incorrect Confirmations: score −3, Rejected. */
   async function reject(lectureId: string) {
     for (let i = 0; i < 3; i++) {
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "incorrect" });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "incorrect", revision: 0 });
     }
   }
 
@@ -34,7 +36,7 @@ describe("confirmation", () => {
 
     const result = await t
       .user()
-      .confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+      .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
 
     expect(result).toEqual({
       id: lectureId,
@@ -50,12 +52,23 @@ describe("confirmation", () => {
     const { lectureId } = await lectureProposal();
     const voter = t.user();
 
-    await voter.confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
-    await voter.confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+    await voter.confirmation.give({
+      kind: "lecture",
+      id: lectureId,
+      value: "correct",
+      revision: 0,
+    });
+    await voter.confirmation.give({
+      kind: "lecture",
+      id: lectureId,
+      value: "correct",
+      revision: 0,
+    });
     const changed = await voter.confirmation.give({
       kind: "lecture",
       id: lectureId,
       value: "incorrect",
+      revision: 0,
     });
 
     expect(changed).toMatchObject({ correct: 0, incorrect: 1, me: "incorrect" });
@@ -66,7 +79,7 @@ describe("confirmation", () => {
     const { lectureId } = await lectureProposal(proposer);
 
     await expect(
-      proposer.confirmation.give({ kind: "lecture", id: lectureId, value: "correct" }),
+      proposer.confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 }),
     ).rejects.toMatchObject({
       code: "FORBIDDEN",
       message: "Kamu tidak bisa mengonfirmasi Usulanmu sendiri",
@@ -78,14 +91,16 @@ describe("confirmation", () => {
   it("anonymous visitors must sign in to give a Confirmation", async () => {
     const { lectureId } = await lectureProposal();
     await expect(
-      t.anonymous().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" }),
+      t
+        .anonymous()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 
   it("a Proposed Lecture becomes Verified exactly at the third correct Confirmation", async () => {
     const { place, lectureId } = await lectureProposal();
     const give = () =>
-      t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+      t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
 
     expect((await give()).status).toBe("proposed");
     expect((await give()).status).toBe("proposed");
@@ -98,7 +113,7 @@ describe("confirmation", () => {
   it("Verified also needs a net score ≥ +3", async () => {
     const { lectureId } = await lectureProposal();
     const give = (value: "correct" | "incorrect") =>
-      t.user().confirmation.give({ kind: "lecture", id: lectureId, value });
+      t.user().confirmation.give({ kind: "lecture", id: lectureId, value, revision: 0 });
 
     await give("incorrect");
     await give("correct");
@@ -111,7 +126,7 @@ describe("confirmation", () => {
   it("a Proposal is Rejected exactly at a net score of −3", async () => {
     const { place, lectureId } = await lectureProposal();
     const give = (value: "correct" | "incorrect") =>
-      t.user().confirmation.give({ kind: "lecture", id: lectureId, value });
+      t.user().confirmation.give({ kind: "lecture", id: lectureId, value, revision: 0 });
 
     await give("correct");
     await give("incorrect");
@@ -148,7 +163,9 @@ describe("confirmation", () => {
       });
 
       const give = () =>
-        t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+        t
+          .user()
+          .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
       expect((await give()).status).toBe("proposed");
       expect((await give()).status).toBe("verified");
     });
@@ -156,11 +173,18 @@ describe("confirmation", () => {
     it("lowered thresholds immediately move Proposals that already meet them", async () => {
       const { place, lectureId } = await lectureProposal();
       const other = await lectureProposal();
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
       await t
         .user()
-        .confirmation.give({ kind: "lecture", id: other.lectureId, value: "incorrect" });
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
+      await t.user().confirmation.give({
+        kind: "lecture",
+        id: other.lectureId,
+        value: "incorrect",
+        revision: 0,
+      });
 
       await t.admin().settings.updateThresholds({ confirmationThreshold: 2, scoreThreshold: 1 });
 
@@ -187,12 +211,17 @@ describe("confirmation", () => {
       );
 
     for (let i = 0; i < 2; i++) {
-      await t
-        .user()
-        .confirmation.give({ kind: "lecture", id: result.lecture.id, value: "correct" });
+      await t.user().confirmation.give({
+        kind: "lecture",
+        id: result.lecture.id,
+        value: "correct",
+        revision: 0,
+      });
     }
     expect(await speakerStatus()).toEqual(["proposed"]);
-    await t.user().confirmation.give({ kind: "lecture", id: result.lecture.id, value: "correct" });
+    await t
+      .user()
+      .confirmation.give({ kind: "lecture", id: result.lecture.id, value: "correct", revision: 0 });
     expect(await speakerStatus()).toEqual(["verified"]);
   });
 
@@ -212,7 +241,12 @@ describe("confirmation", () => {
       await reject(third.lectureId);
       expect((await t.anonymous().place.detail({ id: remaining.place.id })).lectures).toEqual([]);
       await expect(
-        t.user().confirmation.give({ kind: "lecture", id: remaining.lectureId, value: "correct" }),
+        t.user().confirmation.give({
+          kind: "lecture",
+          id: remaining.lectureId,
+          value: "correct",
+          revision: 0,
+        }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
@@ -220,8 +254,10 @@ describe("confirmation", () => {
       const { lectureId } = await lectureProposal();
       await t
         .user({ onHold: true })
-        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
 
       const [compact] = await t
         .anonymous()

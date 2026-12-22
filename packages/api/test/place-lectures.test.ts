@@ -50,6 +50,7 @@ describe("place.detail: Lectures and a week of Occurrences", () => {
         livestreamUrl: null,
         notes: null,
         status: "verified",
+        revision: 0,
         pattern: { kind: "weekly", days: ["tuesday", "thursday"] },
         timing: { kind: "fixed", time: "19:30" },
         speakers: [ustadzFauzan],

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Badge } from "@workspace/ui/components/badge";
@@ -5,6 +6,7 @@ import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { BadgeCheck, CopyCheck } from "lucide-react";
 
 import { useGiveConfirmation } from "@/components/confirmation/confirm-buttons";
+import { orpc, type Inputs } from "@/lib/orpc";
 import type { SimilarPlaces } from "@/lib/place-proposal";
 
 /**
@@ -13,22 +15,35 @@ import type { SimilarPlaces } from "@/lib/place-proposal";
  * Tempat lain" submits with `notDuplicate`.
  */
 export function SimilarPlacesPanel({
+  input,
   list,
+  onListChange,
   onNotDuplicate,
   sending,
   correcting = false,
 }: {
+  /** What the list was found for. */
+  input: Inputs["place"]["checkDuplicates"];
   list: SimilarPlaces[];
+  /** One of them was corrected after the list was loaded; null if none is similar anymore. */
+  onListChange: (list: SimilarPlaces[] | null) => void;
   onNotDuplicate: () => void;
   sending: boolean;
   /** The input corrects an own Proposal, which would then be the duplicate. */
   correcting?: boolean;
 }) {
   const navigate = useNavigate();
-  const give = useGiveConfirmation();
-  const confirmation = (id: string) =>
+  const queryClient = useQueryClient();
+  const give = useGiveConfirmation({
+    onContentChanged: async () => {
+      const options = orpc.place.checkDuplicates.queryOptions({ input, staleTime: 0 });
+      const latest = await queryClient.fetchQuery(options);
+      onListChange(latest.length ? latest : null);
+    },
+  });
+  const confirmation = ({ id, revision }: SimilarPlaces) =>
     give.mutate(
-      { kind: "place", id, value: "correct" },
+      { kind: "place", id, value: "correct", revision },
       { onSuccess: () => navigate({ to: "/tempat/$id", params: { id } }) },
     );
   return (
@@ -73,7 +88,7 @@ export function SimilarPlacesPanel({
                   type="button"
                   size="sm"
                   disabled={give.isPending || sending}
-                  onClick={() => confirmation(place.id)}
+                  onClick={() => confirmation(place)}
                 >
                   Ya, ini sama · Konfirmasi
                 </Button>

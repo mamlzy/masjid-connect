@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3ff24dd3-a6e4-48d8-ad0c-dc1430cd713d",
+  "prevIds": [
+    "79edfcae-4b64-4388-b98d-59f881557274"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "places",
+        "revision"
+      ],
+      "writes": [
+        "s|col|public.places.revision",
+        "n|col|public.places.revision",
+        "e|col|public.places.revision"
+      ],
+      "reads": [
+        "n|tbl|public.places",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "lectures",
+        "revision"
+      ],
+      "writes": [
+        "s|col|public.lectures.revision",
+        "n|col|public.lectures.revision",
+        "e|col|public.lectures.revision"
+      ],
+      "reads": [
+        "n|tbl|public.lectures",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "places",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "lectures",
+        "name": "revision",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

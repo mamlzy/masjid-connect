@@ -162,6 +162,15 @@ export function toInput(placeId: string, fields: LectureFields): LectureProposal
   };
 }
 
+/** Fields that passed `validateFields` as the `lecture.checkDuplicates` input. */
+export function toDuplicateCheck(
+  placeId: string,
+  fields: LectureFields,
+): Inputs["lecture"]["checkDuplicates"] {
+  const { pattern, timing } = toInput(placeId, fields);
+  return { placeId, pattern, timing };
+}
+
 /** "Tiap Selasa & Kamis", "Sabtu pekan ke-1 & ke-3", "Ahad, 27 Des 2026". */
 export function summarizePattern(pattern: Pattern): string {
   switch (pattern.kind) {

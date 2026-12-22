@@ -17,6 +17,8 @@ export const SimilarPlaceSchema = z.object({
   name: z.string(),
   address: z.string().nullable(),
   status: VisibilityStatusSchema,
+  /** To confirm this content; see `confirmation.give`. */
+  revision: z.number().int(),
   distanceMeters: z.number(),
 });
 export type SimilarPlaces = z.infer<typeof SimilarPlaceSchema>;
@@ -55,6 +57,7 @@ export async function findSimilarPlaces(
       name: places.name,
       address: places.address,
       status: places.status,
+      revision: places.revision,
       distanceMeters: distance,
     })
     .from(places)

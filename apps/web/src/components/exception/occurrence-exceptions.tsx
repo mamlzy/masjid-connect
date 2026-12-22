@@ -57,7 +57,7 @@ export function OccurrenceException({
         return r ? (
           <ConfirmationButtons
             key={exception.id}
-            kind="exception"
+            target={{ kind: "exception" }}
             summary={r}
             title={`${EXCEPTION_KIND_LABEL[exception.kind]}: info ini benar?`}
             className="mt-1"

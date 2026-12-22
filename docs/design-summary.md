@@ -42,6 +42,7 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
 - A proposer can correct ("Perbaiki usulan") their own Lecture or Place while it is Proposed. Once Verified, changes go through an Edit Proposal.
   - every field of the proposal form can change, except which Place a Lecture is at; the time zone of a Place follows its position
   - the change applies right away, and Confirmations start again from zero; a correction that changes nothing is refused and keeps them
+  - a page opened before the correction can no longer confirm, approve or reject it: the User or Admin is told, and sees the new data first
   - validation and the duplicate check are the same as for a new entry, leaving out the item itself
   - it uses no daily limit, except for each new Speaker, and followers are not notified
   - new Speakers it leaves unused are withdrawn, by the same rule as above

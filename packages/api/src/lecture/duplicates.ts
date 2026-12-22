@@ -30,6 +30,8 @@ export const SimilarLectureSchema = z.object({
   kind: z.enum(lectureKind.enumValues),
   title: z.string(),
   status: VisibilityStatusSchema,
+  /** To confirm this content; see `confirmation.give`. */
+  revision: z.number().int(),
   pattern: PatternSchema,
   timing: LectureTimingSchema,
   speakers: z.array(SpeakerSummarySchema),
@@ -92,6 +94,7 @@ export async function findSimilarLectures(
     kind: lecture.kind,
     title: lecture.title,
     status: visibilityStatus(lecture.status),
+    revision: lecture.revision,
     pattern: lecture.pattern,
     timing: lecture.timing,
     speakers: relations

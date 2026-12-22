@@ -190,6 +190,7 @@ describe("lecture.checkDuplicates", () => {
         kind: "recurring",
         title: "Tafsir Juz 'Amma",
         status: "proposed",
+        revision: 0,
         pattern: tuesday1930.pattern,
         timing: tuesday1930.timing,
         speakers: [

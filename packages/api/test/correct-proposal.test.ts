@@ -67,6 +67,133 @@ describe("correcting an own Proposal", () => {
   const speakerId = async (name: string) =>
     (await t.anonymous().speaker.search({ q: name }))[0]!.id;
 
+  describe("a page opened before the correction", () => {
+    const CHANGED = "Data ini baru saja diperbaiki pengusulnya. Periksa lagi, lalu konfirmasi.";
+
+    it("cannot confirm the corrected Lecture, only a page that shows it can", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const id = await proposeLecture(proposer, place.id, { title: "Asli" });
+      const seen = await lecturePage(id);
+      await proposer.lecture.updateProposed({ ...LECTURE, id, title: "Diganti" });
+
+      for (const user of [t.user(), t.user(), t.user()]) {
+        await expect(
+          user.confirmation.give({
+            kind: "lecture",
+            id,
+            value: "correct",
+            revision: seen.revision,
+          }),
+        ).rejects.toMatchObject({
+          code: "CONFLICT",
+          message: CHANGED,
+          data: { contentChanged: true },
+        });
+      }
+
+      const now = await lecturePage(id);
+      expect(now).toMatchObject({ title: "Diganti", status: "proposed" });
+      expect(await counts("lecture", id)).toEqual({ correct: 0, incorrect: 0 });
+      expect(
+        await t
+          .user()
+          .confirmation.give({ kind: "lecture", id, value: "correct", revision: now.revision }),
+      ).toMatchObject({ correct: 1 });
+    });
+
+    it("cannot confirm the corrected Place", async () => {
+      const proposer = t.user();
+      const id = await proposePlace(proposer);
+      const seen = await placePage(id);
+      await proposer.place.updateProposed({ ...PLACE, id, name: "Aula Melati" });
+
+      const give = (revision: number) =>
+        t.user().confirmation.give({ kind: "place", id, value: "incorrect", revision });
+      await expect(give(seen.revision)).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: CHANGED,
+      });
+      expect(await give((await placePage(id)).revision)).toMatchObject({ incorrect: 1 });
+    });
+
+    it("cannot approve or reject it in the Admin queue", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const admin = t.admin();
+      const lecture = await proposeLecture(proposer, place.id);
+      const building = await proposePlace(proposer);
+      const queued = async (kind: "lecture" | "place") =>
+        (await admin.admin.queue.list({ kind }))[0]!;
+      const seen = { lecture: await queued("lecture"), place: await queued("place") };
+      await proposer.lecture.updateProposed({ ...LECTURE, id: lecture, title: "Diganti" });
+      await proposer.place.updateProposed({ ...PLACE, id: building, name: "Aula Melati" });
+
+      for (const kind of ["lecture", "place"] as const) {
+        for (const decision of ["approve", "reject"] as const) {
+          const { id, revision } = seen[kind];
+          await expect(
+            admin.admin.queue.decide({ kind, id, decision, revision }),
+          ).rejects.toMatchObject({
+            code: "CONFLICT",
+            message: "Usulan ini baru saja diperbaiki pengusulnya. Periksa lagi, lalu putuskan.",
+            data: { contentChanged: true },
+          });
+        }
+        const { id, revision } = await queued(kind);
+        expect(await admin.admin.queue.decide({ kind, id, decision: "approve", revision })).toEqual(
+          { status: "verified" },
+        );
+      }
+    });
+
+    it("reloads the similar Lectures without the Lecture being corrected", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const own = await proposeLecture(proposer, place.id);
+      const other = await proposeLecture(proposer, place.id, { title: "Kajian Lain" });
+      const { pattern, timing } = LECTURE;
+
+      const similar = await proposer.lecture.checkDuplicates({
+        placeId: place.id,
+        pattern,
+        timing,
+        exceptId: own,
+      });
+
+      expect(similar.map((lecture) => lecture.id)).toEqual([other]);
+    });
+
+    it("cannot confirm from the list of similar Lectures or Places", async () => {
+      const place = await seedPlace(t.db);
+      const proposer = t.user();
+      const lecture = await proposeLecture(proposer, place.id);
+      const building = await proposePlace(proposer);
+      const { pattern, timing } = LECTURE;
+      const similar = async () => {
+        const user = t.user();
+        const [likeLecture] = await user.lecture.checkDuplicates({
+          placeId: place.id,
+          pattern,
+          timing,
+        });
+        const [likePlace] = await user.place.checkDuplicates(PLACE);
+        return { lecture: likeLecture!, place: likePlace! };
+      };
+      const seen = await similar();
+      await proposer.lecture.updateProposed({ ...LECTURE, id: lecture, notes: "Di aula" });
+      await proposer.place.updateProposed({ ...PLACE, id: building, landmark: "Samping pasar" });
+
+      const now = await similar();
+      for (const kind of ["lecture", "place"] as const) {
+        const give = ({ id, revision }: { id: string; revision: number }) =>
+          t.user().confirmation.give({ kind, id, value: "correct", revision });
+        await expect(give(seen[kind])).rejects.toMatchObject({ code: "CONFLICT" });
+        expect(await give(now[kind])).toMatchObject({ correct: 1 });
+      }
+    });
+  });
+
   describe("lecture.updateProposed", () => {
     it("changes every field right away, and Confirmations start again from zero", async () => {
       const place = await seedPlace(t.db);
@@ -76,9 +203,14 @@ describe("correcting an own Proposal", () => {
       const untouched = await proposeLecture(proposer, place.id, { title: "Kajian Lain" });
       const voter = t.user();
       const secondVoter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
-      await secondVoter.confirmation.give({ kind: "lecture", id, value: "incorrect" });
-      await voter.confirmation.give({ kind: "lecture", id: untouched, value: "correct" });
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
+      await secondVoter.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
+      await voter.confirmation.give({
+        kind: "lecture",
+        id: untouched,
+        value: "correct",
+        revision: 0,
+      });
 
       const result = await proposer.lecture.updateProposed({
         id,
@@ -110,7 +242,7 @@ describe("correcting an own Proposal", () => {
       expect(await counts("lecture", untouched)).toEqual({ correct: 1, incorrect: 0 });
       // The same Users can confirm the corrected data.
       expect(
-        await voter.confirmation.give({ kind: "lecture", id, value: "correct" }),
+        await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 1 }),
       ).toMatchObject({ status: "proposed", correct: 1, incorrect: 0 });
     });
 
@@ -156,8 +288,12 @@ describe("correcting an own Proposal", () => {
         await proposeLecture(proposer, place.id),
         await proposeLecture(proposer, place.id),
       ];
-      await t.admin().admin.queue.decide({ kind: "lecture", id: verified, decision: "approve" });
-      await t.admin().admin.queue.decide({ kind: "lecture", id: rejected, decision: "reject" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: verified, decision: "approve", revision: 0 });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: rejected, decision: "reject", revision: 0 });
       await proposer.proposal.withdraw({ kind: "lecture", id: withdrawn });
 
       await expect(
@@ -180,7 +316,7 @@ describe("correcting an own Proposal", () => {
       const proposer = t.user();
       const id = await proposeLecture(proposer, place.id, { speakers: [{ id: speaker.id }] });
       const voter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
 
       await expect(
         proposer.lecture.updateProposed({ ...LECTURE, id, speakers: [{ id: speaker.id }] }),
@@ -261,7 +397,7 @@ describe("correcting an own Proposal", () => {
       const proposer = t.user();
       const id = await proposeLecture(proposer, place.id);
       const voter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
 
       for (const [wrong, message] of [
         [{ pattern: { kind: "one_off", date: "2026-12-14" } }, "Tanggal sudah lewat"],
@@ -296,7 +432,7 @@ describe("correcting an own Proposal", () => {
         pattern: { kind: "weekly", days: ["friday"] },
       });
       const voter = t.user();
-      await voter.confirmation.give({ kind: "lecture", id, value: "correct" });
+      await voter.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
 
       const friday = {
         ...LECTURE,
@@ -383,7 +519,7 @@ describe("correcting an own Proposal", () => {
       const proposer = t.user();
       const id = await proposePlace(proposer);
       const voter = t.user();
-      await voter.confirmation.give({ kind: "place", id, value: "incorrect" });
+      await voter.confirmation.give({ kind: "place", id, value: "incorrect", revision: 0 });
       expect((await placePage(id)).timeZone).toBe("WIB");
 
       const result = await proposer.place.updateProposed({
@@ -432,7 +568,9 @@ describe("correcting an own Proposal", () => {
     it("Verified and withdrawn Places cannot be corrected", async () => {
       const proposer = t.user();
       const verified = await proposePlace(proposer);
-      await t.admin().admin.queue.decide({ kind: "place", id: verified, decision: "approve" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "place", id: verified, decision: "approve", revision: 0 });
       await expect(
         proposer.place.updateProposed({ ...PLACE, id: verified, name: "Baru" }),
       ).rejects.toMatchObject({ code: "CONFLICT", message: ALREADY_VERIFIED });
@@ -449,7 +587,7 @@ describe("correcting an own Proposal", () => {
       const proposer = t.user();
       const id = await proposePlace(proposer);
       const voter = t.user();
-      await voter.confirmation.give({ kind: "place", id, value: "correct" });
+      await voter.confirmation.give({ kind: "place", id, value: "correct", revision: 0 });
       // The map in the form may give the unmoved pin back with a rounding error.
       const location = { lat: PLACE.location.lat + 1e-9, lng: PLACE.location.lng - 1e-9 };
 

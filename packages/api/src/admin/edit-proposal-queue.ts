@@ -4,7 +4,7 @@ import { and, asc, count, eq } from "drizzle-orm";
 import { countConfirmations, setStatus } from "../confirmation/verification.ts";
 import { summarizeEditProposal } from "../edit-proposal/summary.ts";
 import { VISIBLE_EDIT_PROPOSAL } from "../edit-proposal/visibility.ts";
-import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
+import { loadProposers, type QueueKind } from "./item.ts";
 
 /** Publicly visible Edit Proposals: not from an On Hold account, and their Lecture/Place is visible. */
 const PENDING = and(eq(editProposals.status, "proposed"), VISIBLE_EDIT_PROPOSAL);
@@ -12,6 +12,7 @@ const PENDING = and(eq(editProposals.status, "proposed"), VISIBLE_EDIT_PROPOSAL)
 const empty = (s: string | null) => s ?? "(kosong)";
 
 export const editProposalQueue: QueueKind = {
+  table: editProposals,
   label: "Usulan Edit",
 
   async count(db) {
@@ -63,6 +64,7 @@ export const editProposalQueue: QueueKind = {
             : { label: "Lihat Tempat", href: `/tempat/${editProposal.target.id}` },
           proposer: (r.proposerId && proposer.get(r.proposerId)) || null,
           confirmation: confirmation.get(r.id)!,
+          revision: 0,
           createdAt: r.createdAt.toISOString(),
         },
       ];
@@ -70,8 +72,7 @@ export const editProposalQueue: QueueKind = {
   },
 
   /** Through `setStatus`: Verified applies the edit, Rejected counts toward On Hold. */
-  async decide(tx, id, decision) {
-    const target = await proposalKey(tx, editProposals, id);
+  async decide(tx, target, decision) {
     await setStatus(tx, "edit_proposal", target, decision === "approve" ? "verified" : "rejected");
   },
 };

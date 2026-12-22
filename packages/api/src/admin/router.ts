@@ -14,7 +14,8 @@ import {
   decideSpeakerPhoto,
 } from "../photo/speaker-photos.ts";
 import { adminOnly } from "../procedures.ts";
-import { QueueItemSchema } from "./item.ts";
+import { CORRECTABLE_KINDS, requireSeenRevision, RevisionSchema } from "../proposal/revision.ts";
+import { lockProposal, QueueItemSchema } from "./item.ts";
 import { mergeSpeakers } from "./merge-speakers.ts";
 import {
   OnHoldAccountSchema,
@@ -48,12 +49,26 @@ const list = adminOnly
   .output(z.array(QueueItemSchema))
   .handler(({ input, context }) => QUEUE[input.kind].list(context.db, LIST_LIMIT));
 
-/** Approve (→ Verified) or reject (→ Rejected) one Proposal directly. */
+const DecideInput = z.object({ id: z.uuid(), decision: z.enum(["approve", "reject"]) });
+
+/**
+ * Approve (→ Verified) or reject (→ Rejected) one Proposal directly. For a Lecture or Place,
+ * `revision` is the queue item's; CONFLICT if its proposer corrected it since.
+ */
 const decide = adminOnly
-  .input(z.object({ kind: QueueKindSchema, id: z.uuid(), decision: z.enum(["approve", "reject"]) }))
+  .input(
+    z.discriminatedUnion("kind", [
+      DecideInput.extend({ kind: z.enum(CORRECTABLE_KINDS), revision: RevisionSchema }),
+      DecideInput.extend({ kind: QueueKindSchema.exclude(CORRECTABLE_KINDS) }),
+    ]),
+  )
   .output(z.object({ status: z.enum(["verified", "rejected"]) }))
   .handler(async ({ input, context }) => {
-    await context.db.transaction((tx) => QUEUE[input.kind].decide(tx, input.id, input.decision));
+    await context.db.transaction(async (tx) => {
+      const target = await lockProposal(tx, QUEUE[input.kind].table, input.id);
+      if ("revision" in input) await requireSeenRevision(tx, input, "putuskan");
+      await QUEUE[input.kind].decide(tx, target, input.decision);
+    });
     return { status: input.decision === "approve" ? "verified" : "rejected" };
   });
 

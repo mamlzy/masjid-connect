@@ -69,6 +69,8 @@ export const lectures = pgTable(
     livestreamUrl: text("livestream_url"),
     notes: text("notes"),
     status: lectureStatus("status").notNull().default("proposed"),
+    /** Incremented by every correction while Proposed, so a Confirmation is for content that was seen. */
+    revision: integer("revision").notNull().default(0),
     /** Proposing User (null for sample/imported data). */
     proposerId: text("proposer_id").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

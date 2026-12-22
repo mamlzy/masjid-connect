@@ -188,7 +188,8 @@ describe("place.propose", () => {
   describe("Confirmation", () => {
     it("a Proposed Place becomes Verified at the third correct Confirmation", async () => {
       const id = await placeProposal();
-      const give = () => t.user().confirmation.give({ kind: "place", id, value: "correct" });
+      const give = () =>
+        t.user().confirmation.give({ kind: "place", id, value: "correct", revision: 0 });
 
       await give();
       expect(await give()).toMatchObject({ status: "proposed", correct: 2 });
@@ -201,7 +202,8 @@ describe("place.propose", () => {
 
     it("a Proposed Place is Rejected at score −3 and disappears from the map", async () => {
       const id = await placeProposal();
-      const give = () => t.user().confirmation.give({ kind: "place", id, value: "incorrect" });
+      const give = () =>
+        t.user().confirmation.give({ kind: "place", id, value: "incorrect", revision: 0 });
 
       await give();
       await give();
@@ -216,7 +218,7 @@ describe("place.propose", () => {
       const id = await placeProposal(proposer);
 
       await expect(
-        proposer.confirmation.give({ kind: "place", id, value: "correct" }),
+        proposer.confirmation.give({ kind: "place", id, value: "correct", revision: 0 }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
   });
@@ -281,7 +283,7 @@ describe("place.propose", () => {
         location: HALL,
       });
       const id = result.result === "created" ? result.place.id : "";
-      await t.user().confirmation.give({ kind: "place", id, value: "correct" });
+      await t.user().confirmation.give({ kind: "place", id, value: "correct", revision: 0 });
       const me = (await proposer.profile.me())!;
       const admin = t.admin();
 
@@ -298,6 +300,7 @@ describe("place.propose", () => {
           link: { label: "Lihat Tempat", href: `/tempat/${id}` },
           proposer: { id: me.id, displayName: "Fulan", verified: 0, rejected: 0 },
           confirmation: { correct: 1, incorrect: 0 },
+          revision: 0,
           createdAt: "2026-12-15T12:00:00.000Z",
         },
       ]);
@@ -318,14 +321,16 @@ describe("place.propose", () => {
       const id = await placeProposal();
       const admin = t.admin();
 
-      expect(await admin.admin.queue.decide({ kind: "place", id, decision: "approve" })).toEqual({
+      expect(
+        await admin.admin.queue.decide({ kind: "place", id, decision: "approve", revision: 0 }),
+      ).toEqual({
         status: "verified",
       });
 
       expect((await t.anonymous().place.detail({ id })).status).toBe("verified");
       expect(await admin.admin.queue.list({ kind: "place" })).toEqual([]);
       await expect(
-        admin.admin.queue.decide({ kind: "place", id, decision: "reject" }),
+        admin.admin.queue.decide({ kind: "place", id, decision: "reject", revision: 0 }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
@@ -335,7 +340,7 @@ describe("place.propose", () => {
       const admin = t.admin();
       for (let i = 0; i < 3; i++) {
         const id = await placeProposal(proposer, north(HALL, i * 200), `Aula ${i}`);
-        await admin.admin.queue.decide({ kind: "place", id, decision: "reject" });
+        await admin.admin.queue.decide({ kind: "place", id, decision: "reject", revision: 0 });
         await expect(t.anonymous().place.detail({ id })).rejects.toMatchObject({
           code: "NOT_FOUND",
         });

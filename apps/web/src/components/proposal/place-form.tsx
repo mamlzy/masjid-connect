@@ -96,6 +96,7 @@ export function PlaceForm({
   const [errors, setErrors] = useState<PlaceErrors>({});
   const [alreadyTried, setAlreadyTried] = useState(false);
   const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
+  const [similarOnSubmit, setSimilarOnSubmit] = useState<SimilarPlaces[] | null>(null);
   const quota = useQuery(orpc.proposal.quota.queryOptions());
 
   // The saved pin of a Place being corrected is precise already, even if the map never loads.
@@ -134,7 +135,7 @@ export function PlaceForm({
   const propose = useMutation(
     orpc.place.propose.mutationOptions({
       onSuccess: async (result, input) => {
-        if (result.result === "duplicate") return;
+        if (result.result === "duplicate") return setSimilarOnSubmit(result.duplicates);
         await Promise.all(
           [orpc.map, orpc.proposal, orpc.admin].map((r) =>
             queryClient.invalidateQueries({ queryKey: r.key() }),
@@ -148,22 +149,25 @@ export function PlaceForm({
   const correct = useMutation(
     orpc.place.updateProposed.mutationOptions({
       onSuccess: async (result) => {
-        if (result.result === "duplicate") return;
+        if (result.result === "duplicate") return setSimilarOnSubmit(result.duplicates);
         await refresh();
         await navigate({ to: "/tempat/$id", params: { id: result.place.id }, replace: true });
       },
     }),
   );
   const send = correcting ? correct : propose;
-  const similarOnSubmit: SimilarPlaces[] | null =
-    send.data?.result === "duplicate" ? send.data.duplicates : null;
   const similar = similarOnSubmit ?? (similarLive?.length ? similarLive : null);
+  /** The answer to the last submit was about the previous name, kind or position. */
+  const forgetSubmit = () => {
+    setSimilarOnSubmit(null);
+    if (send.error) send.reset();
+  };
 
   const update = (partial: Partial<PlaceFields>) => {
     const next = { ...fields, ...partial };
     setFields(next);
     if (alreadyTried) setErrors(validatePlace(next));
-    if (send.data || send.error) send.reset();
+    forgetSubmit();
   };
 
   const submit = (notDuplicate: boolean) => {
@@ -234,7 +238,7 @@ export function PlaceForm({
             onViewChange={setView}
             onCenterChange={(point) => {
               setPin(point);
-              if (send.data || send.error) send.reset();
+              forgetSubmit();
             }}
             onSelect={(id) => setSelected(neighbours.find((place) => place.id === id) ?? null)}
           />
@@ -369,9 +373,11 @@ export function PlaceForm({
             {send.error.message}
           </p>
         ) : null}
-        {similar ? (
+        {similar && location ? (
           <SimilarPlacesPanel
+            input={{ name: trimmedName, location, exceptId: correcting?.id }}
             list={similar}
+            onListChange={setSimilarOnSubmit}
             sending={send.isPending}
             correcting={!!correcting}
             onNotDuplicate={() => submit(true)}

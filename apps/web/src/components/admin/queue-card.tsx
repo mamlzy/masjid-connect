@@ -5,6 +5,7 @@ import { Check, ExternalLink, UserRound, X } from "lucide-react";
 
 import { useRefreshAfterAction, timeAgo, type QueueItem, type QueueKind } from "@/lib/admin";
 import { orpc } from "@/lib/orpc";
+import { isContentChanged } from "@/lib/refresh";
 
 /**
  * One Proposal in the queue. Reads only the generic `QueueItem` shape, so new Proposal
@@ -12,8 +13,17 @@ import { orpc } from "@/lib/orpc";
  */
 export function QueueCard({ kind, item }: { kind: QueueKind; item: QueueItem }) {
   const refresh = useRefreshAfterAction();
-  const decide = useMutation(orpc.admin.queue.decide.mutationOptions({ onSuccess: refresh }));
-  const busy = decide.isPending ? decide.variables.decision : null;
+  const send = useMutation(
+    orpc.admin.queue.decide.mutationOptions({
+      onSuccess: refresh,
+      onError: async (error) => {
+        if (isContentChanged(error)) await refresh();
+      },
+    }),
+  );
+  const busy = send.isPending ? send.variables.decision : null;
+  const decide = (decision: "approve" | "reject") =>
+    send.mutate({ kind, id: item.id, decision, revision: item.revision });
 
   return (
     <article className="bg-card shadow-soft grid gap-3 rounded-xl border p-4">
@@ -67,21 +77,14 @@ export function QueueCard({ kind, item }: { kind: QueueKind; item: QueueItem }) 
         ) : null}
       </div>
 
-      {decide.isError ? <p className="text-destructive text-sm">{decide.error.message}</p> : null}
+      {send.isError ? <p className="text-destructive text-sm">{send.error.message}</p> : null}
 
       <div className="grid grid-cols-2 gap-2">
-        <Button
-          variant="destructive"
-          disabled={!!busy}
-          onClick={() => decide.mutate({ kind, id: item.id, decision: "reject" })}
-        >
+        <Button variant="destructive" disabled={!!busy} onClick={() => decide("reject")}>
           <X />
           {busy === "reject" ? "Menolak…" : "Tolak"}
         </Button>
-        <Button
-          disabled={!!busy}
-          onClick={() => decide.mutate({ kind, id: item.id, decision: "approve" })}
-        >
+        <Button disabled={!!busy} onClick={() => decide("approve")}>
           <Check />
           {busy === "approve" ? "Menyetujui…" : "Setujui"}
         </Button>

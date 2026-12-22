@@ -148,6 +148,7 @@ export async function loadLecture<T>(
       livestreamUrl: k.livestreamUrl,
       notes: k.notes,
       status: k.status,
+      revision: k.revision,
       pattern: k.pattern,
       timing: k.timing,
       speakers: speakersByLecture.get(k.id) ?? [],

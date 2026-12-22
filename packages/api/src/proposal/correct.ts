@@ -1,15 +1,16 @@
 import { ORPCError } from "@orpc/server";
 import type { Tx } from "@workspace/db";
 
+import type { CorrectableKind } from "./revision.ts";
 import { lockOwnProposal } from "./withdraw.ts";
 
 /**
  * Locks the User's own Lecture or Place so they can correct it; throws unless it is theirs,
- * visible and still Proposed. Call `clearConfirmations` after saving the correction.
+ * visible and still Proposed. Call `startNewRevision` after saving the correction.
  */
 export async function lockForCorrection(
   tx: Tx,
-  proposal: { kind: "lecture" | "place"; id: string; userId: string },
+  proposal: { kind: CorrectableKind; id: string; userId: string },
 ): Promise<void> {
   await lockOwnProposal(
     tx,

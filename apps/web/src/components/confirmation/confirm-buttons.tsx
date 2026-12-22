@@ -6,12 +6,19 @@ import { Check, PencilLine, X } from "lucide-react";
 
 import { signInWithGoogle } from "@/lib/auth-client";
 import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
-import { useRefreshProposals } from "@/lib/refresh";
+import { isContentChanged, useRefreshProposals } from "@/lib/refresh";
 
 import { WithdrawProposal } from "./withdraw-proposal";
 
 export type ConfirmationSummary = Outputs["confirmation"]["view"][number];
 type TargetKind = Inputs["confirmation"]["give"]["kind"];
+/**
+ * What the buttons are about. For a Lecture or Place, `revision` must come with the content on
+ * screen, so a page that is out of date cannot confirm data the User has not seen.
+ */
+type ConfirmationTarget =
+  | { kind: "lecture" | "place"; revision: number }
+  | { kind: "exception" | "edit_proposal" };
 
 /** Confirmation summary for several Proposals at once, as a Map by id. */
 export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
@@ -26,8 +33,16 @@ export function useConfirmationSummary(kind: TargetKind, ids: string[]) {
  * Give a Confirmation on one Proposal. When the status changes (Verified/Rejected), the
  * discovery data is refreshed too so labels and lists change right away. `onRejected` runs
  * before that refresh, because the refresh can unmount the buttons with the Rejected data.
+ * If the proposer corrected the data meanwhile, the new content is loaded before the error shows.
  */
-export function useGiveConfirmation({ onRejected }: { onRejected?: () => void } = {}) {
+export function useGiveConfirmation({
+  onRejected,
+  onContentChanged,
+}: {
+  onRejected?: () => void;
+  /** For content that `useRefreshProposals` does not reload. */
+  onContentChanged?: () => Promise<void>;
+} = {}) {
   const queryClient = useQueryClient();
   const refresh = useRefreshProposals();
   return useMutation(
@@ -38,6 +53,9 @@ export function useGiveConfirmation({ onRejected }: { onRejected?: () => void } 
           ? queryClient.invalidateQueries({ queryKey: orpc.confirmation.key() })
           : refresh();
       },
+      onError: async (error) => {
+        if (isContentChanged(error)) await Promise.all([refresh(), onContentChanged?.()]);
+      },
     }),
   );
 }
@@ -47,14 +65,14 @@ export function useGiveConfirmation({ onRejected }: { onRejected?: () => void } 
  * that it is waiting, and can withdraw it (or correct it, for a Lecture or Place).
  */
 export function ConfirmationButtons({
-  kind,
+  target,
   summary,
   title = "Info ini benar?",
   className,
   onRejected,
   onWithdrawn,
 }: {
-  kind: TargetKind;
+  target: ConfirmationTarget;
   summary: ConfirmationSummary;
   /** Question above the buttons, e.g. "Libur: info ini benar?". */
   title?: string;
@@ -64,6 +82,7 @@ export function ConfirmationButtons({
   /** The proposer withdrew it; awaited before the data is refreshed. */
   onWithdrawn?: () => void | Promise<void>;
 }) {
+  const { kind } = target;
   const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const location = useLocation();
   const give = useGiveConfirmation({ onRejected });
@@ -95,7 +114,7 @@ export function ConfirmationButtons({
   const select = (value: "correct" | "incorrect") => {
     if (!me) return void signInWithGoogle(location.href);
     if (summary.me === value) return;
-    give.mutate({ kind, id: summary.id, value });
+    give.mutate({ ...target, id: summary.id, value });
   };
 
   return (

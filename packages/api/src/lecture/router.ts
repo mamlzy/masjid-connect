@@ -16,12 +16,12 @@ import { localDate, type Pattern, type SchedulePlace } from "@workspace/schedule
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { clearConfirmations } from "../confirmation/verification.ts";
 import { isAdmin, type User } from "../context.ts";
 import { requireLogin } from "../procedures.ts";
 import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { lockForCorrection, unchanged } from "../proposal/correct.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
+import { startNewRevision } from "../proposal/revision.ts";
 import { withdrawUnusedSpeakers } from "../speaker/unused.ts";
 import {
   VISIBLE_PLACE,
@@ -103,18 +103,17 @@ export const LectureCorrectionSchema = LectureProposalSchema.omit({ placeId: tru
   id: z.uuid(),
 });
 
-const PlacePatternTimingSchema = LectureProposalSchema.pick({
-  placeId: true,
-  pattern: true,
-  timing: true,
-});
-
 const checkDuplicates = requireLogin
-  .input(PlacePatternTimingSchema)
+  .input(
+    LectureProposalSchema.pick({ placeId: true, pattern: true, timing: true }).extend({
+      /** The Lecture being corrected, which is not a duplicate of itself. */
+      exceptId: z.uuid().optional(),
+    }),
+  )
   .output(z.array(SimilarLectureSchema))
   .handler(async ({ input, context }) => {
     const location = await loadPlace(context.db, input.placeId);
-    return findSimilarLectures(context.db, input, location, context.clock.now());
+    return findSimilarLectures(context.db, input, location, context.clock.now(), input.exceptId);
   });
 
 const propose = requireLogin
@@ -228,7 +227,7 @@ const updateProposed = requireLogin
           currentSpeakers.map((speaker) => speaker.id),
         );
       }
-      await clearConfirmations(tx, "lecture", id);
+      await startNewRevision(tx, "lecture", id);
       return { result: "updated" as const, lecture: { id } };
     });
   });

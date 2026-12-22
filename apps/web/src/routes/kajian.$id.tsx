@@ -169,7 +169,12 @@ function LectureContent({ data, onRejected }: { data: LecturePage; onRejected: (
         </div>
 
         {proposal ? (
-          <LectureConfirmation id={lecture.id} placeId={place.id} onRejected={onRejected} />
+          <LectureConfirmation
+            id={lecture.id}
+            revision={lecture.revision}
+            placeId={place.id}
+            onRejected={onRejected}
+          />
         ) : null}
         <EditProposalNote list={editProposal} className="mb-3" />
 
@@ -287,10 +292,12 @@ function LectureContent({ data, onRejected }: { data: LecturePage; onRejected: (
 /** Proposed Lecture: its proposer sees it is waiting, everyone else can confirm it. */
 function LectureConfirmation({
   id,
+  revision,
   placeId,
   onRejected,
 }: {
   id: string;
+  revision: number;
   placeId: string;
   onRejected: () => void;
 }) {
@@ -309,7 +316,7 @@ function LectureConfirmation({
       ) : null}
       {summary ? (
         <ConfirmationButtons
-          kind="lecture"
+          target={{ kind: "lecture", revision }}
           summary={summary}
           className="border-t-0 pt-0"
           onRejected={onRejected}

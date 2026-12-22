@@ -45,7 +45,7 @@ describe("public visibility", () => {
 
   async function reject(kind: "lecture" | "place" | "exception", id: string) {
     for (let i = 0; i < 3; i++) {
-      await t.user().confirmation.give({ kind, id, value: "incorrect" });
+      await t.user().confirmation.give({ kind, id, value: "incorrect", revision: 0 });
     }
   }
 

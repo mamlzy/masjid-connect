@@ -43,7 +43,9 @@ describe("push notifications", () => {
       await proposer.notification.subscribe(devices("laptop"));
       const lectureId = await proposeLecture(proposer, place.id);
 
-      await t.admin().admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve", revision: 0 });
       expect(submitted()).toEqual([]);
 
       await tick();
@@ -73,7 +75,9 @@ describe("push notifications", () => {
       });
       if (result.result !== "created") throw new Error("duplicate");
       for (let i = 0; i < 3; i++) {
-        await t.user().confirmation.give({ kind: "place", id: result.place.id, value: "correct" });
+        await t
+          .user()
+          .confirmation.give({ kind: "place", id: result.place.id, value: "correct", revision: 0 });
       }
       await tick();
       expect(submitted()).toEqual([
@@ -113,7 +117,9 @@ describe("push notifications", () => {
   async function approveProposalFrom(client: Client) {
     const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
     const lectureId = await proposeLecture(client, place.id);
-    await t.admin().admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
+    await t
+      .admin()
+      .admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve", revision: 0 });
   }
 
   describe("push subscriptions", () => {
@@ -200,7 +206,9 @@ describe("push notifications", () => {
       await me.notification.updatePreferences({ kind: "verified", on: true });
       const place = await seedPlace(t.db, { name: "Masjid Kedua" });
       const lectureId = await proposeLecture(me, place.id, "Fiqih Shalat");
-      await t.admin().admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve", revision: 0 });
       await me.notification.updatePreferences({ kind: "verified", on: false });
       await tick();
       expect(submitted()).toEqual([]);
@@ -223,7 +231,9 @@ describe("push notifications", () => {
   async function trustedUser(placeId: string): Promise<Client> {
     const client = t.user();
     const lectureId = await proposeLecture(client, placeId, "Kajian Lain");
-    await t.admin().admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
+    await t
+      .admin()
+      .admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve", revision: 0 });
     return client;
   }
 
@@ -386,9 +396,12 @@ describe("push notifications", () => {
       await tick();
       expect(submitted()).toEqual([]);
 
-      await t
-        .admin()
-        .admin.queue.decide({ kind: "lecture", id: result.lecture.id, decision: "approve" });
+      await t.admin().admin.queue.decide({
+        kind: "lecture",
+        id: result.lecture.id,
+        decision: "approve",
+        revision: 0,
+      });
       await tick();
 
       expect(submitted().filter((p) => p.title.startsWith("Kajian baru"))).toEqual([
@@ -414,9 +427,12 @@ describe("push notifications", () => {
         notDuplicate: true,
       });
       if (result.result !== "created") throw new Error("duplicate");
-      await t
-        .admin()
-        .admin.queue.decide({ kind: "lecture", id: result.lecture.id, decision: "reject" });
+      await t.admin().admin.queue.decide({
+        kind: "lecture",
+        id: result.lecture.id,
+        decision: "reject",
+        revision: 0,
+      });
       await tick();
       expect(submitted()).toEqual([]);
     });
@@ -757,9 +773,12 @@ describe("push notifications", () => {
       notDuplicate: true,
     });
     if (result.result !== "created") throw new Error("duplicate");
-    await t
-      .admin()
-      .admin.queue.decide({ kind: "lecture", id: result.lecture.id, decision: "approve" });
+    await t.admin().admin.queue.decide({
+      kind: "lecture",
+      id: result.lecture.id,
+      decision: "approve",
+      revision: 0,
+    });
   }
 
   describe("limit of 3 per day", () => {
@@ -774,7 +793,9 @@ describe("push notifications", () => {
         "community",
       );
       const mine = await proposeLecture(community, place.id, "Usulanku");
-      await t.admin().admin.queue.decide({ kind: "lecture", id: mine, decision: "approve" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: mine, decision: "approve", revision: 0 });
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Satu");
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Dua");
       await tick();
@@ -807,7 +828,9 @@ describe("push notifications", () => {
       const other = await seedLecture(t.db, { placeId: place.id, title: "Fiqih Shalat" });
       const community = await follower([{ kind: "place", id: place.id }], "community");
       const mine = await proposeLecture(community, place.id, "Usulanku");
-      await t.admin().admin.queue.decide({ kind: "lecture", id: mine, decision: "approve" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: mine, decision: "approve", revision: 0 });
       await t.admin().admin.lecture.discontinue({ id: other.id });
       const recorder = await trustedUser(place.id);
       await recorder.exception.record({
@@ -852,7 +875,9 @@ describe("push notifications", () => {
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Satu");
       await newLectureFrom(place.id, ustadz.id, "Kajian Baru Dua");
       const mine = await proposeLecture(community, place.id, "Usulanku");
-      await t.admin().admin.queue.decide({ kind: "lecture", id: mine, decision: "approve" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: mine, decision: "approve", revision: 0 });
       const recorder = await trustedUser(place.id);
       await recorder.exception.record({
         lectureId: lecture.id,

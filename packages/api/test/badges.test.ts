@@ -65,9 +65,9 @@ describe("Badges & My Contributions", () => {
 
   type QueueKind = Parameters<Client["admin"]["queue"]["decide"]>[0]["kind"];
   const approve = (kind: QueueKind, id: string) =>
-    t.admin().admin.queue.decide({ kind, id, decision: "approve" });
+    t.admin().admin.queue.decide({ kind, id, decision: "approve", revision: 0 });
   const reject = (kind: QueueKind, id: string) =>
-    t.admin().admin.queue.decide({ kind, id, decision: "reject" });
+    t.admin().admin.queue.decide({ kind, id, decision: "reject", revision: 0 });
 
   it("a new User has no contributions or Badges yet", async () => {
     const me = await t.user().myContributions.summary();
@@ -112,7 +112,9 @@ describe("Badges & My Contributions", () => {
       expect(await earnedBadges(me)).toEqual([]);
 
       for (let i = 0; i < 3; i++) {
-        await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+        await t
+          .user()
+          .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
       }
 
       const contributions = await me.myContributions.summary();
@@ -189,9 +191,9 @@ describe("Badges & My Contributions", () => {
       const proposer = t.user();
       const me = t.user();
       const correct = (id: string) =>
-        me.confirmation.give({ kind: "lecture", id, value: "correct" });
+        me.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
       const incorrect = (id: string) =>
-        me.confirmation.give({ kind: "lecture", id, value: "incorrect" });
+        me.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
 
       // Agreeing: correct → Verified (8x), incorrect → Rejected (1x).
       for (let i = 0; i < 8; i++) {
@@ -221,7 +223,12 @@ describe("Badges & My Contributions", () => {
         location: { lat: -6.3, lng: 106.81 },
       });
       if (place.result !== "created") throw new Error("duplicate");
-      await me.confirmation.give({ kind: "place", id: place.place.id, value: "correct" });
+      await me.confirmation.give({
+        kind: "place",
+        id: place.place.id,
+        value: "correct",
+        revision: 0,
+      });
       await approve("place", place.place.id);
 
       expect(await watchfulEye(me)).toMatchObject({ progress: 10, earned: true });
@@ -235,13 +242,13 @@ describe("Badges & My Contributions", () => {
         const id = await proposeLecture(proposer);
         await approve("lecture", id);
         await expect(
-          me.confirmation.give({ kind: "lecture", id, value: "correct" }),
+          me.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 }),
         ).rejects.toMatchObject({ code: "CONFLICT" });
       }
       // Places from OpenStreetMap are Verified right away.
       const osm = await newPlace();
       await expect(
-        me.confirmation.give({ kind: "place", id: osm.id, value: "correct" }),
+        me.confirmation.give({ kind: "place", id: osm.id, value: "correct", revision: 0 }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
 
       expect(await watchfulEye(me)).toMatchObject({ progress: 0, earned: false });
@@ -253,13 +260,13 @@ describe("Badges & My Contributions", () => {
       const ids: string[] = [];
       for (let i = 0; i < 10; i++) {
         const id = await proposeLecture(proposer);
-        await me.confirmation.give({ kind: "lecture", id, value: "correct" });
+        await me.confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
         await approve("lecture", id);
         ids.push(id);
       }
       // After the decision, a Confirmation cannot be changed through the app.
       await expect(
-        me.confirmation.give({ kind: "lecture", id: ids[0]!, value: "incorrect" }),
+        me.confirmation.give({ kind: "lecture", id: ids[0]!, value: "incorrect", revision: 0 }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
       // E.g. old data that no longer agrees: progress drops, the Badge stays.
       await t.db

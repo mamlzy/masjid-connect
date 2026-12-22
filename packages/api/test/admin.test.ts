@@ -39,7 +39,7 @@ describe("Admin panel", () => {
     for (const title of ["Spam 1", "Spam 2", "Spam 3"]) {
       t.clock.advance(60_000);
       const id = await proposeLecture(client, place.id, title);
-      await admin.admin.queue.decide({ kind: "lecture", id, decision: "reject" });
+      await admin.admin.queue.decide({ kind: "lecture", id, decision: "reject", revision: 0 });
     }
     const { id } = (await client.profile.me())!;
     return { id, client, place, remaining, admin };
@@ -57,7 +57,7 @@ describe("Admin panel", () => {
       const call = (client: Client) => [
         () => client.admin.queue.summary(),
         () => client.admin.queue.list({ kind: "lecture" }),
-        () => client.admin.queue.decide({ kind: "lecture", id, decision: "approve" }),
+        () => client.admin.queue.decide({ kind: "lecture", id, decision: "approve", revision: 0 }),
         () => client.admin.lecture.discontinue({ id }),
         () => client.admin.onHold.list(),
         () => client.admin.onHold.restore({ userId: "x" }),
@@ -82,9 +82,15 @@ describe("Admin panel", () => {
       const lectureId = await proposeLecture(proposer, place.id, "Tafsir Juz 'Amma", [
         { new: { name: "Abdul Somad", honorific: "Ustadz" } },
       ]);
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "incorrect" });
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "incorrect", revision: 0 });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
       const me = (await proposer.profile.me())!;
 
       const [item, ...other] = await t.admin().admin.queue.list({ kind: "lecture" });
@@ -102,6 +108,7 @@ describe("Admin panel", () => {
         link: { label: "Lihat Kajian", href: `/kajian/${lectureId}` },
         proposer: { id: me.id, displayName: "Fulan", verified: 0, rejected: 0 },
         confirmation: { correct: 2, incorrect: 1 },
+        revision: 0,
         createdAt: "2026-12-15T12:00:00.000Z",
       });
     });
@@ -135,7 +142,12 @@ describe("Admin panel", () => {
       const admin = t.admin();
 
       expect(
-        await admin.admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" }),
+        await admin.admin.queue.decide({
+          kind: "lecture",
+          id: lectureId,
+          decision: "approve",
+          revision: 0,
+        }),
       ).toEqual({ status: "verified" });
 
       const detail = await t.anonymous().place.detail({ id: place.id });
@@ -150,7 +162,12 @@ describe("Admin panel", () => {
       ]);
       // Already decided: cannot be decided again.
       await expect(
-        admin.admin.queue.decide({ kind: "lecture", id: lectureId, decision: "reject" }),
+        admin.admin.queue.decide({
+          kind: "lecture",
+          id: lectureId,
+          decision: "reject",
+          revision: 0,
+        }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
@@ -169,13 +186,28 @@ describe("Admin panel", () => {
           .map((lecture) => lecture.title)
           .toSorted();
 
-      await admin.admin.queue.decide({ kind: "lecture", id: rejected[0]!, decision: "reject" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: rejected[0]!,
+        decision: "reject",
+        revision: 0,
+      });
       expect(await title()).toEqual(["Kajian 2", "Kajian 3", "Kajian Sisa"]);
       const [item] = await admin.admin.queue.list({ kind: "lecture" });
       expect(item!.proposer).toMatchObject({ rejected: 1, verified: 0 });
 
-      await admin.admin.queue.decide({ kind: "lecture", id: rejected[1]!, decision: "reject" });
-      await admin.admin.queue.decide({ kind: "lecture", id: rejected[2]!, decision: "reject" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: rejected[1]!,
+        decision: "reject",
+        revision: 0,
+      });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: rejected[2]!,
+        decision: "reject",
+        revision: 0,
+      });
       // Three Rejected: the account goes On Hold, its remaining Proposals are hidden too.
       expect(await title()).toEqual([]);
       expect((await admin.admin.queue.list({ kind: "lecture" })).map((i) => i.id)).toEqual([]);
@@ -230,7 +262,12 @@ describe("Admin panel", () => {
       expect(await t.anonymous().speaker.search({ q: "Abdul Somad" })).toEqual([]);
       expect((await t.anonymous().search.combined({ q: "Abdul Somad" })).speakers).toEqual([]);
       // Approving the Lecture later does not bring them back.
-      await admin.admin.queue.decide({ kind: "lecture", id: lectureId, decision: "approve" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: lectureId,
+        decision: "approve",
+        revision: 0,
+      });
       expect((await t.anonymous().place.detail({ id: place.id })).speakers).toEqual([]);
     });
 
@@ -240,6 +277,7 @@ describe("Admin panel", () => {
           kind: "lecture",
           id: "00000000-0000-4000-8000-000000000000",
           decision: "approve",
+          revision: 0,
         }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
@@ -358,16 +396,31 @@ describe("Admin panel", () => {
       const { id, client, place, remaining, admin } = await onHoldAccount();
       await admin.admin.onHold.restore({ userId: id });
 
-      await admin.admin.queue.decide({ kind: "lecture", id: remaining, decision: "reject" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: remaining,
+        decision: "reject",
+        revision: 0,
+      });
       await proposeLecture(client, place.id, "Kajian Baru");
       expect(await titleAt(place.id)).toEqual(["Kajian Baru"]);
 
       // Two more Rejected after the restore: three in all, On Hold again.
       const again = await proposeLecture(client, place.id, "Spam 4");
-      await admin.admin.queue.decide({ kind: "lecture", id: again, decision: "reject" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: again,
+        decision: "reject",
+        revision: 0,
+      });
       expect(await titleAt(place.id)).toEqual(["Kajian Baru"]);
       const last = await proposeLecture(client, place.id, "Spam 5");
-      await admin.admin.queue.decide({ kind: "lecture", id: last, decision: "reject" });
+      await admin.admin.queue.decide({
+        kind: "lecture",
+        id: last,
+        decision: "reject",
+        revision: 0,
+      });
       expect(await titleAt(place.id)).toEqual([]);
       expect((await admin.admin.onHold.list()).map((account) => account.id)).toEqual([id]);
     });
@@ -377,9 +430,18 @@ describe("Admin panel", () => {
       const proposer = t.user();
       const lectureId = await proposeLecture(proposer, place.id);
       const voter = t.user({ onHold: true });
-      await voter.confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
-      await t.user().confirmation.give({ kind: "lecture", id: lectureId, value: "correct" });
+      await voter.confirmation.give({
+        kind: "lecture",
+        id: lectureId,
+        value: "correct",
+        revision: 0,
+      });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
+      await t
+        .user()
+        .confirmation.give({ kind: "lecture", id: lectureId, value: "correct", revision: 0 });
       expect((await detailTitle(place.id))[0]).toMatchObject({ status: "proposed" });
 
       const { id } = (await voter.profile.me())!;

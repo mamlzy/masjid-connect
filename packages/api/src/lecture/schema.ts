@@ -78,6 +78,8 @@ export const LectureWithOccurrencesSchema = z.object({
   livestreamUrl: z.string().nullable(),
   notes: z.string().nullable(),
   status: VisibilityStatusSchema,
+  /** To confirm this content; see `confirmation.give`. */
+  revision: z.number().int(),
   pattern: PatternSchema,
   timing: LectureTimingSchema,
   /** Regular Speakers per the pattern. */

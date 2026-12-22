@@ -40,9 +40,12 @@ describe("exception.record", () => {
       notDuplicate: true,
     });
     if (result.result !== "created") throw new Error("duplicate");
-    await t
-      .admin()
-      .admin.queue.decide({ kind: "lecture", id: result.lecture.id, decision: "approve" });
+    await t.admin().admin.queue.decide({
+      kind: "lecture",
+      id: result.lecture.id,
+      decision: "approve",
+      revision: 0,
+    });
     return client;
   }
 
@@ -253,9 +256,12 @@ describe("Confirmation and Admin queue for Exceptions", () => {
       notDuplicate: true,
     });
     if (propose.result !== "created") throw new Error("duplicate");
-    await t
-      .admin()
-      .admin.queue.decide({ kind: "lecture", id: propose.lecture.id, decision: "approve" });
+    await t.admin().admin.queue.decide({
+      kind: "lecture",
+      id: propose.lecture.id,
+      decision: "approve",
+      revision: 0,
+    });
     const { exception } = await proposer.exception.record({
       lectureId: lecture.id,
       date: WEDNESDAY,
@@ -313,6 +319,7 @@ describe("Confirmation and Admin queue for Exceptions", () => {
         link: { label: "Lihat Kajian", href: `/kajian/${lecture.id}` },
         proposer: expect.objectContaining({ displayName: "Abu Hasan", verified: 1 }),
         confirmation: { correct: 0, incorrect: 0 },
+        revision: 0,
         createdAt: expect.any(String),
       },
     ]);

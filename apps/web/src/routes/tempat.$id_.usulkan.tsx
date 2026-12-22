@@ -22,6 +22,7 @@ import { SimilarLecturesPanel, type SimilarLectures } from "@/components/proposa
 import { SpeakerPicker } from "@/components/proposal/speaker-picker";
 import {
   INITIAL_FIELDS,
+  toDuplicateCheck,
   toInput,
   validateFields,
   type Audience,
@@ -278,8 +279,9 @@ function ProposalForm({
       {similar ? (
         <div id="similar-lectures" className="scroll-mt-4">
           <SimilarLecturesPanel
-            placeId={placeId}
+            input={toDuplicateCheck(placeId, fields)}
             list={similar}
+            onListChange={setSimilar}
             sending={send.isPending}
             onNotDuplicate={() => submit(true)}
           />

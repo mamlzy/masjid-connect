@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
@@ -5,7 +6,7 @@ import { BadgeCheck, CopyCheck } from "lucide-react";
 
 import { useGiveConfirmation } from "@/components/confirmation/confirm-buttons";
 import { summarizePattern, summarizeTiming } from "@/lib/lecture-proposal";
-import type { Outputs } from "@/lib/orpc";
+import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
 import { speakerName } from "@/lib/place";
 
 export type SimilarLectures = Outputs["lecture"]["checkDuplicates"][number];
@@ -16,25 +17,36 @@ export type SimilarLectures = Outputs["lecture"]["checkDuplicates"][number];
  * "Bukan, ini kajian lain" resubmits with `notDuplicate`.
  */
 export function SimilarLecturesPanel({
-  placeId,
+  input,
   list,
+  onListChange,
   onNotDuplicate,
   sending,
   correcting = false,
 }: {
-  placeId: string;
+  /** What the list was found for. */
+  input: Inputs["lecture"]["checkDuplicates"];
   list: SimilarLectures[];
+  /** One of them was corrected after the list was loaded; null if none is similar anymore. */
+  onListChange: (list: SimilarLectures[] | null) => void;
   onNotDuplicate: () => void;
   sending: boolean;
   /** The input corrects an own Proposal, which would then be the duplicate. */
   correcting?: boolean;
 }) {
   const navigate = useNavigate();
-  const give = useGiveConfirmation();
-  const confirmation = (id: string) =>
+  const queryClient = useQueryClient();
+  const give = useGiveConfirmation({
+    onContentChanged: async () => {
+      const options = orpc.lecture.checkDuplicates.queryOptions({ input, staleTime: 0 });
+      const latest = await queryClient.fetchQuery(options);
+      onListChange(latest.length ? latest : null);
+    },
+  });
+  const confirmation = ({ id, revision }: SimilarLectures) =>
     give.mutate(
-      { kind: "lecture", id, value: "correct" },
-      { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: placeId } }) },
+      { kind: "lecture", id, value: "correct", revision },
+      { onSuccess: () => navigate({ to: "/tempat/$id", params: { id: input.placeId } }) },
     );
   return (
     <section
@@ -80,7 +92,7 @@ export function SimilarLecturesPanel({
                 size="sm"
                 className="justify-self-start"
                 disabled={give.isPending || sending}
-                onClick={() => confirmation(lecture.id)}
+                onClick={() => confirmation(lecture)}
               >
                 Ya, ini sama · Konfirmasi
               </Button>

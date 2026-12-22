@@ -241,7 +241,7 @@ describe("proposal.withdraw", () => {
     it.each(kinds)("%s: Verified data cannot be withdrawn", async (kind) => {
       const proposer = await account();
       const { [kind]: id } = await oneOfEach(proposer);
-      await t.admin().admin.queue.decide({ kind, id, decision: "approve" });
+      await t.admin().admin.queue.decide({ kind, id, decision: "approve", revision: 0 });
 
       await expect(proposer.client.proposal.withdraw({ kind, id })).rejects.toMatchObject({
         code: "CONFLICT",
@@ -252,7 +252,9 @@ describe("proposal.withdraw", () => {
     it("Rejected, already withdrawn and missing data: NOT_FOUND", async () => {
       const proposer = await account();
       const { lecture, exception } = await oneOfEach(proposer);
-      await t.admin().admin.queue.decide({ kind: "lecture", id: lecture, decision: "reject" });
+      await t
+        .admin()
+        .admin.queue.decide({ kind: "lecture", id: lecture, decision: "reject", revision: 0 });
       await proposer.client.proposal.withdraw({ kind: "exception", id: exception });
 
       for (const target of [
@@ -273,10 +275,10 @@ describe("proposal.withdraw", () => {
       await proposer.client.proposal.withdraw({ kind: "lecture", id });
 
       await expect(
-        t.user().confirmation.give({ kind: "lecture", id, value: "correct" }),
+        t.user().confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
       await expect(
-        t.admin().admin.queue.decide({ kind: "lecture", id, decision: "approve" }),
+        t.admin().admin.queue.decide({ kind: "lecture", id, decision: "approve", revision: 0 }),
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
   });
@@ -357,13 +359,15 @@ describe("proposal.withdraw", () => {
       const voter = t.user();
       for (let i = 0; i < 3; i++) {
         const id = await proposeLecture(proposer, place.id, `Kajian Ditarik ${i}`);
-        await voter.confirmation.give({ kind: "lecture", id, value: "incorrect" });
+        await voter.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
         await proposer.proposal.withdraw({ kind: "lecture", id });
       }
       for (let i = 0; i < 2; i++) {
         const id = await proposeLecture(proposer, place.id, `Kajian Ditolak ${i}`);
-        await voter.confirmation.give({ kind: "lecture", id, value: "incorrect" });
-        await t.admin().admin.queue.decide({ kind: "lecture", id, decision: "reject" });
+        await voter.confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
+        await t
+          .admin()
+          .admin.queue.decide({ kind: "lecture", id, decision: "reject", revision: 0 });
       }
 
       // Three withdrawn and two Rejected: not On Hold, so new Proposals stay public.

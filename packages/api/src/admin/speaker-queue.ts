@@ -3,7 +3,7 @@ import { and, asc, count, eq, inArray } from "drizzle-orm";
 
 import { checkOnHold } from "../confirmation/verification.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_SPEAKER } from "../visibility.ts";
-import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
+import { loadProposers, type QueueKind } from "./item.ts";
 
 /**
  * Proposed Speakers that are not merged and not from an On Hold account. Speakers are not
@@ -12,6 +12,7 @@ import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
 const PENDING = and(eq(speakers.status, "proposed"), VISIBLE_SPEAKER);
 
 export const speakerQueue: QueueKind = {
+  table: speakers,
   label: "Pemateri",
 
   async count(db) {
@@ -73,16 +74,16 @@ export const speakerQueue: QueueKind = {
         link: { label: "Lihat profil", href: `/pemateri/${speaker.id}` },
         proposer: (speaker.proposerId && proposer.get(speaker.proposerId)) || null,
         confirmation: null,
+        revision: 0,
         createdAt: speaker.createdAt.toISOString(),
       };
     });
   },
 
   /** Rejected: the Speaker disappears from public view and counts toward the proposer's On Hold rule. */
-  async decide(tx, id, decision) {
-    const target = await proposalKey(tx, speakers, id);
+  async decide(tx, target, decision) {
     const status = decision === "approve" ? "verified" : "rejected";
-    await tx.update(speakers).set({ status }).where(eq(speakers.id, id));
+    await tx.update(speakers).set({ status }).where(eq(speakers.id, target.id));
     if (status === "rejected" && target.proposerId) await checkOnHold(tx, target.proposerId);
   },
 };

@@ -185,7 +185,7 @@ function PlaceContent({ current }: { current: PlaceDetail }) {
             {description.join(" · ")}
           </p>
         ) : null}
-        {proposal ? <PlaceConfirmation id={place.id} /> : null}
+        {proposal ? <PlaceConfirmation id={place.id} revision={place.revision} /> : null}
         <EditProposalNote
           list={editProposal.filter((edit) => edit.target.kind === "place")}
           className="mt-3"
@@ -271,7 +271,11 @@ function PlaceContent({ current }: { current: PlaceDetail }) {
                     today={place.today}
                   />
                   {summary ? (
-                    <ConfirmationButtons kind="lecture" summary={summary} className="mt-1" />
+                    <ConfirmationButtons
+                      target={{ kind: "lecture", revision: lecture.revision }}
+                      summary={summary}
+                      className="mt-1"
+                    />
                   ) : null}
                   <OccurrenceException
                     lectureId={lecture.id}
@@ -365,14 +369,14 @@ function PlaceContent({ current }: { current: PlaceDetail }) {
 }
 
 /** Proposed Place: people who know it can confirm or reject it, its proposer can withdraw it. */
-function PlaceConfirmation({ id }: { id: string }) {
+function PlaceConfirmation({ id, revision }: { id: string; revision: number }) {
   const summary = useConfirmationSummary("place", [id]).get(id);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   if (!summary) return null;
   return (
     <ConfirmationButtons
-      kind="place"
+      target={{ kind: "place", revision }}
       summary={summary}
       className="mt-3 border-t-0 pt-0"
       // A Withdrawn Place has no page anymore; without its cache, Back cannot show it either.

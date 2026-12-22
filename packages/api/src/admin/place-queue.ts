@@ -4,12 +4,13 @@ import { and, asc, count, eq } from "drizzle-orm";
 
 import { countConfirmations, setStatus } from "../confirmation/verification.ts";
 import { VISIBLE_PLACE } from "../visibility.ts";
-import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
+import { loadProposers, type QueueKind } from "./item.ts";
 
 /** Publicly visible Proposed Places (dropped pins), so not from an On Hold account. */
 const PENDING = and(eq(places.status, "proposed"), VISIBLE_PLACE);
 
 export const placeQueue: QueueKind = {
+  table: places,
   label: "Tempat",
 
   async count(db) {
@@ -47,13 +48,13 @@ export const placeQueue: QueueKind = {
       link: { label: "Lihat Tempat", href: `/tempat/${place.id}` },
       proposer: (place.proposerId && proposer.get(place.proposerId)) || null,
       confirmation: confirmation.get(place.id)!,
+      revision: place.revision,
       createdAt: place.createdAt.toISOString(),
     }));
   },
 
   /** Through `setStatus`, so Rejected also counts toward On Hold. */
-  async decide(tx, id, decision) {
-    const target = await proposalKey(tx, places, id);
+  async decide(tx, target, decision) {
     await setStatus(tx, "place", target, decision === "approve" ? "verified" : "rejected");
   },
 };

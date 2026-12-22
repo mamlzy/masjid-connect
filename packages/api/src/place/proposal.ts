@@ -3,11 +3,11 @@ import { placeKind, places } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { clearConfirmations } from "../confirmation/verification.ts";
 import { requireLogin } from "../procedures.ts";
 import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { lockForCorrection, unchanged } from "../proposal/correct.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
+import { startNewRevision } from "../proposal/revision.ts";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
 import { findSimilarPlaces, SimilarPlaceSchema } from "./duplicates.ts";
 
@@ -104,7 +104,7 @@ const updateProposed = requireLogin
         if (duplicates.length) return { result: "duplicate" as const, duplicates };
       }
       await tx.update(places).set(columns).where(eq(places.id, id));
-      await clearConfirmations(tx, "place", id);
+      await startNewRevision(tx, "place", id);
       return { result: "updated" as const, place: { id } };
     });
   });

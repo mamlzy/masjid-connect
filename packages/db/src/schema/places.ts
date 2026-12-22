@@ -4,6 +4,7 @@ import {
   boolean,
   geometry,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -50,6 +51,8 @@ export const places = pgTable(
     location: geometry("location", { type: "point", mode: "xy", srid: 4326 }).notNull(),
     timeZone: placeTimeZone("time_zone").notNull(),
     status: placeStatus("status").notNull().default("proposed"),
+    /** Incremented by every correction while Proposed, so a Confirmation is for content that was seen. */
+    revision: integer("revision").notNull().default(0),
     /** Facilities filled in so far; empty means no information yet. */
     facilities: placeFacility("facilities")
       .array()

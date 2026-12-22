@@ -235,16 +235,17 @@ describe("share.lecture: a Proposal is confirmed on its own page", () => {
     const id = await proposeFarLecture();
     const status = async () => (await t.anonymous().share.lecture({ id })).lecture.status;
 
-    await t.user().confirmation.give({ kind: "lecture", id, value: "correct" });
-    await t.user().confirmation.give({ kind: "lecture", id, value: "correct" });
+    await t.user().confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
+    await t.user().confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
     expect(await status()).toBe("proposed");
-    await t.user().confirmation.give({ kind: "lecture", id, value: "correct" });
+    await t.user().confirmation.give({ kind: "lecture", id, value: "correct", revision: 0 });
     expect(await status()).toBe("verified");
   });
 
   it("the voter whose Confirmation makes it Rejected is told so; the page is gone afterwards", async () => {
     const id = await proposeFarLecture();
-    const reject = () => t.user().confirmation.give({ kind: "lecture", id, value: "incorrect" });
+    const reject = () =>
+      t.user().confirmation.give({ kind: "lecture", id, value: "incorrect", revision: 0 });
 
     await reject();
     await reject();

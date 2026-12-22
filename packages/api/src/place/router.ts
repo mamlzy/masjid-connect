@@ -66,6 +66,8 @@ export const FacilitySchema = z.enum(placeFacility.enumValues);
 
 export const PlaceDetailSchema = PlaceSchema.extend({
   status: VisibilityStatusSchema,
+  /** To confirm this content; see `confirmation.give`. */
+  revision: z.number().int(),
   /** Empty means no facility info yet. */
   facilities: z.array(FacilitySchema),
   /** Number of Users following this Place. */
@@ -143,6 +145,7 @@ const detail = publicProcedure
       location,
       timeZone: row.timeZone,
       status: visibilityStatus(row.status),
+      revision: row.revision,
       osm: osmRef(row),
       commonsRef: row.commonsRef,
       facilities: row.facilities,

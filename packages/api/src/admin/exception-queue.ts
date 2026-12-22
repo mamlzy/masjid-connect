@@ -6,7 +6,7 @@ import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { countConfirmations, setStatus } from "../confirmation/verification.ts";
 import { speakerName, scheduleText } from "../share/text.ts";
 import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_EXCEPTION, latLng } from "../visibility.ts";
-import { proposalKey, loadProposers, type QueueKind } from "./item.ts";
+import { loadProposers, type QueueKind } from "./item.ts";
 
 /** Publicly visible Proposed Exceptions: not from an On Hold account, and their Lecture and Place are visible. */
 const PENDING = and(
@@ -16,6 +16,7 @@ const PENDING = and(
 );
 
 export const exceptionQueue: QueueKind = {
+  table: exceptions,
   label: "Perubahan",
 
   async count(db) {
@@ -92,14 +93,14 @@ export const exceptionQueue: QueueKind = {
         link: { label: "Lihat Kajian", href: `/kajian/${p.lectureId}` },
         proposer: (p.proposerId && proposer.get(p.proposerId)) || null,
         confirmation: confirmation.get(p.id)!,
+        revision: 0,
         createdAt: p.createdAt.toISOString(),
       };
     });
   },
 
   /** Through `setStatus`: Rejected counts toward On Hold, Verified is announced (#22). */
-  async decide(tx, id, decision) {
-    const target = await proposalKey(tx, exceptions, id);
+  async decide(tx, target, decision) {
     await setStatus(tx, "exception", target, decision === "approve" ? "verified" : "rejected");
   },
 };
