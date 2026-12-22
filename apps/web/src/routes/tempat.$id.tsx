@@ -1,5 +1,12 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  useCanGoBack,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { FACILITY_LABEL, PLACE_KIND_LABEL, PRAYER_LABEL } from "@workspace/db/label";
 import { dayName } from "@workspace/schedule";
 import { Badge } from "@workspace/ui/components/badge";
@@ -357,11 +364,25 @@ function PlaceContent({ current }: { current: PlaceDetail }) {
   );
 }
 
-/** Proposed Place: people who know it can confirm or reject it. */
+/** Proposed Place: people who know it can confirm or reject it, its proposer can withdraw it. */
 function PlaceConfirmation({ id }: { id: string }) {
   const summary = useConfirmationSummary("place", [id]).get(id);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   if (!summary) return null;
-  return <ConfirmationButtons kind="place" summary={summary} className="mt-3 border-t-0 pt-0" />;
+  return (
+    <ConfirmationButtons
+      kind="place"
+      summary={summary}
+      className="mt-3 border-t-0 pt-0"
+      // A Withdrawn Place has no page anymore; without its cache, Back cannot show it either.
+      onWithdrawn={async () => {
+        await navigate({ to: "/peta", replace: true });
+        queryClient.removeQueries({ queryKey: orpc.place.detail.key({ input: { id } }) });
+        queryClient.removeQueries({ queryKey: orpc.share.place.key({ input: { id } }) });
+      }}
+    />
+  );
 }
 
 function PrayerSchedule({ place }: { place: PlaceDetail }) {

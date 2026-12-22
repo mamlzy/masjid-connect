@@ -308,17 +308,20 @@ describe("OSM import", () => {
     const withLecture = mosque(1301, { lng: 106.8, lat: -6.2 }, { name: "Masjid Ada Kajian" });
     const rejectedLecture = mosque(1302, { lng: 106.81, lat: -6.21 }, { name: "Masjid Ditolak" });
     const others = mosque(1303, { lng: 106.82, lat: -6.22 }, { name: "Masjid Lain" });
-    await runImport([withLecture, rejectedLecture, others]);
+    const withdrawnLecture = mosque(1304, { lng: 106.83, lat: -6.23 }, { name: "Masjid Ditarik" });
+    await runImport([withLecture, rejectedLecture, withdrawnLecture, others]);
     const { id } = await nodeOsm(1301);
     await seedLecture(t.db, { placeId: id, status: "proposed" });
     await seedLecture(t.db, { placeId: (await nodeOsm(1302)).id, status: "rejected" });
+    await seedLecture(t.db, { placeId: (await nodeOsm(1304)).id, status: "withdrawn" });
 
     t.clock.advance(30 * 24 * 60 * 60_000);
     const result = await runImport([others]);
 
-    expect(result.hidden).toBe(1);
+    expect(result.hidden).toBe(2);
     expect(await t.anonymous().place.detail({ id })).toMatchObject({ name: "Masjid Ada Kajian" });
-    // A Rejected Lecture is no reason to keep showing the Place.
+    // A Rejected or Withdrawn Lecture is no reason to keep showing the Place.
     await expect(nodeOsm(1302)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(nodeOsm(1304)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

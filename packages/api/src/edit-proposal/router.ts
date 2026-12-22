@@ -272,7 +272,10 @@ async function existingSpeakerIds(tx: Tx, list: { id: string }[]): Promise<strin
         ),
         VISIBLE_OR_MERGED_SPEAKER,
       ),
-    );
+    )
+    // Locked (in id order) so `withdrawUnusedSpeakers` cannot withdraw one meanwhile.
+    .orderBy(asc(speakers.id))
+    .for("share");
   const target = new Map(exists.map((speaker) => [speaker.id, speaker.mergedIntoId ?? speaker.id]));
   return [
     ...new Set(

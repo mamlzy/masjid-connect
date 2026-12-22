@@ -33,6 +33,11 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
 
 - The flow is **Proposed** → ≥3 correct **Confirmations** from different accounts with a net score ≥ +3 (or Admin approval) → **Verified**. The threshold can be set by an Admin.
 - Proposed data with a net score ≤ −3 becomes **Rejected**: hidden from the public and counted as a spam signal.
+- A proposer can withdraw ("Tarik usulan") their own Lecture, Place, Exception or Edit Proposal while it is Proposed. It becomes **Withdrawn**:
+  - it disappears everywhere Rejected data does, and cannot be brought back
+  - it still counts towards the daily limit, but not as Rejected (On Hold) or as a contribution
+  - a Place that still has a visible Lecture cannot be withdrawn
+  - new Speakers by the same User are withdrawn with it, once no visible Lecture, visible Exception or pending Edit Proposal uses them
 - If a User enters data similar to an existing Proposed entry (same Place, same day, similar time), the system offers to give a Confirmation instead of creating a new entry.
 - Proposed data stays public, labelled "Belum terverifikasi" (not yet verified). A "verified only" filter is available.
 - An Exception is shown straight away as community information, provided that:
@@ -80,6 +85,7 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Map** (variant B):
   - MapLibre + OpenFreeMap (Liberty style, recoloured to the green palette)
   - Places drawn as their own layer with pins and clusters; other POIs dimmed
+  - a number on a cluster counts its Places with a Lecture matching the chips; a cluster without one is small, faded and unnumbered
   - a Place and address search box (Photon) above the filter chips; picking a result flies the map there
   - filter chips and a bottom sheet with the list of lectures
 - **Search**: one typo-tolerant search box. Results are grouped into Speakers, Places and Lectures (title/theme/book), with the nearest sorted first.
@@ -88,13 +94,13 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Place detail**:
   - photos, Ikuti / Rute / Bagikan (Follow / Directions / Share) buttons, prayer times
   - lecture schedule per day Monday–Ahad, including Exceptions, with week navigation (see below)
-  - a Confirmation button for Proposed data
+  - a Confirmation button for Proposed data; its proposer can withdraw it instead
   - the list of Speakers, Foto Jamaah / Foto Arsip (Community Photo / Archive Photo) tabs, an "Usulkan kajian" (propose a lecture) button
 - **Speaker page**: profile and the week's Occurrences at every Place, with week navigation.
 - **Week navigation** (Place, Speaker and My Lectures pages): previous/next week, the week's dates, and "Pekan ini" back to the current week, which is the default. On the Place and Speaker pages, an empty week offers the next non-cancelled Occurrence up to 120 days ahead ("Berikutnya: Sabtu, 9 Januari").
 - **Lecture page** (the link people share):
   - schedule, Speakers, Place and upcoming Occurrences, with Share, Directions and calendar buttons
-  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations
+  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations and can withdraw it
   - a User lands here after proposing a Lecture
 - **Saya hadir**: only for an Occurrence that is under way or over.
 - **Share to WhatsApp**, with an automatically generated preview image.

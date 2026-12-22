@@ -10,6 +10,7 @@ export const editProposalStatus = pgEnum("edit_proposal_status", [
   "proposed",
   "verified",
   "rejected",
+  "withdrawn",
 ]);
 
 /**

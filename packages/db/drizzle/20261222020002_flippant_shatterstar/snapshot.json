@@ -1,0 +1,144 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2b0b3974-3ee0-49e8-80c7-1b1ad3a8715d",
+  "prevIds": [
+    "d5ce2a2e-7729-4a00-9766-c3af59d259f3"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "place_status"
+      ],
+      "writes": [
+        "s|enum|public.place_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "exception_status"
+      ],
+      "writes": [
+        "s|enum|public.exception_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "lecture_status"
+      ],
+      "writes": [
+        "s|enum|public.lecture_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "speaker_status"
+      ],
+      "writes": [
+        "s|enum|public.speaker_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "edit_proposal_status"
+      ],
+      "writes": [
+        "s|enum|public.edit_proposal_status"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"place_status\"]",
+      "set": {
+        "values": [
+          "proposed",
+          "verified",
+          "rejected",
+          "withdrawn"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"exception_status\"]",
+      "set": {
+        "values": [
+          "proposed",
+          "verified",
+          "rejected",
+          "withdrawn"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"lecture_status\"]",
+      "set": {
+        "values": [
+          "proposed",
+          "verified",
+          "rejected",
+          "discontinued",
+          "withdrawn"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"speaker_status\"]",
+      "set": {
+        "values": [
+          "proposed",
+          "verified",
+          "rejected",
+          "withdrawn"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"edit_proposal_status\"]",
+      "set": {
+        "values": [
+          "proposed",
+          "verified",
+          "rejected",
+          "withdrawn"
+        ]
+      }
+    }
+  ]
+}

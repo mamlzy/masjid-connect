@@ -88,7 +88,7 @@ function Counts({ count }: { count: MyContributions["count"] }) {
           ))}
         </dl>
         <p className="text-muted-foreground text-xs">
-          Usulan yang belum terverifikasi atau Ditolak tidak dihitung.
+          Usulan yang belum terverifikasi, Ditolak, atau Ditarik tidak dihitung.
         </p>
       </CardContent>
     </Card>

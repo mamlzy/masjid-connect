@@ -2,6 +2,7 @@ import { ORPCError } from "@orpc/server";
 import {
   communityPhotos,
   lectures,
+  lectureStatus,
   speakers,
   users,
   places,
@@ -27,7 +28,7 @@ export const OnHoldAccountSchema = z.object({
   displayName: z.string(),
   /** An Admin has reviewed the account and upheld its status. */
   upheld: z.boolean(),
-  /** This account's Proposals of every kind, by status. */
+  /** This account's Proposals of every kind, by status. Withdrawn ones are not counted. */
   proposal: z.object({
     pending: z.number().int(),
     verified: z.number().int(),
@@ -39,7 +40,7 @@ export const OnHoldAccountSchema = z.object({
     z.object({
       kind: z.enum(["lecture", "place", "speaker"]),
       title: z.string(),
-      status: z.enum(["proposed", "verified", "rejected", "discontinued"]),
+      status: z.enum(lectureStatus.enumValues),
     }),
   ),
 });

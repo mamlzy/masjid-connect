@@ -15,11 +15,13 @@ import { and, eq, inArray } from "drizzle-orm";
 import { discontinueLecture } from "../lecture/discontinue.ts";
 import { announceScheduleChange, readSchedule } from "../notification/schedule-change.ts";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
+import { isPublicStatus } from "../visibility.ts";
 
 /**
  * Applies a newly Verified Edit Proposal (through Confirmation or an Admin) to its Lecture or
- * Place. A Lecture that is already Rejected/Discontinued is left unchanged. Followers are told
- * here when the schedule changes, so every way of Verifying an Edit Proposal is covered.
+ * Place. A Lecture or Place that is no longer public (e.g. Discontinued) is left unchanged.
+ * Followers are told here when the schedule changes, so every way of Verifying an Edit Proposal
+ * is covered.
  */
 export async function applyEditProposal(tx: Tx, id: string): Promise<void> {
   const [row] = await tx.select().from(editProposals).where(eq(editProposals.id, id));
@@ -46,7 +48,7 @@ async function applyToLecture(
     .from(lectures)
     .where(eq(lectures.id, lectureId))
     .for("update");
-  if (!k || (k.status !== "proposed" && k.status !== "verified")) return;
+  if (!k || !isPublicStatus(k.status)) return;
 
   const before = await readSchedule(tx, lectureId);
   const { speakerIds: speakerList, ...column } = value;
@@ -93,7 +95,7 @@ async function applyToPlace(tx: Tx, placeId: string, value: PlaceChanges) {
     .from(places)
     .where(eq(places.id, placeId))
     .for("update");
-  if (!t || t.status === "rejected") return;
+  if (!t || !isPublicStatus(t.status)) return;
 
   const { location, ...column } = value;
   const set: Partial<typeof places.$inferInsert> = { ...column };

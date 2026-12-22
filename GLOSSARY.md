@@ -72,6 +72,11 @@ Status of an **Usulan** judged incorrect more often than correct; hidden from th
 _English_: Rejected
 _Avoid_: dihapus, deleted
 
+**Ditarik**:
+Status of an **Usulan** taken back by its own proposer before it was **Terverifikasi**; hidden from the public like **Ditolak**, but not a spam signal.
+_English_: Withdrawn
+_Avoid_: dibatalkan, cancelled, dihapus
+
 **Terverifikasi**:
 Status of data that has enough correct **Konfirmasi** from different accounts, was approved or entered by an **Admin**, or (for a **Tempat** only) came from the OpenStreetMap import. A **Pemateri** becomes Terverifikasi as soon as one of their **Kajian** does.
 _English_: Verified
@@ -105,7 +110,7 @@ _English_: My Contributions
 _Avoid_: statistik, riwayat
 
 **Lencana**:
-An award for a **Pengguna** based on how many of their contributions are **Terverifikasi**; an **Usulan** that is not yet verified or is **Ditolak** does not count.
+An award for a **Pengguna** based on how many of their contributions are **Terverifikasi**; an **Usulan** that is not yet verified, is **Ditolak** or is **Ditarik** does not count.
 _English_: Badge
 _Avoid_: achievement, poin, points
 

@@ -100,7 +100,7 @@ export async function proposalKey<T extends ProposalSource>(
     .for("update");
   if (!row) throw new ORPCError("NOT_FOUND", { message: "Usulan tidak ditemukan" });
   if (row.status !== "proposed") {
-    throw new ORPCError("CONFLICT", { message: "Usulan ini sudah diputuskan" });
+    throw new ORPCError("CONFLICT", { message: "Usulan ini sudah diputuskan atau ditarik" });
   }
   return row;
 }

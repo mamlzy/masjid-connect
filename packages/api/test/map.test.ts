@@ -227,6 +227,74 @@ describe("map.places", () => {
       expect(result.places.map((x) => x.name)).toEqual(["Masjid Raya Bogor"]);
     });
 
+    it("counts the Places with an active Lecture in a cluster", async () => {
+      const [istiqlal, pasarBaru] = await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
+      await seedLecture(t.db, { placeId: istiqlal!.id });
+      await seedLecture(t.db, { placeId: istiqlal!.id, title: "Kajian kedua" });
+      await seedLecture(t.db, { placeId: pasarBaru!.id, pattern: oneOff("2026-12-14") });
+
+      const result = await t.anonymous().map.places({ bounds: JABODETABEK, zoom: 10 });
+
+      expect(result.clusters).toMatchObject([{ count: 3, withLecture: 1 }]);
+    });
+
+    it("counts only the Places matching the active chips in a cluster", async () => {
+      // Default test clock: Tuesday 2026-12-15 19:00 WIB.
+      const [istiqlal, pasarBaru, gambir] = await seedPlace(t, ...NEAR_ISTIQLAL);
+      await seedLecture(t.db, {
+        placeId: istiqlal!.id,
+        pattern: { kind: "weekly", days: ["tuesday"] },
+      });
+      await seedLecture(t.db, {
+        placeId: pasarBaru!.id,
+        pattern: { kind: "weekly", days: ["tuesday"] },
+        audience: "women",
+      });
+      await seedLecture(t.db, {
+        placeId: gambir!.id,
+        pattern: { kind: "weekly", days: ["thursday"] },
+        audience: "women",
+        status: "proposed",
+      });
+
+      const withLecture = async (filter: object) =>
+        (await t.anonymous().map.places({ bounds: JABODETABEK, zoom: 10, filter })).clusters.map(
+          (c) => [c.withLecture, c.count],
+        );
+
+      expect(await withLecture({})).toEqual([[3, 3]]);
+      expect(await withLecture({ today: true })).toEqual([[2, 3]]);
+      expect(await withLecture({ womenOnly: true })).toEqual([[2, 3]]);
+      expect(await withLecture({ today: true, womenOnly: true })).toEqual([[1, 3]]);
+      expect(await withLecture({ womenOnly: true, verifiedOnly: true })).toEqual([[1, 3]]);
+      expect(await withLecture({ hasLivestream: true })).toEqual([[0, 3]]);
+    });
+
+    it("puts a cluster at the centre of its Places with a matching Lecture", async () => {
+      const [, pasarBaru, gambir] = await seedPlace(t, ...NEAR_ISTIQLAL);
+      await seedLecture(t.db, { placeId: pasarBaru!.id, audience: "women" });
+      await seedLecture(t.db, { placeId: gambir!.id });
+
+      const location = async (filter: object) => {
+        const result = await t.anonymous().map.places({ bounds: JABODETABEK, zoom: 10, filter });
+        expect(result.clusters).toHaveLength(1);
+        return result.clusters[0]!.location;
+      };
+
+      // Halfway between Pasar Baru and Gambir.
+      const both = await location({});
+      expect(both.lng).toBeCloseTo(106.83125, 6);
+      expect(both.lat).toBeCloseTo(-6.17025, 6);
+      // A chip that leaves one matching Place moves the cluster onto it.
+      const women = await location({ womenOnly: true });
+      expect(women.lng).toBeCloseTo(106.8345, 6);
+      expect(women.lat).toBeCloseTo(-6.1665, 6);
+      // Without a match, the centre of all its Places.
+      const live = await location({ hasLivestream: true });
+      expect(live.lng).toBeCloseTo(106.831, 2);
+      expect(live.lat).toBeCloseTo(-6.17, 2);
+    });
+
     it("splits a cluster into pins when zoomed in", async () => {
       await seedPlace(t, ...NEAR_ISTIQLAL, BOGOR);
 
