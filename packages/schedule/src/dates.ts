@@ -84,6 +84,11 @@ export function formatDate(date: LocalDate, month: "long" | "short" = "long"): s
   return `${dayName(dayOf(date))}, ${d.getUTCDate()} ${month === "short" ? name.slice(0, 3) : name} ${d.getUTCFullYear()}`;
 }
 
+/** Day and date without the year, for dates close by: "Sabtu, 9 Januari". */
+export function formatDayMonth(date: LocalDate): string {
+  return formatDate(date).replace(/ \d+$/, "");
+}
+
 /** "a", "a & b", "a, b & c". */
 export function joinList(list: readonly string[]): string {
   if (list.length <= 1) return list.join("");
