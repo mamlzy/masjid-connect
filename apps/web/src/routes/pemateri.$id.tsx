@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   createFileRoute,
   Link,
@@ -16,12 +16,15 @@ import { BadgeCheck, ChevronLeft, ChevronRight, ExternalLink, MapPin } from "luc
 import { OccurrenceCard } from "@/components/place/occurrence-card";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
 import { ProposeSpeakerPhoto } from "@/components/speaker/propose-photo";
+import { EmptyWeek, WeekError, WeekNavigation } from "@/components/week-navigation";
 import { orpc } from "@/lib/orpc";
 import { formatDistance, formatShortDate, distanceMeters } from "@/lib/place";
 import { labelLink, fullName, type SpeakerProfile } from "@/lib/speaker";
 import { useVisitorLocation, useVisitorZone } from "@/lib/use-location";
+import { dayElementId, useFocusDay, useOpenWeek } from "@/lib/week";
 
-const speakerProfile = (id: string) => orpc.speaker.profile.queryOptions({ input: { id } });
+const speakerProfile = (id: string, date?: string) =>
+  orpc.speaker.profile.queryOptions({ input: date ? { id, date } : { id } });
 
 export const Route = createFileRoute("/pemateri/$id")({
   loader: async ({ context, params }) => {
@@ -60,15 +63,23 @@ function SpeakerPage() {
   const { id } = Route.useParams();
   const { data: profile } = useQuery(speakerProfile(id));
   if (!profile) return null;
-  return <SpeakerContent profile={profile} />;
+  return <SpeakerContent key={id} current={profile} />;
 }
 
-function SpeakerContent({ profile }: { profile: SpeakerProfile }) {
+/** `current`: the profile with the current week, shown until another week is opened. */
+function SpeakerContent({ current }: { current: SpeakerProfile }) {
+  const { date, target, pageRef, pageStyle, openWeek } = useOpenWeek();
+  const shown = useQuery({
+    ...speakerProfile(current.id, date),
+    placeholderData: keepPreviousData,
+  });
+  const profile = shown.data ?? current;
+  useFocusDay(target, profile.week);
   const visitorZone = useVisitorZone();
   const visitorLocation = useVisitorLocation();
   const proposal = profile.status === "proposed";
 
-  // This week's Occurrences across all Places, grouped by date (Place local time).
+  // The shown week's Occurrences across all Places, grouped by date (Place local time).
   const occurrences = profile.lectures
     .flatMap((lecture) => lecture.occurrences.map((occurrence) => ({ lecture, occurrence })))
     .toSorted((a, b) => a.occurrence.start.localeCompare(b.occurrence.start));
@@ -80,7 +91,11 @@ function SpeakerContent({ profile }: { profile: SpeakerProfile }) {
     .filter((weekDay) => weekDay.occurrences.length);
 
   return (
-    <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6">
+    <main
+      ref={pageRef}
+      style={pageStyle}
+      className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-6"
+    >
       <BackButton />
 
       <header className="mt-3 grid justify-items-center text-center">
@@ -133,50 +148,76 @@ function SpeakerContent({ profile }: { profile: SpeakerProfile }) {
         <ProposeSpeakerPhoto speakerId={profile.id} hasPhoto={!!profile.photo} />
       </header>
 
-      <h2 className="mt-6 text-[15px] font-extrabold tracking-tight">Kajian pekan ini</h2>
-      {perDay.length ? (
-        <div className="mt-2.5 grid gap-4">
-          {perDay.map((day) => (
-            <section key={day.date} aria-label={dayName(day.day)}>
-              <h3 className="text-muted-foreground mb-2 text-xs font-extrabold tracking-wide uppercase">
-                {dayName(day.day)}, {formatShortDate(day.date)}
-                {day.date === profile.today ? " · Hari ini" : ""}
-              </h3>
-              <div className="grid gap-2">
-                {day.occurrences.map(({ lecture, occurrence: s }) => (
-                  <div key={`${lecture.id}-${s.date}`} className="grid gap-1">
-                    <Link
-                      to="/tempat/$id"
-                      params={{ id: lecture.place.id }}
-                      className="text-primary-ink flex items-center gap-1 px-1 text-xs font-bold"
-                    >
-                      <MapPin className="size-3.5 shrink-0" />
-                      <span className="truncate">{lecture.place.name}</span>
-                      {visitorLocation ? (
-                        <span className="text-muted-foreground shrink-0 font-semibold">
-                          ·{" "}
-                          {formatDistance(distanceMeters(visitorLocation, lecture.place.location))}
-                        </span>
-                      ) : null}
-                      <ChevronRight className="size-3.5 shrink-0" />
-                    </Link>
-                    <OccurrenceCard
-                      lecture={lecture}
-                      occurrence={s}
-                      placeZone={lecture.place.timeZone}
-                      visitorZone={visitorZone}
-                    />
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <p className="text-muted-foreground bg-card mt-2.5 rounded-xl border px-3 py-4 text-center text-sm">
-          Belum ada kajian pekan ini.
-        </p>
-      )}
+      <div className="mt-6">
+        <WeekNavigation week={profile.week} today={profile.today} onOpen={openWeek}>
+          <h2 className="text-[15px] font-extrabold tracking-tight">
+            {profile.week.some((weekDay) => weekDay.date === profile.today)
+              ? "Kajian pekan ini"
+              : "Kajian sepekan"}
+          </h2>
+        </WeekNavigation>
+        {shown.isError ? <WeekError onRetry={() => void shown.refetch()} /> : null}
+      </div>
+      <div
+        aria-busy={shown.isPlaceholderData}
+        className={cn(
+          "mt-2.5 grid gap-4 transition-opacity",
+          shown.isPlaceholderData && "opacity-60 delay-150",
+        )}
+      >
+        {perDay.length ? (
+          <>
+            {perDay.map((day) => (
+              <section key={day.date} aria-label={dayName(day.day)}>
+                <h3
+                  id={dayElementId(day.date)}
+                  tabIndex={-1}
+                  className="text-muted-foreground mb-2 scroll-mb-40 text-xs font-extrabold tracking-wide uppercase outline-none"
+                >
+                  {dayName(day.day)}, {formatShortDate(day.date)}
+                  {day.date === profile.today ? " · Hari ini" : ""}
+                </h3>
+                <div className="grid gap-2">
+                  {day.occurrences.map(({ lecture, occurrence: s }) => (
+                    <div key={`${lecture.id}-${s.date}`} className="grid gap-1">
+                      <Link
+                        to="/tempat/$id"
+                        params={{ id: lecture.place.id }}
+                        className="text-primary-ink flex items-center gap-1 px-1 text-xs font-bold"
+                      >
+                        <MapPin className="size-3.5 shrink-0" />
+                        <span className="truncate">{lecture.place.name}</span>
+                        {visitorLocation ? (
+                          <span className="text-muted-foreground shrink-0 font-semibold">
+                            ·{" "}
+                            {formatDistance(
+                              distanceMeters(visitorLocation, lecture.place.location),
+                            )}
+                          </span>
+                        ) : null}
+                        <ChevronRight className="size-3.5 shrink-0" />
+                      </Link>
+                      <OccurrenceCard
+                        lecture={lecture}
+                        occurrence={s}
+                        placeZone={lecture.place.timeZone}
+                        visitorZone={visitorZone}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </>
+        ) : (
+          <EmptyWeek
+            week={profile.week}
+            today={profile.today}
+            nextOccurrenceDate={profile.nextOccurrenceDate}
+            onOpen={openWeek}
+          />
+        )}
+      </div>
     </main>
   );
 }

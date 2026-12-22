@@ -1,4 +1,4 @@
-import { dayOf, datesWithin, type Day, type LocalDate } from "./dates.ts";
+import { addDays, dayOf, datesWithin, type Day, type LocalDate } from "./dates.ts";
 import { prayerSchedule, type PrayerName } from "./prayer-times.ts";
 import { instantToLocalTime, localTimeToInstant, type Time, type TimeZone } from "./time-zones.ts";
 
@@ -102,6 +102,35 @@ export function computeOccurrences<P, C extends Exception<P> = Exception<P>>({
       }
       return occurrence;
     });
+}
+
+/** How many days after the shown week `nextOccurrenceDate` looks ahead. */
+export const NEXT_OCCURRENCE_DAY_LIMIT = 120;
+
+/**
+ * Date of the first non-cancelled Occurrence of any of `lectures` after `after`, at most
+ * NEXT_OCCURRENCE_DAY_LIMIT days later, or null. `counts` narrows which Occurrences count
+ * (e.g. only those of one Speaker).
+ */
+export function nextOccurrenceDate<P, C extends Exception<P> = Exception<P>>({
+  lectures,
+  after,
+  counts = () => true,
+}: {
+  lectures: Omit<ComputeOccurrencesInput<P, C>, "range">[];
+  after: LocalDate;
+  counts?: (occurrence: Occurrence<P, C>) => boolean;
+}): LocalDate | null {
+  const dates = datesWithin(addDays(after, 1), addDays(after, NEXT_OCCURRENCE_DAY_LIMIT));
+  // Day by day, so the prayer times of later Occurrences are never computed.
+  const next = dates.find((date) =>
+    lectures.some((lecture) =>
+      computeOccurrences({ ...lecture, range: { from: date, until: date } }).some(
+        (occurrence) => !occurrence.cancelled && counts(occurrence),
+      ),
+    ),
+  );
+  return next ?? null;
 }
 
 function matchesPattern(pattern: Pattern, date: LocalDate): boolean {

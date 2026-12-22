@@ -12,17 +12,17 @@ export const DAILY_NOTIFICATION_LIMIT = 3;
 /** Low-priority kinds: together they may only use part of the daily quota. */
 const LOW_PRIORITY = new Set(["verified", "new_lecture"]);
 /**
- * Daily quota for low priority. The rest (2) is reserved for Exceptions and Reminders, so
+ * Daily quota for low priority. The rest (2) is reserved for Exceptions, schedule changes and Reminders, so
  * a new Lecture in the morning does not cause an Exception in the afternoon to be skipped.
  */
 export const LOW_PRIORITY_LIMIT = 1;
 
 /**
  * Sends every queued notification. Per User, ordered by priority (the order of the
- * `notification_kind` enum: Exception > Reminder > Proposal Verified > new Lecture), then
- * by time queued. Daily limit (WIB): 3 notifications, of which Proposal Verified and new
- * Lecture together take at most 1. Notifications over the limit are skipped, not deferred
- * to the next day. Subscriptions rejected by the push service are deleted.
+ * `notification_kind` enum: Exception > schedule change > Reminder > Proposal Verified >
+ * new Lecture), then by time queued. Daily limit (WIB): 3 notifications, of which Proposal
+ * Verified and new Lecture together take at most 1. Notifications over the limit are skipped,
+ * not deferred to the next day. Subscriptions rejected by the push service are deleted.
  */
 export async function sendQueue({ db, clock, pushSender }: NotificationDeps): Promise<void> {
   const queued = await db

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DAYS,
   formatDate,
+  formatDayMonth,
   formatTime,
   dayName,
   joinList,
@@ -94,6 +95,10 @@ describe("formatDate", () => {
     { date: "2027-01-04", month: "short", result: "Senin, 4 Jan 2027" },
   ] as const)("$date ($month) -> $result", ({ date, month, result }) => {
     expect(formatDate(date, month)).toBe(result);
+  });
+
+  it("formatDayMonth leaves the year out", () => {
+    expect(formatDayMonth("2027-01-09")).toBe("Sabtu, 9 Januari");
   });
 });
 

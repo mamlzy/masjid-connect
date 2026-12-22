@@ -1,0 +1,40 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d5ce2a2e-7729-4a00-9766-c3af59d259f3",
+  "prevIds": [
+    "48f3e61b-1274-4512-80a7-b24ff82036b9"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "notification_kind"
+      ],
+      "writes": [
+        "s|enum|public.notification_kind"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"notification_kind\"]",
+      "set": {
+        "values": [
+          "exception",
+          "schedule_change",
+          "reminder",
+          "verified",
+          "new_lecture"
+        ]
+      }
+    }
+  ]
+}
