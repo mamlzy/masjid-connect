@@ -53,6 +53,14 @@ export const LectureEditProposalSchema = z.object({
   title: LectureProposalSchema.shape.title.optional(),
   topic: allowedText(200, "Tema terlalu panjang").optional(),
   audience: z.enum(lectureAudience.enumValues).optional(),
+  /** Same rule as a new Lecture; an empty string clears it. */
+  livestreamUrl: z
+    .string()
+    .trim()
+    .transform((s) => s || null)
+    .pipe(LectureProposalSchema.shape.livestreamUrl.unwrap().nullable())
+    .optional(),
+  notes: allowedText(500, "Catatan terlalu panjang").optional(),
   /** Replacement regular Speakers (the full list, in order). */
   speakers: z
     .array(z.union([z.object({ id: z.uuid() }), z.object({ new: NewSpeakerSchema })]))
@@ -93,7 +101,7 @@ function requireVerified(status: string) {
 
 /**
  * Proposes a permanent change to a Verified Lecture (new day, new time, new regular Speakers,
- * new topic/audience), or states that the Lecture no longer exists (`discontinue`).
+ * new topic/audience/live link/notes), or states that the Lecture no longer exists (`discontinue`).
  * The old data stays in effect until this Edit Proposal is Verified. Uses the daily Proposal quota.
  */
 const proposeLecture = requireLogin
@@ -154,6 +162,12 @@ const proposeLecture = requireLogin
             column.topic !== lecture.topic && { topic: column.topic }),
           ...(column.audience &&
             column.audience !== lecture.audience && { audience: column.audience }),
+          ...(column.livestreamUrl !== undefined &&
+            column.livestreamUrl !== lecture.livestreamUrl && {
+              livestreamUrl: column.livestreamUrl,
+            }),
+          ...(column.notes !== undefined &&
+            column.notes !== lecture.notes && { notes: column.notes }),
           ...(column.speakers &&
             (existingSpeakers === null || !same(existingSpeakers, currentSpeakers)) && {
               speakerIds: existingSpeakers ?? [],

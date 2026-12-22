@@ -138,6 +138,148 @@ describe("Lecture Edit Proposal", () => {
     expect(await t.anonymous().editProposal.list({ placeId: place.id })).toEqual([]);
   });
 
+  async function prepareWithLive() {
+    const place = await seedPlace(t.db, { name: "Masjid Al Ikhlas" });
+    const lecture = await seedLecture(t.db, {
+      placeId: place.id,
+      title: "Tafsir Juz 'Amma",
+      livestreamUrl: "https://youtube.com/@lama",
+      notes: "Lantai 2",
+    });
+    return { place, lecture };
+  }
+
+  const lecturePage = async (id: string) => (await t.anonymous().share.lecture({ id })).lecture;
+  const publicDetails = async (lectureId: string) =>
+    (await t.anonymous().editProposal.list({ lectureId })).map((proposal) => proposal.details);
+  const queueDetails = async () =>
+    (await t.admin().admin.queue.list({ kind: "edit_proposal" })).map((item) => item.details);
+
+  describe("live link and notes", () => {
+    it("changing both shows the old and new values, and applies once Verified", async () => {
+      const { lecture } = await prepareWithLive();
+      const { editProposal } = await t.user().editProposal.proposeLecture({
+        lectureId: lecture.id,
+        livestreamUrl: " https://youtube.com/@baru ",
+        notes: " Pindah ke lantai 1 ",
+      });
+
+      expect(await publicDetails(lecture.id)).toEqual([
+        [
+          {
+            label: "Link live",
+            old: "https://youtube.com/@lama",
+            new: "https://youtube.com/@baru",
+          },
+          { label: "Catatan", old: "Lantai 2", new: "Pindah ke lantai 1" },
+        ],
+      ]);
+      expect(await queueDetails()).toEqual([
+        [
+          { label: "Link live", value: "https://youtube.com/@lama → https://youtube.com/@baru" },
+          { label: "Catatan", value: "Lantai 2 → Pindah ke lantai 1" },
+        ],
+      ]);
+      expect(await lecturePage(lecture.id)).toMatchObject({
+        livestreamUrl: "https://youtube.com/@lama",
+        notes: "Lantai 2",
+      });
+
+      await correctConfirmation(editProposal.id);
+
+      expect(await lecturePage(lecture.id)).toMatchObject({
+        livestreamUrl: "https://youtube.com/@baru",
+        notes: "Pindah ke lantai 1",
+      });
+    });
+
+    it("an empty value clears the field, shown as such and applied once Verified", async () => {
+      const { lecture } = await prepareWithLive();
+      const { editProposal } = await t
+        .user()
+        .editProposal.proposeLecture({ lectureId: lecture.id, livestreamUrl: "", notes: " " });
+
+      expect(await publicDetails(lecture.id)).toEqual([
+        [
+          { label: "Link live", old: "https://youtube.com/@lama", new: null },
+          { label: "Catatan", old: "Lantai 2", new: null },
+        ],
+      ]);
+      expect(await queueDetails()).toEqual([
+        [
+          { label: "Link live", value: "https://youtube.com/@lama → (kosong)" },
+          { label: "Catatan", value: "Lantai 2 → (kosong)" },
+        ],
+      ]);
+
+      await correctConfirmation(editProposal.id);
+
+      expect(await lecturePage(lecture.id)).toMatchObject({ livestreamUrl: null, notes: null });
+    });
+
+    it("unchanged values are not part of the proposal", async () => {
+      const { lecture } = await prepareWithLive();
+      const unchanged = {
+        lectureId: lecture.id,
+        livestreamUrl: "https://youtube.com/@lama",
+        notes: "Lantai 2",
+      };
+      await expect(t.user().editProposal.proposeLecture(unchanged)).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: "Tidak ada yang berubah dari data sekarang",
+      });
+
+      const { editProposal } = await t
+        .user()
+        .editProposal.proposeLecture({ ...unchanged, title: "Tafsir Al-Mulk" });
+      expect(await publicDetails(lecture.id)).toEqual([
+        [{ label: "Judul", old: "Tafsir Juz 'Amma", new: "Tafsir Al-Mulk" }],
+      ]);
+
+      await correctConfirmation(editProposal.id);
+
+      expect(await lecturePage(lecture.id)).toMatchObject({
+        title: "Tafsir Al-Mulk",
+        livestreamUrl: "https://youtube.com/@lama",
+        notes: "Lantai 2",
+      });
+    });
+
+    it("clearing fields that are already empty is not a change", async () => {
+      const { lecture } = await prepare();
+      await expect(
+        t
+          .user()
+          .editProposal.proposeLecture({ lectureId: lecture.id, livestreamUrl: "", notes: "" }),
+      ).rejects.toMatchObject({ message: "Tidak ada yang berubah dari data sekarang" });
+    });
+
+    it.each([
+      ["changed", { livestreamUrl: "https://youtube.com/@baru", notes: "Lantai 1" }],
+      ["cleared", { livestreamUrl: "", notes: "" }],
+    ])("the same %s values from another account are not stored twice", async (_, values) => {
+      const { lecture } = await prepareWithLive();
+      const first = await t
+        .user()
+        .editProposal.proposeLecture({ lectureId: lecture.id, ...values });
+      const second = await t
+        .user()
+        .editProposal.proposeLecture({ lectureId: lecture.id, ...values });
+      expect(second).toEqual({ result: "already_exists", editProposal: first.editProposal });
+    });
+
+    it.each([
+      ["not a URL", { livestreamUrl: "youtube" }, "Link live harus berupa URL"],
+      ["not http(s)", { livestreamUrl: "javascript:alert(1)" }, "Link live harus berupa URL"],
+      ["notes too long", { notes: "a".repeat(501) }, "Catatan terlalu panjang"],
+    ])("rejects invalid values: %s", async (_, values, message) => {
+      const { lecture } = await prepareWithLive();
+      await expect(
+        t.user().editProposal.proposeLecture({ lectureId: lecture.id, ...values }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST", message });
+    });
+  });
+
   describe("no longer held (Discontinued)", () => {
     it("once Verified, the Lecture is Discontinued and disappears from the map", async () => {
       const { place, lecture } = await prepare();
