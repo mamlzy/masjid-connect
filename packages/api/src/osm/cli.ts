@@ -2,12 +2,9 @@
  * `pnpm osm:import`: download a Geofabrik extract, filter it with osmium, then import it into
  * the database (DATABASE_URL, or this worktree's dev database). See `--help`.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { createReadStream, existsSync } from "node:fs";
+import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
 
 import { createDb, type Db } from "@workspace/db";
@@ -16,9 +13,9 @@ import { sql } from "drizzle-orm";
 
 import { syncArchivePhotos } from "../photo/archive.ts";
 import { commonsHttp } from "../photo/commons.ts";
+import { extractUrl, findExtract, osmiumFor } from "./extract.ts";
 import { featureFromGeojsonLine } from "./geojson.ts";
 import { importOsmPlaces, type OsmFeature } from "./import.ts";
-import { INDONESIA_EXTRACT_SOURCE } from "./monthly.ts";
 
 const HELP = `Usage: pnpm osm:import [options]
 
@@ -33,7 +30,6 @@ Without options: download the full Indonesia extract (~1.7 GB) from Geofabrik an
 
 Needs osmium-tool on PATH, or Docker (the masjid-connect-osmium image is built automatically).`;
 
-const GEOFABRIK = "https://download.geofabrik.de/asia/indonesia";
 const REGIONS = [
   "java",
   "sumatra",
@@ -43,7 +39,6 @@ const REGIONS = [
   "maluku",
   "papua",
 ] as const;
-const IMAGE_OSMIUM = "masjid-connect-osmium";
 
 /** Boxes (west longitude, south latitude, east longitude, north latitude) for the check report. */
 const CHECK_AREAS = {
@@ -74,17 +69,7 @@ if (options.region && !(REGIONS as readonly string[]).includes(options.region)) 
 const envApi = join(repoRoot(), "apps/api/.env");
 if (existsSync(envApi)) process.loadEnvFile(envApi);
 
-const cache = join(repoRoot(), ".cache/osm");
-mkdirSync(cache, { recursive: true });
-
-// pnpm runs scripts from the package folder; INIT_CWD is the folder the command was typed in.
-const pbf = options.file
-  ? resolve(process.env.INIT_CWD ?? process.cwd(), options.file)
-  : await downloadExtract(options.region);
-if (!existsSync(pbf)) {
-  console.error(`File not found: ${pbf}`);
-  process.exit(1);
-}
+const pbf = await findExtract(options);
 const geojsonseq = filterWithOsmium(pbf);
 
 const features: OsmFeature[] = [];
@@ -115,75 +100,21 @@ try {
   await db.$client.end();
 }
 
-function extractUrl(region: string | undefined): string {
-  return region ? `${GEOFABRIK}/${region}/${region}-latest.osm.pbf` : INDONESIA_EXTRACT_SOURCE;
-}
-
-async function downloadExtract(region: string | undefined): Promise<string> {
-  const url = extractUrl(region);
-  const target = join(cache, basename(url));
-  if (existsSync(target) && !options.redownload) {
-    console.log(`[osm] using ${target} (pass --redownload for the latest)`);
-    return target;
-  }
-  console.log(`[osm] downloading ${url}`);
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`Download failed for ${url}: HTTP ${res.status}`);
-  const temporary = `${target}.part`;
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(temporary));
-  renameSync(temporary, target);
-  return target;
-}
-
 /**
  * amenity=place_of_worship AND religion=muslim: tags-filter twice, because several
  * expressions in one tags-filter are joined with OR. Nodes referenced by ways are kept
  * (no -R) so area geometry can be assembled.
  */
 function filterWithOsmium(pbfFile: string): string {
-  const dir = dirname(pbfFile);
-  const name = basename(pbfFile).replace(/\.osm\.pbf$/, "");
-  const worship = `${name}.worship.osm.pbf`;
-  const muslim = `${name}.muslim.osm.pbf`;
-  const result = `${name}.muslim.geojsonseq`;
-  const osmium = runOsmium(dir);
+  const osmium = osmiumFor(pbfFile);
+  const worship = osmium.output("worship.osm.pbf");
+  const muslim = osmium.output("muslim.osm.pbf");
+  const result = osmium.output("muslim.geojsonseq");
   console.log("[osm] filtering with osmium");
-  osmium(["tags-filter", basename(pbfFile), "nwr/amenity=place_of_worship", "-o", worship]);
-  osmium(["tags-filter", worship, "nwr/religion=muslim", "-o", muslim]);
-  osmium(["export", muslim, "-f", "geojsonseq", "-a", "type,id", "-o", result]);
-  return join(dir, result);
-}
-
-/** Local osmium when available, otherwise through Docker with `dir` mounted at /data. */
-function runOsmium(dir: string): (args: string[]) => void {
-  const local = spawnSync("osmium", ["--version"], { stdio: "ignore" }).status === 0;
-  if (local) {
-    return (args) =>
-      execFileSync("osmium", [...args, "--overwrite"], { cwd: dir, stdio: "inherit" });
-  }
-  const hasImage =
-    spawnSync("docker", ["image", "inspect", IMAGE_OSMIUM], { stdio: "ignore" }).status === 0;
-  if (!hasImage) {
-    console.log(`[osm] osmium not found; building Docker image ${IMAGE_OSMIUM}`);
-    execFileSync("docker", ["build", "-t", IMAGE_OSMIUM, "-"], {
-      input:
-        "FROM debian:trixie-slim\n" +
-        "RUN apt-get update && apt-get install -y --no-install-recommends osmium-tool" +
-        " && rm -rf /var/lib/apt/lists/*\n",
-      stdio: ["pipe", "inherit", "inherit"],
-    });
-  }
-  const user = `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`;
-  return (args) =>
-    execFileSync(
-      "docker",
-      ["run", "--rm", "-u", user, "-v", `${dir}:/data`, "-w", "/data", IMAGE_OSMIUM].concat([
-        "osmium",
-        ...args,
-        "--overwrite",
-      ]),
-      { stdio: "inherit" },
-    );
+  osmium.run(["tags-filter", pbfFile, "nwr/amenity=place_of_worship", "-o", worship]);
+  osmium.run(["tags-filter", worship, "nwr/religion=muslim", "-o", muslim]);
+  osmium.run(["export", muslim, "-f", "geojsonseq", "-a", "type,id", "-o", result]);
+  return result;
 }
 
 /** Summary of visible Places in the check areas, for a manual look after an import. */
