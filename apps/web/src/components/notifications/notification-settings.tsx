@@ -15,6 +15,11 @@ const KINDS: { kind: NotificationKind; label: string; description: string }[] = 
     label: "Perubahan",
     description: "Sesi yang kamu ikuti libur, ganti Pemateri, atau ganti jam",
   },
+  {
+    kind: "schedule_change",
+    label: "Jadwal berubah atau berhenti",
+    description: "Perubahan tetap pada kajian dari Tempat atau Pemateri yang kamu ikuti",
+  },
   { kind: "reminder", label: "Pengingat", description: "1 jam sebelum Sesi yang kamu ikuti" },
   {
     kind: "verified",
@@ -143,8 +148,8 @@ export function NotificationSettings() {
         ) : (
           <div className="grid gap-2.5">
             <p className="text-muted-foreground text-sm">
-              Kabari aku saat kajian yang kuikuti libur atau ganti Pemateri, dan ingatkan 1 jam
-              sebelum mulai. Paling banyak 3 notifikasi sehari.
+              Kabari aku saat kajian yang kuikuti libur, ganti Pemateri, atau berubah jadwal, dan
+              ingatkan 1 jam sebelum mulai. Paling banyak 3 notifikasi sehari.
             </p>
             <Button disabled={enable.isPending} onClick={() => enable.mutate()}>
               <Bell />
