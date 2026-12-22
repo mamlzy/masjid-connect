@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   computeOccurrences,
+  nextOccurrenceDate,
   prayerSchedule,
   type Lecture,
   type Exception,
@@ -330,3 +331,44 @@ function minutes(time: string): number {
   const [h, m] = time.split(":").map(Number);
   return h! * 60 + m!;
 }
+
+describe("nextOccurrenceDate", () => {
+  const place = BANDUNG_MOSQUE;
+  const oneOff = (date: string) => ({
+    lecture: lecture({ pattern: { kind: "one_off", date } }),
+    place,
+  });
+
+  it.each([
+    {
+      testCase: "the earliest of several Lectures",
+      dates: ["2027-01-09", "2027-01-05"],
+      next: "2027-01-05",
+    },
+    { testCase: "the day itself does not count", dates: ["2026-12-20"], next: null },
+    { testCase: "the day after counts", dates: ["2026-12-21"], next: "2026-12-21" },
+    { testCase: "120 days ahead counts", dates: ["2027-04-19"], next: "2027-04-19" },
+    { testCase: "121 days ahead does not", dates: ["2027-04-20"], next: null },
+    { testCase: "no Lectures", dates: [], next: null },
+  ])("$testCase", ({ dates, next }) => {
+    expect(nextOccurrenceDate({ lectures: dates.map(oneOff), after: "2026-12-20" })).toBe(next);
+  });
+
+  it("skips cancelled Occurrences and those `counts` leaves out", () => {
+    const next = nextOccurrenceDate<string>({
+      lectures: [
+        {
+          lecture: lecture(),
+          place,
+          exceptions: [
+            { date: "2026-12-22", kind: "cancelled" },
+            { date: "2027-01-05", kind: "speaker_changed", speakers: ["ust-b"] },
+          ],
+        },
+      ],
+      after: "2026-12-20",
+      counts: (occurrence) => occurrence.speakers.includes("ust-b"),
+    });
+    expect(next).toBe("2027-01-05");
+  });
+});
