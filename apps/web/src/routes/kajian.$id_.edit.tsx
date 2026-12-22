@@ -12,6 +12,7 @@ import {
   FieldSet,
 } from "@workspace/ui/components/field";
 import { Input } from "@workspace/ui/components/input";
+import { Textarea } from "@workspace/ui/components/textarea";
 import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -216,6 +217,28 @@ function FormEdit({
               options={AUDIENCE_LABEL}
               onChange={(audience: Audience) => update({ audience })}
             />
+            <Field>
+              <FieldLabel htmlFor="livestream-url">Link live</FieldLabel>
+              <Input
+                id="livestream-url"
+                type="url"
+                inputMode="url"
+                placeholder="https://youtube.com/…"
+                value={fields.livestreamUrl}
+                aria-invalid={errors.livestreamUrl ? true : undefined}
+                onValueChange={(livestreamUrl) => update({ livestreamUrl })}
+              />
+              <FieldError>{errors.livestreamUrl}</FieldError>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="notes">Catatan</FieldLabel>
+              <Textarea
+                id="notes"
+                placeholder="Misal: khusus pekan pertama di lantai 2"
+                value={fields.notes}
+                onChange={(e) => update({ notes: e.target.value })}
+              />
+            </Field>
           </FieldSet>
         </FieldGroup>
       )}

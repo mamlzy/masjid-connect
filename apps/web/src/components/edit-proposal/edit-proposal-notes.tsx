@@ -52,8 +52,8 @@ export function EditProposalNote({
                 {editProposal.details.map((r) => (
                   <div key={r.label} className="contents">
                     <dt className="text-muted-foreground font-semibold">{r.label}</dt>
-                    <dd>
-                      {r.old ? <s className="text-muted-foreground mr-1">{r.old}</s> : null}
+                    <dd className="min-w-0 break-words">
+                      {r.old ? <s className="text-muted-foreground">{r.old}</s> : null}{" "}
                       <b>{r.new ?? "(dikosongkan)"}</b>
                     </dd>
                   </div>
