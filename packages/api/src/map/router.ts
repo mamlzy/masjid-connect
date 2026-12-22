@@ -1,9 +1,9 @@
-import { placeKind, places, type Db } from "@workspace/db";
+import { lectures, placeKind, places, type Db } from "@workspace/db";
 import { addDays, localDate } from "@workspace/schedule";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { hasActiveLecture } from "../lecture/occurrences.ts";
+import { activeLecture } from "../lecture/occurrences.ts";
 import { VisibilityStatusSchema } from "../lecture/schema.ts";
 import { OccurrenceFilterSchema } from "../occurrence/filter.ts";
 import { findOccurrences } from "../occurrence/find.ts";
@@ -28,7 +28,11 @@ export const PlacePinSchema = z.object({
 export type PlacePin = z.infer<typeof PlacePinSchema>;
 
 export const PlaceClusterSchema = z.object({
+  /** All Places in the cluster. */
   count: z.number().int(),
+  /** Places in the cluster with a matching Lecture (`hasLecture` on their pin). */
+  withLecture: z.number().int(),
+  /** Centre of the Places counted by `withLecture`, or of all its Places without any. */
   location: LocationSchema,
 });
 
@@ -105,28 +109,51 @@ const mapPlaces = publicProcedure
       VISIBLE_PLACE,
       input.filter?.verifiedOnly ? eq(places.status, "verified") : undefined,
     )!;
-    const options = { filter: input.filter, bounds: input.bounds };
+    const lecturePlaces = await placesWithLecture(context.db, visible, now, input);
 
     if (input.zoom >= NO_CLUSTER_ZOOM) {
-      return { places: await fetchPins(context.db, visible, now, options), clusters: [] };
+      return { places: await fetchPins(context.db, visible, lecturePlaces), clusters: [] };
     }
 
-    const groups = await cluster(context.db, visible, input.zoom);
+    const groups = await cluster(context.db, visible, input.zoom, lecturePlaces);
     const own = groups.filter((group) => group.count === 1).map((group) => group.id);
     return {
-      places: own.length ? await fetchPins(context.db, inArray(places.id, own), now, options) : [],
+      places: own.length ? await fetchPins(context.db, inArray(places.id, own), lecturePlaces) : [],
       clusters: groups
         .filter((group) => group.count > 1)
-        .map((group) => ({ count: group.count, location: { lng: group.lng, lat: group.lat } })),
+        .map(({ count, withLecture, lng, lat }) => ({
+          count,
+          withLecture,
+          location: { lng, lat },
+        })),
     };
   });
 
-async function fetchPins(
+/**
+ * Ids of the Places matching `where` that have a matching Lecture. The one rule behind
+ * `hasLecture` on a pin and `withLecture` on a cluster. It starts from the Lectures, which
+ * are few, so its cost does not grow with the number of Places in view.
+ */
+async function placesWithLecture(
   db: Db,
   where: SQL,
   now: Date,
   { filter, bounds }: { filter?: MapFilter; bounds: MapBounds },
-): Promise<PlacePin[]> {
+): Promise<string[]> {
+  if (hasLectureChip(filter)) {
+    const range = mapRange(bounds, Boolean(filter?.today), now);
+    const matches = await findOccurrences(db, { atPlace: where, range, filter });
+    return [...new Set(matches.map((occurrence) => occurrence.place.id))];
+  }
+  const rows = await db
+    .selectDistinct({ id: places.id })
+    .from(lectures)
+    .innerJoin(places, eq(lectures.placeId, places.id))
+    .where(and(where, activeLecture(now, { verifiedOnly: filter?.verifiedOnly })));
+  return rows.map((row) => row.id);
+}
+
+async function fetchPins(db: Db, where: SQL, lecturePlaces: string[]): Promise<PlacePin[]> {
   const rows = await db
     .select({
       id: places.id,
@@ -135,23 +162,11 @@ async function fetchPins(
       address: places.address,
       location: places.location,
       status: places.status,
-      hasLecture: hasActiveLecture(now, { verifiedOnly: filter?.verifiedOnly }),
     })
     .from(places)
     .where(where)
     .limit(MAX_PINS);
-  if (hasLectureChip(filter) && rows.length) {
-    const matches = await findOccurrences(db, {
-      atPlace: inArray(
-        places.id,
-        rows.map((r) => r.id),
-      ),
-      range: mapRange(bounds, Boolean(filter?.today), now),
-      filter,
-    });
-    const ids = new Set(matches.map((occurrence) => occurrence.place.id));
-    for (const row of rows) row.hasLecture = ids.has(row.id);
-  }
+  const withLecture = new Set(lecturePlaces);
   return rows.map((row) => ({
     id: row.id,
     kind: row.kind,
@@ -159,32 +174,51 @@ async function fetchPins(
     address: row.address,
     location: latLng(row.location),
     status: visibilityStatus(row.status),
-    hasLecture: row.hasLecture,
+    hasLecture: withLecture.has(row.id),
   }));
 }
 
 /**
  * Server-side clustering. Places are first snapped to a fine grid (a quarter of the radius)
  * so the number of points is bounded by screen size, not by the number of Places; then cells
- * within the radius are merged with DBSCAN. `id` is only meaningful when count = 1.
+ * within the radius are merged with DBSCAN. A cluster containing `lecturePlaces` is positioned
+ * at their centre, so zooming in on it leads to them. `id` is only meaningful when count = 1.
  */
-async function cluster(db: Db, where: SQL, zoom: number) {
+async function cluster(db: Db, where: SQL, zoom: number, lecturePlaces: string[]) {
   const radius = (360 / 2 ** zoom) * (RADIUS_CLUSTER_PX / 512);
   const cell = radius / 4;
-  const { rows } = await db.execute<{ count: number; lng: number; lat: number; id: string }>(sql`
+  const { rows } = await db.execute<{
+    count: number;
+    withLecture: number;
+    lng: number;
+    lat: number;
+    id: string;
+  }>(sql`
     WITH cells AS (
       SELECT count(*)::int AS count,
+             count(matching.id)::int AS with_lecture,
+             sum(ST_X(${places.location})) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lng,
+             sum(ST_Y(${places.location})) FILTER (WHERE matching.id IS NOT NULL) AS lecture_lat,
              ST_Centroid(ST_Collect(${places.location})) AS center,
              min(${places.id}::text) AS id
       FROM ${places}
+      LEFT JOIN unnest(${sql.param(lecturePlaces)}::uuid[]) AS matching(id)
+        ON matching.id = ${places.id}
       WHERE ${where}
       GROUP BY ST_SnapToGrid(${places.location}, ${cell})
     ), clusters AS (
       SELECT *, ST_ClusterDBSCAN(center, eps := ${radius}, minpoints := 1) OVER () AS cid FROM cells
     )
     SELECT sum(count)::int AS count,
-           ST_X(ST_Centroid(ST_Collect(center))) AS lng,
-           ST_Y(ST_Centroid(ST_Collect(center))) AS lat,
+           sum(with_lecture)::int AS "withLecture",
+           coalesce(
+             sum(lecture_lng) / nullif(sum(with_lecture), 0),
+             ST_X(ST_Centroid(ST_Collect(center)))
+           ) AS lng,
+           coalesce(
+             sum(lecture_lat) / nullif(sum(with_lecture), 0),
+             ST_Y(ST_Centroid(ST_Collect(center)))
+           ) AS lat,
            min(id) AS id
     FROM clusters
     GROUP BY cid

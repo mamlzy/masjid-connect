@@ -17,23 +17,21 @@ import {
 import type { LectureWithOccurrences, SpeakerSummary } from "./schema.ts";
 
 /**
- * For queries on the `places` table: the Place has an active Lecture, i.e. a visible Lecture
- * that is Recurring, or One-off with a date not yet past (today, local to the Place).
+ * For queries joining `lectures` and `places`: the Lecture is active, i.e. visible and either
+ * Recurring, or One-off with a date not yet past (today, local to the Place).
  * `verifiedOnly`: only Verified Lectures count.
  */
-export function hasActiveLecture(
+export function activeLecture(
   now: Date,
   { verifiedOnly = false }: { verifiedOnly?: boolean } = {},
-): SQL<boolean> {
+): SQL {
   const placeToday = sql`(${now.toISOString()}::timestamptz AT TIME ZONE CASE ${places.timeZone}
     WHEN 'WIB' THEN 'Asia/Jakarta' WHEN 'WITA' THEN 'Asia/Makassar' ELSE 'Asia/Jayapura' END)::date`;
-  return sql<boolean>`EXISTS (
-    SELECT 1 FROM ${lectures}
-    WHERE ${lectures.placeId} = ${places.id}
-      AND ${VISIBLE_LECTURE}
-      AND ${verifiedOnly ? sql`${lectures.status} = 'verified'` : sql`true`}
-      AND (${lectures.kind} = 'recurring' OR (${lectures.pattern}->>'date')::date >= ${placeToday})
-  )`;
+  return and(
+    VISIBLE_LECTURE,
+    verifiedOnly ? eq(lectures.status, "verified") : undefined,
+    sql`(${lectures.kind} = 'recurring' OR (${lectures.pattern}->>'date')::date >= ${placeToday})`,
+  )!;
 }
 
 /**
