@@ -202,6 +202,57 @@ describe("share.lecture", () => {
   });
 });
 
+describe("share.lecture: a Proposal is confirmed on its own page", () => {
+  const t = useSeam1();
+
+  /** A One-off Lecture three weeks away, so it is not in the Place page's current week. */
+  async function proposeFarLecture(proposer = t.user()) {
+    const place = await seedPlace(t.db);
+    const result = await proposer.lecture.propose({
+      placeId: place.id,
+      title: "Tabligh Akbar",
+      pattern: { kind: "one_off", date: "2027-01-05" },
+      timing: { kind: "fixed", time: "09:00" },
+      speakers: [],
+    });
+    if (result.result !== "created") throw new Error("duplicate");
+    return result.lecture.id;
+  }
+
+  it("the page opens right after the Proposal, and the proposer waits for Confirmations", async () => {
+    const proposer = t.user();
+    const id = await proposeFarLecture(proposer);
+
+    const page = await proposer.share.lecture({ id });
+    expect(page.lecture.status).toBe("proposed");
+    expect(page.lecture.occurrences.map((occurrence) => occurrence.date)).toEqual(["2027-01-05"]);
+    expect(await proposer.confirmation.view({ kind: "lecture", ids: [id] })).toMatchObject([
+      { status: "proposed", correct: 0, incorrect: 0, myProposal: true },
+    ]);
+  });
+
+  it("the page turns Verified at the third correct Confirmation", async () => {
+    const id = await proposeFarLecture();
+    const status = async () => (await t.anonymous().share.lecture({ id })).lecture.status;
+
+    await t.user().confirmation.give({ kind: "lecture", id, value: "correct" });
+    await t.user().confirmation.give({ kind: "lecture", id, value: "correct" });
+    expect(await status()).toBe("proposed");
+    await t.user().confirmation.give({ kind: "lecture", id, value: "correct" });
+    expect(await status()).toBe("verified");
+  });
+
+  it("the voter whose Confirmation makes it Rejected is told so; the page is gone afterwards", async () => {
+    const id = await proposeFarLecture();
+    const reject = () => t.user().confirmation.give({ kind: "lecture", id, value: "incorrect" });
+
+    await reject();
+    await reject();
+    expect(await reject()).toMatchObject({ status: "rejected", incorrect: 3 });
+    await expect(t.anonymous().share.lecture({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
 describe("share.place", () => {
   const t = useSeam1();
 

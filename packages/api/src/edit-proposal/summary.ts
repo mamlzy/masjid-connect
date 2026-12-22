@@ -166,6 +166,16 @@ export async function summarizeEditProposal(
           new: AUDIENCE_LABEL[proposed.audience],
         });
       }
+      if (proposed.livestreamUrl !== undefined) {
+        detailList.push({
+          label: "Link live",
+          old: lecture.lecture.livestreamUrl,
+          new: proposed.livestreamUrl,
+        });
+      }
+      if (proposed.notes !== undefined) {
+        detailList.push({ label: "Catatan", old: lecture.lecture.notes, new: proposed.notes });
+      }
       result.set(r.id, { ...base, discontinue: false, detailList });
       continue;
     }

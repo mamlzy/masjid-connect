@@ -87,6 +87,10 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
   - the list of Speakers, Foto Jamaah / Foto Arsip (Community Photo / Archive Photo) tabs, an "Usulkan kajian" (propose a lecture) button
 - **Speaker page**: profile and the week's Occurrences at every Place, with week navigation.
 - **Week navigation** (Place, Speaker and My Lectures pages): previous/next week, the week's dates, and "Pekan ini" back to the current week, which is the default. On the Place and Speaker pages, an empty week offers the next non-cancelled Occurrence up to 120 days ahead ("Berikutnya: Sabtu, 9 Januari").
+- **Lecture page** (the link people share):
+  - schedule, Speakers, Place and upcoming Occurrences, with Share, Directions and calendar buttons
+  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations
+  - a User lands here after proposing a Lecture
 - **Saya hadir**: only for an Occurrence that is under way or over.
 - **Share to WhatsApp**, with an automatically generated preview image.
 - **Add to calendar**: a Google Calendar link and an .ics file.

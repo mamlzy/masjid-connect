@@ -135,7 +135,25 @@ function ProposalForm({ placeId, today }: { placeId: string; today: string }) {
           queryClient.invalidateQueries({ queryKey: orpc.place.key() }),
           queryClient.invalidateQueries({ queryKey: orpc.proposal.key() }),
         ]);
-        await navigate({ to: "/tempat/$id", params: { id: placeId } });
+        const { id } = result.lecture;
+        const hasPage = await queryClient
+          .fetchQuery(orpc.share.lecture.queryOptions({ input: { id } }))
+          .then(
+            () => true,
+            (e: { code?: string }) => e.code !== "NOT_FOUND",
+          );
+        // `replace`: Back must not reopen the submitted form.
+        if (hasPage) {
+          await navigate({
+            to: "/kajian/$id",
+            params: { id },
+            state: { justProposed: true },
+            replace: true,
+          });
+        } else {
+          // Proposals from an On Hold account are hidden, so the Lecture has no page.
+          await navigate({ to: "/tempat/$id", params: { id: placeId }, replace: true });
+        }
       },
     }),
   );
