@@ -53,7 +53,7 @@ export function EditProposalNote({
                   <div key={r.label} className="contents">
                     <dt className="text-muted-foreground font-semibold">{r.label}</dt>
                     <dd className="min-w-0 break-words">
-                      {r.old ? <s className="text-muted-foreground mr-1">{r.old}</s> : null}
+                      {r.old ? <s className="text-muted-foreground">{r.old}</s> : null}{" "}
                       <b>{r.new ?? "(dikosongkan)"}</b>
                     </dd>
                   </div>
