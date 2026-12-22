@@ -80,7 +80,7 @@ export function ConfirmationButtons({
             <Link
               to={kind === "lecture" ? "/kajian/$id/edit" : "/tempat/$id/edit"}
               params={{ id: summary.id }}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
               <PencilLine />
               Perbaiki usulan
