@@ -12,6 +12,7 @@ import {
   VISIBLE_LECTURE,
   VISIBLE_SPEAKER,
   VISIBLE_EXCEPTION,
+  isPublicStatus,
   visibilityStatus,
 } from "../visibility.ts";
 import type { LectureWithOccurrences, SpeakerSummary } from "./schema.ts";
@@ -38,7 +39,7 @@ export function hasActiveLecture(
 
 /**
  * Fills in Lecture rows with Speakers and Occurrences within `range` (dates local to the
- * Place, inclusive). Lectures that are not visible (Rejected, Discontinued) or have no
+ * Place, inclusive). Lectures that are not visible (Rejected, Discontinued, Withdrawn) or have no
  * Occurrence in the range are not returned. Results are sorted by first Occurrence.
  */
 export async function lectureWithOccurrences(
@@ -60,7 +61,7 @@ export async function lectureWithOccurrences(
 export type LectureWithoutOccurrences = Omit<LectureWithOccurrences, "occurrences">;
 
 /**
- * Visible Lectures (in input order) with their regular Speakers and non-Rejected Exceptions in
+ * Visible Lectures (in input order) with their regular Speakers and visible Exceptions in
  * `range` (by creation time), without computing Occurrences. `place` is returned as-is.
  */
 export async function loadLecture<T>(
@@ -69,9 +70,7 @@ export async function loadLecture<T>(
   range: { from: LocalDate; until: LocalDate },
 ): Promise<{ lecture: LectureWithoutOccurrences; place: T; exceptions: OccurrenceException[] }[]> {
   const entries = all.flatMap(({ lecture: k, place: location }) =>
-    k.status === "proposed" || k.status === "verified"
-      ? [{ lecture: { ...k, status: k.status }, location }]
-      : [],
+    isPublicStatus(k.status) ? [{ lecture: { ...k, status: k.status }, location }] : [],
   );
   if (!entries.length) return [];
   const ids = entries.map((d) => d.lecture.id);
@@ -90,7 +89,7 @@ export async function loadLecture<T>(
     speakersByLecture.set(r.lectureId, list);
   }
 
-  // Rejected Exceptions (or Proposed by an On Hold account) do not apply. Sorted by creation time: the last one wins (see computeOccurrences).
+  // Rejected or Withdrawn Exceptions (or Proposed by an On Hold account) do not apply. Sorted by creation time: the last one wins (see computeOccurrences).
   const exceptionRow = await db
     .select()
     .from(exceptions)
@@ -144,7 +143,7 @@ export async function loadLecture<T>(
 }
 
 export function summarizeSpeaker(speaker: typeof speakers.$inferSelect): SpeakerSummary {
-  // Rejected Speakers are never loaded for the public (VISIBLE_SPEAKER).
+  // Rejected and Withdrawn Speakers are never loaded for the public (VISIBLE_SPEAKER).
   const status = visibilityStatus(speaker.status);
   return {
     id: speaker.id,

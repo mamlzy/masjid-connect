@@ -217,6 +217,10 @@ describe("admin.speaker.merge", () => {
     await expect(
       admin.admin.speaker.merge({ sourceId: other.id, targetId: source.id }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri tujuan tidak ditemukan" });
+    const withdrawn = await seedSpeaker(t.db, { name: "Ditarik", status: "withdrawn" });
+    await expect(
+      admin.admin.speaker.merge({ sourceId: other.id, targetId: withdrawn.id }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "Pemateri tujuan tidak ditemukan" });
     await expect(
       t.user().admin.speaker.merge({ sourceId: other.id, targetId: target.id }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });

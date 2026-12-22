@@ -35,11 +35,11 @@ export interface ImportResult {
 const BATCH_SIZE = 1000;
 
 /**
- * Places with Lectures (other than Rejected ones) are not hidden when they disappear from
+ * Places with Lectures (other than Rejected or Withdrawn ones) are not hidden when they disappear from
  * OSM, so community contributions stay findable. Discontinued Lectures still count.
  */
 const hasLecture = sql<boolean>`exists (
-  select 1 from ${lectures} where ${lectures.placeId} = ${places.id} and ${lectures.status} <> 'rejected'
+  select 1 from ${lectures} where ${lectures.placeId} = ${places.id} and ${lectures.status} NOT IN ('rejected', 'withdrawn')
 )`;
 
 /** The ADR 0002 filter. The extract is already filtered by osmium; this keeps the core correct on its own. */

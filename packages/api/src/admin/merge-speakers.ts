@@ -9,6 +9,8 @@ import {
 } from "@workspace/db";
 import { and, arrayContains, eq, isNull, sql } from "drizzle-orm";
 
+import { isPublicStatus } from "../visibility.ts";
+
 /** Merges text lists without duplicates (case-insensitive); the first occurrence wins. */
 function mergeUnique(list: string[], except: string[] = []): string[] {
   const seen = new Set(except.map((x) => x.toLowerCase()));
@@ -28,7 +30,7 @@ async function speakerKey(tx: Tx, id: string, role: "source" | "target") {
     .from(speakers)
     .where(and(eq(speakers.id, id), isNull(speakers.mergedIntoId)))
     .for("update");
-  if (!row || (role === "target" && row.status === "rejected")) {
+  if (!row || (role === "target" && !isPublicStatus(row.status))) {
     throw new ORPCError("NOT_FOUND", {
       message: `Pemateri ${role === "source" ? "sumber" : "tujuan"} tidak ditemukan`,
     });

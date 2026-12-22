@@ -1,12 +1,25 @@
 import { communityPhotos, lectures, speakers, users, exceptions, places } from "@workspace/db";
-import { and, eq, inArray, isNull, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 /**
  * Public visibility filters. Every public read path (map, detail, lists, search, My Lectures)
- * uses the constants in this file, so Rejected data and Proposed data from On Hold accounts
- * disappear everywhere at once.
- *
- * `notOnHoldProposal`: drops Proposed rows whose proposer is On Hold. Verified data stays
+ * uses the constants in this file, so Rejected and Withdrawn data and Proposed data from On Hold
+ * accounts disappear everywhere at once.
+ */
+
+/**
+ * The only statuses the public sees. Filters list these instead of excluding the others, so a
+ * new status is hidden until someone decides otherwise.
+ */
+export const PUBLIC_STATUSES = ["proposed", "verified"] as const;
+
+/** For a row that is already loaded; does not check On Hold. */
+export function isPublicStatus(status: string): status is (typeof PUBLIC_STATUSES)[number] {
+  return (PUBLIC_STATUSES as readonly string[]).includes(status);
+}
+
+/**
+ * Drops Proposed rows whose proposer is On Hold. Verified data stays
  * visible, since other accounts or an Admin have already vouched for it. Use it for any table
  * with `status` and `proposerId` columns.
  */
@@ -17,21 +30,21 @@ export function notOnHoldProposal(column: { status: AnyColumn; proposerId: AnyCo
 }
 
 /**
- * Places that may be shown publicly: not Rejected, not Proposed by an On Hold account, and not
- * hidden (e.g. gone from OSM at import time with no Lectures).
+ * Places that may be shown publicly: Proposed or Verified, not Proposed by an On Hold account,
+ * and not hidden (e.g. gone from OSM at import time with no Lectures).
  */
 export const VISIBLE_PLACE = and(
-  ne(places.status, "rejected"),
+  inArray(places.status, PUBLIC_STATUSES),
   notOnHoldProposal(places),
   eq(places.hidden, false),
 )!;
 
 /**
- * Lectures that may be shown publicly: Proposed or Verified (not Rejected/Discontinued), and
- * not Proposed by an On Hold account. Does not check the Place; see VISIBLE_LECTURE_AND_PLACE.
+ * Lectures that may be shown publicly: Proposed or Verified (not Rejected, Discontinued or
+ * Withdrawn), and not Proposed by an On Hold account. Does not check the Place; see VISIBLE_LECTURE_AND_PLACE.
  */
 export const VISIBLE_LECTURE = and(
-  inArray(lectures.status, ["proposed", "verified"]),
+  inArray(lectures.status, PUBLIC_STATUSES),
   notOnHoldProposal(lectures),
 )!;
 
@@ -39,12 +52,12 @@ export const VISIBLE_LECTURE = and(
 export const VISIBLE_LECTURE_AND_PLACE = and(VISIBLE_LECTURE, VISIBLE_PLACE)!;
 
 /**
- * Speakers that may be shown publicly: not Rejected (by an Admin), not Proposed by an On Hold
+ * Speakers that may be shown publicly: Proposed or Verified, not Proposed by an On Hold
  * account, and not merged into another Speaker. Also applies to the Speaker list of someone
  * else's Lecture.
  */
 export const VISIBLE_SPEAKER = and(
-  ne(speakers.status, "rejected"),
+  inArray(speakers.status, PUBLIC_STATUSES),
   notOnHoldProposal(speakers),
   isNull(speakers.mergedIntoId),
 )!;
@@ -54,16 +67,16 @@ export const VISIBLE_SPEAKER = and(
  * id with `mergedIntoId ?? id` (see `speakerTarget`).
  */
 export const VISIBLE_OR_MERGED_SPEAKER = and(
-  ne(speakers.status, "rejected"),
+  inArray(speakers.status, PUBLIC_STATUSES),
   notOnHoldProposal(speakers),
 )!;
 
 /**
- * Exceptions that may be shown publicly: not Rejected and not Proposed by an On Hold account.
- * Does not check the Lecture; combine with VISIBLE_LECTURE_AND_PLACE when needed.
+ * Exceptions that may be shown publicly: Proposed or Verified, and not Proposed by an On Hold
+ * account. Does not check the Lecture; combine with VISIBLE_LECTURE_AND_PLACE when needed.
  */
 export const VISIBLE_EXCEPTION = and(
-  ne(exceptions.status, "rejected"),
+  inArray(exceptions.status, PUBLIC_STATUSES),
   notOnHoldProposal(exceptions),
 )!;
 

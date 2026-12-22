@@ -14,13 +14,19 @@ import { applyEditProposal } from "../edit-proposal/apply.ts";
 import { VISIBLE_EDIT_PROPOSAL } from "../edit-proposal/visibility.ts";
 import { announceException } from "../exception/announce.ts";
 import { announceNewLecture } from "../notification/new-lecture.ts";
-import { VISIBLE_LECTURE_AND_PLACE, VISIBLE_PLACE, VISIBLE_EXCEPTION } from "../visibility.ts";
+import {
+  VISIBLE_LECTURE_AND_PLACE,
+  VISIBLE_PLACE,
+  VISIBLE_EXCEPTION,
+  visibilityStatus,
+} from "../visibility.ts";
 
-export type ProposalStatus = "proposed" | "verified" | "rejected";
+export type ProposalStatus = "proposed" | "verified" | "rejected" | "withdrawn";
 
 export interface TargetRow {
   id: string;
-  status: ProposalStatus;
+  /** Only visible rows are loaded, so nothing else is possible. */
+  status: "proposed" | "verified";
   proposerId: string | null;
 }
 
@@ -51,7 +57,7 @@ const column = <
 });
 
 const proposalStatus = (rows: { id: string; status: string; proposerId: string | null }[]) =>
-  rows.map((r) => ({ ...r, status: r.status as ProposalStatus }));
+  rows.map((r) => ({ ...r, status: visibilityStatus(r.status) }));
 
 /** Kinds that can be confirmed so far. "speaker" is in the DB enum but not here yet. */
 export const TARGET_KINDS = ["lecture", "place", "exception", "edit_proposal"] as const;

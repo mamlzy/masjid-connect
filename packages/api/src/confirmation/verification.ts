@@ -8,6 +8,7 @@ import {
   REJECTED_SOURCES,
   CONFIRMATION_TARGETS,
   type TargetKind,
+  type TargetRow,
   type ProposalStatus,
 } from "./target.ts";
 
@@ -76,7 +77,7 @@ export async function countConfirmations(
 export function statusFromCounts(
   counts: ConfirmationCounts,
   thresholds: Thresholds,
-): ProposalStatus | null {
+): "verified" | "rejected" | null {
   const score = counts.correct - counts.incorrect;
   if (counts.correct >= thresholds.confirmationThreshold && score >= thresholds.scoreThreshold)
     return "verified";
@@ -92,9 +93,9 @@ export function statusFromCounts(
 export async function evaluate(
   tx: Tx,
   kind: TargetKind,
-  target: { id: string; status: ProposalStatus; proposerId: string | null },
+  target: TargetRow,
   threshold?: Thresholds,
-): Promise<ProposalStatus> {
+): Promise<"proposed" | "verified" | "rejected"> {
   if (target.status !== "proposed") return target.status;
   const counts = (await countConfirmations(tx, kind, [target.id])).get(target.id)!;
   const newStatus = statusFromCounts(counts, threshold ?? (await readThresholds(tx)));
@@ -106,8 +107,9 @@ export async function evaluate(
 /**
  * Sets a Proposal's status with its side effects: Speakers become Verified along with their
  * Lecture, the proposer gets a "Usulanmu Terverifikasi" notification, and a proposer with ≥3
- * Rejected Proposals goes On Hold. Used by the Confirmation flow, Admin approval, and an
- * Admin's own entries (`verifyAdminEntry`, which passes `tellProposer: false`).
+ * Rejected Proposals goes On Hold. Withdrawn has none of these. Used by the Confirmation flow,
+ * Admin approval, an Admin's own entries (`verifyAdminEntry`, which passes
+ * `tellProposer: false`), and the proposer's withdrawal (`withdrawProposal`).
  */
 export async function setStatus(
   tx: Tx,
@@ -125,7 +127,7 @@ export async function setStatus(
   if (status === "rejected" && target.proposerId) {
     await checkOnHold(tx, target.proposerId);
   }
-  if (status !== "proposed") await checkTargetBadges(tx, kind, target);
+  if (status === "verified" || status === "rejected") await checkTargetBadges(tx, kind, target);
 }
 
 /** Number of this User's Rejected Proposals, all kinds, all time. */
