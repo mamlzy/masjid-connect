@@ -15,6 +15,26 @@ const NEAR_ISTIQLAL = { kind: "coordinates", lat: -6.17, lng: 106.83 } as const;
 const JAKARTA_BOUNDS = { west: 106.8, south: -6.2, east: 106.85, north: -6.15 };
 const ALREADY_VERIFIED = "Data ini sudah Terverifikasi, jadi tidak bisa ditarik lagi";
 
+async function proposeLecture(
+  client: Client,
+  placeId: string,
+  title: string,
+  speakers: SpeakerInput = [],
+) {
+  const result = await client.lecture.propose({
+    placeId,
+    title,
+    pattern: { kind: "weekly", days: ["wednesday"] },
+    timing: { kind: "fixed", time: "19:30" },
+    speakers,
+    notDuplicate: true,
+  });
+  if (result.result !== "created") throw new Error("duplicate");
+  return result.lecture.id;
+}
+
+const newSpeaker = (name: string) => ({ new: { name, honorific: "Ustadz" } });
+
 describe("proposal.withdraw", () => {
   const t = useSeam1();
 
@@ -25,28 +45,13 @@ describe("proposal.withdraw", () => {
     return { client, id };
   }
 
-  async function proposeLecture(
-    client: Client,
-    placeId: string,
-    title: string,
-    speakers: SpeakerInput = [],
-  ) {
-    const result = await client.lecture.propose({
-      placeId,
-      title,
-      pattern: { kind: "weekly", days: ["wednesday"] },
-      timing: { kind: "fixed", time: "19:30" },
-      speakers,
-      notDuplicate: true,
-    });
-    if (result.result !== "created") throw new Error("duplicate");
-    return result.lecture.id;
-  }
-
   const queueCount = async (kind: string) =>
     (await t.admin().admin.queue.summary()).find((queue) => queue.kind === kind)?.count;
   const speakerNames = async (q: string) =>
     (await t.anonymous().speaker.search({ q })).map((speaker) => speaker.name);
+
+  const speakerId = async (name: string) =>
+    (await t.anonymous().speaker.search({ q: name }))[0]!.id;
 
   describe("visibility", () => {
     it("a withdrawn Lecture disappears from every public result and the Admin queue", async () => {
@@ -349,10 +354,6 @@ describe("proposal.withdraw", () => {
   });
 
   describe("Speakers left unused", () => {
-    const newSpeaker = (name: string) => ({ new: { name, honorific: "Ustadz" } });
-    const speakerId = async (name: string) =>
-      (await t.anonymous().speaker.search({ q: name }))[0]!.id;
-
     it("a new Speaker is withdrawn with the only Lecture that uses them", async () => {
       const place = await seedPlace(t.db);
       const proposer = t.user();
