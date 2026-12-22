@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   Link,
@@ -8,7 +8,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import { FACILITY_LABEL, PLACE_KIND_LABEL, PRAYER_LABEL } from "@workspace/db/label";
-import { dayName, type Day } from "@workspace/schedule";
+import { dayName } from "@workspace/schedule";
 import { Badge } from "@workspace/ui/components/badge";
 import { buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
@@ -39,6 +39,7 @@ import { PhotoSection, placeGallery, PlaceHero } from "@/components/place/place-
 import { OccurrenceActions } from "@/components/share/occurrence-actions";
 import { ShareButton } from "@/components/share/share-button";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { DayTabs, EmptyWeek, WeekError, WeekNavigation } from "@/components/week-navigation";
 import { orpc } from "@/lib/orpc";
 import {
   formatDistance,
@@ -49,8 +50,10 @@ import {
 } from "@/lib/place";
 import { metaOg, pageUrl } from "@/lib/share";
 import { useVisitorLocation, useVisitorZone } from "@/lib/use-location";
+import { selectedDay, useFocusDay, useOpenWeek } from "@/lib/week";
 
-const placeDetail = (id: string) => orpc.place.detail.queryOptions({ input: { id } });
+const placeDetail = (id: string, date?: string) =>
+  orpc.place.detail.queryOptions({ input: date ? { id, date } : { id } });
 const placeOg = (id: string) => orpc.share.place.queryOptions({ input: { id } });
 
 export const Route = createFileRoute("/tempat/$id")({
@@ -99,23 +102,39 @@ function PlacePage() {
   const { id } = Route.useParams();
   const { data: place } = useQuery(placeDetail(id));
   if (!place) return null;
-  return <PlaceContent place={place} />;
+  return <PlaceContent key={id} current={place} />;
 }
 
-function PlaceContent({ place }: { place: PlaceDetail }) {
+/** `current`: the Place with the current week, shown until another week is opened. */
+function PlaceContent({ current }: { current: PlaceDetail }) {
+  const { date, target, pageRef, pageStyle, openWeek } = useOpenWeek();
+  const shown = useQuery({
+    ...placeDetail(current.id, date),
+    placeholderData: keepPreviousData,
+  });
+  const place = shown.data ?? current;
+  useFocusDay(target, place.week);
   const visitorZone = useVisitorZone();
   const visitorLocation = useVisitorLocation();
   const proposal = place.status !== "verified";
   const route = directionsLink(place.location);
 
-  const todayInWeek = place.week.find((weekDay) => weekDay.date === place.today);
-  const [day, setDay] = useState<Day>(todayInWeek?.day ?? "monday");
-  const selectedDate = place.week.find((weekDay) => weekDay.day === day)!.date;
+  const occurrenceDates = new Set(
+    place.lectures.flatMap((lecture) => lecture.occurrences.map((occurrence) => occurrence.date)),
+  );
+  // Dates outside the shown week are ignored.
+  const [chosen, setChosen] = useState<(string | undefined)[]>([]);
+  const day = selectedDay(place.week, { today: place.today, occurrenceDates, chosen });
+  const changeWeek = (next: string | undefined, nextDay?: string) => {
+    openWeek(next, nextDay);
+    // The day that is open now stays open until the new week is loaded.
+    setChosen([nextDay, day.date]);
+  };
 
   const dayOccurrences = place.lectures
     .flatMap((lecture) =>
       lecture.occurrences
-        .filter((occurrence) => occurrence.date === selectedDate)
+        .filter((occurrence) => occurrence.date === day.date)
         .map((occurrence) => ({ lecture, occurrence })),
     )
     .toSorted((a, b) => a.occurrence.start.localeCompare(b.occurrence.start));
@@ -126,9 +145,6 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
   const editProposal = useEditProposal({ placeId: place.id });
   const lectureEditProposal = (id: string) =>
     editProposal.filter((edit) => edit.target.kind === "lecture" && edit.target.id === id);
-  const hasOccurrence = new Set(
-    place.lectures.flatMap((lecture) => lecture.occurrences.map((occurrence) => occurrence.date)),
-  );
 
   const description = [
     place.address,
@@ -137,7 +153,7 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
   ].filter(Boolean);
 
   return (
-    <main className="mx-auto max-w-lg">
+    <main ref={pageRef} style={pageStyle} className="mx-auto max-w-lg">
       <div className="relative h-52 overflow-hidden">
         <PlaceHero place={place} />
         <BackButton className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3.5" />
@@ -209,44 +225,33 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
 
         <PrayerSchedule place={place} />
 
-        <div className="mt-5 flex items-baseline justify-between">
-          <h2 className="text-[15px] font-extrabold tracking-tight">Jadwal kajian</h2>
-          <span className="text-muted-foreground text-xs font-semibold">Jam {place.timeZone}</span>
+        <div className="mt-5 mb-2.5">
+          <WeekNavigation
+            week={place.week}
+            today={place.today}
+            label={`Jam ${place.timeZone}`}
+            onOpen={changeWeek}
+          >
+            <h2 className="text-[15px] font-extrabold tracking-tight">Jadwal kajian</h2>
+          </WeekNavigation>
+          {shown.isError ? <WeekError onRetry={() => void shown.refetch()} /> : null}
+          <DayTabs
+            week={place.week}
+            today={place.today}
+            selected={day.date}
+            occurrenceDates={occurrenceDates}
+            onSelect={(selected) => setChosen([selected])}
+            className="mt-2"
+          />
         </div>
         <div
-          role="tablist"
-          aria-label="Hari"
-          className="-mx-4 my-2.5 flex [scrollbar-width:none] gap-1.5 overflow-x-auto px-4"
+          role="tabpanel"
+          aria-busy={shown.isPlaceholderData}
+          className={cn(
+            "grid gap-2 transition-opacity",
+            shown.isPlaceholderData && "opacity-60 delay-150",
+          )}
         >
-          {place.week.map((weekDay) => {
-            const active = weekDay.day === day;
-            return (
-              <button
-                key={weekDay.day}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setDay(weekDay.day)}
-                className={cn(
-                  "relative shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap",
-                  active
-                    ? "bg-foreground text-background border-transparent"
-                    : "bg-card border-border",
-                )}
-              >
-                {dayName(weekDay.day)}
-                {weekDay.date === place.today ? <span className="sr-only"> (hari ini)</span> : null}
-                {hasOccurrence.has(weekDay.date) && !active ? (
-                  <span
-                    aria-hidden
-                    className="bg-primary absolute top-1 right-1.5 size-1.5 rounded-full"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-        <div role="tabpanel" className="grid gap-2">
           {dayOccurrences.length ? (
             dayOccurrences.map(({ lecture, occurrence }) => {
               const summary =
@@ -277,9 +282,16 @@ function PlaceContent({ place }: { place: PlaceDetail }) {
                 </OccurrenceCard>
               );
             })
+          ) : occurrenceDates.size === 0 ? (
+            <EmptyWeek
+              week={place.week}
+              today={place.today}
+              nextOccurrenceDate={place.nextOccurrenceDate}
+              onOpen={changeWeek}
+            />
           ) : (
             <p className="text-muted-foreground bg-card rounded-xl border px-3 py-4 text-center text-sm">
-              Belum ada kajian di hari {dayName(day)}.
+              Belum ada kajian di hari {dayName(day.day)}.
             </p>
           )}
         </div>

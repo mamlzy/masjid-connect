@@ -7,9 +7,7 @@ import {
   dayName,
   timeGroupName,
   buildMyLectures,
-  addDays,
   localDate,
-  type Day,
   type TimeGroup,
   type PrayerName,
   type TimeZone,
@@ -17,13 +15,14 @@ import {
 import { Badge } from "@workspace/ui/components/badge";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
 import { cn } from "@workspace/ui/lib/utils";
-import { Check, ChevronLeft, ChevronRight, CloudOff, MapPin } from "lucide-react";
+import { Check, CloudOff, MapPin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { FollowButton } from "@/components/follow-button";
 import { Ornament } from "@/components/ornamen";
 import { OccurrenceCard } from "@/components/place/occurrence-card";
 import { SpeakerAvatar } from "@/components/speaker-avatar";
+import { DayTabs, WeekNavigation } from "@/components/week-navigation";
 import { signInWithGoogle } from "@/lib/auth-client";
 import { savedWeek } from "@/lib/offline";
 import { saveMyLectures, type OfflineMyLecturesData } from "@/lib/offline-store";
@@ -68,16 +67,6 @@ function MyLecturesPage() {
       return <Timeline offline stored={stored} />;
   }
 }
-
-const SHORT_DAYS: Record<Day, string> = {
-  monday: "Sen",
-  tuesday: "Sel",
-  wednesday: "Rab",
-  thursday: "Kam",
-  friday: "Jum",
-  saturday: "Sab",
-  sunday: "Ahd",
-};
 
 /**
  * Online: live `myLectures.week`, and the four-week `myLectures.offline` data is stored for
@@ -126,15 +115,12 @@ function Timeline({
   const followed = fromStorage
     ? { speakers: fromStorage.followedSpeakers, places: fromStorage.followedPlaces }
     : followedOnline;
-  const thisWeek = !date;
   const day =
     data.days.find((weekDay) => weekDay.date === choice) ??
     data.days.find((weekDay) => weekDay.date === data.today) ??
     data.days[0]!;
   const empty = followed && !followed.speakers.length && !followed.places.length;
-  const start = data.days[0]!.date;
-  const changeWeek = (n: number) => {
-    const next = addDays(start, n * 7);
+  const openWeek = (next: string | undefined) => {
     setDate(next);
     setChoice(next);
   };
@@ -143,66 +129,21 @@ function Timeline({
     <main className="mx-auto max-w-lg">
       <header className="bg-background text-foreground sticky top-0 z-10 overflow-hidden px-4 pt-6 pb-3">
         <Ornament className="text-primary" />
-        <div className="relative flex items-end justify-between gap-2">
-          <div>
-            <p className="text-muted-foreground text-xs font-semibold">
-              Kajianku · {formatShortDate(start)} – {formatShortDate(data.days[6]!.date)}
-            </p>
-            <h1 className="text-2xl font-extrabold tracking-tight">
-              {thisWeek ? "Kajian pekan ini" : "Kajian sepekan"}
-            </h1>
-          </div>
-          <div className="flex gap-1">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Pekan sebelumnya"
-              onClick={() => changeWeek(-1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Pekan berikutnya"
-              onClick={() => changeWeek(1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        </div>
+        <WeekNavigation week={data.days} today={data.today} label="Kajianku" onOpen={openWeek}>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            {date ? "Kajian sepekan" : "Kajian pekan ini"}
+          </h1>
+        </WeekNavigation>
         {fromStorage ? <OfflineMarker createdAt={fromStorage.createdAt} /> : null}
-        <div role="tablist" aria-label="Hari" className="relative mt-3 grid grid-cols-7 gap-1">
-          {data.days.map((weekDay) => {
-            const active = weekDay.date === day.date;
-            const hasOccurrence = weekDay.groups.length > 0;
-            return (
-              <button
-                key={weekDay.date}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`${dayName(weekDay.day)} ${formatShortDate(weekDay.date)}`}
-                onClick={() => setChoice(weekDay.date)}
-                className={cn(
-                  "text-muted-foreground relative grid justify-items-center gap-0.5 rounded-[14px] py-1.5 text-[10.5px] font-semibold",
-                  active && "bg-primary text-primary-foreground",
-                )}
-              >
-                {SHORT_DAYS[weekDay.day]}
-                <b
-                  className={cn("text-foreground text-[15px]", active && "text-primary-foreground")}
-                >
-                  {Number(weekDay.date.slice(8))}
-                </b>
-                {weekDay.date === data.today ? <span className="sr-only">(hari ini)</span> : null}
-                {hasOccurrence && !active ? (
-                  <span aria-hidden className="bg-primary absolute bottom-1 size-1 rounded-full" />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <DayTabs
+          week={data.days}
+          today={data.today}
+          selected={day.date}
+          occurrenceDates={
+            new Set(data.days.filter((weekDay) => weekDay.groups.length).map(({ date: d }) => d))
+          }
+          onSelect={setChoice}
+        />
       </header>
 
       <div role="tabpanel" className="pt-1.5">

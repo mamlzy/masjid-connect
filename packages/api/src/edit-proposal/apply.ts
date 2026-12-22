@@ -12,21 +12,37 @@ import {
 } from "@workspace/db";
 import { and, eq, inArray } from "drizzle-orm";
 
+import { discontinueLecture } from "../lecture/discontinue.ts";
+import { announceScheduleChange, readSchedule } from "../notification/schedule-change.ts";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
 import { isPublicStatus } from "../visibility.ts";
 
 /**
  * Applies a newly Verified Edit Proposal (through Confirmation or an Admin) to its Lecture or
  * Place. A Lecture or Place that is no longer public (e.g. Discontinued) is left unchanged.
+ * Followers are told here when the schedule changes, so every way of Verifying an Edit Proposal
+ * is covered.
  */
 export async function applyEditProposal(tx: Tx, id: string): Promise<void> {
   const [row] = await tx.select().from(editProposals).where(eq(editProposals.id, id));
   if (!row) return;
-  if (row.lectureId) await applyToLecture(tx, row.lectureId, row.changes as LectureChanges);
+  if (row.lectureId) {
+    const changes = row.changes as LectureChanges;
+    if (changes.discontinue) {
+      await discontinueLecture(tx, row.lectureId, row.proposerId);
+    } else {
+      await applyToLecture(tx, row.lectureId, changes, row);
+    }
+  }
   if (row.placeId) await applyToPlace(tx, row.placeId, row.changes as PlaceChanges);
 }
 
-async function applyToLecture(tx: Tx, lectureId: string, value: LectureChanges) {
+async function applyToLecture(
+  tx: Tx,
+  lectureId: string,
+  value: Exclude<LectureChanges, { discontinue: true }>,
+  editProposal: { id: string; proposerId: string | null },
+) {
   const [k] = await tx
     .select({ status: lectures.status })
     .from(lectures)
@@ -34,10 +50,7 @@ async function applyToLecture(tx: Tx, lectureId: string, value: LectureChanges) 
     .for("update");
   if (!k || !isPublicStatus(k.status)) return;
 
-  if (value.discontinue) {
-    await tx.update(lectures).set({ status: "discontinued" }).where(eq(lectures.id, lectureId));
-    return;
-  }
+  const before = await readSchedule(tx, lectureId);
   const { speakerIds: speakerList, ...column } = value;
   const set: Partial<typeof lectures.$inferInsert> = { ...column };
   if (column.pattern) set.kind = column.pattern.kind === "one_off" ? "one_off" : "recurring";
@@ -73,6 +86,7 @@ async function applyToLecture(tx: Tx, lectureId: string, value: LectureChanges) 
         .where(and(eq(speakers.status, "proposed"), inArray(speakers.id, ids)));
     }
   }
+  if (before) await announceScheduleChange(tx, before, editProposal);
 }
 
 async function applyToPlace(tx: Tx, placeId: string, value: PlaceChanges) {

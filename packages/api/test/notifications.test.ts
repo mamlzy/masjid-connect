@@ -122,7 +122,13 @@ describe("push notifications", () => {
       expect(await me.notification.status({ endpoint: devices("phone").endpoint })).toEqual({
         publicKey: "test-public-key",
         thisDevice: false,
-        preferences: { exception: true, reminder: true, verified: true, new_lecture: true },
+        preferences: {
+          exception: true,
+          schedule_change: true,
+          reminder: true,
+          verified: true,
+          new_lecture: true,
+        },
       });
       await me.notification.subscribe(devices("phone"));
       await me.notification.subscribe(devices("phone"));
@@ -180,6 +186,7 @@ describe("push notifications", () => {
       const status = await me.notification.updatePreferences({ kind: "verified", on: false });
       expect(status.preferences).toEqual({
         exception: true,
+        schedule_change: true,
         reminder: true,
         verified: false,
         new_lecture: true,
@@ -231,6 +238,32 @@ describe("push notifications", () => {
       speakers: [ustadz.id],
     });
     return { place, ustadz, lecture };
+  }
+
+  /** Tafsir Juz 'Amma, every Tuesday after Maghrib at Masjid Istiqlal with Ust. Ahmad Fauzan. */
+  async function tuesdayLecture() {
+    const place = await seedPlace(t.db, { name: "Masjid Istiqlal" });
+    const ustadz = await seedSpeaker(t.db, { name: "Ahmad Fauzan", honorific: "Ustadz" });
+    const lecture = await seedLecture(t.db, {
+      placeId: place.id,
+      title: "Tafsir Juz 'Amma",
+      pattern: { kind: "weekly", days: ["tuesday"] },
+      timing: { kind: "after_prayer", prayer: "maghrib" },
+      speakers: [ustadz.id],
+    });
+    return { place, ustadz, lecture };
+  }
+
+  /** Proposes this edit and has an Admin approve it. */
+  async function applyEdit(
+    input: Parameters<Client["editProposal"]["proposeLecture"]>[0],
+    proposer?: Client,
+  ) {
+    const someone = t.user();
+    const { editProposal } = await (proposer ?? someone).editProposal.proposeLecture(input);
+    await t
+      .admin()
+      .admin.queue.decide({ kind: "edit_proposal", id: editProposal.id, decision: "approve" });
   }
 
   describe("Exceptions", () => {
@@ -405,6 +438,232 @@ describe("push notifications", () => {
     });
   });
 
+  describe("permanent schedule changes", () => {
+    it("a new day is announced to followers of the Place and the Speaker once Verified, once each", async () => {
+      const { place, ustadz, lecture } = await tuesdayLecture();
+      const followsPlace = { kind: "place" as const, id: place.id };
+      const followsSpeaker = { kind: "speaker" as const, id: ustadz.id };
+      await follower([followsPlace], "follows-place");
+      await follower([followsSpeaker], "follows-speaker");
+      await follower([followsPlace, followsSpeaker], "follows-both");
+      await follower([], "not-following");
+      const proposer = await follower([followsPlace, followsSpeaker], "proposer");
+
+      const { editProposal } = await proposer.editProposal.proposeLecture({
+        lectureId: lecture.id,
+        pattern: { kind: "weekly", days: ["wednesday"] },
+      });
+      for (let i = 0; i < 3; i++) {
+        await tick();
+        expect(submitted()).toEqual([]);
+        await t
+          .user()
+          .confirmation.give({ kind: "edit_proposal", id: editProposal.id, value: "correct" });
+      }
+      await tick();
+      await tick();
+
+      const toFollowers = submitted().filter((p) => p.to !== "https://push.test/proposer");
+      const message = {
+        title: "Jadwal berubah: Tafsir Juz 'Amma",
+        body: "Kini Setiap Rabu · Ba'da Maghrib, sebelumnya Setiap Selasa · Ba'da Maghrib · Masjid Istiqlal",
+        url: `/kajian/${lecture.id}`,
+      };
+      expect(toFollowers.toSorted((a, b) => a.to.localeCompare(b.to))).toEqual([
+        expect.objectContaining({ to: "https://push.test/follows-both", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-place", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-speaker", ...message }),
+      ]);
+      // The proposer only hears that their proposal is Verified.
+      expect(
+        submitted()
+          .filter((p) => p.to === "https://push.test/proposer")
+          .map((p) => p.title),
+      ).toEqual(["Usulanmu Terverifikasi"]);
+    });
+
+    it("a new time is announced", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      await follower([{ kind: "place", id: place.id }], "phone");
+      await applyEdit({ lectureId: lecture.id, timing: { kind: "fixed", time: "21:00" } });
+      await tick();
+      expect(submitted().map((p) => p.body)).toEqual([
+        "Kini Setiap Selasa · 21:00 WIB, sebelumnya Setiap Selasa · Ba'da Maghrib · Masjid Istiqlal",
+      ]);
+    });
+
+    it("new regular Speakers are announced to followers of the old and the new ones", async () => {
+      const { ustadz, lecture } = await tuesdayLecture();
+      const newcomer = await seedSpeaker(t.db, { name: "Budi Santoso", honorific: "Ustadz" });
+      await follower([{ kind: "speaker", id: ustadz.id }], "follows-old");
+      await follower([{ kind: "speaker", id: newcomer.id }], "follows-new");
+      await follower(
+        [
+          { kind: "speaker", id: ustadz.id },
+          { kind: "speaker", id: newcomer.id },
+        ],
+        "follows-both",
+      );
+      await applyEdit({ lectureId: lecture.id, speakers: [{ id: newcomer.id }] });
+      await tick();
+
+      const message = {
+        title: "Jadwal berubah: Tafsir Juz 'Amma",
+        body: "Pemateri kini Ust. Budi Santoso, sebelumnya Ust. Ahmad Fauzan · Masjid Istiqlal",
+        url: `/kajian/${lecture.id}`,
+      };
+      expect(submitted().toSorted((a, b) => a.to.localeCompare(b.to))).toEqual([
+        expect.objectContaining({ to: "https://push.test/follows-both", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-new", ...message }),
+        expect.objectContaining({ to: "https://push.test/follows-old", ...message }),
+      ]);
+    });
+
+    it("a new day and no more regular Speakers are announced together", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      await follower([{ kind: "place", id: place.id }], "phone");
+      await applyEdit({
+        lectureId: lecture.id,
+        pattern: { kind: "weekly", days: ["wednesday"] },
+        speakers: [],
+      });
+      await tick();
+      expect(submitted().map((p) => p.body)).toEqual([
+        "Kini Setiap Rabu · Ba'da Maghrib, sebelumnya Setiap Selasa · Ba'da Maghrib. Tanpa Pemateri, sebelumnya Ust. Ahmad Fauzan · Masjid Istiqlal",
+      ]);
+    });
+
+    it("changes to other fields only, or to the order of Speakers, are not announced", async () => {
+      const { place, ustadz } = await tuesdayLecture();
+      const second = await seedSpeaker(t.db, { name: "Budi Santoso", honorific: "Ustadz" });
+      const lecture = await seedLecture(t.db, {
+        placeId: place.id,
+        pattern: { kind: "weekly", days: ["saturday"] },
+        speakers: [ustadz.id, second.id],
+      });
+      await follower([{ kind: "place", id: place.id }], "phone");
+      await applyEdit({
+        lectureId: lecture.id,
+        title: "Judul Baru",
+        topic: "Tema baru",
+        audience: "women",
+        livestreamUrl: "https://youtube.com/live/abc",
+        notes: "Bawa mushaf",
+      });
+      await applyEdit({ lectureId: lecture.id, speakers: [{ id: second.id }, { id: ustadz.id }] });
+      await tick();
+      expect(submitted()).toEqual([]);
+    });
+
+    it("the same change proposed twice is announced once", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      await follower([{ kind: "place", id: place.id }], "phone");
+      const pattern = { kind: "weekly" as const, days: ["wednesday" as const] };
+      const first = await t.user().editProposal.proposeLecture({ lectureId: lecture.id, pattern });
+      const second = await t
+        .user()
+        .editProposal.proposeLecture({ lectureId: lecture.id, pattern, notes: "Bawa mushaf" });
+      for (const { editProposal } of [first, second]) {
+        await t
+          .admin()
+          .admin.queue.decide({ kind: "edit_proposal", id: editProposal.id, decision: "approve" });
+        await tick();
+      }
+      expect(submitted()).toHaveLength(1);
+    });
+
+    describe("Discontinued", () => {
+      it("through an Edit Proposal: announced once, opens the Place page, not to its proposer", async () => {
+        const { place, ustadz, lecture } = await tuesdayLecture();
+        await follower([{ kind: "place", id: place.id }], "follows-place");
+        await follower([{ kind: "speaker", id: ustadz.id }], "follows-speaker");
+        const proposer = await follower([{ kind: "place", id: place.id }], "proposer");
+        await applyEdit({ lectureId: lecture.id, discontinue: true }, proposer);
+        // Already Discontinued, so not announced again.
+        await expect(t.admin().admin.lecture.discontinue({ id: lecture.id })).rejects.toMatchObject(
+          { code: "NOT_FOUND" },
+        );
+        await tick();
+
+        const message = {
+          title: "Kajian berhenti: Tafsir Juz 'Amma",
+          body: "Kini tidak diadakan lagi, sebelumnya Setiap Selasa · Ba'da Maghrib · Masjid Istiqlal",
+          url: `/tempat/${place.id}`,
+        };
+        const announced = submitted().filter((p) => p.title.startsWith("Kajian berhenti"));
+        expect(announced.toSorted((a, b) => a.to.localeCompare(b.to))).toEqual([
+          expect.objectContaining({ to: "https://push.test/follows-place", ...message }),
+          expect.objectContaining({ to: "https://push.test/follows-speaker", ...message }),
+        ]);
+      });
+
+      it("directly by an Admin: announced to followers, not to that Admin", async () => {
+        const { place, ustadz, lecture } = await tuesdayLecture();
+        await follower(
+          [
+            { kind: "place", id: place.id },
+            { kind: "speaker", id: ustadz.id },
+          ],
+          "follows-both",
+        );
+        const admin = t.admin();
+        await admin.notification.subscribe(devices("admin"));
+        await admin.follow.add({ kind: "place", id: place.id });
+        await admin.admin.lecture.discontinue({ id: lecture.id });
+        expect(submitted()).toEqual([]);
+        await tick();
+        expect(submitted()).toEqual([
+          expect.objectContaining({
+            to: "https://push.test/follows-both",
+            title: "Kajian berhenti: Tafsir Juz 'Amma",
+            body: "Kini tidak diadakan lagi, sebelumnya Setiap Selasa · Ba'da Maghrib · Masjid Istiqlal",
+            url: `/tempat/${place.id}`,
+          }),
+        ]);
+      });
+
+      it("a Lecture that was not public (On Hold proposer) is not announced", async () => {
+        const place = await seedPlace(t.db);
+        await follower([{ kind: "place", id: place.id }], "phone");
+        const onHold = t.user({ onHold: true });
+        const lectureId = await proposeLecture(onHold, place.id);
+        await t.admin().admin.lecture.discontinue({ id: lectureId });
+        await tick();
+        expect(submitted()).toEqual([]);
+      });
+    });
+
+    it("an edit an Admin makes themselves is announced right away, not to that Admin", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      await follower([{ kind: "place", id: place.id }], "phone");
+      const admin = t.admin();
+      await admin.notification.subscribe(devices("admin"));
+      await admin.follow.add({ kind: "place", id: place.id });
+      await admin.editProposal.proposeLecture({
+        lectureId: lecture.id,
+        pattern: { kind: "weekly", days: ["wednesday"] },
+      });
+      await tick();
+      expect(submitted().filter((p) => p.title.startsWith("Jadwal berubah"))).toEqual([
+        expect.objectContaining({ to: "https://push.test/phone" }),
+      ]);
+    });
+
+    it("can be turned off on its own", async () => {
+      const { place, lecture } = await tuesdayLecture();
+      const me = await follower([{ kind: "place", id: place.id }], "phone");
+      const status = await me.notification.updatePreferences({
+        kind: "schedule_change",
+        on: false,
+      });
+      expect(status.preferences).toMatchObject({ schedule_change: false, exception: true });
+      await applyEdit({ lectureId: lecture.id, timing: { kind: "fixed", time: "21:00" } });
+      await t.admin().admin.lecture.discontinue({ id: lecture.id });
+      await tick();
+      expect(submitted()).toEqual([]);
+    });
+  });
+
   describe("reminder 1 hour before an Occurrence", () => {
     it("is sent once per Occurrence, about 1 hour before it starts, to followers", async () => {
       const { place, lecture } = await wednesdayLecture();
@@ -539,6 +798,44 @@ describe("push notifications", () => {
         "Usulanmu Terverifikasi",
         "Libur: Tafsir Juz 'Amma",
         "1 jam lagi: Tafsir Juz 'Amma",
+      ]);
+    });
+
+    it("prioritises Exception > schedule change > reminder > Proposal Verified", async () => {
+      t.clock.set(`${WEDNESDAY}T18:30:00+07:00`);
+      const { place, lecture } = await wednesdayLecture();
+      const other = await seedLecture(t.db, { placeId: place.id, title: "Fiqih Shalat" });
+      const community = await follower([{ kind: "place", id: place.id }], "community");
+      const mine = await proposeLecture(community, place.id, "Usulanku");
+      await t.admin().admin.queue.decide({ kind: "lecture", id: mine, decision: "approve" });
+      await t.admin().admin.lecture.discontinue({ id: other.id });
+      const recorder = await trustedUser(place.id);
+      await recorder.exception.record({
+        lectureId: lecture.id,
+        date: "2026-12-23",
+        kind: "cancelled",
+      });
+
+      await tick();
+      expect(submitted().map((p) => p.title)).toEqual([
+        "Libur: Tafsir Juz 'Amma",
+        "Kajian berhenti: Fiqih Shalat",
+        "1 jam lagi: Tafsir Juz 'Amma",
+      ]);
+    });
+
+    it("schedule changes may use the whole daily limit, but no more", async () => {
+      const place = await seedPlace(t.db);
+      await follower([{ kind: "place", id: place.id }], "phone");
+      for (const title of ["Satu", "Dua", "Tiga", "Empat"]) {
+        const lecture = await seedLecture(t.db, { placeId: place.id, title });
+        await t.admin().admin.lecture.discontinue({ id: lecture.id });
+      }
+      await tick();
+      expect(submitted().map((p) => p.title)).toEqual([
+        "Kajian berhenti: Satu",
+        "Kajian berhenti: Dua",
+        "Kajian berhenti: Tiga",
       ]);
     });
 

@@ -47,7 +47,18 @@ export async function lectureWithOccurrences(
   all: { lecture: typeof lectures.$inferSelect; place: SchedulePlace }[],
   range: { from: LocalDate; until: LocalDate },
 ): Promise<LectureWithOccurrences[]> {
-  return (await loadLecture(db, all, range))
+  return occurrencesWithin(await loadLecture(db, all, range), range);
+}
+
+/**
+ * Computes the Occurrences of loaded Lectures within `range`, which must lie inside the range
+ * they were loaded with. Same filtering and order as `lectureWithOccurrences`.
+ */
+export function occurrencesWithin(
+  loaded: LoadedLecture<SchedulePlace>[],
+  range: { from: LocalDate; until: LocalDate },
+): LectureWithOccurrences[] {
+  return loaded
     .map(({ lecture: k, place: location, exceptions: p }) => ({
       ...k,
       occurrences: computeOccurrences({ lecture: k, exceptions: p, place: location, range }).map(
@@ -60,6 +71,12 @@ export async function lectureWithOccurrences(
 
 export type LectureWithoutOccurrences = Omit<LectureWithOccurrences, "occurrences">;
 
+export type LoadedLecture<T> = {
+  lecture: LectureWithoutOccurrences;
+  place: T;
+  exceptions: OccurrenceException[];
+};
+
 /**
  * Visible Lectures (in input order) with their regular Speakers and visible Exceptions in
  * `range` (by creation time), without computing Occurrences. `place` is returned as-is.
@@ -68,7 +85,7 @@ export async function loadLecture<T>(
   db: Db,
   all: { lecture: typeof lectures.$inferSelect; place: T }[],
   range: { from: LocalDate; until: LocalDate },
-): Promise<{ lecture: LectureWithoutOccurrences; place: T; exceptions: OccurrenceException[] }[]> {
+): Promise<LoadedLecture<T>[]> {
   const entries = all.flatMap(({ lecture: k, place: location }) =>
     isPublicStatus(k.status) ? [{ lecture: { ...k, status: k.status }, location }] : [],
   );

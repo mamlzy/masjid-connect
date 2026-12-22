@@ -9,12 +9,21 @@ import {
   speakers,
   places,
 } from "@workspace/db";
-import { prayerSchedule, weekOf, PRAYERS, nextPrayer, localDate } from "@workspace/schedule";
+import {
+  addDays,
+  localDate,
+  NEXT_OCCURRENCE_DAY_LIMIT,
+  nextOccurrenceDate,
+  nextPrayer,
+  PRAYERS,
+  prayerSchedule,
+  weekOf,
+} from "@workspace/schedule";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { placeFollowerCount } from "../follow/router.ts";
-import { lectureWithOccurrences, summarizeSpeaker } from "../lecture/occurrences.ts";
+import { loadLecture, occurrencesWithin, summarizeSpeaker } from "../lecture/occurrences.ts";
 import {
   DaySchema,
   TimeSchema,
@@ -67,6 +76,11 @@ export const PlaceDetailSchema = PlaceSchema.extend({
   week: z.array(z.object({ date: DateSchema, day: DaySchema })),
   /** Lectures with Occurrences in that week, with their Occurrences (Exceptions applied). */
   lectures: z.array(LectureWithOccurrencesSchema),
+  /**
+   * Date of the first non-cancelled Occurrence after that week, at most
+   * NEXT_OCCURRENCE_DAY_LIMIT days ahead.
+   */
+  nextOccurrenceDate: DateSchema.nullable(),
   /** Speakers of every visible Lecture at this Place (not just this week), by name. */
   speakers: z.array(SpeakerSummarySchema),
   prayer: z.object({
@@ -98,11 +112,17 @@ const detail = publicProcedure
     const placeSchedule = { ...location, timeZone: row.timeZone };
     const today = localDate(context.clock.now(), row.timeZone);
     const week = weekOf(input.date ?? today);
+    const range = { from: week[0]!.date, until: week[6]!.date };
 
     const lectureRow = await context.db
       .select()
       .from(lectures)
       .where(and(eq(lectures.placeId, row.id), VISIBLE_LECTURE));
+    const loaded = await loadLecture(
+      context.db,
+      lectureRow.map((lecture) => ({ lecture, place: placeSchedule })),
+      { from: range.from, until: addDays(range.until, NEXT_OCCURRENCE_DAY_LIMIT) },
+    );
 
     const speakersHere = await context.db
       .selectDistinct({ speakers })
@@ -129,11 +149,8 @@ const detail = publicProcedure
       followerCount: await placeFollowerCount(context.db, row.id),
       today,
       week,
-      lectures: await lectureWithOccurrences(
-        context.db,
-        lectureRow.map((lecture) => ({ lecture, place: placeSchedule })),
-        { from: week[0]!.date, until: week[6]!.date },
-      ),
+      lectures: occurrencesWithin(loaded, range),
+      nextOccurrenceDate: nextOccurrenceDate({ lectures: loaded, after: range.until }),
       speakers: speakersHere.map((r) => summarizeSpeaker(r.speakers)),
       prayer: {
         today: PRAYERS.map((prayer) => ({ prayer, time: prayerTimesToday[prayer].time })),
