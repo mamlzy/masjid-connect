@@ -6,8 +6,8 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { REJECTED_SOURCES } from "../confirmation/target.ts";
-import { NewSpeakerSchema, prepareSpeakers } from "../lecture/router.ts";
 import { isAdmin, type User } from "../context.ts";
+import { NewSpeakerSchema, prepareSpeakers } from "../lecture/router.ts";
 import { requireLogin } from "../procedures.ts";
 import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { useProposalQuota } from "../proposal/quota.ts";

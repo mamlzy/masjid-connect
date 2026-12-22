@@ -23,8 +23,25 @@ function nthLecture(placeId: string, i: number, speakers: ReturnType<typeof newS
   };
 }
 
+const device = (name: string) => ({
+  endpoint: `https://push.test/${name}`,
+  keys: { p256dh: `p256dh-${name}`, auth: `auth-${name}` },
+});
+
 describe("Admin entries", () => {
   const t = useSeam1();
+  const tick = () => runScheduler(t.context(null));
+  /** Pushes sent so far, as device name + title + body. */
+  const sent = () =>
+    t.pushSender.sent.map(({ target, message }) => ({
+      to: target.endpoint.replace("https://push.test/", ""),
+      title: message.title,
+      body: message.body,
+    }));
+
+  /** `/admin` queue tabs with a Proposal that waits for a decision. */
+  const waitingInQueue = async () =>
+    (await t.admin().admin.queue.summary()).filter((tab) => tab.count > 0);
 
   /** Tafsir Juz 'Amma, Verified, every Wednesday 19:30 WIB with Ust. Ahmad Fauzan. */
   async function wednesdayLecture() {
@@ -37,6 +54,17 @@ describe("Admin entries", () => {
       speakers: [speaker.id],
     });
     return { place, speaker, lecture };
+  }
+
+  /** An Admin and a User, both with push on and following this Speaker. */
+  async function followers(speakerId: string) {
+    const admin = t.admin();
+    const community = t.user();
+    await admin.notification.subscribe(device("admin"));
+    await community.notification.subscribe(device("community"));
+    await admin.follow.add({ kind: "speaker", id: speakerId });
+    await community.follow.add({ kind: "speaker", id: speakerId });
+    return { admin, community };
   }
 
   describe("daily Proposal limit", () => {
@@ -54,13 +82,13 @@ describe("Admin entries", () => {
         newAccount: false,
       });
     });
+
+    it("the Community Photo limit stays the same for an Admin", async () => {
+      expect(await t.admin().photo.quota()).toEqual({ limit: 5, used: 0, remaining: 5 });
+    });
   });
 
   describe("are Verified right away", () => {
-    /** Every queue tab is empty: nothing waits for a decision. */
-    const queueCounts = async () =>
-      (await t.admin().admin.queue.summary()).filter((tab) => tab.count > 0);
-
     it("a Lecture, with its new and its existing Proposed Speakers", async () => {
       const place = await seedPlace(t.db);
       const existing = await seedSpeaker(t.db, { name: "Budi Santoso", status: "proposed" });
@@ -79,7 +107,7 @@ describe("Admin entries", () => {
         expect.objectContaining({ name: "Ahmad Fauzan", status: "verified" }),
         expect.objectContaining({ name: "Budi Santoso", status: "verified" }),
       ]);
-      expect(await queueCounts()).toEqual([]);
+      expect(await waitingInQueue()).toEqual([]);
     });
 
     it("a Place", async () => {
@@ -92,7 +120,7 @@ describe("Admin entries", () => {
 
       const place = await t.anonymous().place.detail({ id: result.place.id });
       expect(place.status).toBe("verified");
-      expect(await queueCounts()).toEqual([]);
+      expect(await waitingInQueue()).toEqual([]);
     });
 
     it("an Exception, without an earlier Verified Proposal", async () => {
@@ -111,7 +139,7 @@ describe("Admin entries", () => {
         exceptions: [{ kind: "speaker_changed", status: "verified" }],
         speakers: [{ name: "Budi Santoso", status: "verified" }],
       });
-      expect(await queueCounts()).toEqual([]);
+      expect(await waitingInQueue()).toEqual([]);
     });
 
     it("a Lecture Edit Proposal, which is applied", async () => {
@@ -129,7 +157,7 @@ describe("Admin entries", () => {
         speakers: [{ name: "Budi Santoso", status: "verified" }],
       });
       expect(await t.anonymous().editProposal.list({ lectureId: lecture.id })).toEqual([]);
-      expect(await queueCounts()).toEqual([]);
+      expect(await waitingInQueue()).toEqual([]);
     });
 
     it("an Edit Proposal that the Lecture is no longer held: Discontinued", async () => {
@@ -142,35 +170,11 @@ describe("Admin entries", () => {
       const place = await seedPlace(t.db, { name: "Masjid Lama" });
       await t.admin().editProposal.proposePlace({ placeId: place.id, name: "Masjid Baru" });
       expect((await t.anonymous().place.detail({ id: place.id })).name).toBe("Masjid Baru");
-      expect(await queueCounts()).toEqual([]);
+      expect(await waitingInQueue()).toEqual([]);
     });
   });
 
   describe("notifications", () => {
-    const tick = () => runScheduler(t.context(null));
-    const device = (name: string) => ({
-      endpoint: `https://push.test/${name}`,
-      keys: { p256dh: `p256dh-${name}`, auth: `auth-${name}` },
-    });
-    /** Pushes sent so far, as device name + title + body. */
-    const sent = () =>
-      t.pushSender.sent.map(({ target, message }) => ({
-        to: target.endpoint.replace("https://push.test/", ""),
-        title: message.title,
-        body: message.body,
-      }));
-
-    /** An Admin and a User, both with push on and following this Speaker. */
-    async function followers(speakerId: string) {
-      const admin = t.admin();
-      const community = t.user();
-      await admin.notification.subscribe(device("admin"));
-      await community.notification.subscribe(device("community"));
-      await admin.follow.add({ kind: "speaker", id: speakerId });
-      await community.follow.add({ kind: "speaker", id: speakerId });
-      return { admin, community };
-    }
-
     it("a new Lecture reaches followers once; the Admin gets nothing", async () => {
       const { place, speaker } = await wednesdayLecture();
       const { admin } = await followers(speaker.id);

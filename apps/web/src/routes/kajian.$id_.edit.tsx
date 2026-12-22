@@ -18,6 +18,7 @@ import { useState, type ReactNode } from "react";
 import { ScheduleFields, Choice } from "@/components/proposal/schedule-fields";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { SpeakerPicker } from "@/components/proposal/speaker-picker";
+import { useRefreshAfterAction } from "@/lib/admin";
 import { fieldsFromLecture, toEditInput } from "@/lib/edit-proposal";
 import {
   validateFields,
@@ -70,7 +71,7 @@ function EditPage() {
         </CardContent>
       </Card>
     );
-  } else content = <FormEdit data={data} />;
+  } else content = <FormEdit data={data} isAdmin={me.role === "admin"} />;
 
   return (
     <main className="mx-auto max-w-lg px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
@@ -95,8 +96,15 @@ function EditPage() {
   );
 }
 
-function FormEdit({ data }: { data: LecturePage }) {
-  const { lecture, today } = data;
+function FormEdit({
+  data,
+  isAdmin,
+}: {
+  data: LecturePage;
+  /** An Admin's change is applied right away and has no quota. */
+  isAdmin: boolean;
+}) {
+  const { lecture, place, today } = data;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"edit" | "discontinue">("edit");
@@ -104,6 +112,7 @@ function FormEdit({ data }: { data: LecturePage }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [alreadyTried, setAlreadyTried] = useState(false);
   const [alreadyExists, setAlreadyExists] = useState(false);
+  const refreshApplied = useRefreshAfterAction();
   const quota = useQuery(orpc.proposal.quota.queryOptions());
 
   const update = (partial: Partial<LectureFields>) => {
@@ -114,13 +123,19 @@ function FormEdit({ data }: { data: LecturePage }) {
 
   const send = useMutation(
     orpc.editProposal.proposeLecture.mutationOptions({
-      onSuccess: async (result) => {
+      onSuccess: async (result, input) => {
         await Promise.all(
           [orpc.editProposal, orpc.proposal, orpc.confirmation].map((r) =>
             queryClient.invalidateQueries({ queryKey: r.key() }),
           ),
         );
         if (result.result === "already_exists") return setAlreadyExists(true);
+        if (isAdmin && input.discontinue) {
+          // A Discontinued Lecture has no page anymore, so leave before refreshing.
+          await navigate({ to: "/tempat/$id", params: { id: place.id } });
+          return void refreshApplied();
+        }
+        if (isAdmin) await refreshApplied();
         await navigate({ to: "/kajian/$id", params: { id: lecture.id } });
       },
     }),
@@ -148,7 +163,10 @@ function FormEdit({ data }: { data: LecturePage }) {
     >
       <p className="text-muted-foreground text-sm">
         Untuk perubahan permanen. Libur atau ganti Pemateri satu kali dicatat lewat “Ada perubahan?”
-        di kartu Sesi. Data lama tetap tampil sampai usulanmu dikonfirmasi jamaah.
+        di kartu Sesi.{" "}
+        {isAdmin
+          ? "Perubahanmu langsung berlaku."
+          : "Data lama tetap tampil sampai usulanmu dikonfirmasi jamaah."}
       </p>
       <Choice
         label="Jenis usulan"
@@ -160,8 +178,9 @@ function FormEdit({ data }: { data: LecturePage }) {
       {mode === "discontinue" ? (
         <Card>
           <CardContent className="text-sm">
-            Kajian ini sudah tidak diadakan lagi. Setelah dikonfirmasi jamaah, kajian ini
-            disembunyikan dari peta.
+            {isAdmin
+              ? "Kajian ini sudah tidak diadakan lagi. Begitu disimpan, kajian ini hilang dari peta dan semua daftar."
+              : "Kajian ini sudah tidak diadakan lagi. Setelah dikonfirmasi jamaah, kajian ini disembunyikan dari peta."}
           </CardContent>
         </Card>
       ) : (
@@ -218,9 +237,9 @@ function FormEdit({ data }: { data: LecturePage }) {
           variant={mode === "discontinue" ? "destructive" : "default"}
           disabled={send.isPending || remaining === 0}
         >
-          {send.isPending ? "Mengirim…" : "Kirim usulan"}
+          {send.isPending ? "Mengirim…" : isAdmin ? "Simpan perubahan" : "Kirim usulan"}
         </Button>
-        {quota.data ? (
+        {quota.data && quota.data.limit !== null ? (
           <p className="text-muted-foreground text-center text-xs">
             {remaining === 0
               ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
