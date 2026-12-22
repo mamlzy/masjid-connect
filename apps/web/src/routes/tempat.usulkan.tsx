@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 
-import { MINIMUM_ZOOM, PlaceForm } from "@/components/proposal/place-form";
+import { MINIMUM_ZOOM } from "@/components/proposal/place-form";
+import { ProposePlace } from "@/components/proposal/propose-place";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { orpc } from "@/lib/orpc";
 
@@ -57,7 +58,7 @@ function ProposePlacePage() {
       {isPending ? (
         <p className="text-muted-foreground">Memuat…</p>
       ) : me ? (
-        <PlaceForm start={search} isAdmin={me.role === "admin"} />
+        <ProposePlace start={search} isAdmin={me.role === "admin"} />
       ) : (
         <SignInFirst message="Masuk dulu untuk mengusulkan Tempat." returnTo={returnTo} />
       )}

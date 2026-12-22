@@ -1,8 +1,7 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Button, buttonVariants } from "@workspace/ui/components/button";
-import { Card, CardContent } from "@workspace/ui/components/card";
 import {
   Field,
   FieldDescription,
@@ -15,8 +14,8 @@ import {
 import { Input } from "@workspace/ui/components/input";
 import { Textarea } from "@workspace/ui/components/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui/components/toggle-group";
-import { CalendarPlus, ChevronRight, Crosshair, MapPin, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { ChevronRight, Crosshair, MapPin, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { MapSearchBox } from "@/components/map/map-search-box";
 import { PlaceMap, type View } from "@/components/map/place-map";
@@ -24,7 +23,7 @@ import { selectAction, type MapSearchResult, type PlaceSuggestion } from "@/lib/
 import { INITIAL_CENTER } from "@/lib/map/config";
 import type { MapFocus, Point } from "@/lib/map/focus";
 import { useTheme } from "@/lib/map/use-map-theme";
-import { orpc, type Outputs } from "@/lib/orpc";
+import { orpc, type Inputs, type Outputs } from "@/lib/orpc";
 import { distanceMeters, formatDistance, type PlaceDetail } from "@/lib/place";
 import {
   SAMPLE_NAMES,
@@ -36,10 +35,8 @@ import {
   type PlaceErrors,
   type SimilarPlaces,
 } from "@/lib/place-proposal";
-import { useRefreshProposals } from "@/lib/refresh";
 import { useDebounce } from "@/lib/use-debounce";
 
-import { CorrectionNote } from "./correction-note";
 import { SimilarPlacesPanel } from "./similar-places";
 
 /** A new pin counts as precise enough from this zoom (roughly one building block). */
@@ -51,27 +48,27 @@ const NO_PLACE: PlacePin[] = [];
 type SelectedPlace = Pick<PlacePin, "id" | "name">;
 
 /**
- * Kind, name, landmark and a pin on a map. Proposes a new Place, or with `correcting` changes
- * the User's own Place that is still Proposed. The page needs the MapLibre stylesheet.
+ * Kind, name, landmark and a pin on a map, for a new Place (`ProposePlace`) or to correct a saved
+ * one (`CorrectPlace`). The page needs the MapLibre stylesheet.
  */
 export function PlaceForm({
   start = {},
-  isAdmin = false,
-  correcting,
+  saved,
+  save,
+  renderSubmit,
 }: {
   start?: { lat?: number; lng?: number; zoom?: number };
-  /** An Admin's entry is Verified right away and has no quota. */
-  isAdmin?: boolean;
-  correcting?: PlaceDetail;
+  /** The Place to start from; it does not count as a neighbour or duplicate of itself. */
+  saved?: PlaceDetail;
+  /** Sends the form; resolves to similar Places if there are any and nothing was saved. */
+  save: (input: Inputs["place"]["propose"]) => Promise<SimilarPlaces[] | null>;
+  renderSubmit: (sending: boolean) => ReactNode;
 }) {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const refresh = useRefreshProposals();
   const theme = useTheme();
-  const saved = correcting?.location;
+  const savedLocation = saved?.location;
   const [initialView] = useState(() =>
-    saved
-      ? { ...saved, zoom: 17 }
+    savedLocation
+      ? { ...savedLocation, zoom: 17 }
       : start.lat !== undefined && start.lng !== undefined
         ? {
             lat: start.lat,
@@ -81,29 +78,27 @@ export function PlaceForm({
         : undefined,
   );
   const [view, setView] = useState<View | null>(null);
-  const [pin, setPin] = useState<Point | null>(saved ?? null);
+  const [pin, setPin] = useState<Point | null>(savedLocation ?? null);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [selected, setSelected] = useState<SelectedPlace | null>(null);
   const [locationFailed, setLocationFailed] = useState(false);
 
   const [fields, setFields] = useState<PlaceFields>(
-    correcting
-      ? { kind: correcting.kind, name: correcting.name, landmark: correcting.address ?? "" }
+    saved
+      ? { kind: saved.kind, name: saved.name, landmark: saved.address ?? "" }
       : INITIAL_PLACE_FIELDS,
   );
   // The last suggestion that filled name/kind, to recognize fields the User hasn't changed.
   const lastSuggestion = useRef<PlaceSuggestion | null>(null);
   const [errors, setErrors] = useState<PlaceErrors>({});
   const [alreadyTried, setAlreadyTried] = useState(false);
-  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
   const [similarOnSubmit, setSimilarOnSubmit] = useState<SimilarPlaces[] | null>(null);
-  const quota = useQuery(orpc.proposal.quota.queryOptions());
 
-  // The saved pin of a Place being corrected is precise already, even if the map never loads.
-  const zoomEnough = view ? view.zoom >= MINIMUM_ZOOM : !!correcting;
+  // The pin of a saved Place is precise already, even if the map never loads.
+  const zoomEnough = view ? view.zoom >= MINIMUM_ZOOM : saved !== undefined;
   // Loading or zooming the map can shift its center by a hair; that is not a new position.
-  const moved = saved && pin ? distanceMeters(saved, pin) : 0;
-  const location = saved && moved < 1 ? saved : pin;
+  const moved = savedLocation && pin ? distanceMeters(savedLocation, pin) : 0;
+  const location = savedLocation && moved < 1 ? savedLocation : pin;
 
   // Places already around the pin, so the User sees the neighbours.
   const { data: nearby } = useQuery(
@@ -113,15 +108,15 @@ export function PlaceForm({
       placeholderData: keepPreviousData,
     }),
   );
-  const neighbours = nearby?.places.filter((place) => place.id !== correcting?.id) ?? NO_PLACE;
+  const neighbours = nearby?.places.filter((place) => place.id !== saved?.id) ?? NO_PLACE;
 
-  // Check for duplicates while typing and moving the pin; not for a correction that has not
-  // changed either yet.
+  // Check for duplicates while typing and moving the pin; not while a saved Place
+  // still has its own name and position.
   const trimmedName = fields.name.trim();
-  const checkNeeded = !correcting || trimmedName !== correcting.name || location !== saved;
+  const checkNeeded = !saved || trimmedName !== saved.name || location !== savedLocation;
   const check = useDebounce(
     location && trimmedName.length >= 3 && checkNeeded
-      ? { name: trimmedName, location, exceptId: correcting?.id }
+      ? { name: trimmedName, location, exceptId: saved?.id }
       : null,
     400,
   );
@@ -132,30 +127,7 @@ export function PlaceForm({
     enabled: check !== null && zoomEnough,
   });
 
-  const propose = useMutation(
-    orpc.place.propose.mutationOptions({
-      onSuccess: async (result, input) => {
-        if (result.result === "duplicate") return setSimilarOnSubmit(result.duplicates);
-        await Promise.all(
-          [orpc.map, orpc.proposal, orpc.admin].map((r) =>
-            queryClient.invalidateQueries({ queryKey: r.key() }),
-          ),
-        );
-        setCreated({ id: result.place.id, name: input.name });
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      },
-    }),
-  );
-  const correct = useMutation(
-    orpc.place.updateProposed.mutationOptions({
-      onSuccess: async (result) => {
-        if (result.result === "duplicate") return setSimilarOnSubmit(result.duplicates);
-        await refresh();
-        await navigate({ to: "/tempat/$id", params: { id: result.place.id }, replace: true });
-      },
-    }),
-  );
-  const send = correcting ? correct : propose;
+  const send = useMutation({ mutationFn: save, onSuccess: setSimilarOnSubmit });
   const similar = similarOnSubmit ?? (similarLive?.length ? similarLive : null);
   /** The answer to the last submit was about the previous name, kind or position. */
   const forgetSubmit = () => {
@@ -175,15 +147,13 @@ export function PlaceForm({
     setAlreadyTried(true);
     setErrors(wrong);
     if (Object.keys(wrong).length || !location || !zoomEnough || !fields.kind) return;
-    const input = {
+    send.mutate({
       kind: fields.kind,
       name: trimmedName,
       landmark: fields.landmark.trim() || undefined,
       location,
       notDuplicate,
-    };
-    if (correcting) correct.mutate({ ...input, id: correcting.id });
-    else propose.mutate(input);
+    });
   };
 
   // The pin is always at the map center, so it moves to the picked result. A large area
@@ -210,10 +180,6 @@ export function PlaceForm({
     );
   };
 
-  if (created) return <ProposedPlace place={created} isAdmin={isAdmin} />;
-
-  const remaining = quota.data?.remaining;
-
   return (
     <form
       noValidate
@@ -223,7 +189,6 @@ export function PlaceForm({
         submit(false);
       }}
     >
-      {correcting ? <CorrectionNote /> : null}
       <FieldSet>
         <FieldLegend>Titik Tempat</FieldLegend>
         <div className="relative -mx-4 h-[44svh] min-h-72 overflow-hidden sm:mx-0 sm:rounded-xl">
@@ -276,14 +241,14 @@ export function PlaceForm({
             Lokasi saya
           </Button>
         </div>
-        {saved && moved >= 1 ? (
+        {savedLocation && moved >= 1 ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span>Pin dipindah {moved < 10 ? "beberapa meter" : formatDistance(moved)}</span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setFocus({ ...saved, zoom: 17 })}
+              onClick={() => setFocus({ ...savedLocation, zoom: 17 })}
             >
               Batal
             </Button>
@@ -375,73 +340,17 @@ export function PlaceForm({
         ) : null}
         {similar && location ? (
           <SimilarPlacesPanel
-            input={{ name: trimmedName, location, exceptId: correcting?.id }}
+            input={{ name: trimmedName, location, exceptId: saved?.id }}
             list={similar}
             onListChange={setSimilarOnSubmit}
             sending={send.isPending}
-            correcting={!!correcting}
+            correcting={saved !== undefined}
             onNotDuplicate={() => submit(true)}
           />
-        ) : correcting ? (
-          <Button type="submit" size="lg" disabled={send.isPending}>
-            {send.isPending ? "Menyimpan…" : "Simpan perbaikan"}
-          </Button>
         ) : (
-          <>
-            <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
-              {send.isPending ? "Mengirim…" : isAdmin ? "Simpan Tempat" : "Kirim usulan"}
-            </Button>
-            {quota.data && quota.data.limit !== null ? (
-              <p className="text-muted-foreground text-center text-xs">
-                {remaining === 0
-                  ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
-                  : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini${quota.data.newAccount ? " (akun baru)" : ""}.`}
-              </p>
-            ) : null}
-          </>
+          renderSubmit(send.isPending)
         )}
       </div>
     </form>
-  );
-}
-
-/** After submitting: go straight on to proposing a Lecture at this new Place. */
-function ProposedPlace({
-  place,
-  isAdmin,
-}: {
-  place: { id: string; name: string };
-  isAdmin: boolean;
-}) {
-  return (
-    <Card>
-      <CardContent className="grid gap-3">
-        <div>
-          <p className="text-lg font-extrabold tracking-tight">
-            {isAdmin ? "Tempat disimpan" : "Tempat diusulkan"}
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {isAdmin
-              ? `${place.name} sudah tampil di peta dan langsung Terverifikasi.`
-              : `${place.name} sudah tampil di peta sebagai Usulan. Jamaah lain bisa mengonfirmasinya.`}
-          </p>
-        </div>
-        <Link
-          to="/tempat/$id/usulkan"
-          params={{ id: place.id }}
-          className={buttonVariants({ size: "lg" })}
-        >
-          <CalendarPlus />
-          Usulkan kajian di sini
-        </Link>
-        <Link
-          to="/tempat/$id"
-          params={{ id: place.id }}
-          className={buttonVariants({ variant: "soft" })}
-        >
-          Lihat Tempat
-        </Link>
-      </CardContent>
-    </Card>
   );
 }

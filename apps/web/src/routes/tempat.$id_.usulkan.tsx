@@ -1,31 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { AUDIENCE_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@workspace/ui/components/field";
-import { Input } from "@workspace/ui/components/input";
-import { Textarea } from "@workspace/ui/components/textarea";
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 
-import { FillFromPoster, CheckMark } from "@/components/proposal/fill-from-poster";
-import { ScheduleFields, Choice } from "@/components/proposal/schedule-fields";
+import { FillFromPoster } from "@/components/proposal/fill-from-poster";
+import { LectureFormFields } from "@/components/proposal/lecture-form-fields";
+import { QuotaLine } from "@/components/proposal/quota-line";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { SimilarLecturesPanel, type SimilarLectures } from "@/components/proposal/similar-lectures";
-import { SpeakerPicker } from "@/components/proposal/speaker-picker";
 import {
   INITIAL_FIELDS,
   toDuplicateCheck,
   toInput,
   validateFields,
-  type Audience,
   type LectureFields,
   type FieldErrors,
 } from "@/lib/lecture-proposal";
@@ -176,8 +164,6 @@ function ProposalForm({
     send.mutate({ ...toInput(placeId, fields), notDuplicate });
   };
 
-  const remaining = quota.data?.remaining;
-
   return (
     <form
       noValidate
@@ -189,92 +175,14 @@ function ProposalForm({
     >
       <FillFromPoster today={today} onResult={posterFill} />
 
-      <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="title">
-            Judul
-            <CheckMark visible={uncertain.has("title")} />
-          </FieldLabel>
-          <Input
-            id="title"
-            placeholder="Misal: Kajian Tafsir Juz 'Amma"
-            value={fields.title}
-            aria-invalid={errors.title ? true : undefined}
-            onValueChange={(title) => update({ title })}
-          />
-          <FieldError>{errors.title}</FieldError>
-        </Field>
-
-        <ScheduleFields
-          fields={fields}
-          errors={errors}
-          today={today}
-          update={update}
-          mark={{
-            pattern: <CheckMark visible={uncertain.has("pattern")} />,
-            timing: <CheckMark visible={uncertain.has("timing")} />,
-          }}
-        />
-
-        <FieldSet>
-          <FieldLegend>
-            Pemateri
-            <CheckMark visible={uncertain.has("speakers")} />
-          </FieldLegend>
-          <SpeakerPicker
-            value={fields.speakers}
-            onChange={(speakers) => update({ speakers })}
-            errors={errors}
-          />
-        </FieldSet>
-
-        <FieldSet>
-          <FieldLegend>Lainnya (opsional)</FieldLegend>
-          <Field>
-            <FieldLabel htmlFor="topic">
-              Tema atau kitab
-              <CheckMark visible={uncertain.has("topic")} />
-            </FieldLabel>
-            <Input
-              id="topic"
-              placeholder="Misal: Riyadhus Shalihin"
-              value={fields.topic}
-              onValueChange={(topic) => update({ topic })}
-            />
-          </Field>
-          <Choice
-            label="Audiens"
-            selected={fields.audience}
-            options={AUDIENCE_LABEL}
-            onChange={(audience: Audience) => update({ audience })}
-          />
-          <Field>
-            <FieldLabel htmlFor="livestream-url">
-              Link live
-              <CheckMark visible={uncertain.has("livestreamUrl")} />
-            </FieldLabel>
-            <Input
-              id="livestream-url"
-              type="url"
-              inputMode="url"
-              placeholder="https://youtube.com/…"
-              value={fields.livestreamUrl}
-              aria-invalid={errors.livestreamUrl ? true : undefined}
-              onValueChange={(livestreamUrl) => update({ livestreamUrl })}
-            />
-            <FieldError>{errors.livestreamUrl}</FieldError>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="notes">Catatan</FieldLabel>
-            <Textarea
-              id="notes"
-              placeholder="Misal: khusus pekan pertama di lantai 2"
-              value={fields.notes}
-              onChange={(e) => update({ notes: e.target.value })}
-            />
-          </Field>
-        </FieldSet>
-      </FieldGroup>
+      <LectureFormFields
+        fields={fields}
+        errors={errors}
+        today={today}
+        update={update}
+        speakersLabel="Pemateri"
+        uncertain={uncertain}
+      />
 
       {similar ? (
         <div id="similar-lectures" className="scroll-mt-4">
@@ -293,16 +201,10 @@ function ProposalForm({
               {send.error.message}
             </p>
           ) : null}
-          <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
+          <Button type="submit" size="lg" disabled={send.isPending || quota.data?.remaining === 0}>
             {send.isPending ? "Mengirim…" : isAdmin ? "Simpan kajian" : "Kirim usulan"}
           </Button>
-          {quota.data && quota.data.limit !== null ? (
-            <p className="text-muted-foreground text-center text-xs">
-              {remaining === 0
-                ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
-                : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini${quota.data.newAccount ? " (akun baru)" : ""}.`}
-            </p>
-          ) : null}
+          <QuotaLine quota={quota.data} />
         </div>
       )}
     </form>

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 
 import { orpc, type Outputs } from "@/lib/orpc";
+import { useRefreshProposals } from "@/lib/refresh";
 
 export type QueueKind = Outputs["admin"]["queue"]["summary"][number]["kind"];
 export type QueueItem = Outputs["admin"]["queue"]["list"][number];
@@ -14,21 +15,13 @@ export type PendingSpeakerPhoto = Outputs["admin"]["speakerPhoto"]["list"][numbe
  */
 export function useRefreshAfterAction() {
   const queryClient = useQueryClient();
+  const refreshProposals = useRefreshProposals();
   return () =>
-    Promise.all(
-      [
-        orpc.admin,
-        orpc.settings,
-        orpc.confirmation,
-        orpc.place,
-        orpc.map,
-        orpc.occurrence,
-        orpc.myLectures,
-        orpc.search,
-        orpc.speaker,
-        orpc.share,
-      ].map((r) => queryClient.invalidateQueries({ queryKey: r.key() })),
-    );
+    Promise.all([
+      refreshProposals(),
+      queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
+      queryClient.invalidateQueries({ queryKey: orpc.settings.key() }),
+    ]);
 }
 
 /** "baru saja", "5 menit lalu", "3 hari lalu". */

@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@workspace/ui/components/button";
 import { Card, CardContent } from "@workspace/ui/components/card";
 import { ChevronLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { useConfirmationSummary } from "@/components/confirmation/confirm-buttons";
 import { CorrectLecture } from "@/components/proposal/correct-lecture";
+import { loadCorrecting, useCorrecting } from "@/components/proposal/correcting";
 import { LectureFormFields } from "@/components/proposal/lecture-form-fields";
 import { NotYourProposal } from "@/components/proposal/not-your-proposal";
+import { QuotaLine } from "@/components/proposal/quota-line";
 import { Choice } from "@/components/proposal/schedule-fields";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { useRefreshAfterAction } from "@/lib/admin";
@@ -25,20 +26,13 @@ const lectureQuery = (id: string) => orpc.share.lecture.queryOptions({ input: { 
  * Lecture is still Proposed, its proposer corrects it here directly.
  */
 export const Route = createFileRoute("/kajian/$id_/edit")({
-  loader: async ({ context, params }) => {
-    try {
-      const { lecture } = await context.queryClient.ensureQueryData(lectureQuery(params.id));
-      if (lecture.status === "verified") return { correcting: false };
-      const [summary] = await context.queryClient.ensureQueryData(
-        orpc.confirmation.view.queryOptions({ input: { kind: "lecture", ids: [params.id] } }),
-      );
-      return { correcting: summary?.myProposal ?? false };
-    } catch (e) {
-      const code = (e as { code?: string }).code;
-      if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
-      throw e;
-    }
-  },
+  loader: ({ context, params }) =>
+    loadCorrecting(
+      context.queryClient,
+      { kind: "lecture", id: params.id },
+      async () =>
+        (await context.queryClient.ensureQueryData(lectureQuery(params.id))).lecture.status,
+    ),
   head: ({ loaderData }) => ({
     meta: [
       {
@@ -53,9 +47,8 @@ function EditPage() {
   const { id } = Route.useParams();
   const { data } = useQuery(lectureQuery(id));
   const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
-  const proposal = useConfirmationSummary("lecture", [id]).get(id);
+  const correcting = useCorrecting("lecture", id, data?.lecture.status);
   if (!data) return null;
-  const correcting = data.lecture.status === "proposed" && proposal?.myProposal === true;
 
   let content: ReactNode;
   if (isPending) content = <p className="text-muted-foreground">Memuat…</p>;
@@ -150,8 +143,6 @@ function FormEdit({
     send.mutate(toEditInput(lecture.id, fields));
   };
 
-  const remaining = quota.data?.remaining;
-
   return (
     <form
       noValidate
@@ -165,7 +156,7 @@ function FormEdit({
         Untuk perubahan permanen. Libur atau ganti Pemateri satu kali dicatat lewat “Ada perubahan?”
         di kartu Sesi.{" "}
         {isAdmin
-          ? "Perubahanmu langsung berlaku."
+          ? "Data yang baru langsung berlaku."
           : "Data lama tetap tampil sampai usulanmu dikonfirmasi jamaah."}
       </p>
       <Choice
@@ -202,17 +193,11 @@ function FormEdit({
           type="submit"
           size="lg"
           variant={mode === "discontinue" ? "destructive" : "default"}
-          disabled={send.isPending || remaining === 0}
+          disabled={send.isPending || quota.data?.remaining === 0}
         >
-          {send.isPending ? "Mengirim…" : isAdmin ? "Simpan perubahan" : "Kirim usulan"}
+          {send.isPending ? "Mengirim…" : isAdmin ? "Simpan" : "Kirim usulan"}
         </Button>
-        {quota.data && quota.data.limit !== null ? (
-          <p className="text-muted-foreground text-center text-xs">
-            {remaining === 0
-              ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
-              : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini${quota.data.newAccount ? " (akun baru)" : ""}.`}
-          </p>
-        ) : null}
+        <QuotaLine quota={quota.data} />
       </div>
     </form>
   );

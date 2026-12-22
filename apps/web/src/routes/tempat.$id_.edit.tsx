@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { FACILITY_LABEL, PLACE_KIND_LABEL } from "@workspace/db/label";
 import { Button } from "@workspace/ui/components/button";
 import {
@@ -15,9 +15,10 @@ import { Input } from "@workspace/ui/components/input";
 import { ChevronLeft, LocateFixed } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { useConfirmationSummary } from "@/components/confirmation/confirm-buttons";
+import { CorrectPlace } from "@/components/proposal/correct-place";
+import { loadCorrecting, useCorrecting } from "@/components/proposal/correcting";
 import { NotYourProposal } from "@/components/proposal/not-your-proposal";
-import { PlaceForm } from "@/components/proposal/place-form";
+import { QuotaLine } from "@/components/proposal/quota-line";
 import { Choice, MultiChoice } from "@/components/proposal/schedule-fields";
 import { SignInFirst } from "@/components/proposal/sign-in-first";
 import { useRefreshAfterAction } from "@/lib/admin";
@@ -36,20 +37,12 @@ type PlaceKind = PlaceDetail["kind"];
  * Place is still Proposed, its proposer corrects it here directly.
  */
 export const Route = createFileRoute("/tempat/$id_/edit")({
-  loader: async ({ context, params }) => {
-    try {
-      const place = await context.queryClient.ensureQueryData(placeDetail(params.id));
-      if (place.status === "verified") return { correcting: false };
-      const [summary] = await context.queryClient.ensureQueryData(
-        orpc.confirmation.view.queryOptions({ input: { kind: "place", ids: [params.id] } }),
-      );
-      return { correcting: summary?.myProposal ?? false };
-    } catch (e) {
-      const code = (e as { code?: string }).code;
-      if (code === "NOT_FOUND" || code === "BAD_REQUEST") throw notFound();
-      throw e;
-    }
-  },
+  loader: ({ context, params }) =>
+    loadCorrecting(
+      context.queryClient,
+      { kind: "place", id: params.id },
+      async () => (await context.queryClient.ensureQueryData(placeDetail(params.id))).status,
+    ),
   head: ({ loaderData }) => ({
     meta: [
       {
@@ -65,9 +58,8 @@ function EditPage() {
   const { id } = Route.useParams();
   const { data: place } = useQuery(placeDetail(id));
   const { data: me, isPending } = useQuery(orpc.profile.me.queryOptions());
-  const proposal = useConfirmationSummary("place", [id]).get(id);
+  const correcting = useCorrecting("place", id, place?.status);
   if (!place) return null;
-  const correcting = place.status === "proposed" && proposal?.myProposal === true;
 
   let content: ReactNode;
   if (isPending) content = <p className="text-muted-foreground">Memuat…</p>;
@@ -78,7 +70,7 @@ function EditPage() {
         returnTo={`/tempat/${id}/edit`}
       />
     );
-  else if (correcting) content = <PlaceForm correcting={place} />;
+  else if (correcting) content = <CorrectPlace place={place} />;
   else if (place.status !== "verified") {
     content = <NotYourProposal kind="place" id={id} />;
   } else content = <FormEdit place={place} isAdmin={me.role === "admin"} />;
@@ -153,8 +145,6 @@ function FormEdit({
       { enableHighAccuracy: true, timeout: 15_000 },
     );
   };
-
-  const remaining = quota.data?.remaining;
 
   return (
     <form
@@ -251,16 +241,10 @@ function FormEdit({
             {send.error.message}
           </p>
         ) : null}
-        <Button type="submit" size="lg" disabled={send.isPending || remaining === 0}>
+        <Button type="submit" size="lg" disabled={send.isPending || quota.data?.remaining === 0}>
           {send.isPending ? "Mengirim…" : isAdmin ? "Simpan koreksi" : "Kirim koreksi"}
         </Button>
-        {quota.data && quota.data.limit !== null ? (
-          <p className="text-muted-foreground text-center text-xs">
-            {remaining === 0
-              ? `Batas ${quota.data.limit} Usulan per hari tercapai. Coba lagi besok.`
-              : `Sisa ${remaining} dari ${quota.data.limit} Usulan hari ini.`}
-          </p>
-        ) : null}
+        <QuotaLine quota={quota.data} />
       </div>
     </form>
   );
