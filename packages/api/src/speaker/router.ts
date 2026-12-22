@@ -1,10 +1,16 @@
 import { ORPCError } from "@orpc/server";
 import { placeKind, lectures, lectureSpeakers, speakers, exceptions, places } from "@workspace/db";
-import { weekOf, localDate } from "@workspace/schedule";
+import {
+  addDays,
+  localDate,
+  NEXT_OCCURRENCE_DAY_LIMIT,
+  nextOccurrenceDate,
+  weekOf,
+} from "@workspace/schedule";
 import { and, arrayContains, asc, between, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { lectureWithOccurrences, summarizeSpeaker } from "../lecture/occurrences.ts";
+import { loadLecture, occurrencesWithin, summarizeSpeaker } from "../lecture/occurrences.ts";
 import {
   DaySchema,
   LectureWithOccurrencesSchema,
@@ -45,6 +51,11 @@ export const SpeakerProfileSchema = SpeakerSummarySchema.extend({
       }),
     }),
   ),
+  /**
+   * Date of the first non-cancelled Occurrence after that week that `lectures` would list, at
+   * most NEXT_OCCURRENCE_DAY_LIMIT days ahead.
+   */
+  nextOccurrenceDate: DateSchema.nullable(),
 });
 
 const profile = publicProcedure
@@ -70,9 +81,13 @@ const profile = publicProcedure
     const today = localDate(context.clock.now(), "WIB");
     const week = weekOf(input.date ?? today);
     const range = { from: week[0]!.date, until: week[6]!.date };
+    const loadRange = {
+      from: range.from,
+      until: addDays(range.until, NEXT_OCCURRENCE_DAY_LIMIT),
+    };
 
-    // Lectures they teach by pattern, plus other Lectures they teach this week as a
-    // substitute Speaker.
+    // Lectures they teach by pattern, plus other Lectures they teach as a substitute
+    // Speaker, this week or in the days searched for the next Occurrence.
     const ownOnly = await context.db
       .select({ lecture: lectures, place: places })
       .from(lectureSpeakers)
@@ -87,7 +102,7 @@ const profile = publicProcedure
       .where(
         and(
           arrayContains(exceptions.speakerIds, [row.id]),
-          between(exceptions.occurrenceDate, range.from, range.until),
+          between(exceptions.occurrenceDate, loadRange.from, loadRange.until),
           VISIBLE_EXCEPTION,
           VISIBLE_LECTURE_AND_PLACE,
         ),
@@ -98,24 +113,21 @@ const profile = publicProcedure
 
     const theyFilled = (list: { id: string }[] | null) =>
       !!list?.some((speaker) => speaker.id === row.id);
-    const counted = (
-      await lectureWithOccurrences(
-        context.db,
-        [...rowsByLecture.values()].map((lectureRow) => ({
-          lecture: lectureRow.lecture,
-          place: { ...latLng(lectureRow.place.location), timeZone: lectureRow.place.timeZone },
-        })),
-        range,
-      )
-    )
-      // Occurrences they teach, or were meant to teach but were replaced in (shown struck through).
-      .map((lecture) => ({
-        ...lecture,
-        occurrences: lecture.occurrences.filter(
-          (occurrence) =>
-            theyFilled(occurrence.speakers) || theyFilled(occurrence.originalSpeakers),
-        ),
-      }))
+    // Occurrences they teach, or were meant to teach but were replaced in (shown struck through).
+    const listed = (occurrence: {
+      speakers: { id: string }[];
+      originalSpeakers?: { id: string }[] | null;
+    }) => theyFilled(occurrence.speakers) || theyFilled(occurrence.originalSpeakers ?? null);
+    const loaded = await loadLecture(
+      context.db,
+      [...rowsByLecture.values()].map((lectureRow) => ({
+        lecture: lectureRow.lecture,
+        place: { ...latLng(lectureRow.place.location), timeZone: lectureRow.place.timeZone },
+      })),
+      loadRange,
+    );
+    const counted = occurrencesWithin(loaded, range)
+      .map((lecture) => ({ ...lecture, occurrences: lecture.occurrences.filter(listed) }))
       .filter((lecture) => lecture.occurrences.length > 0)
       .toSorted((a, b) => a.occurrences[0]!.start.localeCompare(b.occurrences[0]!.start));
 
@@ -142,6 +154,11 @@ const profile = publicProcedure
             location: latLng(place.location),
           },
         };
+      }),
+      nextOccurrenceDate: nextOccurrenceDate({
+        lectures: loaded,
+        after: range.until,
+        counts: listed,
       }),
     };
   });

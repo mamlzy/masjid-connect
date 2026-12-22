@@ -25,6 +25,10 @@ export type LectureChanges =
       title?: string;
       topic?: string | null;
       audience?: "general" | "women" | "men";
+      /** null = cleared. */
+      livestreamUrl?: string | null;
+      /** null = cleared. */
+      notes?: string | null;
       /** Replacement regular Speakers, ordered (Speaker ids). */
       speakerIds?: string[];
     };

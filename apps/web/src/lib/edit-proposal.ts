@@ -27,17 +27,30 @@ export function fieldsFromLecture(lecture: CurrentLecture): LectureFields {
     })),
     topic: lecture.topic ?? "",
     audience: lecture.audience,
+    livestreamUrl: lecture.livestreamUrl ?? "",
+    notes: lecture.notes ?? "",
   };
 }
 
 /**
  * Validated fields as the `editProposal.proposeLecture` input. Every column is sent; the
- * server stores only what differs from the current data. An empty topic means removed.
+ * server stores only what differs from the current data. An empty topic,
+ * live link or notes means removed.
  */
 export function toEditInput(
   lectureId: string,
   fields: LectureFields,
 ): Inputs["editProposal"]["proposeLecture"] {
   const { title, pattern, timing, speakers, audience } = toInput("", fields);
-  return { lectureId, title, pattern, timing, speakers, audience, topic: fields.topic.trim() };
+  return {
+    lectureId,
+    title,
+    pattern,
+    timing,
+    speakers,
+    audience,
+    topic: fields.topic.trim(),
+    livestreamUrl: fields.livestreamUrl.trim(),
+    notes: fields.notes.trim(),
+  };
 }

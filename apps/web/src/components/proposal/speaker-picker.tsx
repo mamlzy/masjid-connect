@@ -171,6 +171,8 @@ function NewSpeakerFields({
   errors: FieldErrors;
 }) {
   const id = useId();
+  // A new Speaker an Admin enters is Verified right away, so it is never a Proposal.
+  const { data: me } = useQuery(orpc.profile.me.queryOptions());
   const fromHonorific = genderFromHonorific(speakers.honorific);
   const nameError = errors[`speakers.${speakers.key}.name`];
   const genderError = errors[`speakers.${speakers.key}.gender`];
@@ -180,7 +182,7 @@ function NewSpeakerFields({
       <div className="flex items-center gap-2">
         <SpeakerAvatar gender={fromHonorific ?? speakers.gender ?? "male"} className="size-8" />
         <span className="flex-1 text-sm font-bold">Pemateri baru</span>
-        <Badge variant="proposed">Usulan</Badge>
+        {me?.role === "admin" ? null : <Badge variant="proposed">Usulan</Badge>}
         <RemoveButton onClick={onRemove} name={speakers.name || "Pemateri baru"} />
       </div>
       <div className="grid grid-cols-[7rem_1fr] gap-2">

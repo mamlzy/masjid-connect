@@ -36,11 +36,16 @@ A volunteer website, as cheap to run as possible, for finding **Lectures** (Kaji
 - If a User enters data similar to an existing Proposed entry (same Place, same day, similar time), the system offers to give a Confirmation instead of creating a new entry.
 - Proposed data stays public, labelled "Belum terverifikasi" (not yet verified). A "verified only" filter is available.
 - An Exception is shown straight away as community information, provided that:
-  - its proposer has ≥1 Verified Proposed entry
+  - its proposer has ≥1 Verified Proposed entry, or is an Admin
   - its Occurrence is within the next 30 days
 - Edit Proposals use the same threshold. Until verified, the old data stays visible together with an "ada usulan perubahan" (a change has been proposed) note.
-- A new Speaker becomes Verified as soon as one of their Lectures is Verified, or when an Admin approves them.
-- Daily limits:
+- A new Speaker becomes Verified as soon as one of their Lectures is Verified, or when an Admin approves or enters them.
+- **Admin entries** need no Confirmation:
+  - a Lecture, Place, Exception or Edit Proposal submitted by an Admin is Verified right away (an Edit Proposal is applied), and so is any new Speaker in it; nothing enters the `/admin` queue
+  - an Admin has no daily limit on Proposed entries, and may record an Exception without an earlier Verified entry
+  - duplicate checks and the Community Photo limit still apply
+  - followers are notified as usual, but the Admin gets no "Usulanmu terverifikasi" for their own entry
+- Daily limits (Users only, except the photo limit):
   - 20 Proposed entries per day per account
   - accounts younger than 24 hours: 5 Proposed entries per day
   - 5 Community Photos per day
@@ -82,9 +87,15 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
 - **Profile**: Attendance history, My Contributions and Badges, display name, chosen kabupaten/kota, light/dark/system theme, and notification settings.
 - **Place detail**:
   - photos, Ikuti / Rute / Bagikan (Follow / Directions / Share) buttons, prayer times
-  - lecture schedule per day Monday–Ahad, including Exceptions
+  - lecture schedule per day Monday–Ahad, including Exceptions, with week navigation (see below)
   - a Confirmation button for Proposed data
   - the list of Speakers, Foto Jamaah / Foto Arsip (Community Photo / Archive Photo) tabs, an "Usulkan kajian" (propose a lecture) button
+- **Speaker page**: profile and the week's Occurrences at every Place, with week navigation.
+- **Week navigation** (Place, Speaker and My Lectures pages): previous/next week, the week's dates, and "Pekan ini" back to the current week, which is the default. On the Place and Speaker pages, an empty week offers the next non-cancelled Occurrence up to 120 days ahead ("Berikutnya: Sabtu, 9 Januari").
+- **Lecture page** (the link people share):
+  - schedule, Speakers, Place and upcoming Occurrences, with Share, Directions and calendar buttons
+  - Confirmation buttons while the Lecture is Proposed; its proposer sees that it is waiting for Confirmations
+  - a User lands here after proposing a Lecture
 - **Saya hadir**: only for an Occurrence that is under way or over.
 - **Share to WhatsApp**, with an automatically generated preview image.
 - **Add to calendar**: a Google Calendar link and an .ics file.
@@ -104,9 +115,9 @@ Bottom navigation: **Home · Map · Search · My Lectures · Profile** (Beranda 
   | Penjaga Kabar | 5 verified Exceptions |
 
 - **Push notifications** (Web Push/VAPID):
-  - kinds: a reminder 1 hour before a followed Occurrence, an Exception on a followed Occurrence, a new Lecture from a followed Speaker, and "Usulanmu terverifikasi" (your proposal is verified)
+  - kinds: a reminder 1 hour before a followed Occurrence, an Exception on a followed Occurrence, a schedule change (a followed Lecture permanently changes its pattern, time or regular Speakers, or is Discontinued), a new Lecture from a followed Speaker, and "Usulanmu terverifikasi" (your proposal is verified)
   - each kind can be turned off on its own
-  - at most 3 notifications per day (WIB), priority Exception > reminder > "Usulanmu terverifikasi" > new Lecture. Of those 3, "Usulanmu terverifikasi" and new Lecture together take at most 1, so 2 always remain for Exceptions and reminders. Anything over the limit is skipped, not postponed.
+  - at most 3 notifications per day (WIB), priority Exception > schedule change > reminder > "Usulanmu terverifikasi" > new Lecture. Of those 3, "Usulanmu terverifikasi" and new Lecture together take at most 1, so 2 always remain for Exceptions, schedule changes and reminders. Anything over the limit is skipped, not postponed.
   - on iOS it only works after the PWA is installed
 - **Fill from a poster**: OCR in the browser (tesseract.js), matched against day/date/time/"ba'da …" patterns and Speaker aliases. The result is always a filled-in form that the User must check before submitting.
 - **Location**:

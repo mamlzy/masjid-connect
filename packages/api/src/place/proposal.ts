@@ -3,6 +3,7 @@ import { placeKind, places } from "@workspace/db";
 import { z } from "zod";
 
 import { requireLogin } from "../procedures.ts";
+import { verifyAdminEntry } from "../proposal/admin-entry.ts";
 import { useProposalQuota } from "../proposal/quota.ts";
 import { timeZoneFromCoordinates } from "../time-zone.ts";
 import { findSimilarPlaces, SimilarPlaceSchema } from "./duplicates.ts";
@@ -63,6 +64,7 @@ const propose = requireLogin
           createdAt: now,
         })
         .returning({ id: places.id });
+      await verifyAdminEntry(tx, context.user, "place", row!.id);
       return { result: "created" as const, place: { id: row!.id } };
     });
   });
