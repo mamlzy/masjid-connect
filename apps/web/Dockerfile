@@ -5,11 +5,14 @@
 # VITE_* values are baked into the client bundle at build time: changing them needs a
 # rebuild (in Coolify: mark them "Build Variable"). See docs/deploy.md.
 
-ARG NODE_IMAGE=node:24-trixie-slim
+ARG NODE_IMAGE=node:26-trixie-slim
 
 FROM ${NODE_IMAGE} AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH
-RUN corepack enable
+# Corepack is no longer bundled with Node 25+, so install pnpm with npm.
+# Keep this version aligned with packageManager in the root package.json.
+ARG PNPM_VERSION=12.31.0
+RUN npm install --global pnpm@${PNPM_VERSION}
 
 # Only the manifests, so the install layers are reused until a dependency changes.
 FROM base AS manifests

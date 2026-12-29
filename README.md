@@ -4,7 +4,7 @@ A volunteer-run map of lecture (kajian) schedules. Design: [docs/design-summary.
 
 ## Requirements
 
-- Node 22.12+ (24 recommended), pnpm 11 (`corepack enable`)
+- Node 22.12+ (26 recommended), pnpm 12 (`npm install --global pnpm`)
 - Docker with Compose v2
 
 ## Quick start
